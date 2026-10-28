@@ -262,6 +262,8 @@ export namespace UserAssetsImporter {
         const builder = new XMLBuilder({
             attributeNamePrefix: ATTR, ignoreAttributes: false, format: true, suppressEmptyNode: true,
             cdataPropName: "#cdata",
+            // Off: by default a `true` attribute is written bare (`<A RequiresOpen>`), which is not XML.
+            suppressBooleanAttributes: false,
         });
         return builder.build({ Entities: byName });
     }

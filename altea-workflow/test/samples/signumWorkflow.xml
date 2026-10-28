@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<!-- A workflow as Signum's WorkflowImportExport writes it, trimmed to one of each shape and renamed. The
+     shapes no single real export happened to carry (sub-workflow, script, actors, event task …) were added
+     in the same Signum format, so that every reader has something to read. -->
+<Entities>
+  <WorkflowAction Guid="3e112b1f-6842-46e8-a84f-3cfe4865e11a" Name="StartReview" MainEntityType="Order">
+    <Eval>
+      <Script><![CDATA[e.Started = true;]]></Script>
+    </Eval>
+  </WorkflowAction>
+  <WorkflowCondition Guid="b5352eed-2621-41db-b1ae-33359518237e" Name="HasApprover" MainEntityType="Order">
+    <Eval>
+      <Script><![CDATA[return e.Approver != null;]]></Script>
+    </Eval>
+  </WorkflowCondition>
+  <WorkflowTimerCondition Guid="7d0f0c51-3c3e-4e43-9d3a-0f4f2b7f1a10" Name="IsOverdue" MainEntityType="Order">
+    <Eval>
+      <Script><![CDATA[return e.DueDate < now;]]></Script>
+    </Eval>
+  </WorkflowTimerCondition>
+  <WorkflowScript Guid="a0c9a3e2-6a51-4c39-9a9c-5d1f2f1d2e01" Name="Archive" MainEntityType="Order">
+    <Eval>
+      <Script><![CDATA[e.Archived = true;]]></Script>
+    </Eval>
+  </WorkflowScript>
+  <WorkflowScriptRetryStrategy Guid="c4b7e2d1-9f0a-4b8e-8a7d-1e2f3a4b5c6d" Rule="5M, 1H" />
+  <Workflow Guid="1e10cb51-bf56-4494-ab95-5bf10243bf26" Name="Order review" MainEntityType="Order" MainEntityStrategies="CreateNew, SelectByUser" ExpirationDate="2030-12-31T00:00:00.0000000Z">
+    <Pool BpmnElementId="Participant_0wlysub" Name="Review">
+      <DiagramXml><![CDATA[<bpmndi:BPMNShape xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" id="Participant_0wlysub_di" bpmnElement="Participant_0wlysub" isHorizontal="true">
+  <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="250" y="62" width="688" height="418" />
+</bpmndi:BPMNShape>]]></DiagramXml>
+    </Pool>
+    <Lane BpmnElementId="Lane_0n1kycp" Name="Reviewer" Pool="Participant_0wlysub">
+      <Actors>
+        <Actor>Role;7</Actor>
+      </Actors>
+      <ActorsEval><![CDATA[new List<Lite<Entity>>{ e.Owner }]]></ActorsEval>
+      <UseActorEvalForStart>true</UseActorEvalForStart>
+      <DiagramXml><![CDATA[<bpmndi:BPMNShape xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" id="Lane_0n1kycp_di" bpmnElement="Lane_0n1kycp" isHorizontal="true">
+  <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="280" y="62" width="658" height="418" />
+</bpmndi:BPMNShape>]]></DiagramXml>
+    </Lane>
+    <Activity BpmnElementId="Activity_1guhvv8" Lane="Lane_0n1kycp" Name="Review" Type="Decision" RequiresOpen="true" EstimatedDuration="2.5" ViewName="OrderReview">
+      <Comments>Check the order</Comments>
+      <ViewNameProps>
+        <ViewNameProp Name="readOnly"><![CDATA[e.Closed]]></ViewNameProp>
+      </ViewNameProps>
+      <DecisionOptions>
+        <DecisionOption Name="Approve" Style="Success" WithConfirmation="True" />
+        <DecisionOption Name="Reject" Style="Danger" WithConfirmation="False" />
+      </DecisionOptions>
+      <CustomNextButton Name="Rate" Style="Primary" WithConfirmation="False" />
+      <UserHelp><![CDATA[<p>Rate the order</p>]]></UserHelp>
+      <DiagramXml><![CDATA[<bpmndi:BPMNShape xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" id="Activity_1guhvv8_di" bpmnElement="Activity_1guhvv8">
+  <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="440" y="70" width="100" height="80" />
+</bpmndi:BPMNShape>]]></DiagramXml>
+    </Activity>
+    <Activity BpmnElementId="Activity_0ff76lg" Lane="Lane_0n1kycp" Name="Archive" Type="Script">
+      <Script Script="a0c9a3e2-6a51-4c39-9a9c-5d1f2f1d2e01" RetryStrategy="c4b7e2d1-9f0a-4b8e-8a7d-1e2f3a4b5c6d" />
+      <DiagramXml><![CDATA[<bpmndi:BPMNShape xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" id="Activity_0ff76lg_di" bpmnElement="Activity_0ff76lg">
+  <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="500" y="190" width="100" height="80" />
+</bpmndi:BPMNShape>]]></DiagramXml>
+    </Activity>
+    <Activity BpmnElementId="Activity_1qaburs" Lane="Lane_0n1kycp" Name="Sub review" Type="CallWorkflow">
+      <SubWorkflow Workflow="1e10cb51-bf56-4494-ab95-5bf10243bf26">
+        <SubEntitiesEval><![CDATA[return new[] { e };]]></SubEntitiesEval>
+      </SubWorkflow>
+      <DiagramXml><![CDATA[<bpmndi:BPMNShape xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" id="Activity_1qaburs_di" bpmnElement="Activity_1qaburs">
+  <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="610" y="300" width="100" height="80" />
+</bpmndi:BPMNShape>]]></DiagramXml>
+    </Activity>
+    <Gateway BpmnElementId="Gateway_0yml23o" Name="Approved?" Lane="Lane_0n1kycp" Type="Exclusive" Direction="Split">
+      <DiagramXml><![CDATA[<bpmndi:BPMNShape xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" id="Gateway_0yml23o_di" bpmnElement="Gateway_0yml23o" isMarkerVisible="true">
+  <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="525" y="315" width="50" height="50" />
+</bpmndi:BPMNShape>]]></DiagramXml>
+    </Gateway>
+    <Event BpmnElementId="StartEvent_1" Name="Start" Lane="Lane_0n1kycp" Type="Start">
+      <DiagramXml><![CDATA[<bpmndi:BPMNShape xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" id="_BPMNShape_StartEvent_2" bpmnElement="StartEvent_1">
+  <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="302" y="92" width="36" height="36" />
+</bpmndi:BPMNShape>]]></DiagramXml>
+    </Event>
+    <Event BpmnElementId="Event_0yaitu5" Lane="Lane_0n1kycp" Type="Finish">
+      <DiagramXml><![CDATA[<bpmndi:BPMNShape xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" id="Event_0yaitu5_di" bpmnElement="Event_0yaitu5">
+  <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="872" y="92" width="36" height="36" />
+</bpmndi:BPMNShape>]]></DiagramXml>
+    </Event>
+    <Event BpmnElementId="Event_0lw4dnc" Lane="Lane_0n1kycp" Type="BoundaryInterruptingTimer" BoundaryOf="Activity_1guhvv8">
+      <Timer Condition="7d0f0c51-3c3e-4e43-9d3a-0f4f2b7f1a10">
+        <Duration Days="7" Hours="1" Minutes="2" Seconds="3" />
+        <AvoidExecuteConditionByTimer>true</AvoidExecuteConditionByTimer>
+      </Timer>
+      <DiagramXml><![CDATA[<bpmndi:BPMNShape xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" id="Event_0dnn8yb_di" bpmnElement="Event_0lw4dnc">
+  <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="462" y="132" width="36" height="36" />
+</bpmndi:BPMNShape>]]></DiagramXml>
+    </Event>
+    <Event BpmnElementId="Event_1q2z7wd" Lane="Lane_0n1kycp" Type="ScheduledStart">
+      <DiagramXml><![CDATA[<bpmndi:BPMNShape xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" id="Event_0in4x5w_di" bpmnElement="Event_1q2z7wd">
+  <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="532" y="252" width="36" height="36" />
+</bpmndi:BPMNShape>]]></DiagramXml>
+      <WorkflowEventTaskModel Suspended="True" TriggeredOn="ConditionIsTrue">
+        <Condition><![CDATA[return e.Pending;]]></Condition>
+        <Action><![CDATA[return new List<Order> { e };]]></Action>
+      </WorkflowEventTaskModel>
+    </Event>
+    <Connection BpmnElementId="Flow_0tyqx7u" Type="Normal" From="StartEvent_1" To="Activity_1guhvv8" Action="3e112b1f-6842-46e8-a84f-3cfe4865e11a">
+      <DiagramXml><![CDATA[<bpmndi:BPMNEdge xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" id="Flow_0tyqx7u_di" bpmnElement="Flow_0tyqx7u">
+  <di:waypoint xmlns:di="http://www.omg.org/spec/DD/20100524/DI" x="338" y="110" />
+  <di:waypoint xmlns:di="http://www.omg.org/spec/DD/20100524/DI" x="440" y="110" />
+</bpmndi:BPMNEdge>]]></DiagramXml>
+    </Connection>
+    <Connection BpmnElementId="Flow_0t1i9f4" Name="Yes" Type="Decision" From="Gateway_0yml23o" To="Event_0yaitu5" CustomDecisionName="Approve" Condition="b5352eed-2621-41db-b1ae-33359518237e" Order="2">
+      <DiagramXml><![CDATA[<bpmndi:BPMNEdge xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" id="Flow_0t1i9f4_di" bpmnElement="Flow_0t1i9f4">
+  <di:waypoint xmlns:di="http://www.omg.org/spec/DD/20100524/DI" x="540" y="110" />
+  <di:waypoint xmlns:di="http://www.omg.org/spec/DD/20100524/DI" x="872" y="110" />
+</bpmndi:BPMNEdge>]]></DiagramXml>
+    </Connection>
+  </Workflow>
+</Entities>

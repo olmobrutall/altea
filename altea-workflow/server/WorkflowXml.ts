@@ -132,7 +132,7 @@ export function registerWorkflowXml(): void {
         load: async guid => (await table(WorkflowScriptRetryStrategyEntity).filter(a => a.id == guid).toArray())[0],
         save: async e => { await Operations.execute(e, WorkflowScriptRetryStrategyOperation.Save); },
         toXml: e => ({ [A + "Rule"]: e.rule }),
-        fromXml: (e, xml) => { e.rule = str(xml["Rule"])!; },
+        fromXml: (e, xml) => { e.rule = str(xml[A + "Rule"])!; },
     });
 
     registerWorkflowAsset();
@@ -326,7 +326,7 @@ async function workflowToXml(workflow: WorkflowEntity, ctx: IToXmlContext): Prom
     return o;
 }
 
-function buttonOptionXml(b: ButtonOptionEmbedded): Record<string, unknown> {
+export function buttonOptionXml(b: ButtonOptionEmbedded): Record<string, unknown> {
     return {
         [A + "Name"]: b.name,
         [A + "Style"]: Enum.toName(BootstrapStyle, b.style),
@@ -346,18 +346,7 @@ function timeSpanXml(t: TimeSpanEmbedded): Record<string, unknown> {
 // ---- Import -------------------------------------------------------------------------------------------
 
 async function workflowFromXml(workflow: WorkflowEntity, xml: Record<string, unknown>, ctx: IFromXmlContext): Promise<void> {
-    workflow.name = str(xml["Name"])!;
-    const mainEntityTypeLite = ctx.getType(str(xml["MainEntityType"])!);
-    workflow.mainEntityType = mainEntityTypeLite.entityOrNull
-        ?? (mainEntityTypeLite as { entity: TypeEntity }).entity;
-
-    const strategies = (str(xml["MainEntityStrategies"]) ?? "").split(",").map(s => s.trim()).filter(s => s !== "");
-    workflow.mainEntityStrategies = strategies.map(s => WorkflowEntity_MainEntityStrategy.create({
-        strategy: Enum.toValue(WorkflowMainEntityStrategy, s as never) as WorkflowMainEntityStrategy,
-    }));
-
-    const exp = str(xml["ExpirationDate"]);
-    workflow.expirationDate = exp == null ? null : Temporal.PlainDateTime.from(exp);
+    setWorkflow(workflow, xml, ctx);
 
     if (ctx.isPreview)
         return; // a preview only reports whether the asset differs; nothing is written.
@@ -518,49 +507,63 @@ async function assertNoCaseActivities(node: IWorkflowNodeEntity): Promise<void> 
             + `apply the change through the workflow designer, which does offer the replacement dialog.`);
 }
 
-function setPool(p: WorkflowPoolEntity, x: Record<string, unknown>): void {
-    p.name = str(x["Name"])!;
+export function setWorkflow(workflow: WorkflowEntity, xml: Record<string, unknown>, ctx: IFromXmlContext): void {
+    workflow.name = str(xml[A + "Name"])!;
+    const mainEntityTypeLite = ctx.getType(str(xml[A + "MainEntityType"])!);
+    workflow.mainEntityType = mainEntityTypeLite.entityOrNull
+        ?? (mainEntityTypeLite as { entity: TypeEntity }).entity;
+
+    const strategies = (str(xml[A + "MainEntityStrategies"]) ?? "").split(",").map(s => s.trim()).filter(s => s !== "");
+    workflow.mainEntityStrategies = strategies.map(s => WorkflowEntity_MainEntityStrategy.create({
+        strategy: Enum.toValue(WorkflowMainEntityStrategy, s as never) as WorkflowMainEntityStrategy,
+    }));
+
+    workflow.expirationDate = expirationDateFromXml(xml);
+}
+
+export function setPool(p: WorkflowPoolEntity, x: Record<string, unknown>): void {
+    p.name = str(x[A + "Name"])!;
     setDiagramXml(p, x);
 }
 
-function setLane(l: WorkflowLaneEntity, x: Record<string, unknown>, pools: Map<string, WorkflowPoolEntity>,
+export function setLane(l: WorkflowLaneEntity, x: Record<string, unknown>, pools: Map<string, WorkflowPoolEntity>,
     ctx: IFromXmlContext): void {
-    l.name = str(x["Name"])!;
-    l.pool = mapGet(pools, str(x["Pool"])!, "Pool");
+    l.name = str(x[A + "Name"])!;
+    l.pool = mapGet(pools, str(x[A + "Pool"])!, "Pool");
 
-    const actorKeys = arr(x["Actors"], "Actor").map(a => str(a["#text"]) ?? String(a)).filter(k => k !== "");
+    const actorKeys = arr(x["Actors"], "Actor").map(a => str(a["#text"]) ?? "").filter(k => k !== "");
     l.actors = actorKeys.map(k => ctx.parseLite(k)).notNull()
         .map(lite => WorkflowLaneEntity_Actor.create({ actor: lite }));
 
     l.actorsEval = !hasScripts(x, "ActorsEval") ? null
         : evalFromXml(x, "ActorsEval", l.actorsEval, () => WorkflowLaneActorsEval.create({}));
-    l.useActorEvalForStart = bool(x["UseActorEvalForStart"]);
-    l.combineActorAndActorEvalWhenContinuing = bool(x["CombineActorAndActorEvalWhenContinuing"]);
+    l.useActorEvalForStart = bool(text(x["UseActorEvalForStart"]));
+    l.combineActorAndActorEvalWhenContinuing = bool(text(x["CombineActorAndActorEvalWhenContinuing"]));
     setDiagramXml(l, x);
 }
 
-async function setActivity(a: WorkflowActivityEntity, x: Record<string, unknown>,
+export async function setActivity(a: WorkflowActivityEntity, x: Record<string, unknown>,
     lanes: Map<string, WorkflowLaneEntity>, workflow: WorkflowEntity, ctx: IFromXmlContext): Promise<void> {
-    a.lane = mapGet(lanes, str(x["Lane"])!, "Lane");
-    a.name = str(x["Name"])!;
-    a.type = Enum.toValue(WorkflowActivityType, str(x["Type"])! as never) as WorkflowActivityType;
-    a.comments = str(x["Comments"]) ?? null;
-    a.requiresOpen = bool(x["RequiresOpen"]);
-    a.estimatedDuration = num(x["EstimatedDuration"]) ?? null;
-    a.viewName = str(x["ViewName"]) ?? null;
+    a.lane = mapGet(lanes, str(x[A + "Lane"])!, "Lane");
+    a.name = str(x[A + "Name"])!;
+    a.type = Enum.toValue(WorkflowActivityType, str(x[A + "Type"])! as never) as WorkflowActivityType;
+    a.comments = text(x["Comments"]) ?? null;
+    a.requiresOpen = bool(x[A + "RequiresOpen"]);
+    a.estimatedDuration = num(x[A + "EstimatedDuration"]) ?? null;
+    a.viewName = str(x[A + "ViewName"]) ?? null;
 
     a.viewNameProps = arr(x["ViewNameProps"], "ViewNameProp").map(p =>
         WorkflowActivityEntity_ViewNameProp.create({
-            prop: ViewNamePropEmbedded.create({ name: str(p["Name"])!, expression: str(p["#text"]) ?? null }),
+            prop: ViewNamePropEmbedded.create({ name: str(p[A + "Name"])!, expression: str(p["#text"]) ?? null }),
         }));
 
     a.decisionOptions = arr(x["DecisionOptions"], "DecisionOption").map(d =>
         WorkflowActivityEntity_DecisionOption.create({ option: buttonOptionFromXml(d) }));
 
-    a.customNextButton = x["CustomNextButton"] == null ? null
-        : buttonOptionFromXml(x["CustomNextButton"] as Record<string, unknown>);
+    const nextButton = first(x["CustomNextButton"]);
+    a.customNextButton = nextButton == null ? null : buttonOptionFromXml(nextButton);
 
-    a.userHelp = str((x["UserHelp"] as Record<string, unknown> | undefined)?.["#text"]) ?? str(x["UserHelp"]) ?? null;
+    a.userHelp = text(x["UserHelp"]) ?? null;
 
     const sub = first(x["SubWorkflow"]);
     a.subWorkflow = sub == null ? null : SubWorkflowEmbedded.create({
@@ -571,58 +574,60 @@ async function setActivity(a: WorkflowActivityEntity, x: Record<string, unknown>
             () => SubEntitiesEval.create({})),
     });
 
-    const script = x["Script"] as Record<string, unknown> | undefined;
+    const script = first(x["Script"]);
     a.script = script == null ? null : WorkflowScriptPartEmbedded.create({
-        script: (ctx.getEntity(str(script["Script"])!) as unknown as WorkflowScriptEntity).toLite(),
-        retryStrategy: script["RetryStrategy"] == null ? null
-            : ctx.getEntity(str(script["RetryStrategy"])!) as WorkflowScriptRetryStrategyEntity,
+        script: (ctx.getEntity(str(script[A + "Script"])!) as unknown as WorkflowScriptEntity).toLite(),
+        retryStrategy: script[A + "RetryStrategy"] == null ? null
+            : ctx.getEntity(str(script[A + "RetryStrategy"])!) as WorkflowScriptRetryStrategyEntity,
     });
 
     setDiagramXml(a, x);
 }
 
-function setEvent(e: WorkflowEventEntity, x: Record<string, unknown>, lanes: Map<string, WorkflowLaneEntity>,
+export function setEvent(e: WorkflowEventEntity, x: Record<string, unknown>, lanes: Map<string, WorkflowLaneEntity>,
     activities: Map<string, WorkflowActivityEntity>, ctx: IFromXmlContext): void {
-    e.name = str(x["Name"]) ?? null;
-    e.lane = mapGet(lanes, str(x["Lane"])!, "Lane");
-    e.type = Enum.toValue(WorkflowEventType, str(x["Type"])! as never) as WorkflowEventType;
-    e.decisionOptionName = str(x["DecisionOptionName"]) ?? null;
+    e.name = str(x[A + "Name"]) ?? null;
+    e.lane = mapGet(lanes, str(x[A + "Lane"])!, "Lane");
+    e.type = Enum.toValue(WorkflowEventType, str(x[A + "Type"])! as never) as WorkflowEventType;
+    e.decisionOptionName = str(x[A + "DecisionOptionName"]) ?? null;
 
-    const timer = x["Timer"] as Record<string, unknown> | undefined;
+    const timer = first(x["Timer"]);
+    const duration = first(timer?.["Duration"]);
     e.timer = timer == null ? null : WorkflowTimerEmbedded.create({
-        duration: timer["Duration"] == null ? null
-            : timeSpanFromXml(timer["Duration"] as Record<string, unknown>),
-        condition: timer["Condition"] == null ? null
-            : (ctx.getEntity(str(timer["Condition"])!) as WorkflowTimerConditionEntity).toLite(),
-        avoidExecuteConditionByTimer: bool(timer["AvoidExecuteConditionByTimer"]),
+        duration: duration == null ? null : timeSpanFromXml(duration),
+        condition: timer[A + "Condition"] == null ? null
+            : (ctx.getEntity(str(timer[A + "Condition"])!) as WorkflowTimerConditionEntity).toLite(),
+        // Signum writes it as an element but reads it as an attribute; accept both.
+        avoidExecuteConditionByTimer: bool(text(timer["AvoidExecuteConditionByTimer"])
+            ?? timer[A + "AvoidExecuteConditionByTimer"]),
     });
 
-    e.boundaryOf = x["BoundaryOf"] == null ? null
-        : mapGet(activities, str(x["BoundaryOf"])!, "Activity").toLite();
+    e.boundaryOf = x[A + "BoundaryOf"] == null ? null
+        : mapGet(activities, str(x[A + "BoundaryOf"])!, "Activity").toLite();
 
     setDiagramXml(e, x);
 }
 
-function setGateway(g: WorkflowGatewayEntity, x: Record<string, unknown>, lanes: Map<string, WorkflowLaneEntity>): void {
-    g.name = str(x["Name"]) ?? null;
-    g.lane = mapGet(lanes, str(x["Lane"])!, "Lane");
-    g.type = Enum.toValue(WorkflowGatewayType, str(x["Type"])! as never) as WorkflowGatewayType;
-    g.direction = Enum.toValue(WorkflowGatewayDirection, str(x["Direction"])! as never) as WorkflowGatewayDirection;
+export function setGateway(g: WorkflowGatewayEntity, x: Record<string, unknown>, lanes: Map<string, WorkflowLaneEntity>): void {
+    g.name = str(x[A + "Name"]) ?? null;
+    g.lane = mapGet(lanes, str(x[A + "Lane"])!, "Lane");
+    g.type = Enum.toValue(WorkflowGatewayType, str(x[A + "Type"])! as never) as WorkflowGatewayType;
+    g.direction = Enum.toValue(WorkflowGatewayDirection, str(x[A + "Direction"])! as never) as WorkflowGatewayDirection;
     setDiagramXml(g, x);
 }
 
-function setConnection(c: WorkflowConnectionEntity, x: Record<string, unknown>,
+export function setConnection(c: WorkflowConnectionEntity, x: Record<string, unknown>,
     nodeOf: (id: string) => IWorkflowNodeEntity, ctx: IFromXmlContext): void {
-    c.name = str(x["Name"]) ?? null;
-    c.decisionOptionName = str(x["CustomDecisionName"]) ?? null;
-    c.type = Enum.toValue(ConnectionType, str(x["Type"])! as never) as ConnectionType;
-    c.from = nodeOf(str(x["From"])!);
-    c.to = nodeOf(str(x["To"])!);
-    c.condition = x["Condition"] == null ? null
-        : (ctx.getEntity(str(x["Condition"])!) as WorkflowConditionEntity).toLite();
-    c.action = x["Action"] == null ? null
-        : (ctx.getEntity(str(x["Action"])!) as WorkflowActionEntity).toLite();
-    const order = num(x["Order"]);
+    c.name = str(x[A + "Name"]) ?? null;
+    c.decisionOptionName = str(x[A + "CustomDecisionName"]) ?? null;
+    c.type = Enum.toValue(ConnectionType, str(x[A + "Type"])! as never) as ConnectionType;
+    c.from = nodeOf(str(x[A + "From"])!);
+    c.to = nodeOf(str(x[A + "To"])!);
+    c.condition = x[A + "Condition"] == null ? null
+        : (ctx.getEntity(str(x[A + "Condition"])!) as WorkflowConditionEntity).toLite();
+    c.action = x[A + "Action"] == null ? null
+        : (ctx.getEntity(str(x[A + "Action"])!) as WorkflowActionEntity).toLite();
+    const order = num(x[A + "Order"]);
     c.order = order == null ? null : toInt(order);
     setDiagramXml(c, x);
 }
@@ -647,25 +652,25 @@ async function applyEventTaskModel(e: WorkflowEventEntity, x: Record<string, unk
     await applyWorkflowEventTaskModel(e, model);
 }
 
-function buttonOptionFromXml(x: Record<string, unknown>): ButtonOptionEmbedded {
+export function buttonOptionFromXml(x: Record<string, unknown>): ButtonOptionEmbedded {
     return ButtonOptionEmbedded.create({
-        name: str(x["Name"])!,
-        style: Enum.toValue(BootstrapStyle, str(x["Style"])! as never) as BootstrapStyle,
-        withConfirmation: bool(x["WithConfirmation"]),
+        name: str(x[A + "Name"])!,
+        style: Enum.toValue(BootstrapStyle, str(x[A + "Style"])! as never) as BootstrapStyle,
+        withConfirmation: bool(x[A + "WithConfirmation"]),
     });
 }
 
 function timeSpanFromXml(x: Record<string, unknown>): TimeSpanEmbedded {
     return TimeSpanEmbedded.create({
-        days: toInt(num(x["Days"]) ?? 0),
-        hours: toInt(num(x["Hours"]) ?? 0),
-        minutes: toInt(num(x["Minutes"]) ?? 0),
-        seconds: toInt(num(x["Seconds"]) ?? 0),
+        days: toInt(num(x[A + "Days"]) ?? 0),
+        hours: toInt(num(x[A + "Hours"]) ?? 0),
+        minutes: toInt(num(x[A + "Minutes"]) ?? 0),
+        seconds: toInt(num(x[A + "Seconds"]) ?? 0),
     });
 }
 
 function setDiagramXml(entity: { xml: WorkflowXmlEmbedded }, x: Record<string, unknown>): void {
-    const value = str((x["DiagramXml"] as Record<string, unknown> | undefined)?.["#text"]) ?? str(x["DiagramXml"]);
+    const value = text(x["DiagramXml"]);
     if (value == null)
         throw new Error("A workflow object without its DiagramXml cannot be imported");
     entity.xml ??= WorkflowXmlEmbedded.create({});
@@ -681,7 +686,18 @@ function setDiagramXml(entity: { xml: WorkflowXmlEmbedded }, x: Record<string, u
 // ---- fast-xml-parser helpers ---------------------------------------------------------------------------
 
 function byBpmnId(value: unknown): Map<string, Record<string, unknown>> {
-    return new Map(list(value).map(x => [str(x["BpmnElementId"])!, x]));
+    return new Map(list(value).map(x => [str(x[A + "BpmnElementId"])!, x]));
+}
+
+/** The text (or CDATA) of a child element; `undefined` when absent. */
+function text(value: unknown): string | undefined {
+    return str(list(value)[0]?.["#text"]);
+}
+
+/** Signum writes the round-trip format (`o`), whose offset a PlainDateTime does not take. */
+function expirationDateFromXml(xml: Record<string, unknown>): Temporal.PlainDateTime | null {
+    const exp = str(xml[A + "ExpirationDate"]);
+    return exp == null ? null : Temporal.PlainDateTime.from(exp.replace(/(Z|[+-]\d{2}:\d{2})$/, ""));
 }
 
 function mapGet<V>(map: Map<string, V>, key: string, what: string): V {

@@ -1,0 +1,22 @@
+{
+  // TEST layer — DB-FREE. The Workflow asset's XML readers over a Signum export, which is why the SERVER
+  // layer is referenced too.
+  "extends": "../altea/presets/server.json",
+  "compilerOptions": {
+    // Cleared: the shipping layers block each other's subpaths behind the altea-client /
+    // altea-server export conditions, but a test host deliberately spans both tiers.
+    "customConditions": [],
+    "tsBuildInfoFile": "${configDir}/dist/.tsbuildinfo.test",
+    "types": ["node"]
+  },
+  "include": ["${configDir}/test/**/*"],
+  "exclude": [],
+  "references": [
+    { "path": "./tsconfig.data.json" },
+    { "path": "./tsconfig.server.json" },
+    { "path": "../altea/tsconfig.data.json" },
+    { "path": "../altea/tsconfig.server.json" },
+    { "path": "../altea-user-assets/tsconfig.data.json" },
+    { "path": "../altea-user-assets/tsconfig.server.json" }
+  ]
+}
