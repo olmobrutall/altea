@@ -44,7 +44,7 @@ export default function WorkflowLaneModelComponent(p: { ctx: TypeContext<Workflo
                 onChange={handleFixBooleans} />
             {ctx.value.mainEntityType
                 ? <EntityDetail ctx={ctx.subCtx(wc => wc.actorsEval)} onChange={handleFixBooleans}
-                    onCreate={() => Promise.resolve(WorkflowLaneActorsEval.create({ script: "return [e.yourProperty];" }))}
+                    onCreate={() => Promise.resolve(WorkflowLaneActorsEval.create({ scriptTS: "return [e.yourProperty];" }))}
                     getComponent={ectx => <EvalLine ctx={ectx}
                         parameters={`e: ${ctx.value.mainEntityType!.className} | null, `
                             + `ctx: WorkflowTransitionContext`}

@@ -1,6 +1,6 @@
 import { reflect, init } from "@altea/altea/data/reflection";
 import { Entity } from "@altea/altea/data/entity";
-import { entity, primaryKey, uniqueIndex, quoted, bindParent } from "@altea/altea/data/decorators";
+import { entity, primaryKey, uniqueIndex, quoted, bindParent, legacyOnly } from "@altea/altea/data/decorators";
 import { stringLengthValidator, validate, ValidationMessage } from "@altea/altea/data/validators";
 import { Temporal, type int } from "@altea/altea/data/basics";
 import { Clock } from "@altea/altea/data/utils/clock";
@@ -16,11 +16,10 @@ import { CodeSyncMixin } from "@altea/altea-user-assets/data/AssetSync";
 // activity (an unattended step the script runner executes) and the back-off rule used when it throws.
 //
 // altea divergences:
-//  - `Eval` keeps Signum's shape (a stored TypeScript script — see WorkflowEval.ts), including
-//    `WorkflowScriptEval.CustomTypes`. altea does not COMPILE it — the generated unit here is a MODULE, so
-//    a script declares whatever local types it needs inline — but the field is declared and persisted, so
-//    a database a Signum application wrote keeps its helper sources instead of having them dropped, and
-//    the user-asset XML round-trips them. See `customTypes` below.
+//  - `Eval` keeps Signum's shape (a stored script — see WorkflowEval.ts), including
+//    `WorkflowScriptEval.CustomTypes`, which is two-language like the script itself: `customTypesTS` is
+//    emitted into the generated module above the function, `customTypesCS` is the C# twin a Signum
+//    application sharing the database compiles (legacy mode only).
 //  - `Guid` → a uuid PRIMARY KEY (the IUserAssetEntity convention).
 
 @primaryKey("uuid")
@@ -48,14 +47,16 @@ export class WorkflowScriptEntity extends Entity implements IUserAssetEntity {
 @reflect
 export class WorkflowScriptEval extends EvalEmbedded<IWorkflowScriptExecutor> {
     /**
-     * Extra helper classes it
-     * emits into the same generated C# namespace as the script. CARRIED, NOT COMPILED (see the header): a
-     * TypeScript module declares its local types inline, so `compile` below ignores this. It is declared
-     * anyway because the column exists in every Signum-generated database and dropping it would take a
-     * Signum application's helper sources with it.
+     * Extra helper declarations (types, functions) the script uses, emitted into the generated module
+     * above the function — as Signum emits its `CustomTypes` into the script's generated C# namespace.
      */
     @stringLengthValidator({ multiLine: true })
-    customTypes: string | null = null;
+    customTypesTS: string | null = null;
+
+    /** The C# twin a Signum application sharing the database compiles. Mapped in legacy mode only. */
+    @legacyOnly
+    @stringLengthValidator({ multiLine: true })
+    customTypesCS: string | null = null;
 
     protected override compile(): Promise<CompilationResult<IWorkflowScriptExecutor>> {
         const mainEntityType = this.owner(WorkflowScriptEntity).mainEntityType.className;
@@ -64,6 +65,8 @@ export class WorkflowScriptEval extends EvalEmbedded<IWorkflowScriptExecutor> {
             parameters: `e: ${mainEntityType}, ctx: WorkflowScriptContext`,
             returnType: "void",
             isAsync: true,
+            // One entry per LINE: `wrap` counts the header's entries to map a diagnostic back to the script.
+            declarations: this.customTypesTS?.trim() ? this.customTypesTS.split("\n") : undefined,
         });
     }
 }

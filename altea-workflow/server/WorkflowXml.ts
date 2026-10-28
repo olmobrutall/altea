@@ -10,7 +10,10 @@ import { Lite } from "@altea/altea/data/lite";
 import { TypeEntity } from "@altea/altea/data/typeEntity";
 import { UserAssetsImporter } from "@altea/altea-user-assets/server/UserAssetsImportExport";
 import type { IFromXmlContext, IToXmlContext } from "@altea/altea-user-assets/server/UserAssetsImportExport";
-import { str, bool, num, list, arr, A } from "@altea/altea-user-assets/server/XmlUtils";
+import {
+    str, bool, num, list, arr, first, A, evalToXml, evalFromXml, scriptsToXml, scriptsFromXml, hasScripts,
+    type TwoLanguageScript,
+} from "@altea/altea-user-assets/server/XmlUtils";
 import {
     WorkflowEntity, WorkflowEntity_MainEntityStrategy, WorkflowMainEntityStrategy, WorkflowOperation,
     WorkflowXmlEmbedded, type IWorkflowNodeEntity,
@@ -45,13 +48,14 @@ import { CaseActivityLogic } from "./CaseActivityLogic";
 // WorkflowScriptRetryStrategy. altea keeps XML off the isomorphic entities, so every one of them registers a
 // (de)serializer with UserAssetsImporter — the shape @altea/altea-user-queries established.
 //
-// The element / attribute names are Signum's, so a workflow exported by a Signum app imports here (and back)
-// with two exceptions, both from documented module divergences:
+// The element / attribute names are Signum's, so a workflow exported by a Signum app imports here (and back).
 //
-//  - an EVAL is a SYMBOL KEY, not a CDATA script. `<Eval><Script>…C#…</Script></Eval>` becomes an
-//    `Evaluator="MyApp.SomeCondition"` attribute; `<ActorsEval>`, `<SubEntitiesEval>` and the event task's
-//    `<Condition>` / `<Action>` likewise. A Signum file's scripts cannot be imported — there is nothing to
-//    compile them with — so importing one FAILS LOUDLY on the first script rather than silently dropping it.
+// Every EVAL is two-language (see @altea/altea-eval's Eval.ts): Signum's element keeps the C#
+// (`<Eval><Script>`, `<ActorsEval>`, `<SubEntitiesEval>`, the event task's `<Condition>` / `<Action>`) and the
+// TypeScript is a sibling with `TS` appended (`<ScriptTS>`, `<ActorsEvalTS>` …) — the helpers are
+// altea-user-assets' `evalToXml` / `evalFromXml`. A missing element keeps what the entity has.
+//
+// One exception, from a documented module divergence:
 //
 //  - a REPLACEMENT cannot be negotiated. Signum's import runs a PREVIEW pass, and when it finds an activity
 //    that would be deleted while it still has case activities, it hands the user a WorkflowReplacementModel
@@ -63,8 +67,8 @@ import { CaseActivityLogic } from "./CaseActivityLogic";
 // ---- The five simple assets ----------------------------------------------------------------------------
 //
 // Signum puts a ToXml / FromXml pair on each of these entities; the four NAMED evaluator assets share the
-// same three fields (name + mainEntityType + the script), so each registration
-// is three lines over a shared pair of helpers.
+// same three fields (name + mainEntityType + the eval), so each registration is a few lines over a shared
+// pair of helpers.
 
 export function registerWorkflowXml(): void {
 
@@ -75,8 +79,8 @@ export function registerWorkflowXml(): void {
         save: async e => { await Operations.execute(e, WorkflowConditionOperation.Save); },
         toXml: e => evaluatorToXml(e.name, e.mainEntityType, e.eval),
         fromXml: (e, xml, ctx) => {
-            evaluatorFromXml(e, xml, ctx, "WorkflowCondition");
-            e.eval = WorkflowConditionEval.create({ script: scriptFromXml(xml) });
+            evaluatorFromXml(e, xml, ctx);
+            e.eval = evalFromXml(evalElement(xml), "Script", e.eval, () => WorkflowConditionEval.create({}));
         },
     });
 
@@ -87,8 +91,8 @@ export function registerWorkflowXml(): void {
         save: async e => { await Operations.execute(e, WorkflowActionOperation.Save); },
         toXml: e => evaluatorToXml(e.name, e.mainEntityType, e.eval),
         fromXml: (e, xml, ctx) => {
-            evaluatorFromXml(e, xml, ctx, "WorkflowAction");
-            e.eval = WorkflowActionEval.create({ script: scriptFromXml(xml) });
+            evaluatorFromXml(e, xml, ctx);
+            e.eval = evalFromXml(evalElement(xml), "Script", e.eval, () => WorkflowActionEval.create({}));
         },
     });
 
@@ -99,8 +103,8 @@ export function registerWorkflowXml(): void {
         save: async e => { await Operations.execute(e, WorkflowTimerConditionOperation.Save); },
         toXml: e => evaluatorToXml(e.name, e.mainEntityType, e.eval),
         fromXml: (e, xml, ctx) => {
-            evaluatorFromXml(e, xml, ctx, "WorkflowTimerCondition");
-            e.eval = WorkflowTimerConditionEval.create({ script: scriptFromXml(xml) });
+            evaluatorFromXml(e, xml, ctx);
+            e.eval = evalFromXml(evalElement(xml), "Script", e.eval, () => WorkflowTimerConditionEval.create({}));
         },
     });
 
@@ -109,10 +113,16 @@ export function registerWorkflowXml(): void {
         create: () => new WorkflowScriptEntity(),
         load: async guid => (await table(WorkflowScriptEntity).filter(a => a.id == guid).toArray())[0],
         save: async e => { await Operations.execute(e, WorkflowScriptOperation.Save); },
-        toXml: e => evaluatorToXml(e.name, e.mainEntityType, e.eval),
+        toXml: e => {
+            const x = evaluatorToXml(e.name, e.mainEntityType, e.eval);
+            scriptsToXml(x["Eval"] as Record<string, unknown>, "CustomTypes", e.eval.customTypesCS, e.eval.customTypesTS);
+            return x;
+        },
         fromXml: (e, xml, ctx) => {
-            evaluatorFromXml(e, xml, ctx, "WorkflowScript");
-            e.eval = WorkflowScriptEval.create({ script: scriptFromXml(xml) });
+            evaluatorFromXml(e, xml, ctx);
+            const ex = evalElement(xml);
+            const ev = e.eval = evalFromXml(ex, "Script", e.eval, () => WorkflowScriptEval.create({}));
+            scriptsFromXml(ex, "CustomTypes", cs => ev.customTypesCS = cs, ts => ev.customTypesTS = ts);
         },
     });
 
@@ -128,37 +138,29 @@ export function registerWorkflowXml(): void {
     registerWorkflowAsset();
 }
 
-function evaluatorToXml(name: string, mainEntityType: TypeEntity, ev: { script: string }): Record<string, unknown> {
+function evaluatorToXml(name: string, mainEntityType: TypeEntity, ev: TwoLanguageScript): Record<string, unknown> {
+    // `<Eval><Script><![CDATA[…C#…]]></Script><ScriptTS><![CDATA[…]]></ScriptTS></Eval>`.
+    const evalXml: Record<string, unknown> = {};
+    evalToXml(evalXml, "Script", ev);
     return {
         [A + "Name"]: name,
         [A + "MainEntityType"]: mainEntityType.cleanName,
-        // `<Eval><Script><![CDATA[…]]></Script></Eval>`.
-        Eval: { Script: { "#cdata": ev.script } },
+        Eval: evalXml,
     };
 }
 
-/** The script out of an `<Eval><Script>` element, or "" when the file has none. */
-function scriptFromXml(xml: Record<string, unknown>): string {
-    const ev = xml["Eval"] as Record<string, unknown> | undefined;
-    return (ev == undefined ? undefined : str(ev["Script"])) ?? "";
+/** The `<Eval>` element (an empty record when the file has none — every script then keeps its value). */
+function evalElement(xml: Record<string, unknown>): Record<string, unknown> {
+    return first(xml["Eval"]) ?? {};
 }
 
 function evaluatorFromXml(entity: { name: string; mainEntityType: TypeEntity },
-    xml: Record<string, unknown>, ctx: IFromXmlContext, elementName: string): void {
-    entity.name = str(xml["Name"])!;
+    xml: Record<string, unknown>, ctx: IFromXmlContext): void {
+    entity.name = str(xml[A + "Name"])!;
     // `ctx.getType` answers a Lite; the field is the full row, so it is retrieved through the lite's own
     // entity (the importer fills it fat for exactly this).
-    const lite = ctx.getType(str(xml["MainEntityType"])!);
+    const lite = ctx.getType(str(xml[A + "MainEntityType"])!);
     entity.mainEntityType = lite.entityOrNull ?? (lite as { entity: TypeEntity }).entity;
-    assertNoScript(xml, elementName);
-}
-
-/** A Signum file carries C# in `<Eval><Script>` — there is nothing here to compile it with, so say so. */
-function assertNoScript(xml: Record<string, unknown>, elementName: string): void {
-    if (xml["Eval"] != null)
-        throw new Error(elementName + ": this file was exported by Signum and carries a compiled C# "
-            + "<Eval><Script>. altea replaces evals with code-declared symbols (see data/WorkflowEval.ts), so "
-            + "the script cannot be imported — register a symbol for it and set Evaluator=\"<its key>\".");
 }
 
 
@@ -209,7 +211,7 @@ async function workflowToXml(workflow: WorkflowEntity, ctx: IToXmlContext): Prom
         if (la.actors.length > 0)
             x["Actors"] = { Actor: la.actors.map(a => ({ "#text": a.actor.key() })) };
         if (la.actorsEval != null)
-            x["ActorsEval"] = { "#cdata": la.actorsEval.script };
+            evalToXml(x, "ActorsEval", la.actorsEval);
         if (la.useActorEvalForStart)
             x["UseActorEvalForStart"] = true;
         if (la.combineActorAndActorEvalWhenContinuing)
@@ -242,13 +244,15 @@ async function workflowToXml(workflow: WorkflowEntity, ctx: IToXmlContext): Prom
             x["CustomNextButton"] = buttonOptionXml(a.customNextButton);
         if ((a.userHelp ?? "") !== "")
             x["UserHelp"] = { "#text": a.userHelp };
-        if (a.subWorkflow != null)
-            x["SubWorkflow"] = {
+        if (a.subWorkflow != null) {
+            const sub: Record<string, unknown> = {
                 [A + "Workflow"]: a.subWorkflow.workflow.is(workflow)
                     ? String(workflow.id)
                     : ctx.include(a.subWorkflow.workflow),
-                SubEntitiesEval: { "#cdata": a.subWorkflow.subEntitiesEval.script },
             };
+            evalToXml(sub, "SubEntitiesEval", a.subWorkflow.subEntitiesEval);
+            x["SubWorkflow"] = sub;
+        }
         if (a.script != null) {
             const script = await ctx.retrieveLite(a.script.script);
             const s: Record<string, unknown> = { [A + "Script"]: ctx.include(script) };
@@ -297,9 +301,9 @@ async function workflowToXml(workflow: WorkflowEntity, ctx: IToXmlContext): Prom
             if (task.rule != null)
                 m[A + "Rule"] = ctx.include(task.rule as never);
             if (task.condition != null)
-                m["Condition"] = { "#cdata": task.condition.script };
+                evalToXml(m, "Condition", task.condition);
             if (task.action != null)
-                m["Action"] = { "#cdata": task.action.script };
+                evalToXml(m, "Action", task.action);
             x["WorkflowEventTaskModel"] = m;
         }
         return x;
@@ -528,8 +532,8 @@ function setLane(l: WorkflowLaneEntity, x: Record<string, unknown>, pools: Map<s
     l.actors = actorKeys.map(k => ctx.parseLite(k)).notNull()
         .map(lite => WorkflowLaneEntity_Actor.create({ actor: lite }));
 
-    const actorsScript = str(x["ActorsEval"]);
-    l.actorsEval = actorsScript == undefined ? null : WorkflowLaneActorsEval.create({ script: actorsScript });
+    l.actorsEval = !hasScripts(x, "ActorsEval") ? null
+        : evalFromXml(x, "ActorsEval", l.actorsEval, () => WorkflowLaneActorsEval.create({}));
     l.useActorEvalForStart = bool(x["UseActorEvalForStart"]);
     l.combineActorAndActorEvalWhenContinuing = bool(x["CombineActorAndActorEvalWhenContinuing"]);
     setDiagramXml(l, x);
@@ -558,12 +562,13 @@ async function setActivity(a: WorkflowActivityEntity, x: Record<string, unknown>
 
     a.userHelp = str((x["UserHelp"] as Record<string, unknown> | undefined)?.["#text"]) ?? str(x["UserHelp"]) ?? null;
 
-    const sub = x["SubWorkflow"] as Record<string, unknown> | undefined;
+    const sub = first(x["SubWorkflow"]);
     a.subWorkflow = sub == null ? null : SubWorkflowEmbedded.create({
-        workflow: String(workflow.id) === str(sub["Workflow"])
+        workflow: String(workflow.id) === str(sub[A + "Workflow"])
             ? workflow
-            : ctx.getEntity(str(sub["Workflow"])!) as WorkflowEntity,
-        subEntitiesEval: SubEntitiesEval.create({ script: str(sub["SubEntitiesEval"]) ?? "" }),
+            : ctx.getEntity(str(sub[A + "Workflow"])!) as WorkflowEntity,
+        subEntitiesEval: evalFromXml(sub, "SubEntitiesEval", a.subWorkflow?.subEntitiesEval,
+            () => SubEntitiesEval.create({})),
     });
 
     const script = x["Script"] as Record<string, unknown> | undefined;
@@ -623,18 +628,20 @@ function setConnection(c: WorkflowConnectionEntity, x: Record<string, unknown>,
 }
 
 async function applyEventTaskModel(e: WorkflowEventEntity, x: Record<string, unknown>, ctx: IFromXmlContext): Promise<void> {
-    const m = x["WorkflowEventTaskModel"] as Record<string, unknown> | undefined;
+    const m = first(x["WorkflowEventTaskModel"]);
     if (m == null)
         return;
 
+    // The model is built fresh, so "keep what the entity has" means: what the event's task has now.
+    const current = await getWorkflowEventTaskModel(e);
     const model = WorkflowEventTaskModel.create({
-        suspended: bool(m["Suspended"]),
-        triggeredOn: Enum.toValue(TriggeredOn, str(m["TriggeredOn"])! as never) as TriggeredOn,
-        rule: m["Rule"] == null ? null : ctx.getEntity(str(m["Rule"])!) as never,
-        condition: str(m["Condition"]) == undefined ? null
-            : WorkflowEventTaskConditionEval.create({ script: str(m["Condition"])! }),
-        action: str(m["Action"]) == undefined ? null
-            : WorkflowEventTaskActionEval.create({ script: str(m["Action"])! }),
+        suspended: bool(m[A + "Suspended"]),
+        triggeredOn: Enum.toValue(TriggeredOn, str(m[A + "TriggeredOn"])! as never) as TriggeredOn,
+        rule: m[A + "Rule"] == null ? null : ctx.getEntity(str(m[A + "Rule"])!) as never,
+        condition: !hasScripts(m, "Condition") ? null
+            : evalFromXml(m, "Condition", current?.condition, () => WorkflowEventTaskConditionEval.create({})),
+        action: !hasScripts(m, "Action") ? null
+            : evalFromXml(m, "Action", current?.action, () => WorkflowEventTaskActionEval.create({})),
     });
 
     await applyWorkflowEventTaskModel(e, model);

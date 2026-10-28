@@ -4,6 +4,7 @@ import { EntityLine } from "@altea/altea/client/Lines/EntityLine";
 import { LiteAutocompleteConfig } from "@altea/altea/client/Lines/AutoCompleteConfig";
 import { useForceUpdate } from "@altea/altea/client/Hooks";
 import type { TypeContext } from "@altea/altea/client/TypeContext";
+import { isLegacyMode } from "@altea/altea/data/registration";
 import { EvalLine } from "@altea/altea-eval/client/EvalLine";
 import { WorkflowScriptEval, type WorkflowScriptEntity } from "../../data/WorkflowScript";
 import { WorkflowClient } from "../WorkflowClient";
@@ -17,6 +18,8 @@ import { WorkflowClient } from "../WorkflowClient";
 //    button that printed a C# snippet beside it.
 //  - changing the main entity type CLEARS the script, exactly as Signum does: a script written against the
 //    old type could not compile against the new one.
+//  - the custom types are two text areas, the TypeScript ones (also handed to the editor as declarations,
+//    as the server's `compile` emits them) and, in legacy mode, the Signum application's C# ones.
 
 export default function WorkflowScript(p: { ctx: TypeContext<WorkflowScriptEntity> }): React.JSX.Element {
     const forceUpdate = useForceUpdate();
@@ -27,8 +30,8 @@ export default function WorkflowScript(p: { ctx: TypeContext<WorkflowScriptEntit
         // A brand-new entity arrives with no eval at all (altea builds it client-side, and an embedded is
         // not seeded), so this both CREATES it and — Signum's own behaviour — clears a script written
         // against the previous type, which could not compile against the new one.
-        ctx.value.eval ??= WorkflowScriptEval.create({ script: "" });
-        ctx.value.eval.script = "";
+        ctx.value.eval ??= WorkflowScriptEval.create({ scriptTS: "" });
+        ctx.value.eval.scriptTS = "";
         forceUpdate();
     }
 
@@ -40,10 +43,14 @@ export default function WorkflowScript(p: { ctx: TypeContext<WorkflowScriptEntit
                 autocomplete={new LiteAutocompleteConfig((signal, str) =>
                     WorkflowClient.API.findMainEntityType({ subString: str, count: 5 }, signal))}
                 find={false} />
-            {cleanName != null && ctx.value.eval != null &&
+            {cleanName != null && ctx.value.eval != null && <>
                 <EvalLine ctx={ctx.subCtx(d => d.eval)}
                     parameters={`e: ${cleanName}, ctx: WorkflowScriptContext`}
-                    returnType="void" isAsync />}
+                    returnType="void" isAsync
+                    declarations={ctx.value.eval.customTypesTS?.trim() ? ctx.value.eval.customTypesTS.split("\n") : undefined} />
+                <AutoLine ctx={ctx.subCtx(d => d.eval.customTypesTS)} onChange={forceUpdate} />
+                {isLegacyMode() && <AutoLine ctx={ctx.subCtx(d => d.eval.customTypesCS)} />}
+            </>}
         </div>
     );
 }

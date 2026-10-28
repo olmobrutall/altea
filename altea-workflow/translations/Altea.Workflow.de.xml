@@ -581,7 +581,8 @@
     <Member Name="Name" Description="Name" />
   </Type>
   <Type Name="WorkflowScriptEval" Description="Auswertung des Workflow-Skripts">
-    <Member Name="CustomTypes" Description="Benutzerdefinierte Typen" />
+    <Member Name="CustomTypesCS" Description="Benutzerdefinierte Typen (C#)" />
+    <Member Name="CustomTypesTS" Description="Benutzerdefinierte Typen" />
   </Type>
   <Type Name="WorkflowScriptOperation">
     <Member Name="Clone" Description="Klonen" />

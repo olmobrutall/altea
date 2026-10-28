@@ -1,8 +1,8 @@
 import { reflect, setDefaultDatabaseSchema, MAX_SIZE } from "@altea/altea/data/reflection";
 import { EmbeddedEntity, Entity, type Type } from "@altea/altea/data/entity";
 import { tryGetOwnerEntity } from "@altea/altea/data/parentEntity";
-import { stringLengthValidator, validate } from "@altea/altea/data/validators";
-import { column } from "@altea/altea/data/decorators";
+import { notNullValidator, stringLengthValidator, validate } from "@altea/altea/data/validators";
+import { column, legacyOnly } from "@altea/altea/data/decorators";
 import { msg } from "@altea/altea/data/utils/localization";
 import type { IntegrityCheckEnvironment } from "@altea/altea/data/reflection";
 import { EvalImports } from "./EvalImports";
@@ -23,6 +23,10 @@ import { EvalImports } from "./EvalImports";
 //  - **`owner()` climbs to the nearest ENTITY**, not to the immediate parent, because an eval may sit one
 //    embedded down (`SubWorkflowEmbedded.subEntitiesEval`) and what it wants is still the entity carrying
 //    it. An eval carried by a MODEL is left unbound, since a ModelEntity is not an Entity.
+//  - **There are TWO scripts.** `scriptTS` is the one altea compiles; `scriptCS` is the C# a Signum
+//    application compiles from the same row, when the two share a database (legacy mode — it is
+//    @legacyOnly, unmapped elsewhere). Both columns are nullable, and each application requires only its
+//    own: a row a Signum user wrote may arrive here with C# alone, and running it fails loudly.
 //  - **The compilation memo records the script it compiled**, so a hit only counts while that is still the
 //    script on the instance — which is what covers a script REPLACED on an instance that had already
 //    compiled, as the codec does when it overlays a POST onto a retrieved original. It lives in a
@@ -80,24 +84,40 @@ type AnyEval = EvalEmbedded<EvalFunction>;
 export abstract class EvalEmbedded<F extends EvalFunction> extends EmbeddedEntity {
 
     /**
-     * The stored source. Unbounded — the same shape as altea-dynamic's `DynamicCSSOverrideEntity.script`,
-     * and Signum's `[DbType(Size = int.MaxValue)]`. The validator states no `max`, so the size has to be
-     * said outright: a string column with no size at all takes the per-provider default of 200.
+     * The TypeScript source altea compiles. Unbounded — the same shape as altea-dynamic's
+     * `DynamicCSSOverrideEntity.script`, and Signum's `[DbType(Size = int.MaxValue)]`. The validator states
+     * no `max`, so the size has to be said outright: a string column with no size at all takes the
+     * per-provider default of 200.
+     *
+     * Nullable in the COLUMN, because a Signum application sharing the database writes rows with C# only;
+     * required by the validator, because altea cannot run those.
      *
      * The validator COMPILES and reports the errors on this very field, so a script that does not build
      * cannot be saved. Skipped in the "Client" phase — there is no compiler in the browser (see the
      * header).
      */
     @column({ size: MAX_SIZE })
-    @stringLengthValidator({ min: 1, multiLine: true })
+    @notNullValidator()
+    @stringLengthValidator({ multiLine: true })
     @validate<EvalEmbedded<EvalFunction>>((e, _fi, env) => e.validateScript(env))
-    script: string;
+    scriptTS: string | null = null;
+
+    /**
+     * The C# twin a Signum application compiles from the same row. Never compiled here, only edited, so
+     * both applications can maintain both scripts. Mapped in legacy mode only.
+     */
+    @legacyOnly
+    @column({ size: MAX_SIZE })
+    @stringLengthValidator({ multiLine: true })
+    scriptCS: string | null = null;
 
     // ---- The compiled algorithm ------------------------------------------------------------------------
 
     /** Compiles if necessary and THROWS when the script does not build. */
     async algorithm(): Promise<F> {
         const result = await this.compileIfNecessary();
+        if (result == null && (this.scriptCS ?? "").trim() !== "")
+            throw new Error(EvalMessage.OnlyACSharpScriptExistsTranslateItToTypeScript.niceToString());
         if (result?.compilationErrors != null)
             throw new Error(result.compilationErrors);
         if (result?.algorithm == null)
@@ -116,7 +136,7 @@ export abstract class EvalEmbedded<F extends EvalFunction> extends EmbeddedEntit
 
     /** Has the script this instance CURRENTLY holds been compiled yet? */
     get compiled(): boolean {
-        return results.get(this as AnyEval)?.script === this.script;
+        return results.get(this as AnyEval)?.script === this.scriptTS;
     }
 
     /**
@@ -128,20 +148,20 @@ export abstract class EvalEmbedded<F extends EvalFunction> extends EmbeddedEntit
     private compileIfNecessary(): Promise<CompilationResult<F>> | undefined {
         const memo = results.get(this as AnyEval);
         // A hit only counts while the script is the one it was built from — see `results`.
-        if (memo != null && memo.script === this.script)
+        if (memo != null && memo.script === this.scriptTS)
             return memo.result as Promise<CompilationResult<F>>;
 
-        if ((this.script ?? "").trim() === "")
+        if (this.scriptTS == null || this.scriptTS.trim() === "")
             return undefined;
 
         const result = this.compile();
-        results.set(this as AnyEval, { script: this.script, result: result as Promise<CompilationResult<unknown>> });
+        results.set(this as AnyEval, { script: this.scriptTS, result: result as Promise<CompilationResult<unknown>> });
         return result;
     }
 
     private async validateScript(env: IntegrityCheckEnvironment): Promise<string | null> {
         // No compiler in the browser, and nothing to say before the script is written.
-        if (env === "Client" || EvalEmbedded.compiler == null || (this.script ?? "").trim() === "")
+        if (env === "Client" || EvalEmbedded.compiler == null || (this.scriptTS ?? "").trim() === "")
             return null;
 
         // An UNBOUND eval cannot be compiled, and that is not an error: it is how an eval carried by a MODEL
@@ -195,7 +215,7 @@ export abstract class EvalEmbedded<F extends EvalFunction> extends EmbeddedEntit
         if (compiler == null)
             return Promise.resolve({ compilationErrors: EvalMessage.NoCompilerIsConfigured.niceToString() });
 
-        const script = this.script.trim();
+        const script = (this.scriptTS ?? "").trim();
         const statements = !options.quotedExpression && isExpressionScript(script) ? `return ${script};` : script;
         const { imports: hoisted, at: hoistedAt, body } = hoistImports(statements);
 
@@ -312,6 +332,8 @@ export function hoistImports(script: string): { imports: string[]; at: number[];
 
 export const EvalMessage = {
     TheScriptHasNotBeenCompiled: msg("The script has not been compiled"),
+    OnlyACSharpScriptExistsTranslateItToTypeScript:
+        msg("Only a C# script exists (written by the Signum application). Translate it to TypeScript."),
     NoCompilerIsConfigured: msg("No compiler is configured (EvalLogic.start was not called)"),
     TheOwnerOf0HasNotBeenBound:
         msg("The owner of {0} has not been bound. Mark the field that holds it @bindParent."),

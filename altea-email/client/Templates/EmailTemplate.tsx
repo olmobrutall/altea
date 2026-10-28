@@ -70,7 +70,7 @@ export default function EmailTemplate(p: { ctx: TypeContext<EmailTemplateEntity>
                 <Tabs id={ctx.prefix + "tabs"}>
                     <Tab eventKey="applicable" title={ctx.niceName(a => a.applicable)}>
                         <EntityDetail ctx={ctx3.subCtx(e => e.applicable)} onChange={forceUpdate}
-                            onCreate={() => Promise.resolve(TemplateApplicableEval.create({ script: "" }))}
+                            onCreate={() => Promise.resolve(TemplateApplicableEval.create({ scriptTS: "" }))}
                             helpText={EmailTemplateApplicableHelp}
                             getComponent={actx => <EvalLine ctx={actx}
                                 parameters={applicableParameters(ctx.value)} returnType="boolean" isAsync />} />

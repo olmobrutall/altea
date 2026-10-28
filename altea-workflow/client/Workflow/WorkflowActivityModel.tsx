@@ -112,7 +112,7 @@ export default function WorkflowActivityModelComponent(
         }
 
         if (wa.type === WorkflowActivityType.DecompositionWorkflow || wa.type === WorkflowActivityType.CallWorkflow) {
-            wa.subWorkflow ??= SubWorkflowEmbedded.create({ subEntitiesEval: SubEntitiesEval.create({ script: "" }) });
+            wa.subWorkflow ??= SubWorkflowEmbedded.create({ subEntitiesEval: SubEntitiesEval.create({ scriptTS: "" }) });
             wa.script = null;
         }
 

@@ -169,27 +169,27 @@ export namespace WorkflowClient {
         DynamicClient.registerDynamicPanelSearch(WorkflowActionEntity.typeName, [
             { token: "name", type: "Text" },
             { token: "mainEntityType.cleanName", type: "Text" },
-            { token: "eval.script", type: "Code" },
+            { token: "eval.scriptTS", type: "Code" },
         ]);
         DynamicClient.registerDynamicPanelSearch(WorkflowScriptEntity.typeName, [
             { token: "name", type: "Text" },
             { token: "mainEntityType.cleanName", type: "Text" },
-            { token: "eval.script", type: "Code" },
+            { token: "eval.scriptTS", type: "Code" },
         ]);
         DynamicClient.registerDynamicPanelSearch(WorkflowConditionEntity.typeName, [
             { token: "name", type: "Text" },
             { token: "mainEntityType.cleanName", type: "Text" },
-            { token: "eval.script", type: "Code" },
+            { token: "eval.scriptTS", type: "Code" },
         ]);
         DynamicClient.registerDynamicPanelSearch(WorkflowTimerConditionEntity.typeName, [
             { token: "name", type: "Text" },
             { token: "mainEntityType.cleanName", type: "Text" },
-            { token: "eval.script", type: "Code" },
+            { token: "eval.scriptTS", type: "Code" },
         ]);
         DynamicClient.registerDynamicPanelSearch(WorkflowEventTaskEntity.typeName, [
             { token: "event.name", type: "Text" },
-            { token: "condition.script", type: "Code" },
-            { token: "action.script", type: "Code" },
+            { token: "condition.scriptTS", type: "Code" },
+            { token: "action.scriptTS", type: "Code" },
         ]);
 
         registerSpecialAction({

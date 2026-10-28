@@ -116,7 +116,7 @@ export default function OfficeTemplate(p: { ctx: TypeContext<OfficeTemplateEntit
                     </Tab>}
                 <Tab eventKey="applicable" title={ctx.niceName(a => a.applicable)}>
                     <EntityDetail ctx={ctx4.subCtx(f => f.applicable)} onChange={forceUpdate}
-                        onCreate={() => Promise.resolve(TemplateApplicableEval.create({ script: "" }))}
+                        onCreate={() => Promise.resolve(TemplateApplicableEval.create({ scriptTS: "" }))}
                         getComponent={actx => <EvalLine ctx={actx}
                             parameters={applicableParameters(ctx.value)} returnType="boolean" isAsync />} />
                 </Tab>

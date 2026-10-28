@@ -256,7 +256,13 @@ export namespace UserAssetsImporter {
     }
 
     function build(byName: Record<string, Record<string, unknown>[]>): string {
-        const builder = new XMLBuilder({ attributeNamePrefix: ATTR, ignoreAttributes: false, format: true, suppressEmptyNode: true });
+        // `cdataPropName`: a serializer writes `{ "#cdata": code }` for a script (Signum's `XCData`); without it
+        // the builder emits an invalid `<#cdata>` ELEMENT. The parser needs no counterpart — by default it
+        // folds a CDATA section into the element's text, which is what every reader takes with `str()`.
+        const builder = new XMLBuilder({
+            attributeNamePrefix: ATTR, ignoreAttributes: false, format: true, suppressEmptyNode: true,
+            cdataPropName: "#cdata",
+        });
         return builder.build({ Entities: byName });
     }
 

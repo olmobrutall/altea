@@ -133,7 +133,7 @@ export class DynamicTypeConditionCodeGenerator {
         for (const c of this.conditions) {
             // The script is spliced as the LAMBDA BODY, exactly as Signum splices it — which is what makes
             // the transformer stamp a tree for it and the condition usable as a query filter.
-            const script = c.eval.script.trim();
+            const script = (c.eval.scriptTS ?? "").trim();
             const body = script.includes(";") || script.startsWith("{") ? `{ ${script} }` : script;
             lines.push(`        TypeConditionLogic.register(CodeGenTypeCondition.${c.symbolName.name}, `
                 + `${c.entityType.className}, e => ${body});`);

@@ -77,3 +77,54 @@ export function token(tokenString: string): QueryTokenEmbedded {
 export function sameBytes(a: Uint8Array | null | undefined, b: Uint8Array): boolean {
     return a != null && a.length === b.length && a.every((v, i) => v === b[i]);
 }
+
+// ---- Two-language scripts --------------------------------------------------------------------------------
+//
+// A script stored in BOTH languages (altea-eval's EvalEmbedded, WorkflowScriptEval's custom types), so an
+// altea application and a Signum one sharing a database exchange the same files. Signum's element keeps the
+// C# (`<Script>`, `<ActorsEval>`, `<Applicable>` …), so every file a Signum application ever exported still
+// reads; the TypeScript is a sibling with `TS` appended. A missing element KEEPS what the entity has, so
+// re-importing a file exported before a script was translated does not wipe the translation.
+
+/** The two members a two-language script is stored in. */
+export interface TwoLanguageScript {
+    scriptTS: string | null;
+    scriptCS: string | null;
+}
+
+/** Writes `<name>` (C#) and `<name>TS` (TypeScript) into `into`, each only when it has text. */
+export function scriptsToXml(into: Record<string, unknown>, name: string, cs: string | null, ts: string | null): void {
+    if ((cs ?? "") !== "")
+        into[name] = { "#cdata": cs };
+    if ((ts ?? "") !== "")
+        into[name + "TS"] = { "#cdata": ts };
+}
+
+/** Whether `x` carries either language of the script `name`. */
+export function hasScripts(x: Record<string, unknown>, name: string): boolean {
+    return x[name] != null || x[name + "TS"] != null;
+}
+
+/** Reads `<name>` / `<name>TS` and hands each one PRESENT to its setter; a missing one is left as it is. */
+export function scriptsFromXml(x: Record<string, unknown>, name: string,
+    setCS: (cs: string) => void, setTS: (ts: string) => void): void {
+    const cs = str(x[name]);
+    if (cs !== undefined)
+        setCS(cs);
+    const ts = str(x[name + "TS"]);
+    if (ts !== undefined)
+        setTS(ts);
+}
+
+/** {@link scriptsToXml} for an eval's own script. */
+export function evalToXml(into: Record<string, unknown>, name: string, ev: TwoLanguageScript): void {
+    scriptsToXml(into, name, ev.scriptCS, ev.scriptTS);
+}
+
+/** {@link scriptsFromXml} into an eval — the one the entity already has, or `create()` when it has none. */
+export function evalFromXml<E extends TwoLanguageScript>(x: Record<string, unknown>, name: string,
+    existing: E | null | undefined, create: () => E): E {
+    const ev = existing ?? create();
+    scriptsFromXml(x, name, cs => ev.scriptCS = cs, ts => ev.scriptTS = ts);
+    return ev;
+}

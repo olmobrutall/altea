@@ -57,6 +57,17 @@ const legacyCleanNames = new Map<Type<BaseEntity> | ViewType<View>, string>();
 // why an application sets it first thing on both tiers.
 let legacyNames = false;
 
+// The fields declared @legacyOnly: mapped to a column only while the flag above is on. Their `notMapped`
+// follows the flag, flipped by setLegacyMode, for the same reason the names are re-keyed there — the
+// decorator runs at import, before an application has said which database it is pointed at.
+const legacyOnlyFields = new Set<{ notMapped: boolean }>();
+
+/** Called by @legacyOnly: the field is mapped only in legacy mode. */
+export function declareLegacyOnlyField(fi: { notMapped: boolean }): void {
+    legacyOnlyFields.add(fi);
+    fi.notMapped = !legacyNames;
+}
+
 // Which suffix outranks which, when two types share a clean name. A row model beats an entity because
 // the only entity it can legitimately collide with is an ABSTRACT one, whose clean name is inert: never
 // a `$type` (that is the RUNTIME constructor), never a `basics.type` row (no table), never an
@@ -606,6 +617,8 @@ export function setLegacyMode(enabled: boolean): void {
     legacyNames = enabled;
     for (const ctor of new Set([...legacyClassNames.keys(), ...legacyCleanNames.keys()]))
         indexLegacyAliases(ctor);
+    for (const fi of legacyOnlyFields)
+        fi.notMapped = !enabled;
 }
 
 /**

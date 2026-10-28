@@ -164,7 +164,7 @@ export class WorkflowLaneEntity extends Entity implements IWorkflowObjectEntity,
             // A part has ONE owner, and this MODEL is a
             // separate graph the designer edits, so it gets its own copy of the script.
             actorsEval: this.actorsEval == null ? null
-                : WorkflowLaneActorsEval.create({ script: this.actorsEval.script }),
+                : WorkflowLaneActorsEval.create({ scriptTS: this.actorsEval.scriptTS, scriptCS: this.actorsEval.scriptCS }),
             useActorEvalForStart: this.useActorEvalForStart,
             combineActorAndActorEvalWhenContinuing: this.combineActorAndActorEvalWhenContinuing,
         });
@@ -174,7 +174,7 @@ export class WorkflowLaneEntity extends Entity implements IWorkflowObjectEntity,
         const m = model as WorkflowLaneModel;
         this.name = m.name;
         this.actorsEval = m.actorsEval == null ? null
-            : WorkflowLaneActorsEval.create({ script: m.actorsEval.script });
+            : WorkflowLaneActorsEval.create({ scriptTS: m.actorsEval.scriptTS, scriptCS: m.actorsEval.scriptCS });
         this.useActorEvalForStart = m.useActorEvalForStart;
         this.combineActorAndActorEvalWhenContinuing = m.combineActorAndActorEvalWhenContinuing;
         // Rebuild the rows, reusing the ones that already point at the same actor so their row id (and with
@@ -363,7 +363,7 @@ export class SubWorkflowEmbedded extends EmbeddedEntity {
         return SubWorkflowEmbedded.create({
             workflow: this.workflow,
             // A part belongs to ONE owner, so the copy needs its own.
-            subEntitiesEval: SubEntitiesEval.create({ script: this.subEntitiesEval.script }),
+            subEntitiesEval: SubEntitiesEval.create({ scriptTS: this.subEntitiesEval.scriptTS, scriptCS: this.subEntitiesEval.scriptCS }),
         });
     }
 }

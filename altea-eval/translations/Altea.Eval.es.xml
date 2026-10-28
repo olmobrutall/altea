@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <Translations>
   <Type Name="EvalEmbedded" Description="Evaluación">
-    <Member Name="Script" Description="Script" />
+    <Member Name="ScriptCS" Description="Script (C#)" />
+    <Member Name="ScriptTS" Description="Script" />
   </Type>
   <Type Name="EvalMessage">
     <Member Name="_0Errors" Description="{0} errores" />
@@ -9,6 +10,7 @@
     <Member Name="InTheGeneratedWrapper0" Description="En el envoltorio generado: {0}" />
     <Member Name="Line0_1" Description="Línea {0}: {1}" />
     <Member Name="NoCompilerIsConfigured" Description="No hay ningún compilador configurado (no se ha llamado a EvalLogic.start)" />
+    <Member Name="OnlyACSharpScriptExistsTranslateItToTypeScript" Description="Solo existe un script C# (escrito por la aplicación Signum). Tradúzcalo a TypeScript." />
     <Member Name="ShowGeneratedCode" Description="Mostrar el código generado" />
     <Member Name="TheModule0IsNotAllowed1" Description="El módulo '{0}' no está permitido en un script. Módulos permitidos: {1}" />
     <Member Name="TheOwnerOf0HasNotBeenBound" Description="El propietario de {0} no se ha vinculado. Marque con @bindParent el campo que lo contiene." />

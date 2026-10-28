@@ -114,7 +114,7 @@ export class DynamicApiCodeGenerator {
             // relies on them being separate members of one class for the same reason.
             lines.push(`        // ${api.name}`);
             lines.push("        {");
-            lines.push(indent(api.eval.script.trim(), 12));
+            lines.push(indent((api.eval.scriptTS ?? "").trim(), 12));
             lines.push("        }");
             lines.push("");
         }

@@ -710,7 +710,7 @@ export namespace WorkflowLogic {
             construct: e => WorkflowConditionEntity.create({
                 mainEntityType: e.mainEntityType,
                 // A part has ONE owner, so the clone gets its own copy of the script.
-                eval: WorkflowConditionEval.create({ script: e.eval.script }),
+                eval: WorkflowConditionEval.create({ scriptTS: e.eval.scriptTS, scriptCS: e.eval.scriptCS }),
             }),
         });
     }
@@ -741,7 +741,7 @@ export namespace WorkflowLogic {
         op.withConstructFrom(WorkflowActionEntity, WorkflowActionOperation.Clone, {
             construct: e => WorkflowActionEntity.create({
                 mainEntityType: e.mainEntityType,
-                eval: WorkflowActionEval.create({ script: e.eval.script }),
+                eval: WorkflowActionEval.create({ scriptTS: e.eval.scriptTS, scriptCS: e.eval.scriptCS }),
             }),
         });
     }
@@ -774,7 +774,7 @@ export namespace WorkflowLogic {
         op.withConstructFrom(WorkflowTimerConditionEntity, WorkflowTimerConditionOperation.Clone, {
             construct: e => WorkflowTimerConditionEntity.create({
                 mainEntityType: e.mainEntityType,
-                eval: WorkflowTimerConditionEval.create({ script: e.eval.script }),
+                eval: WorkflowTimerConditionEval.create({ scriptTS: e.eval.scriptTS, scriptCS: e.eval.scriptCS }),
             }),
         });
     }
@@ -807,7 +807,10 @@ export namespace WorkflowLogic {
         op.withConstructFrom(WorkflowScriptEntity, WorkflowScriptOperation.Clone, {
             construct: e => WorkflowScriptEntity.create({
                 mainEntityType: e.mainEntityType,
-                eval: WorkflowScriptEval.create({ script: e.eval.script }),
+                eval: WorkflowScriptEval.create({
+                    scriptTS: e.eval.scriptTS, scriptCS: e.eval.scriptCS,
+                    customTypesTS: e.eval.customTypesTS, customTypesCS: e.eval.customTypesCS,
+                }),
             }),
         });
     }

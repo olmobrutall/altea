@@ -6,7 +6,7 @@ import {
 } from "@altea/altea/data/dynamicQueries";
 import { UserAssetsImporter, syncRows, rowGuid } from "@altea/altea-user-assets/server/UserAssetsImportExport";
 import type { IToXmlContext, IFromXmlContext, BinaryStore } from "@altea/altea-user-assets/server/UserAssetsImportExport";
-import { A, str, bool, num, enumOr, first, list, arr, token } from "@altea/altea-user-assets/server/XmlUtils";
+import { A, str, bool, num, enumOr, first, list, arr, token, evalToXml, evalFromXml, hasScripts } from "@altea/altea-user-assets/server/XmlUtils";
 import { CultureInfoLogic, type CultureLookup } from "@altea/altea/server/cultureInfoLogic";
 import { cultureNameOf, type CultureInfoEntity } from "@altea/altea/data/cultureInfoEntity";
 import type { Entity } from "@altea/altea/data/entity";
@@ -100,7 +100,8 @@ async function templateToXml(et: EmailTemplateEntity, ctx: IToXmlContext): Promi
         })),
     };
 
-    if (et.applicable != null) o["Applicable"] = { "#cdata": et.applicable.script };
+    // `<Applicable>` is the C#, `<ApplicableTS>` the TypeScript — see XmlUtils' two-language scripts.
+    if (et.applicable != null) evalToXml(o, "Applicable", et.applicable);
 
     return o;
 }
@@ -173,10 +174,9 @@ async function templateFromXml(et: EmailTemplateEntity, xml: Record<string, unkn
         a => EmailTemplateEntity_Attachment.create({ attachment: a }));
 
     // Signum's `Applicable = element.Element("Applicable")?.Let(app => new TemplateApplicableEval { Script =
-    // app.Value })`. Round-trips verbatim now that the script IS the stored value.
-    const applicableScript = str(xml["Applicable"]);
-    et.applicable = applicableScript == undefined ? null
-        : TemplateApplicableEval.create({ script: applicableScript });
+    // app.Value })`, two-language: `<Applicable>` is the C#, `<ApplicableTS>` the TypeScript.
+    et.applicable = !hasScripts(xml, "Applicable") ? null
+        : evalFromXml(xml, "Applicable", et.applicable, () => TemplateApplicableEval.create({}));
 
     // The model is resolved by its registry key; an unregistered one is left unset rather than failing the
     // whole import (the template still opens, with an error on the Model field).

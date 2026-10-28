@@ -27,8 +27,8 @@ export default function WorkflowCondition(p: { ctx: TypeContext<WorkflowConditio
         // A brand-new entity arrives with no eval at all (altea builds it client-side, and an embedded is
         // not seeded), so this both CREATES it and — Signum's own behaviour — clears a script written
         // against the previous type, which could not compile against the new one.
-        ctx.value.eval ??= WorkflowConditionEval.create({ script: "" });
-        ctx.value.eval.script = "";
+        ctx.value.eval ??= WorkflowConditionEval.create({ scriptTS: "" });
+        ctx.value.eval.scriptTS = "";
         forceUpdate();
     }
 

@@ -50,6 +50,14 @@ evaluator interface. The analogue:
 
 ## Divergences
 
+- **The script is TWO-LANGUAGE.** Signum's `Script` is split in both frameworks, so an altea application and
+  a Signum one can share ONE database: `ScriptCS` is the C# Signum compiles, `ScriptTS` the TypeScript
+  altea compiles (here `scriptCS` / `scriptTS`). Both columns are nullable and each application requires
+  only its own; each edits the other's in a plain editor (`EvalLine` shows the C# in a collapsed card).
+  `scriptCS` is `@legacyOnly` — an altea-only database has no such column. Running an eval whose TypeScript
+  is still empty but whose C# is not fails loudly (`EvalMessage.OnlyACSharpScriptExists…`). The user-asset
+  XML keeps Signum's element for the C# and adds a `…TS` sibling (altea-user-assets' `evalToXml` /
+  `evalFromXml`). `WorkflowScriptEval.customTypes` is split the same way.
 - **The compiler is an INJECTED SEAM.** The data module is isomorphic — the client renders the editor and
   must not carry a compiler — so `EvalEmbedded.compiler` is a slot `server/EvalCompiler` fills. Unset (in
   the browser) every compile answers "not compiled" and the script validator stands down, which is why the
@@ -96,7 +104,7 @@ evaluator interface. The analogue:
 Signum spells the signature / editor / closing-brace sandwich out inline in each of its eval views
 (WorkflowCondition.tsx and friends); altea factors it into one `EvalLine`, because there are eight of them
 in altea-workflow alone and they differ only in the signature. The COMPILE ERRORS come back as an ordinary
-field error on `script` — `EvalEmbedded`'s validator is what produces them, Signum's `PropertyValidation` —
+field error on `scriptTS` — `EvalEmbedded`'s validator is what produces them, Signum's `PropertyValidation` —
 so they render through the FormGroup like any other validation message, and the offending line is
 highlighted.
 

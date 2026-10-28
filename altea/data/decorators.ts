@@ -6,7 +6,7 @@ import type { Type, Entity, View, ViewType } from "./entity";
 import type { CustomLiteClass } from './lite';
 import type { ExLambda, Quoted } from 'quote-transformer/quoted';
 import { accessedFields, memberPath } from './accessedFields';
-import { declareLegacyCleanName, declareLegacyClassName, setDescriptionOptions, type DescriptionOptionsOverride } from './registration';
+import { declareLegacyCleanName, declareLegacyClassName, declareLegacyOnlyField, setDescriptionOptions, type DescriptionOptionsOverride } from './registration';
 import type { BaseEntity } from "./entity";
 
 export type { ColumnOptions, TranslatableRouteType } from './reflection';
@@ -819,6 +819,17 @@ export function forceNullable(target: object, propertyKey: string | symbol): voi
 // and leaves empty — asking the legacy database to tighten it would be a divergence, not a sync.
 export function legacyForceNullable(target: object, propertyKey: string | symbol): void {
     getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).legacyForceNullable = true;
+}
+
+// A field that exists only for a database SHARED with a Signum application: mapped to a column in legacy
+// mode, and `@column(false)` everywhere else (still serialized, so the model stays one shape). For data
+// only the Signum side uses — EvalEmbedded.scriptCS, the C# twin of the script altea compiles.
+export function legacyOnly(target: object, propertyKey: string | symbol): void {
+    const typeInfo = getOrCreateTypeInfo(target);
+    const key = String(propertyKey);
+    const fi = getOrCreateFieldInfo(typeInfo, key);
+    declareLegacyOnlyField(fi);
+    typeInfo.fields[key] = fi;
 }
 
 // Signum's [ForceNotNullable] — the exact inverse: the column is generated NOT NULL even though the

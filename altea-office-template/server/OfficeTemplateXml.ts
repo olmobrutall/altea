@@ -6,7 +6,7 @@ import {
 } from "@altea/altea/data/dynamicQueries";
 import { UserAssetsImporter, syncRows, rowGuid } from "@altea/altea-user-assets/server/UserAssetsImportExport";
 import type { IToXmlContext, IFromXmlContext } from "@altea/altea-user-assets/server/UserAssetsImportExport";
-import { str, bool, num, first, list, token, sameBytes, A, arr } from "@altea/altea-user-assets/server/XmlUtils";
+import { str, bool, num, first, list, token, sameBytes, A, arr, evalToXml, evalFromXml, hasScripts } from "@altea/altea-user-assets/server/XmlUtils";
 import { CultureInfoLogic } from "@altea/altea/server/cultureInfoLogic";
 import { cultureNameOf } from "@altea/altea/data/cultureInfoEntity";
 import { CultureInfo } from "@altea/altea/data/utils/cultureInfo";
@@ -67,7 +67,8 @@ function templateToXml(ot: OfficeTemplateEntity, ctx: IToXmlContext): Record<str
     if (ot.filters.length) o["Filters"] = { Filter: ot.filters.map(filterXml) };
     if (ot.orders.length) o["Orders"] = { Orden: ot.orders.map(orderXml) };
 
-    if (ot.applicable != null) o["Applicable"] = { "#cdata": ot.applicable.script };
+    // `<Applicable>` is the C#, `<ApplicableTS>` the TypeScript — see XmlUtils' two-language scripts.
+    if (ot.applicable != null) evalToXml(o, "Applicable", ot.applicable);
 
     // The template document itself.
     if (ot.template != null) o["Template"] = {
@@ -124,12 +125,9 @@ async function templateFromXml(ot: OfficeTemplateEntity, xml: Record<string, unk
             o.orderType = Enum.toValue(OrderType, str(x[A + "OrderType"]) as never);
         });
 
-    // `<Applicable><![CDATA[script]]></Applicable>`, round-tripped VERBATIM. A file written by
-    // SIGNUM carries C#, which will not compile here — but it imports, and the error lands on the script
-    // field where the author can see and fix it, which beats silently dropping the rule.
-    const applicableScript = str(xml["Applicable"]);
-    ot.applicable = applicableScript == undefined ? null
-        : TemplateApplicableEval.create({ script: applicableScript });
+    // `<Applicable>` (C#) and `<ApplicableTS>` (TypeScript), Signum's element plus its two-language sibling.
+    ot.applicable = !hasScripts(xml, "Applicable") ? null
+        : evalFromXml(xml, "Applicable", ot.applicable, () => TemplateApplicableEval.create({}));
 
     // A FileEntity is IMMUTABLE, so a changed document is a NEW file — but an unchanged one keeps the row it
     // has: a new FileEntity would read as a change in every preview, and an import would orphan the old one.

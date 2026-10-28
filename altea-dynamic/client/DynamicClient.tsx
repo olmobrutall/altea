@@ -200,16 +200,16 @@ export namespace DynamicClient {
 
         registerDynamicPanelSearch(DynamicValidationEntity.typeName, [
             { token: "name", type: "Text" },
-            { token: "eval.script", type: "Code" },
+            { token: "eval.scriptTS", type: "Code" },
         ]);
 
         registerDynamicPanelSearch(DynamicTypeConditionEntity.typeName, [
-            { token: "eval.script", type: "Code" },
+            { token: "eval.scriptTS", type: "Code" },
         ]);
 
         registerDynamicPanelSearch(DynamicApiEntity.typeName, [
             { token: "name", type: "Text" },
-            { token: "eval.script", type: "Code" },
+            { token: "eval.scriptTS", type: "Code" },
         ]);
 
         // The panel, on Signum's own /dynamic/panel path.

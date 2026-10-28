@@ -1,7 +1,8 @@
 {
   // TEST layer — DB-FREE. The filter-value converters: a stored string is the only form a user asset keeps
   // its filter values in, so a converter that resolves one differently silently changes what a saved query
-  // MEANS. The smart-date cases pin that against a fixed clock.
+  // MEANS. The smart-date cases pin that against a fixed clock. And the XML the import/export writes and
+  // reads, which is why the SERVER layer is referenced too.
   "extends": "../altea/presets/server.json",
   "compilerOptions": {
     // Cleared: the shipping layers block each other's subpaths behind the altea-client /
@@ -14,6 +15,7 @@
   "exclude": [],
   "references": [
     { "path": "./tsconfig.data.json" },
+    { "path": "./tsconfig.server.json" },
     { "path": "../altea/tsconfig.data.json" },
     { "path": "../altea/tsconfig.server.json" }
   ]

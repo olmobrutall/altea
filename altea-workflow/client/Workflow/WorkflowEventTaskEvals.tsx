@@ -20,7 +20,7 @@ import { WorkflowEventTaskActionEval, WorkflowEventTaskConditionEval } from "../
 export function EventTaskConditionLine(p: { ctx: TypeContext<WorkflowEventTaskConditionEval | null> }): React.JSX.Element {
     return (
         <EntityDetail ctx={p.ctx} remove={false}
-            onCreate={() => Promise.resolve(WorkflowEventTaskConditionEval.create({ script: "" }))}
+            onCreate={() => Promise.resolve(WorkflowEventTaskConditionEval.create({ scriptTS: "" }))}
             getComponent={ectx => <EvalLine ctx={ectx} parameters="" returnType="boolean" isAsync />} />
     );
 }
@@ -29,7 +29,7 @@ export function EventTaskConditionLine(p: { ctx: TypeContext<WorkflowEventTaskCo
 export function EventTaskActionLine(p: { ctx: TypeContext<WorkflowEventTaskActionEval | null> }): React.JSX.Element {
     return (
         <EntityDetail ctx={p.ctx} remove={false}
-            onCreate={() => Promise.resolve(WorkflowEventTaskActionEval.create({ script: "" }))}
+            onCreate={() => Promise.resolve(WorkflowEventTaskActionEval.create({ scriptTS: "" }))}
             getComponent={ectx => <EvalLine ctx={ectx}
                 parameters="" returnType="ICaseMainEntity[]" isAsync />} />
     );
