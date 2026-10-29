@@ -42,6 +42,9 @@ class RegexSample extends Entity {
     @fileNameValidator()
     fileName: string | null = null;
 
+    @fileNameValidator({ allowPaths: true })
+    filePath: string | null = null;
+
     @identifierValidator(IdentifierType.PascalAscii)
     typeName: string | null = null;
 
@@ -168,6 +171,15 @@ describe("RegexValidator", () => {
         assert.equal(e.fileName, "in/valid?.txt");
 
         assert.equal(removeInvalidFileNameChars("in/valid?.txt"), "invalid.txt");
+    });
+
+    test("FileName with allowPaths takes the separators, and nothing else that was invalid", () => {
+        const e = new RegexSample();
+        e.filePath = "reports/2026\\report.xlsx";
+        assert.equal(errorsOf(e)["filePath"], undefined);
+
+        e.filePath = "reports/re?port.xlsx";
+        assert.notEqual(errorsOf(e)["filePath"], undefined);
     });
 
     // DIVERGENCE: Signum's PascalAscii regex carries a stray '[' that makes it identical to its Ascii one,

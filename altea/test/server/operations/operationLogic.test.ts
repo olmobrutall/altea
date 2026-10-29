@@ -256,6 +256,43 @@ describe("OperationLogic / fluent operations", () => {
         }
     });
 
+    test("overrideCanExecute wraps the registered guard, and the state check still runs first", async () => {
+        const op = OperationLogic.findOperation(AlbumOperation.OnlyWhenSaved) as Graph.Execute<AlbumEntity, AlbumState>;
+        const original = op.canExecute;
+        try {
+            op.overrideCanExecute(base => async a => a.name === "locked" ? "It is locked" : await base(a));
+
+            const locked = AlbumEntity.create({ state: AlbumState.Saved, name: "locked" });
+            locked.isNew = false;
+            assert.equal(await Operations.canExecute(locked, AlbumOperation.OnlyWhenSaved), "It is locked");
+
+            const open = AlbumEntity.create({ state: AlbumState.Saved, name: "open" });
+            open.isNew = false;
+            assert.equal(await Operations.canExecute(open, AlbumOperation.OnlyWhenSaved), null);
+
+            const wrongState = AlbumEntity.create({ state: AlbumState.New, name: "locked" });
+            wrongState.isNew = false;
+            assert.match((await Operations.canExecute(wrongState, AlbumOperation.OnlyWhenSaved))!, /State should be/);
+        } finally {
+            op.canExecute = original;
+        }
+    });
+
+    test("overrideCanDelete replaces the guard and drops a quoted one", async () => {
+        const op = OperationLogic.findOperation(AlbumOperation.Delete) as Graph.Delete<AlbumEntity, AlbumState>;
+        const original = op.canDelete;
+        try {
+            op.overrideCanDelete(() => () => "Never");
+            assert.equal(op.canExecuteExpression, undefined);
+
+            const album = AlbumEntity.create({ state: AlbumState.Saved });
+            album.isNew = false;
+            assert.equal(await Operations.canExecute(album, AlbumOperation.Delete), "Never");
+        } finally {
+            op.canDelete = original;
+        }
+    });
+
     test("the allowed states read as a comma-OR list", () => {
         // Signum's `FromStates.CommaOr(…)`. The separator carries its own spaces, as Signum's
         // `[Description(" or ")]` does — joinComma appends it with none of its own.

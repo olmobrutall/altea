@@ -168,6 +168,9 @@ export interface DeleteOptionsWithState<T extends Entity, S> extends DeleteOptio
  */
 export type OptionalBody<O, K extends keyof O> = Omit<O, K> & Partial<Pick<O, K>>;
 
+/** An operation guard: the reason it cannot run, or null. */
+export type Guard<E extends Entity> = (entity: E) => string | null | Promise<string | null>;
+
 const isNewError = "The entity is new.";
 
 // Signum's `GraphState` state errors (OperationMessage.StateShouldBe0InsteadOf1, filled through its
@@ -248,6 +251,12 @@ export namespace Graph {
             if (from.isNew && !this.canBeNew) return isNewError;
             return this.canConstruct != null ? await this.canConstruct(from) : null;
         }
+        /** Signum's `OverrideCanConstruct`. The override is in-memory, so the expression it replaces is dropped. */
+        overrideCanConstruct(overrider: (base: Guard<F>) => Guard<F>): this {
+            this.canConstruct = overrider(this.canConstruct ?? (() => null));
+            this.canExecuteExpression = undefined;
+            return this;
+        }
         async doConstructFrom(from: F, args: unknown[]): Promise<Entity> {
             using _prof = HeavyProfiler.log("ConstructFrom", () => `${this.symbol.key} on ${from}`);
             return await Transaction.create(async () => {
@@ -321,6 +330,17 @@ export namespace Graph {
                 return stateError(this, entity, this.getState(entity), this.fromStates);
             return this.canExecute != null ? await this.canExecute(entity) : null;
         }
+        /** Signum's `OverrideCanExecute` — how an application tightens a module's guard (a CaseOperation's,
+         *  say). The override is in-memory, so the expression it replaces is dropped. */
+        overrideCanExecute(overrider: (base: Guard<T>) => Guard<T>): this {
+            this.canExecute = overrider(this.canExecute ?? (() => null));
+            this.canExecuteExpression = undefined;
+            return this;
+        }
+        overrideExecute(overrider: (base: Execute<T, S>["execute"]) => Execute<T, S>["execute"]): this {
+            this.execute = overrider(this.execute);
+            return this;
+        }
         async doExecute(entity: T, args: unknown[]): Promise<Entity> {
             using _prof = HeavyProfiler.log("Execute", () => `${this.symbol.key} on ${entity}`);
             return await Transaction.create(async () => {
@@ -364,6 +384,12 @@ export namespace Graph {
             if (this.fromStates != null && this.getState != null && !this.fromStates.includes(this.getState(entity)))
                 return stateError(this, entity, this.getState(entity), this.fromStates);
             return this.canDelete != null ? await this.canDelete(entity) : null;
+        }
+        /** Signum's `OverrideCanDelete`. The override is in-memory, so the expression it replaces is dropped. */
+        overrideCanDelete(overrider: (base: Guard<T>) => Guard<T>): this {
+            this.canDelete = overrider(this.canDelete ?? (() => null));
+            this.canExecuteExpression = undefined;
+            return this;
         }
         async doDelete(entity: T, args: unknown[]): Promise<void> {
             using _prof = HeavyProfiler.log("Delete", () => `${this.symbol.key} on ${entity}`);

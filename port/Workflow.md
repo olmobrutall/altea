@@ -143,6 +143,10 @@ the Inbox rendered with none of its five cell formatters and no per-state row co
 - `ContextualItemsContext` carries `queryToken`, not a `queryDescription`.
 - Signum's older navbar `WorkflowDropdown` is NOT ported — its toolbar menu config superseded it.
 
+- The XML of each workflow object carries its mixins (`UserAssetsImporter.registerMixin`), and the
+  designer's models carry the mixins they share with their entity (`copyMixinsFrom`) — see port.md.
+- `ExceptionLogic.DeleteLogs` trims `WorkflowEventTaskConditionResult` (WorkflowEventTaskLogic).
+
 ## Not ported
 
 - `MyActiveAlerts` and the per-notification alert count, and Signum's SMS module: no counterpart here.

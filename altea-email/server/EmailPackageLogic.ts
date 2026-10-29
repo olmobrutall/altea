@@ -16,7 +16,8 @@ import type { ExecutingProcess } from "@altea/altea-processes/server/ProcessRunn
 import {
     PackageEntity, PackageLineEntity, setOperationArgs, getOperationArgs, getLiteArg, tryGetArg,
 } from "@altea/altea-processes/data/Package";
-import type { ProcessEntity } from "@altea/altea-processes/data/Processes";
+import { ProcessEntity } from "@altea/altea-processes/data/Processes";
+import { ExceptionLogic } from "@altea/altea/server/exceptionLogic";
 import { ModelConverterSymbol } from "@altea/altea-templating/data/Templating";
 import { EmailMessageEntity, EmailMessageState, EmailMessageMessage } from "../data/EmailMessage";
 import { EmailTemplateEntity } from "../data/EmailTemplate";
@@ -32,8 +33,6 @@ import { EmailTemplateLogic } from "./EmailTemplateLogic";
 //  - the three `[AutoExpressionField]` extension methods are `withQuoted` PROTOTYPE members assigned at the
 //    bottom of this file, the idiom @altea/altea-printing's PrintPackageEntity.lines() uses: a registered
 //    expression needs a quoted member to point at, and the member is server-only because its body is a query.
-//  - `ExceptionLogic.DeleteLogs += ExceptionLogic_DeletePackages` has no counterpart: the log-retention
-//    machinery IS ported (ExceptionLogic.registerDeleteLogs), but orphaned e-mail packages are not swept.
 //  - `ProcessLogic.AssertStarted` / `Schema.Settings.AssertImplementedBy(ProcessEntity.Data)` have none
 //    either: `ProcessEntity.data` is @implementedByAll here, so nothing has to be widened.
 //  - `AuthLogic.Disable()` around the send loop → `ExecutionMode.global()`.
@@ -63,6 +62,16 @@ export namespace EmailPackageLogic {
             EmailMessageMessage.RemainingMessages);
         QueryLogic.expressions.register(EmailPackageEntity, e => e.exceptionMessages!(),
             EmailMessageMessage.ExceptionMessages);
+
+        // Signum's `ExceptionLogic.DeleteLogs += ExceptionLogic_DeletePackages`: a package no process runs
+        // and no message points at any more.
+        ExceptionLogic.registerDeleteLogs(async (parameters, ctx) => {
+            await ExceptionLogic.deleteChunksLog(EmailPackageEntity, table(EmailPackageEntity)
+                .filter(pack => !table(ProcessEntity).some(pr => pr.data != null && pr.data.is(pack)).$v
+                    && !table(EmailMessageEntity).some(m => m.mixin(EmailMessagePackageMixin).package != null
+                        && m.mixin(EmailMessagePackageMixin).package!.is(pack)).$v),
+                parameters, ctx);
+        });
 
         // Signum's CreateEmailsSendAsyncProcessAlgorithm: one PackageEntity whose LINES are the targets and
         // whose operation arguments carry the template (and optionally the model converter).

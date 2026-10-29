@@ -5,6 +5,8 @@ import "@altea/altea/server/dynamicQuery/fluentIncludeQuery";
 import "@altea/altea/data/globals/arrayExtensions";
 import type { SchemaBuilder } from "@altea/altea/server/schema";
 import { table } from "@altea/altea/server/table";
+import { ExceptionLogic } from "@altea/altea/server/exceptionLogic";
+import { Temporal } from "@altea/altea/data/basics";
 import type { IQuery } from "@altea/altea/data/iquery";
 import { Operations } from "@altea/altea/server/operationLogic";
 import { Transaction } from "@altea/altea/server/connection/transaction";
@@ -44,9 +46,6 @@ import {
 //    entity assembly cannot see the engine). altea keeps the same two functions but INJECTS them into the
 //    builder (setGetWorkflowEventTaskModel / setApplyWorkflowEventTaskModel), so the data layer stays free of
 //    server hooks.
-//  - `ExceptionLogic.DeleteLogs` (trimming old condition results) is not registered. The per-type date
-//    limits it wanted now exist (`ExceptionLogic.registerDeleteLogs`), and the index on `creationDate` is
-//    kept, so it is a one-liner.
 //  - the two evals become symbols, evaluated through WorkflowLogic (see data/WorkflowEval.ts).
 
 declare module "../data/WorkflowEventTask" {
@@ -96,6 +95,14 @@ export namespace WorkflowEventTaskLogic {
                 },
             })
             .withQuery();
+
+        // Signum's `ExceptionLogic.DeleteLogs += ExceptionLogic_DeleteLogs`.
+        ExceptionLogic.registerDeleteLogs(async (parameters, ctx) => {
+            const dateLimit = parameters.getDateLimitDelete(WorkflowEventTaskConditionResultEntity.toTypeEntity());
+            if (dateLimit != null)
+                await ExceptionLogic.deleteChunksLog(WorkflowEventTaskConditionResultEntity, table(WorkflowEventTaskConditionResultEntity)
+                    .filter(r => Temporal.PlainDateTime.compare(r.creationDate, dateLimit) < 0), parameters, ctx);
+        });
 
         EvalLogic.registerEvalSource(WorkflowEventTaskEntity.niceName(), async () =>
             (await table(WorkflowEventTaskEntity).toArray()).filter(t => t.condition != null || t.action != null));

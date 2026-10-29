@@ -1,0 +1,17 @@
+{
+  // TEST layer — DB- and LDAP-FREE: what the directory module makes of the entries ldapts returns.
+  "extends": "../altea/presets/server.json",
+  "compilerOptions": {
+    "customConditions": [],
+    "tsBuildInfoFile": "${configDir}/dist/.tsbuildinfo.test",
+    "types": ["node"]
+  },
+  "include": ["${configDir}/test/**/*"],
+  "exclude": [],
+  "references": [
+    { "path": "./tsconfig.data.json" },
+    { "path": "./tsconfig.server.json" },
+    { "path": "../altea/tsconfig.data.json" },
+    { "path": "../altea/tsconfig.server.json" }
+  ]
+}

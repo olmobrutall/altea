@@ -840,12 +840,16 @@ export class IpValidator extends RegexValidator {
 // stricter of the two and the one that actually means "a file NAME", separator included.
 const fileNameRegex = /^[^\x00-\x1F<>:"/\\|?*]*$/;
 
-export function fileNameValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new FileNameValidator(), options);
+// Signum's `allowPaths`: the separators are allowed, so the value may name a file inside folders.
+const filePathRegex = /^[^\x00-\x1F<>:"|?*]*$/;
+
+export function fileNameValidator(options: ValidatorOptions & { allowPaths?: boolean } = {}) {
+    const { allowPaths, ...rest } = options;
+    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new FileNameValidator(allowPaths ?? false), rest);
 }
 
 export class FileNameValidator extends RegexValidator {
-    constructor() { super([fileNameRegex]); }
+    constructor(allowPaths = false) { super([allowPaths ? filePathRegex : fileNameRegex]); }
     get formatName(): string { return ValidationMessage.FileName.niceToString(); }
 }
 

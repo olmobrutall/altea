@@ -16,7 +16,7 @@ import {
 } from "@altea/altea-user-assets/server/XmlUtils";
 import {
     WorkflowEntity, WorkflowEntity_MainEntityStrategy, WorkflowMainEntityStrategy, WorkflowOperation,
-    WorkflowXmlEmbedded, type IWorkflowNodeEntity,
+    WorkflowXmlEmbedded, type IWorkflowNodeEntity, type IWorkflowObjectEntity,
 } from "../data/Workflow";
 import {
     BootstrapStyle, ButtonOptionEmbedded, ConnectionType, SubWorkflowEmbedded, TimeSpanEmbedded,
@@ -196,7 +196,7 @@ async function workflowToXml(workflow: WorkflowEntity, ctx: IToXmlContext): Prom
     if (workflow.expirationDate != null)
         o[A + "ExpirationDate"] = workflow.expirationDate.toString();
 
-    o["Pool"] = pools.map(p => ({
+    o["Pool"] = pools.map(p => withXmlMixins(p, ctx, {
         [A + "BpmnElementId"]: p.bpmnElementId,
         [A + "Name"]: p.name,
         "DiagramXml": { "#text": p.xml.diagramXml },
@@ -217,7 +217,7 @@ async function workflowToXml(workflow: WorkflowEntity, ctx: IToXmlContext): Prom
         if (la.combineActorAndActorEvalWhenContinuing)
             x["CombineActorAndActorEvalWhenContinuing"] = true;
         x["DiagramXml"] = { "#text": la.xml.diagramXml };
-        return x;
+        return withXmlMixins(la, ctx, x);
     }));
 
     o["Activity"] = await Promise.all(activities.map(async a => {
@@ -261,7 +261,7 @@ async function workflowToXml(workflow: WorkflowEntity, ctx: IToXmlContext): Prom
             x["Script"] = s;
         }
         x["DiagramXml"] = { "#text": a.xml.diagramXml };
-        return x;
+        return withXmlMixins(a, ctx, x);
     }));
 
     o["Gateway"] = gateways.map(g => {
@@ -271,7 +271,7 @@ async function workflowToXml(workflow: WorkflowEntity, ctx: IToXmlContext): Prom
         x[A + "Type"] = Enum.toName(WorkflowGatewayType, g.type);
         x[A + "Direction"] = Enum.toName(WorkflowGatewayDirection, g.direction);
         x["DiagramXml"] = { "#text": g.xml.diagramXml };
-        return x;
+        return withXmlMixins(g, ctx, x);
     });
 
     o["Event"] = await Promise.all(events.map(async e => {
@@ -306,7 +306,7 @@ async function workflowToXml(workflow: WorkflowEntity, ctx: IToXmlContext): Prom
                 evalToXml(m, "Action", task.action);
             x["WorkflowEventTaskModel"] = m;
         }
-        return x;
+        return withXmlMixins(e, ctx, x);
     }));
 
     o["Connection"] = connections.map(c => {
@@ -320,10 +320,15 @@ async function workflowToXml(workflow: WorkflowEntity, ctx: IToXmlContext): Prom
         if (c.action != null) x[A + "Action"] = ctx.include(c.action.entityOrNull ?? c.action as never);
         if (c.order != null) x[A + "Order"] = c.order;
         x["DiagramXml"] = { "#text": c.xml.diagramXml };
-        return x;
+        return withXmlMixins(c, ctx, x);
     });
 
     return o;
+}
+
+function withXmlMixins(entity: IWorkflowObjectEntity, ctx: IToXmlContext, element: Record<string, unknown>): Record<string, unknown> {
+    UserAssetsImporter.toXmlMixins(entity, element, ctx);
+    return element;
 }
 
 export function buttonOptionXml(b: ButtonOptionEmbedded): Record<string, unknown> {
@@ -376,12 +381,12 @@ async function workflowFromXml(workflow: WorkflowEntity, xml: Record<string, unk
     await Synchronizer.synchronizeAsync(poolXmls, pools,
         async (id, x) => {
             const p = WorkflowPoolEntity.create({ bpmnElementId: id, workflow, xml: WorkflowXmlEmbedded.create({}) });
-            setPool(p, x);
+            setPool(p, x, ctx);
             await Operations.execute(p, WorkflowPoolOperation.Save);
             pools.set(id, p);
         }, undefined,
         async (_id, x, p) => {
-            setPool(p, x);
+            setPool(p, x, ctx);
             if (isGraphModified(p))
                 await Operations.execute(p, WorkflowPoolOperation.Save);
         });
@@ -430,12 +435,12 @@ async function workflowFromXml(workflow: WorkflowEntity, xml: Record<string, unk
     await Synchronizer.synchronizeAsync(gatewayXmls, gateways,
         async (id, x) => {
             const g = WorkflowGatewayEntity.create({ bpmnElementId: id, xml: WorkflowXmlEmbedded.create({}) });
-            setGateway(g, x, lanes);
+            setGateway(g, x, lanes, ctx);
             await Operations.execute(g, WorkflowGatewayOperation.Save);
             gateways.set(id, g);
         }, undefined,
         async (_id, x, g) => {
-            setGateway(g, x, lanes);
+            setGateway(g, x, lanes, ctx);
             if (isGraphModified(g))
                 await Operations.execute(g, WorkflowGatewayOperation.Save);
         });
@@ -521,9 +526,9 @@ export function setWorkflow(workflow: WorkflowEntity, xml: Record<string, unknow
     workflow.expirationDate = expirationDateFromXml(xml);
 }
 
-export function setPool(p: WorkflowPoolEntity, x: Record<string, unknown>): void {
+export function setPool(p: WorkflowPoolEntity, x: Record<string, unknown>, ctx: IFromXmlContext): void {
     p.name = str(x[A + "Name"])!;
-    setDiagramXml(p, x);
+    setDiagramXmlAndMixins(p, x, ctx);
 }
 
 export function setLane(l: WorkflowLaneEntity, x: Record<string, unknown>, pools: Map<string, WorkflowPoolEntity>,
@@ -539,7 +544,7 @@ export function setLane(l: WorkflowLaneEntity, x: Record<string, unknown>, pools
         : evalFromXml(x, "ActorsEval", l.actorsEval, () => WorkflowLaneActorsEval.create({}));
     l.useActorEvalForStart = bool(text(x["UseActorEvalForStart"]));
     l.combineActorAndActorEvalWhenContinuing = bool(text(x["CombineActorAndActorEvalWhenContinuing"]));
-    setDiagramXml(l, x);
+    setDiagramXmlAndMixins(l, x, ctx);
 }
 
 export async function setActivity(a: WorkflowActivityEntity, x: Record<string, unknown>,
@@ -581,7 +586,7 @@ export async function setActivity(a: WorkflowActivityEntity, x: Record<string, u
             : ctx.getEntity(str(script[A + "RetryStrategy"])!) as WorkflowScriptRetryStrategyEntity,
     });
 
-    setDiagramXml(a, x);
+    setDiagramXmlAndMixins(a, x, ctx);
 }
 
 export function setEvent(e: WorkflowEventEntity, x: Record<string, unknown>, lanes: Map<string, WorkflowLaneEntity>,
@@ -605,15 +610,16 @@ export function setEvent(e: WorkflowEventEntity, x: Record<string, unknown>, lan
     e.boundaryOf = x[A + "BoundaryOf"] == null ? null
         : mapGet(activities, str(x[A + "BoundaryOf"])!, "Activity").toLite();
 
-    setDiagramXml(e, x);
+    setDiagramXmlAndMixins(e, x, ctx);
 }
 
-export function setGateway(g: WorkflowGatewayEntity, x: Record<string, unknown>, lanes: Map<string, WorkflowLaneEntity>): void {
+export function setGateway(g: WorkflowGatewayEntity, x: Record<string, unknown>, lanes: Map<string, WorkflowLaneEntity>,
+    ctx: IFromXmlContext): void {
     g.name = str(x[A + "Name"]) ?? null;
     g.lane = mapGet(lanes, str(x[A + "Lane"])!, "Lane");
     g.type = Enum.toValue(WorkflowGatewayType, str(x[A + "Type"])! as never) as WorkflowGatewayType;
     g.direction = Enum.toValue(WorkflowGatewayDirection, str(x[A + "Direction"])! as never) as WorkflowGatewayDirection;
-    setDiagramXml(g, x);
+    setDiagramXmlAndMixins(g, x, ctx);
 }
 
 export function setConnection(c: WorkflowConnectionEntity, x: Record<string, unknown>,
@@ -629,7 +635,7 @@ export function setConnection(c: WorkflowConnectionEntity, x: Record<string, unk
         : (ctx.getEntity(str(x[A + "Action"])!) as WorkflowActionEntity).toLite();
     const order = num(x[A + "Order"]);
     c.order = order == null ? null : toInt(order);
-    setDiagramXml(c, x);
+    setDiagramXmlAndMixins(c, x, ctx);
 }
 
 async function applyEventTaskModel(e: WorkflowEventEntity, x: Record<string, unknown>, ctx: IFromXmlContext): Promise<void> {
@@ -669,13 +675,14 @@ function timeSpanFromXml(x: Record<string, unknown>): TimeSpanEmbedded {
     });
 }
 
-function setDiagramXml(entity: { xml: WorkflowXmlEmbedded }, x: Record<string, unknown>): void {
+function setDiagramXmlAndMixins(entity: IWorkflowObjectEntity, x: Record<string, unknown>, ctx: IFromXmlContext): void {
     const value = text(x["DiagramXml"]);
     if (value == null)
         throw new Error("A workflow object without its DiagramXml cannot be imported");
     entity.xml ??= WorkflowXmlEmbedded.create({});
     if (entity.xml.diagramXml !== value)
         entity.xml.diagramXml = value;
+    UserAssetsImporter.fromXmlMixins(entity, x, ctx);
 }
 
 /**

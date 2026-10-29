@@ -437,6 +437,21 @@ function stepInto(ctor: Function, member: { name: string; type: MemberType }): F
 // fields onto the entity (mixin() returns `this`) but doesn't declare them there, so their
 // initializers (e.g. `corrupt = false`) never run on `new Entity()` — this seeds them. Only
 // declared mixin fields with a defined default are copied (never base bookkeeping props).
+/** Signum's `CopyMixinsFrom`: the fields of every mixin declared on BOTH types are copied from `source` — how
+ *  a model and its entity (a workflow node and the designer's model of it) carry the same mixin across. */
+export function copyMixinsFrom(target: BaseEntity, source: BaseEntity): void {
+    const sourceMixins = MixinDeclarations.getMixins(source.constructor as Type<BaseEntity>);
+    for (const mixinCtor of MixinDeclarations.getMixins(target.constructor as Type<BaseEntity>)) {
+        if (!sourceMixins.includes(mixinCtor))
+            continue;
+        const info = getTypeInfo(mixinCtor);
+        if (info == null)
+            continue;
+        for (const fieldName of Object.keys(info.fields))
+            (target as unknown as Record<string, unknown>)[fieldName] = (source as unknown as Record<string, unknown>)[fieldName];
+    }
+}
+
 function applyMixinDefaults(instance: object, ctor: Type<BaseEntity>): void {
     for (const mixinCtor of MixinDeclarations.getMixins(ctor as Type<BaseEntity>)) {
         const info = getTypeInfo(mixinCtor);

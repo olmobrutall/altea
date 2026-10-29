@@ -247,5 +247,10 @@ That work exposed a core gap with nothing to do with Excel: **`/api/operation/st
 exist**, so every contextual right-click on a search whose type has a ConstructFromMany died. See the
 CLAUDE.md bullet for the route, the `onAnyReadonly` seam and the two client bugs fixed beside it.
 
-Still NOT ported: `ExcelAttachmentEntity` — a UserQuery exported to .xlsx as an email attachment, which is
-what this module's own attachment already does.
+`ExcelAttachmentEntity` — a UserQuery exported to .xlsx as an email attachment — is ported
+(`data/excel/ExcelAttachment.ts`, `server/excel/ExcelAttachmentLogic.ts`, table `excel.ExcelAttachment`). Its
+divergences: the logic widens both template attachment fields itself (`addImplementedBy`), where Signum
+leaves that to the application; its XML pair is registered with altea-email's `registerAttachmentXml`
+(which an attachment type of ANOTHER module now uses — Signum's `AttachmentFromXmlExtensions.TypeMapping`);
+and the save-time parse of `fileName` / `title` is not wired, as for OfficeAttachment. It has no view of
+its own in Signum either.

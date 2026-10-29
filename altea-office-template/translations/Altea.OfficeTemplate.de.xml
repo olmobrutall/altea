@@ -4,6 +4,12 @@
     <Member Name="CollectionElement" Description="Collection-Element" />
     <Member Name="MatchByColumn" Description="Übereinstimmung nach Spalte" />
   </Type>
+  <Type Name="ExcelAttachmentEntity" Description="Excel-Anlage">
+    <Member Name="FileName" Description="Dateiname" />
+    <Member Name="Related" Description="In Beziehung mit" />
+    <Member Name="Title" Description="Titel" />
+    <Member Name="UserQuery" Description="Benutzer-Abfrage" />
+  </Type>
   <Type Name="ExcelMessage">
     <Member Name="Administer" Description="Verwalten" />
     <Member Name="CreateNew" Description="Neu erstellen" />

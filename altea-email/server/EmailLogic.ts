@@ -13,7 +13,8 @@ import { Lite } from "@altea/altea/data/lite";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { BigStringEmbedded } from "@altea/altea/data/bigString";
 import { cultureNameOf } from "@altea/altea/data/cultureInfoEntity";
-import { type uuid } from "@altea/altea/data/basics";
+import { Temporal, type uuid } from "@altea/altea/data/basics";
+import { ExceptionLogic } from "@altea/altea/server/exceptionLogic";
 import { FileTypeLogic } from "@altea/altea-files/server/FileTypeLogic";
 import { PropertyRouteLogic } from "@altea/altea/server/propertyRouteLogic";
 import { UserEntity } from "@altea/altea-auth/data/User";
@@ -51,8 +52,7 @@ import type { BaseEntity } from "@altea/altea/data/entity";
 //  - `CacheLogic.ServerBroadcast` (the cross-host "a message is ready" push) is NOT ported: the async sender's
 //    periodic timer is what notices work queued by another host, exactly as in a Signum deployment without
 //    SqlDependency.
-//  - `ExceptionLogic.DeleteLogs` (this module's handler; the machinery itself IS ported) and
-//    `PreDeleteSqlSync` on FileTypeSymbol have no altea counterpart.
+//  - `PreDeleteSqlSync` on FileTypeSymbol has no altea counterpart.
 //  - `OperationLogic.AllowSave<T>()` has no counterpart (altea has no save guard for an operation to lift).
 //  - `GetAllTypes` reads the `target` implementations: altea's `target` is `@implementedByAll`, so the DISTINCT
 //    target types actually stored are queried, which is Signum's own "hacky" byAll branch.
@@ -154,6 +154,22 @@ export namespace EmailLogic {
             .withIndex(m => [m.state, m.creationDate])
             .withStateMachine(m => m.state, registerEmailMessageOperations)
             .withQuery();
+
+        // Signum's `ExceptionLogic.DeleteLogs += ExceptionLogic_DeleteLogs`.
+        ExceptionLogic.registerDeleteLogs(async (parameters, ctx) => {
+            const typeEntity = EmailMessageEntity.toTypeEntity();
+
+            const dateLimit = parameters.getDateLimitDelete(typeEntity);
+            if (dateLimit != null)
+                await ExceptionLogic.deleteChunksLog(EmailMessageEntity, table(EmailMessageEntity)
+                    .filter(m => Temporal.PlainDateTime.compare(m.creationDate, dateLimit) < 0), parameters, ctx);
+
+            const exceptionsDateLimit = parameters.getDateLimitDeleteWithExceptions(typeEntity);
+            if (exceptionsDateLimit != null)
+                await ExceptionLogic.deleteChunksLog(EmailMessageEntity, table(EmailMessageEntity)
+                    .filter(m => Temporal.PlainDateTime.compare(m.creationDate, exceptionsDateLimit) < 0 && m.exception != null),
+                    parameters, ctx);
+        });
 
         // Signum's `PermissionLogic.RegisterPermissions(AsyncEmailSenderPermission.ViewAsyncEmailSenderPanel)`.
         PermissionLogic.registerPermissions(AsyncEmailSenderPermission.ViewAsyncEmailSenderPanel);

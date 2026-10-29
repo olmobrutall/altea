@@ -13,12 +13,7 @@ import { FileEmbedded } from "@altea/altea-files/data/Files";
 //   PLAIN EXCEL EXPORT  — any query's ResultTable straight to .xlsx (ExcelPermission.PlainExcel)
 //   IMPORT FROM EXCEL   — an .xlsx back into entities through an operation (ExcelPermission.ImportFromExcel)
 //
-// NOT ported: ExcelReportEntity (a stored .xlsx TEMPLATE whose named columns are filled from a query) and
-// ExcelAttachmentEntity (a UserQuery exported to .xlsx as an email attachment). The template-driven half of
-// Signum.Excel is what this package's own template engine already does — an .xlsx template with `@[Token]` tokens
-// and a foreach block is strictly more capable than ExcelReport's column-name matching — so it is
-// deliberately not duplicated. Consequently ExcelReportOperation, ExcelGenerator and the ExcelReport-only
-// messages have no counterpart here.
+// ExcelReportEntity and ExcelAttachmentEntity live in `data/excel/`, the `excel` schema's folder.
 //
 // altea divergences:
 //  - The two halves have their OWN starters (PlainExcelLogic.start / ExcelImportLogic.start) instead of

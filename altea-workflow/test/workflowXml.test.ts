@@ -4,17 +4,19 @@ import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import "@altea/altea/data/globals";
-import type { Entity } from "@altea/altea/data/entity";
+import { MixinEntity, type Entity } from "@altea/altea/data/entity";
+import { reflect } from "@altea/altea/data/reflection";
+import { MixinDeclarations } from "@altea/altea/data/mixinDeclarations";
 import type { Lite } from "@altea/altea/data/lite";
 import {
-    UserAssetsImporter, parseAssets, type IFromXmlContext,
+    UserAssetsImporter, parseAssets, type IFromXmlContext, type IToXmlContext,
 } from "@altea/altea-user-assets/server/UserAssetsImportExport";
 import { first } from "@altea/altea-user-assets/server/XmlUtils";
 import { WorkflowEntity, WorkflowMainEntityStrategy, type IWorkflowNodeEntity } from "@altea/altea-workflow/data/Workflow";
 import {
     BootstrapStyle, ButtonOptionEmbedded, ConnectionType, WorkflowActivityEntity, WorkflowActivityType,
     WorkflowConnectionEntity, WorkflowEventEntity, WorkflowEventType, WorkflowGatewayDirection,
-    WorkflowGatewayEntity, WorkflowGatewayType, WorkflowLaneEntity, WorkflowPoolEntity,
+    WorkflowGatewayEntity, WorkflowGatewayModel, WorkflowGatewayType, WorkflowLaneEntity, WorkflowPoolEntity,
 } from "@altea/altea-workflow/data/WorkflowNodes";
 import { WorkflowActionEntity } from "@altea/altea-workflow/data/WorkflowAction";
 import { WorkflowConditionEntity } from "@altea/altea-workflow/data/WorkflowCondition";
@@ -82,7 +84,7 @@ describe("Workflow asset import of a Signum export", () => {
     setWorkflow(workflow, workflowXml, ctx);
 
     const pool = saved(new WorkflowPoolEntity(), "pool");
-    setPool(pool, child("Pool", "Participant_0wlysub"));
+    setPool(pool, child("Pool", "Participant_0wlysub"), ctx);
     const pools = new Map([["Participant_0wlysub", pool]]);
 
     const lane = saved(new WorkflowLaneEntity(), "lane");
@@ -195,7 +197,7 @@ describe("Workflow asset import of a Signum export", () => {
 
     test("gateway", () => {
         const g = saved(new WorkflowGatewayEntity(), "gateway");
-        setGateway(g, child("Gateway", "Gateway_0yml23o"), lanes);
+        setGateway(g, child("Gateway", "Gateway_0yml23o"), lanes, ctx);
         assert.equal(g.name, "Approved?");
         assert.equal(g.lane, lane);
         assert.equal(g.type, WorkflowGatewayType.Exclusive);
@@ -248,5 +250,56 @@ describe("Workflow asset round trip", () => {
         assert.equal(b.name, "Go");
         assert.equal(b.style, BootstrapStyle.Warning);
         assert.equal(b.withConfirmation, true);
+    });
+});
+
+@reflect
+class DelegationProbeMixin extends MixinEntity {
+    doNotDelegate: boolean = false;
+}
+
+describe("Mixins of the workflow objects", () => {
+
+    MixinDeclarations.register(WorkflowGatewayEntity, DelegationProbeMixin);
+    MixinDeclarations.register(WorkflowGatewayModel, DelegationProbeMixin);
+    UserAssetsImporter.registerMixin(DelegationProbeMixin, {
+        toXml: (m, element) => {
+            if (m.doNotDelegate)
+                element["@_DoNotDelegate"] = m.doNotDelegate;
+        },
+        fromXml: (m, element) => { m.doNotDelegate = element["@_DoNotDelegate"] === "true"; },
+    });
+
+    const lanes = new Map([["Lane_0n1kycp", saved(new WorkflowLaneEntity(), "lane")]]);
+
+    test("an import reads the mixin from the node's element", () => {
+        const g = saved(WorkflowGatewayEntity.create({}), "gateway");
+        setGateway(g, { ...child("Gateway", "Gateway_0yml23o"), "@_DoNotDelegate": "true" }, lanes, ctx);
+        assert.equal(g.mixin(DelegationProbeMixin).doNotDelegate, true);
+
+        setGateway(g, child("Gateway", "Gateway_0yml23o"), lanes, ctx);
+        assert.equal(g.mixin(DelegationProbeMixin).doNotDelegate, false);
+    });
+
+    test("an export writes it", () => {
+        const g = WorkflowGatewayEntity.create({});
+        g.mixin(DelegationProbeMixin).doNotDelegate = true;
+        const element: Record<string, unknown> = {};
+        UserAssetsImporter.toXmlMixins(g, element, {} as IToXmlContext);
+        assert.equal(element["@_DoNotDelegate"], true);
+    });
+
+    test("the designer's model carries it both ways", () => {
+        const g = WorkflowGatewayEntity.create({
+            name: "Approved?", type: WorkflowGatewayType.Exclusive, direction: WorkflowGatewayDirection.Split,
+        });
+        g.mixin(DelegationProbeMixin).doNotDelegate = true;
+
+        const model = g.getModel() as WorkflowGatewayModel;
+        assert.equal(model.mixin(DelegationProbeMixin).doNotDelegate, true);
+
+        model.mixin(DelegationProbeMixin).doNotDelegate = false;
+        g.setModel(model);
+        assert.equal(g.mixin(DelegationProbeMixin).doNotDelegate, false);
     });
 });

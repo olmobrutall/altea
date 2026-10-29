@@ -2273,8 +2273,8 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     the report. Both call one shared rule.
   - `GetColumnWidth` is not ported: it is dead code in Signum (nothing calls it), and an ExcelReport takes
     its widths from the template, which is the point of having one.
-  - still NOT ported: `ExcelAttachmentEntity` (a UserQuery exported to .xlsx as an email attachment) —
-    that one really is what altea-office-template's own attachment already does.
+  - `ExcelAttachmentEntity` (a UserQuery exported to .xlsx as an email attachment) was ported later — see
+    [OfficeTemplate.md](OfficeTemplate.md).
   It needed one CORE addition, which is Signum's own placement: **`GET /api/query/queryEntity/:queryKey`**
   plus `Finder.API.fetchQueryEntity`, whose client stub had been sitting commented out with that exact
   url. A client needs the QueryEntity ROW whenever it builds an entity that references a query (a new
@@ -2550,3 +2550,27 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     socket is gone) and writes no `ExceptionEntity` — `shouldLogException` already excluded the name.
   - NOT threaded: `Query<T>`'s fluent API, and therefore `Retriever.liteListImpl` (the lite display-string
     pass). It would mean a trailing argument on twenty methods for the last round trip of a read.
+
+- **Closing the gaps a Signum application's port ran into** (2026-10). Each is Signum's own API, added where
+  an application sharing a database with its Signum original needed it:
+  - **`IUserAssetMixin`** → `UserAssetsImporter.registerMixin(MixinType, { toXml, fromXml })`. A mixin's
+    fields are inline on the owner, so the config receives the owner typed as the mixin. Applied to every
+    asset element, and by WorkflowXml to each pool / lane / activity / gateway / event / connection
+    element (`toXmlMixins` / `fromXmlMixins`), where Signum's `WithXmlMixin` / `SetXmlDiagramAndMixins`
+    apply it.
+  - **`CopyMixinsFrom`** → `copyMixinsFrom(target, source)` (data/entity.ts): the fields of every mixin
+    declared on BOTH types. Signum dispatches to each mixin's `CopyFrom` override, whose default copies
+    nothing; altea has no per-mixin override, and a mixin declared on both a model and its entity is
+    declared there to be carried across. The six workflow node `getModel` / `setModel` pairs call it.
+  - **`Graph<T>.Execute.OverrideCanExecute`** (and `OverrideCanDelete`, `OverrideCanConstruct`,
+    `OverrideExecute`) → the same methods on the Graph classes. The override is in-memory, so it DROPS
+    the operation's `canExecuteExpression`; Signum keeps a stale one, which the `[Operations]` column
+    would go on evaluating.
+  - **`addImplementedBy`** (data/decorators.ts) — `overrideImplementedBy` that adds instead of replacing,
+    so two modules that each bring an implementation of a third module's interface (an e-mail attachment
+    type) do not overwrite each other.
+  - **`FileNameValidator(allowPaths)`** → `fileNameValidator({ allowPaths: true })`: the separators pass.
+  - **`ExcelAttachmentEntity`** is ported (see [OfficeTemplate.md](OfficeTemplate.md)).
+  - **`ExceptionLogic.DeleteLogs` handlers** that were missing: EmailMessage (both limits), orphaned
+    EmailPackage, orphaned Package / PackageOperation (lines first), WorkflowEventTaskConditionResult.
+    SMS's two remain unregistered.

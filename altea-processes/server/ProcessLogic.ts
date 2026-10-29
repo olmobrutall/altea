@@ -82,6 +82,8 @@ export namespace ProcessLogic {
         sb.include(PackageOperationEntity).withQuery();
         sb.include(PackageLineEntity).withQuery();
 
+        ExceptionLogic.registerDeleteLogs(deletePackages);
+
         // The three *LastProcess queries. Each is the plain query PLUS the last process that ran the
         // package and, through it, what failed — which Signum reaches through the
         // [AutoExpressionField] extension methods `LastProcess()` and `Exception(pl, p)`; altea has
@@ -188,6 +190,26 @@ export namespace ProcessLogic {
         if (exceptionsDateLimit != null)
             for (const state of states)
                 await remove(state, exceptionsDateLimit, true);
+    }
+
+    /**
+     * Signum's `PackageLogic.ExceptionLogic_DeletePackages<T>`, once per package table: the lines of a
+     * package no process runs any more, then the packages left without lines.
+     */
+    async function deletePackages(parameters: DeleteLogParametersEmbedded, ctx: ExceptionLogic.DeleteLogsContext): Promise<void> {
+        await ExceptionLogic.deleteChunksLog(PackageLineEntity, table(PackageLineEntity)
+            .filter(l => table(PackageEntity).some(pack => l.package.is(pack)
+                && !table(ProcessEntity).some(pr => pr.data != null && pr.data.is(pack)).$v).$v), parameters, ctx);
+        await ExceptionLogic.deleteChunksLog(PackageEntity, table(PackageEntity)
+            .filter(pack => !table(ProcessEntity).some(pr => pr.data != null && pr.data.is(pack)).$v
+                && !table(PackageLineEntity).some(l => l.package.is(pack)).$v), parameters, ctx);
+
+        await ExceptionLogic.deleteChunksLog(PackageLineEntity, table(PackageLineEntity)
+            .filter(l => table(PackageOperationEntity).some(pack => l.package.is(pack)
+                && !table(ProcessEntity).some(pr => pr.data != null && pr.data.is(pack)).$v).$v), parameters, ctx);
+        await ExceptionLogic.deleteChunksLog(PackageOperationEntity, table(PackageOperationEntity)
+            .filter(pack => !table(ProcessEntity).some(pr => pr.data != null && pr.data.is(pack)).$v
+                && !table(PackageLineEntity).some(l => l.package.is(pack)).$v), parameters, ctx);
     }
 
     /** Register an algorithm. Call BEFORE start — the symbol table is seeded from

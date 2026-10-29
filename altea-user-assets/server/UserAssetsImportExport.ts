@@ -1,6 +1,7 @@
 import { XMLBuilder, XMLParser } from "fast-xml-parser";
 import { table } from "@altea/altea/server/table";
-import type { Entity } from "@altea/altea/data/entity";
+import type { BaseEntity, Entity, Type } from "@altea/altea/data/entity";
+import { MixinDeclarations } from "@altea/altea/data/mixinDeclarations";
 import type { Lite } from "@altea/altea/data/lite";
 import { isGraphModified } from "@altea/altea/data/changes";
 import { QueryEntity } from "@altea/altea/data/queryEntity";
@@ -161,11 +162,34 @@ export interface UserAssetTypeConfig<T extends IUserAssetEntity = IUserAssetEnti
     save(entity: T): Promise<void>;
 }
 
+/** Signum's `IUserAssetMixin`: a mixin that writes itself onto its owner's element (an attribute, a child). */
+export interface UserAssetMixinConfig<M extends BaseEntity = BaseEntity> {
+    toXml(mixin: M, element: Record<string, unknown>, ctx: IToXmlContext): void;
+    fromXml(mixin: M, element: Record<string, unknown>, ctx: IFromXmlContext): void;
+}
+
 const registry = new Map<string, UserAssetTypeConfig>();
+const mixinRegistry = new Map<Type<BaseEntity>, UserAssetMixinConfig>();
 
 export namespace UserAssetsImporter {
     export function register<T extends IUserAssetEntity>(config: UserAssetTypeConfig<T>): void {
         registry.set(config.elementName, config);
+    }
+
+    export function registerMixin<M extends BaseEntity>(mixin: Type<M>, config: UserAssetMixinConfig<M>): void {
+        mixinRegistry.set(mixin, config as UserAssetMixinConfig);
+    }
+
+    /** Every registered mixin of `entity` expands `element` — for an asset, and for the elements of the
+     *  objects an asset serializes itself (a workflow's pools, lanes, activities…). */
+    export function toXmlMixins(entity: Entity, element: Record<string, unknown>, ctx: IToXmlContext): void {
+        for (const m of MixinDeclarations.getMixins(entity.getType()))
+            mixinRegistry.get(m)?.toXml(entity.mixin(m), element, ctx);
+    }
+
+    export function fromXmlMixins(entity: Entity, element: Record<string, unknown>, ctx: IFromXmlContext): void {
+        for (const m of MixinDeclarations.getMixins(entity.getType()))
+            mixinRegistry.get(m)?.fromXml(entity.mixin(m), element, ctx);
     }
 
     export function configFor(elementName: string): UserAssetTypeConfig {
@@ -219,6 +243,7 @@ export namespace UserAssetsImporter {
             const e = pending.shift()!;
             const cfg = configForEntity(e);
             const obj = await cfg.toXml(e, ctx);
+            toXmlMixins(e, obj, ctx);
             const guid = String(e.id);
             obj[ATTR + "Guid"] = guid;
             elements.set(guid, { name: cfg.elementName, obj });
@@ -251,6 +276,7 @@ export namespace UserAssetsImporter {
             binary,
         };
         const obj = await cfg.toXml(entity, ctx);
+        toXmlMixins(entity, obj, ctx);
         obj[ATTR + "Guid"] = String(entity.id);
         return build({ [cfg.elementName]: [obj] });
     }
@@ -298,8 +324,10 @@ export namespace UserAssetsImporter {
         const ctx = await fromXmlContext(true, materialized);
         for (const [guid, p] of parsedByGuid) {
             const entity = materialized.get(guid);
-            if (entity != null)
+            if (entity != null) {
                 await registry.get(p.elementName)!.fromXml(entity, p.obj, ctx);
+                fromXmlMixins(entity, p.obj, ctx);
+            }
         }
 
         for (const [guid, p] of parsedByGuid) {
@@ -360,6 +388,7 @@ export namespace UserAssetsImporter {
             const cfg = registry.get(p.elementName)!;
             const entity = materialized.get(guid)!;
             await cfg.fromXml(entity, p.obj, ctx);
+            fromXmlMixins(entity, p.obj, ctx);
             await cfg.save(entity);
         }
     }

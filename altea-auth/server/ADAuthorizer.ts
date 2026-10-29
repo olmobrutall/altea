@@ -146,12 +146,13 @@ export abstract class ADAuthorizer<TConfig extends BaseADConfigurationEmbedded> 
             state: UserState.Active,
         });
 
-        this.updateUserInternal(result, ctx);
+        await this.updateUserInternal(result, ctx);
         return result;
     }
 
-    /** Refresh the local row from the directory identity. */
-    updateUserInternal(user: UserEntity, ctx: IAutoCreateUserContext): void {
+    /** Refresh the local row from the directory identity. Async, because an override may need the database
+     *  (Signum's runs synchronous queries and saves there). */
+    async updateUserInternal(user: UserEntity, ctx: IAutoCreateUserContext): Promise<void> {
         if (user.state === UserState.AutoDeactivate) {
             user.state = UserState.Active;
             user.disabledOn = null;
@@ -176,7 +177,7 @@ export abstract class ADAuthorizer<TConfig extends BaseADConfigurationEmbedded> 
     /** Refresh, and save only if something actually changed. */
     async updateUser(user: UserEntity, ctx: IAutoCreateUserContext): Promise<void> {
         await Transaction.create(async () => {
-            this.updateUserInternal(user, ctx);
+            await this.updateUserInternal(user, ctx);
 
             if (user.isDirty())
                 await AuthLogic.withDisabled(() => ExecutionMode.global(() => user.save()));

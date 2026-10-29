@@ -242,3 +242,5 @@ lookups apply.
   condition onto a standalone part query.
 - the in-memory filter is `TypeAuthLogic.isAllowedFor`, which may need to fill DB-only conditions — so
   `filterVisible` is ASYNC where Signum's predicate was sync.
+- `IUserAssetMixin` → `UserAssetsImporter.registerMixin(MixinType, { toXml, fromXml })`, applied after
+  the asset's own (de)serializer on export, preview and import — see port.md.

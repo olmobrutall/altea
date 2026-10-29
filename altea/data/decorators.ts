@@ -891,6 +891,18 @@ export function overrideImplementedBy<T extends Entity>(type: Type<T>, selector:
     getOrCreateFieldInfo(getOrCreateTypeInfo(type), field).implementations = { kind: 'implementedBy', types };
 }
 
+/** Like `overrideImplementedBy`, but ADDS to the field's implementations — what a module that brings its own
+ *  implementation of another module's interface uses, so two such modules do not overwrite each other. */
+export function addImplementedBy<T extends Entity>(type: Type<T>, selector: Quoted<(entity: T) => unknown>, types: () => Type<Entity>[]): void {
+    const field = memberPath(selector);
+    const fi = getOrCreateFieldInfo(getOrCreateTypeInfo(type), field);
+    const current = fi.implementations;
+    if (current?.kind !== 'implementedBy')
+        throw new Error(`addImplementedBy(${(type as { name?: string }).name}, ...): "${field}" is not an @implementedBy field.`);
+    const before = current.types;
+    fi.implementations = { kind: 'implementedBy', types: () => [...new Set([...before(), ...types()])] };
+}
+
 // Overrides the custom lite used for a `Lite<T>` field (Signum's [LiteModel(type, ForEntityType)]):
 // for this field, a value of `forEntityType` builds/rebuilds as `liteClass` instead of the type's
 // default custom lite. Both args are thunks so the classes may be declared after the owner. May be

@@ -1,6 +1,6 @@
 import "@altea/altea/data/globals/arrayExtensions";
 import { reflect, init, setDatabaseSchema, setDefaultDatabaseSchema } from "@altea/altea/data/reflection";
-import { Entity, EmbeddedEntity, ModelEntity } from "@altea/altea/data/entity";
+import { Entity, EmbeddedEntity, ModelEntity, copyMixinsFrom } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
 import { Enum } from "@altea/altea/data/enum";
 import {
@@ -73,10 +73,13 @@ export class WorkflowPoolEntity extends Entity implements IWorkflowObjectEntity,
     }
 
     getModel(): ModelEntity {
-        return WorkflowPoolModel.create({ name: this.name });
+        const model = WorkflowPoolModel.create({ name: this.name });
+        copyMixinsFrom(model, this);
+        return model;
     }
 
     setModel(model: ModelEntity): void {
+        copyMixinsFrom(this, model);
         this.name = (model as WorkflowPoolModel).name;
     }
 
@@ -157,7 +160,7 @@ export class WorkflowLaneEntity extends Entity implements IWorkflowObjectEntity,
     }
 
     getModel(): ModelEntity {
-        return WorkflowLaneModel.create({
+        const model = WorkflowLaneModel.create({
             mainEntityType: this.pool.workflow.mainEntityType,
             name: this.name,
             actors: this.actors.map(a => a.actor),
@@ -168,9 +171,12 @@ export class WorkflowLaneEntity extends Entity implements IWorkflowObjectEntity,
             useActorEvalForStart: this.useActorEvalForStart,
             combineActorAndActorEvalWhenContinuing: this.combineActorAndActorEvalWhenContinuing,
         });
+        copyMixinsFrom(model, this);
+        return model;
     }
 
     setModel(model: ModelEntity): void {
+        copyMixinsFrom(this, model);
         const m = model as WorkflowLaneModel;
         this.name = m.name;
         this.actorsEval = m.actorsEval == null ? null
@@ -469,7 +475,7 @@ export class WorkflowActivityEntity extends Entity implements IWorkflowNodeEntit
 
     getModel(): ModelEntity {
         const workflow = this.lane.pool.workflow;
-        return WorkflowActivityModel.create({
+        const model = WorkflowActivityModel.create({
             workflowActivity: this.toLite(),
             workflow: workflow,
             mainEntityType: workflow.mainEntityType,
@@ -487,9 +493,12 @@ export class WorkflowActivityEntity extends Entity implements IWorkflowNodeEntit
             subWorkflow: this.subWorkflow,
             comments: this.comments,
         });
+        copyMixinsFrom(model, this);
+        return model;
     }
 
     setModel(model: ModelEntity): void {
+        copyMixinsFrom(this, model);
         const m = model as WorkflowActivityModel;
         this.name = m.name;
         this.type = m.type;
@@ -719,7 +728,7 @@ export class WorkflowEventEntity extends Entity implements IWorkflowNodeEntity, 
     }
 
     getModel(): ModelEntity {
-        return WorkflowEventModel.create({
+        const model = WorkflowEventModel.create({
             mainEntityType: this.lane.pool.workflow.mainEntityType,
             name: this.name,
             type: this.type,
@@ -731,9 +740,12 @@ export class WorkflowEventEntity extends Entity implements IWorkflowNodeEntity, 
             timer: this.timer,
             bpmnElementId: this.bpmnElementId,
         });
+        copyMixinsFrom(model, this);
+        return model;
     }
 
     setModel(model: ModelEntity): void {
+        copyMixinsFrom(this, model);
         const m = model as WorkflowEventModel;
         this.name = m.name;
         this.type = m.type;
@@ -816,10 +828,13 @@ export class WorkflowGatewayEntity extends Entity implements IWorkflowNodeEntity
     }
 
     getModel(): ModelEntity {
-        return WorkflowGatewayModel.create({ name: this.name, type: this.type, direction: this.direction });
+        const model = WorkflowGatewayModel.create({ name: this.name, type: this.type, direction: this.direction });
+        copyMixinsFrom(model, this);
+        return model;
     }
 
     setModel(model: ModelEntity): void {
+        copyMixinsFrom(this, model);
         const m = model as WorkflowGatewayModel;
         this.name = m.name;
         this.type = m.type;
@@ -904,7 +919,7 @@ export class WorkflowConnectionEntity extends Entity implements IWorkflowObjectE
     }
 
     getModel(): ModelEntity {
-        return WorkflowConnectionModel.create({
+        const model = WorkflowConnectionModel.create({
             mainEntityType: this.from.lane.pool.workflow.mainEntityType,
             name: this.name,
             decisionOptionName: this.decisionOptionName,
@@ -913,9 +928,12 @@ export class WorkflowConnectionEntity extends Entity implements IWorkflowObjectE
             action: this.action,
             order: this.order,
         });
+        copyMixinsFrom(model, this);
+        return model;
     }
 
     setModel(model: ModelEntity): void {
+        copyMixinsFrom(this, model);
         const m = model as WorkflowConnectionModel;
         this.name = m.name;
         this.decisionOptionName = m.type === ConnectionType.Decision ? m.decisionOptionName : null;

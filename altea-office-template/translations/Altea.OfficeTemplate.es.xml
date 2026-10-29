@@ -4,6 +4,12 @@
     <Member Name="CollectionElement" Description="Elemento de colección" />
     <Member Name="MatchByColumn" Description="Emparejar por columna" />
   </Type>
+  <Type Name="ExcelAttachmentEntity" Description="Archivo adjunto de Excel">
+    <Member Name="FileName" Description="Nombre de archivo" />
+    <Member Name="Related" Description="Relacionados con la" />
+    <Member Name="Title" Description="Título" />
+    <Member Name="UserQuery" Description="Consulta de usuario" />
+  </Type>
   <Type Name="ExcelMessage">
     <Member Name="Administer" Description="Administrar" />
     <Member Name="CreateNew" Description="Crear nuevo" />

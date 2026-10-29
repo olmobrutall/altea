@@ -71,7 +71,7 @@ LOC = `.cs` + `.ts` + `.tsx` lines still in `old/`, as a rough size signal only.
 | Signum extension | altea package | What is missing | Southwind starts it |
 | --- | --- | --- | --- |
 | Signum.Dynamic | `altea-dynamic` | Only the **interpreted** half is ported (DynamicView / ViewOverride / ViewSelector, DynamicCSSOverride, DynamicSqlMigration). The **compiled** half — `DynamicType`, `DynamicExpression`, `DynamicValidation`, `DynamicApi`, `DynamicTypeCondition`, `DynamicMixinConnection`, `DynamicIsolation` — generates C# and Roslyn-compiles it. The blocker is not the compiler but that altea's entity model is stamped at BUILD time by the quote-transformer, so a runtime-invented type needs the transformer over generated source + a process restart + a schema sync. | yes (`DynamicLogicStarter`) |
-| Signum.Excel | `altea-office-template` | `PlainExcelGenerator` + `ImporterFromExcel` are ported. `ExcelReportEntity` (a stored .xlsx template filled by column-NAME matching) is deliberately superseded by altea-office-template's `@[Token]` engine. `ExcelAttachmentEntity` (a UserQuery exported to .xlsx as an email attachment) has no counterpart yet. | yes (`excelReport: true`) |
+| Signum.Excel | `altea-office-template` | `PlainExcelGenerator` + `ImporterFromExcel` are ported. `ExcelReportEntity` (a stored .xlsx template filled by column-NAME matching) is deliberately superseded by altea-office-template's `@[Token]` engine. `ExcelAttachmentEntity` is ported (`ExcelAttachmentLogic.start`). | yes (`excelReport: true`) |
 
 ## Deferred by design — not to be ported
 

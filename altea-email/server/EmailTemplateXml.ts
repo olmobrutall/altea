@@ -5,11 +5,11 @@ import {
     FilterOperation, FilterGroupOperation, OrderType, DashboardBehaviour,
 } from "@altea/altea/data/dynamicQueries";
 import { UserAssetsImporter, syncRows, rowGuid } from "@altea/altea-user-assets/server/UserAssetsImportExport";
-import type { IToXmlContext, IFromXmlContext, BinaryStore } from "@altea/altea-user-assets/server/UserAssetsImportExport";
+import type { IToXmlContext, IFromXmlContext } from "@altea/altea-user-assets/server/UserAssetsImportExport";
 import { A, str, bool, num, enumOr, first, list, arr, token, evalToXml, evalFromXml, hasScripts } from "@altea/altea-user-assets/server/XmlUtils";
 import { CultureInfoLogic, type CultureLookup } from "@altea/altea/server/cultureInfoLogic";
 import { cultureNameOf, type CultureInfoEntity } from "@altea/altea/data/cultureInfoEntity";
-import type { Entity } from "@altea/altea/data/entity";
+import type { Entity, Type } from "@altea/altea/data/entity";
 import type { Lite } from "@altea/altea/data/lite";
 import { CultureInfo } from "@altea/altea/data/utils/cultureInfo";
 import {
@@ -90,7 +90,7 @@ async function templateToXml(et: EmailTemplateEntity, ctx: IToXmlContext): Promi
         })),
     };
 
-    if (et.attachments.length) o["Attachments"] = attachmentsXml(et.attachments.map(r => r.attachment), ctx.binary);
+    if (et.attachments.length) o["Attachments"] = await attachmentsXml(et.attachments.map(r => r.attachment), ctx);
 
     o["Messages"] = {
         Message: et.messages.map(m => ({
@@ -170,7 +170,7 @@ async function templateFromXml(et: EmailTemplateEntity, xml: Record<string, unkn
             m.text = str(x["#text"]) ?? "";
         });
 
-    et.attachments = syncAttachments(et.attachments ?? [], xml["Attachments"], ctx.binary,
+    et.attachments = syncAttachments(et.attachments ?? [], xml["Attachments"], ctx,
         a => EmailTemplateEntity_Attachment.create({ attachment: a }));
 
     // Signum's `Applicable = element.Element("Applicable")?.Let(app => new TemplateApplicableEval { Script =
@@ -194,13 +194,13 @@ async function templateFromXml(et: EmailTemplateEntity, xml: Record<string, unkn
 
 // ---- EmailMasterTemplate -------------------------------------------------------------------------------
 
-function masterToXml(emt: EmailMasterTemplateEntity, ctx: IToXmlContext): Record<string, unknown> {
+async function masterToXml(emt: EmailMasterTemplateEntity, ctx: IToXmlContext): Promise<Record<string, unknown>> {
     const o: Record<string, unknown> = {};
     o[A + "Name"] = emt.name ?? "";
     o["Messages"] = {
         Message: emt.messages.map(m => ({ [A + "CultureInfo"]: cultureNameOf(m.cultureInfo), "#text": m.text })),
     };
-    if (emt.attachments.length) o["Attachments"] = attachmentsXml(emt.attachments.map(r => r.attachment), ctx.binary);
+    if (emt.attachments.length) o["Attachments"] = await attachmentsXml(emt.attachments.map(r => r.attachment), ctx);
     return o;
 }
 
@@ -211,7 +211,7 @@ async function masterFromXml(emt: EmailMasterTemplateEntity, xml: Record<string,
         c => EmailMasterTemplateEntity_Message.create({ cultureInfo: c, text: "" }), (m, x) => {
             m.text = str(x["#text"]) ?? "";
         });
-    emt.attachments = syncAttachments(emt.attachments ?? [], xml["Attachments"], ctx.binary,
+    emt.attachments = syncAttachments(emt.attachments ?? [], xml["Attachments"], ctx,
         a => EmailMasterTemplateEntity_Attachment.create({ attachment: a }));
 }
 
@@ -253,8 +253,25 @@ function orderXml(o: EmailTemplateEntity_Order): Record<string, unknown> {
     return { [A + "Token"]: o.token.tokenString, [A + "OrderType"]: Enum.toName(OrderType, o.orderType) };
 }
 
+/** Signum's `AttachmentFromXmlExtensions.TypeMapping` plus the ToXml / FromXml pair on each attachment
+ *  entity: how an attachment type ANOTHER module adds is written and read. */
+export interface AttachmentXmlConfig<T extends IAttachmentGeneratorEntity = IAttachmentGeneratorEntity> {
+    elementName: string;
+    type: Type<T>;
+    create(): T;
+    toXml(attachment: T, ctx: IToXmlContext): Record<string, unknown> | Promise<Record<string, unknown>>;
+    fromXml(attachment: T, xml: Record<string, unknown>, ctx: IFromXmlContext): void;
+}
+
+const attachmentXmlConfigs: AttachmentXmlConfig[] = [];
+
+export function registerAttachmentXml<T extends IAttachmentGeneratorEntity>(config: AttachmentXmlConfig<T>): void {
+    attachmentXmlConfigs.push(config as unknown as AttachmentXmlConfig);
+}
+
 /** Signum's AttachmentFromXmlExtensions: an attachment element is named after its TYPE. */
-function attachmentsXml(attachments: readonly IAttachmentGeneratorEntity[], binary: BinaryStore): Record<string, unknown> {
+async function attachmentsXml(attachments: readonly IAttachmentGeneratorEntity[], ctx: IToXmlContext): Promise<Record<string, unknown>> {
+    const binary = ctx.binary;
     const result: Record<string, unknown[]> = {};
     for (const a of attachments) {
         if (a instanceof ImageAttachmentEntity) {
@@ -272,8 +289,13 @@ function attachmentsXml(attachments: readonly IAttachmentGeneratorEntity[], bina
                 [A + "FileToken"]: a.fileToken.tokenString,
             });
         }
-        // An app's own attachment type is skipped rather than exported wrongly (Signum threw on an
-        // unregistered TypeMapping entry; skipping keeps the rest of the template portable).
+        else {
+            // An unregistered type is skipped rather than exported wrongly (Signum threw on an unregistered
+            // TypeMapping entry; skipping keeps the rest of the template portable).
+            const config = attachmentXmlConfigs.find(c => a instanceof c.type);
+            if (config != null)
+                (result[config.elementName] ??= []).push(await config.toXml(a, ctx));
+        }
     }
     return result;
 }
@@ -313,14 +335,15 @@ function syncByCulture<T extends Entity & { cultureInfo: Lite<CultureInfoEntity>
 function syncAttachments<R extends Entity & { attachment: IAttachmentGeneratorEntity }>(
     current: R[],
     xml: unknown,
-    binary: BinaryStore,
+    ctx: IFromXmlContext,
     createRow: (attachment: IAttachmentGeneratorEntity) => R,
 ): R[] {
+    const binary = ctx.binary;
     const container = first(xml);
     const reused = new Set<R>();
     const created: R[] = [];
 
-    function sync<T extends IAttachmentGeneratorEntity>(elements: Record<string, unknown>[], type: new () => T,
+    function sync<T extends IAttachmentGeneratorEntity>(elements: Record<string, unknown>[], type: Type<T>,
         create: () => T, fill: (a: T, x: Record<string, unknown>) => void): void {
         const sameType = current.filter(r => r.attachment instanceof type);
         elements.forEach((x, i) => {
@@ -360,6 +383,9 @@ function syncAttachments<R extends Entity & { attachment: IAttachmentGeneratorEn
         a.type = enumOr(EmailAttachmentType, str(x[A + "Type"]), EmailAttachmentType.Attachment);
         a.fileToken = token(str(x[A + "FileToken"])!);
     });
+
+    for (const config of attachmentXmlConfigs)
+        sync(list(container?.[config.elementName]), config.type, () => config.create(), (a, x) => config.fromXml(a, x, ctx));
 
     return [...current.filter(r => reused.has(r)), ...created];
 }

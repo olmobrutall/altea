@@ -141,3 +141,10 @@ for sending.
   that chunk.
 - `Lite.RegisterLiteModelConstructor` is not ported in any of them: altea has no lite-model entity, so
   every route that Signum addresses by an external id off a lite takes the USER's own primary key instead.
+- `UpdateUserInternal` is ASYNC (`updateUserInternal(user, ctx): Promise<void>`): Signum's override may
+  query and save synchronously, and an application's does (supervisor, cost center). Upgrade
+  `Upgrade_20261029_AsyncUpdateUserInternal` rewrites an application's override.
+- `DirectoryEntry.Properties[…]` → `DirectoryUser` carries `manager` (a DN), `department` and `memberOf`
+  (the DIRECT groups) always, and any attribute an application lists in
+  `WindowsDirectory.extraUserAttributes` in `attributes`. `UserPrincipal.FindByIdentity(…,
+  IdentityType.DistinguishedName, …)` → `WindowsDirectory.findByDistinguishedName`.

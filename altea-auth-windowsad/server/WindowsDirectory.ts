@@ -34,6 +34,13 @@ export interface DirectoryUser {
     sid: string | null;
     /** Whether the account is enabled (`userAccountControl` bit 2 clear). Null when unreadable. */
     enabled: boolean | null;
+    /** The DN of the user's `manager`. */
+    manager: string | null;
+    department: string | null;
+    /** The DNs of the DIRECT groups — `getGroups` is the transitive membership. */
+    memberOf: string[];
+    /** Every attribute named in `WindowsDirectory.extraUserAttributes`, by that name (absent when unset). */
+    attributes: Record<string, string[]>;
 }
 
 /** One directory group. */
@@ -46,10 +53,14 @@ export interface DirectoryGroupEntry {
 
 const userAttributes = [
     "distinguishedName", "sAMAccountName", "userPrincipalName", "displayName", "description",
-    "givenName", "sn", "mail", "objectSid", "userAccountControl",
+    "givenName", "sn", "mail", "objectSid", "userAccountControl", "manager", "department", "memberOf",
 ];
 
 export namespace WindowsDirectory {
+
+    /** Attributes an application reads from a user beyond the ones above (`extensionAttribute5`), returned
+     *  in `DirectoryUser.attributes`. */
+    export const extraUserAttributes: string[] = [];
 
     /**
      * Run `fn` with a connected, BOUND client. Binds as the configured lookup account when there is one,
@@ -103,6 +114,21 @@ export namespace WindowsDirectory {
 
         const found = await search(config, filter, 1);
         return found[0] ?? null;
+    }
+
+    /** One user by distinguished name — what a `manager` attribute holds. */
+    export async function findByDistinguishedName(config: WindowsADConfigurationEmbedded, dn: string): Promise<DirectoryUser | null> {
+        using _prof = HeavyProfiler.log("LDAP", () => "user " + dn);
+
+        return await withClient(config, async client => {
+            const { searchEntries } = await client.search(dn, {
+                scope: "base",
+                filter: "(&(objectCategory=person)(objectClass=user))",
+                attributes: [...userAttributes, ...extraUserAttributes],
+                explicitBufferAttributes: ["objectSid"],
+            });
+            return searchEntries.length === 0 ? null : toDirectoryUser(searchEntries[0]!);
+        });
     }
 
     /** Users whose name or UPN starts with the term, capped at `limit`. */
@@ -171,28 +197,38 @@ export namespace WindowsDirectory {
         return await withClient(config, async client => {
             const { searchEntries } = await client.search(config.getBaseDN(), {
                 filter,
-                attributes: userAttributes,
+                attributes: [...userAttributes, ...extraUserAttributes],
                 explicitBufferAttributes: ["objectSid"],
                 sizeLimit,
             });
 
-            return searchEntries.map(e => {
-                const uac = firstString(e["userAccountControl"]);
-                return {
-                    dn: String(e["dn"] ?? e["distinguishedName"] ?? ""),
-                    sAMAccountName: firstString(e["sAMAccountName"]),
-                    userPrincipalName: firstString(e["userPrincipalName"]),
-                    displayName: firstString(e["displayName"]),
-                    description: firstString(e["description"]),
-                    givenName: firstString(e["givenName"]),
-                    surname: firstString(e["sn"]),
-                    mail: firstString(e["mail"]),
-                    sid: formatSid(e["objectSid"]),
-                    // ACCOUNTDISABLE = 0x2.
-                    enabled: uac == null ? null : (Number(uac) & 0x2) === 0,
-                };
-            });
+            return searchEntries.map(toDirectoryUser);
         });
+    }
+
+    export function toDirectoryUser(e: Record<string, unknown>): DirectoryUser {
+        const uac = firstString(e["userAccountControl"]);
+        const attributes: Record<string, string[]> = {};
+        for (const name of extraUserAttributes)
+            if (e[name] != null)
+                attributes[name] = strings(e[name]);
+        return {
+            dn: String(e["dn"] ?? e["distinguishedName"] ?? ""),
+            sAMAccountName: firstString(e["sAMAccountName"]),
+            userPrincipalName: firstString(e["userPrincipalName"]),
+            displayName: firstString(e["displayName"]),
+            description: firstString(e["description"]),
+            givenName: firstString(e["givenName"]),
+            surname: firstString(e["sn"]),
+            mail: firstString(e["mail"]),
+            sid: formatSid(e["objectSid"]),
+            // ACCOUNTDISABLE = 0x2.
+            enabled: uac == null ? null : (Number(uac) & 0x2) === 0,
+            manager: firstString(e["manager"]),
+            department: firstString(e["department"]),
+            memberOf: strings(e["memberOf"]),
+            attributes,
+        };
     }
 
     /** Bind as `user@domain`; a name that already carries a domain (UPN or DOMAIN\user) is left be. */
@@ -271,6 +307,11 @@ export function formatObjectGuid(raw: unknown): string | null {
         hex(8) + hex(9),
         hex(10) + hex(11) + hex(12) + hex(13) + hex(14) + hex(15),
     ].join("-");
+}
+
+function strings(value: unknown): string[] {
+    const values = Array.isArray(value) ? value : value == null ? [] : [value];
+    return values.map(v => firstString(v)).filter((v): v is string => v != null);
 }
 
 function firstString(value: unknown): string | null {
