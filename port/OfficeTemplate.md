@@ -249,7 +249,7 @@ CLAUDE.md bullet for the route, the `onAnyReadonly` seam and the two client bugs
 
 `ExcelAttachmentEntity` — a UserQuery exported to .xlsx as an email attachment — is ported
 (`data/excel/ExcelAttachment.ts`, `server/excel/ExcelAttachmentLogic.ts`, table `excel.ExcelAttachment`). Its
-divergences: the logic widens both template attachment fields itself (`addImplementedBy`), where Signum
+divergences: the logic widens the template attachment field itself (not the master template's) (`addImplementedBy`), where Signum
 leaves that to the application; its XML pair is registered with altea-email's `registerAttachmentXml`
 (which an attachment type of ANOTHER module now uses — Signum's `AttachmentFromXmlExtensions.TypeMapping`);
 and the save-time parse of `fileName` / `title` is not wired, as for OfficeAttachment. It has no view of

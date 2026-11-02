@@ -8,7 +8,7 @@ import { TextTemplateParameters, type BlockNode } from "@altea/altea-templating/
 import { EmailTemplateLogic, type GenerateAttachmentContext } from "@altea/altea-email/server/EmailTemplateLogic";
 import { registerAttachmentXml } from "@altea/altea-email/server/EmailTemplateXml";
 import {
-    EmailAttachmentType, EmailMasterTemplateEntity_Attachment, EmailTemplateEntity_Attachment,
+    EmailAttachmentType, EmailTemplateEntity_Attachment,
 } from "@altea/altea-email/data/EmailTemplate";
 import { A, str } from "@altea/altea-user-assets/server/XmlUtils";
 import { CurrentEntityConverter } from "@altea/altea-user-assets/data/FilterValueConverters/CurrentEntityConverter";
@@ -20,7 +20,7 @@ import { PlainExcelLogic } from "./PlainExcelLogic";
 // Port of Signum.Excel's ExcelAttachmentLogic.cs — see port/OfficeTemplate.md.
 //
 // altea divergences:
-//  - the attachment fields of both template types are WIDENED here (`addImplementedBy`), the way
+//  - the template attachment field is WIDENED here (`addImplementedBy`), the way
 //    OfficeAttachmentLogic does for its own attachment; in Signum the application lists the type.
 //  - the XML pair Signum puts on the entity is registered with altea-email's attachment XML instead.
 //  - the parsed fileName / title templates are memoised in WeakMaps, where Signum caches them in
@@ -39,7 +39,6 @@ export namespace ExcelAttachmentLogic {
         sb.include(ExcelAttachmentEntity).withQuery();
 
         addImplementedBy(EmailTemplateEntity_Attachment, e => e.attachment, () => [ExcelAttachmentEntity]);
-        addImplementedBy(EmailMasterTemplateEntity_Attachment, e => e.attachment, () => [ExcelAttachmentEntity]);
 
         EmailTemplateLogic.registerFillAttachmentTokens<ExcelAttachmentEntity>(ExcelAttachmentEntity, (a, ctx) => {
             if (a.fileName != null)
