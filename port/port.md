@@ -2610,3 +2610,11 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   - `overrideImplementedBy` / `addImplementedBy` now change the type's OWN field (`getOwnFieldInfo`):
     a subclass's TypeInfo is a shallow copy of its base's, so overriding one subclass's inherited field
     (`ToolbarMenuEntity_Element.content`) used to change every sibling too.
+
+- **Async claim fillers** (`UserWithClaims.fillClaimsAsync` + `UserWithClaims.create`, data/security). A Signum
+  `FillClaims` handler may QUERY — BPMPortal's "Represented" lists the users the logged-in one stands in
+  for — and altea's fillers are synchronous and run on both tiers. The async ones run only where the SERVER
+  builds a user's claims from a full user (login, token mint and refresh, the system / anonymous user, the
+  process, scheduler and workflow-script runners, REST API keys), which is where Signum's constructor runs
+  them; the client never does, as Signum's client has no claims. `AuthTokenServer.createToken` is async as
+  a consequence. Upgrade_20261103_AsyncServerClaims rewrites an application's server call sites.

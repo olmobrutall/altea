@@ -130,7 +130,7 @@ export namespace AuthTokenServer {
         return user.passwordHash == null ? null : encodeHash(Buffer.from(user.passwordHash));
     }
 
-    export function createToken(user: UserEntity): string {
+    export async function createToken(user: UserEntity): Promise<string> {
         const role = user.role as Lite<RoleEntity> | null;
         const payload: TokenPayload = {
             u: user.id,
@@ -144,7 +144,7 @@ export namespace AuthTokenServer {
             // Without it a claim existed for exactly one request and `EmployeeEntity.current()` answered
             // null for the rest of the session. `Serializer.stringify`, not JSON: a claim is typically a
             // Lite, whose `entityType` is a CONSTRUCTOR that a plain stringify drops.
-            cl: Serializer.stringify(new UserWithClaims(user).claims),
+            cl: Serializer.stringify((await UserWithClaims.create(user)).claims),
         };
         return serializeToken(payload);
     }
@@ -194,7 +194,7 @@ export namespace AuthTokenServer {
         if ((phFingerprint(user) ?? "") !== (oldToken.ph ?? ""))
             throw new AuthenticationException(LoginAuthMessage.InvalidPassword.niceToString());
 
-        return { newToken: createToken(user), userWithClaims: new UserWithClaims(user) };
+        return { newToken: await createToken(user), userWithClaims: await UserWithClaims.create(user) };
     }
 
     function toUserWithClaims(token: TokenPayload): UserWithClaims {

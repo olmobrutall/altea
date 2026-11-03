@@ -170,7 +170,7 @@ export namespace ResetPasswordRequestLogic {
 
             // The write is attributed to the user
             // whose password is being reset, not to nobody.
-            await UserHolder.withUser(new UserWithClaims(rpr.user), () =>
+            await UserHolder.withUser(await UserWithClaims.create(rpr.user), () =>
                 Operations.execute(rpr, ResetPasswordRequestOperation.Execute, password));
 
             return { request: rpr, passwordError: null };

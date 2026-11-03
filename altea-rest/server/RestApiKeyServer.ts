@@ -56,7 +56,7 @@ export namespace RestApiKeyServer {
             if (user == null)
                 throw new AuthenticationException(`The user of API Key ${key} is no longer in the database.`);
 
-            return new UserWithClaims(user);
+            return await UserWithClaims.create(user);
         });
     };
 
@@ -103,7 +103,7 @@ export namespace RestApiKeyServer {
                 if (user == null)
                     throw new AuthenticationException("The user of this API Key is no longer in the database.");
 
-                res.jsonTyped({ userEntity: user, token: AuthTokenServer.createToken(user), authenticationType: "api-key" });
+                res.jsonTyped({ userEntity: user, token: await AuthTokenServer.createToken(user), authenticationType: "api-key" });
             });
     }
 }

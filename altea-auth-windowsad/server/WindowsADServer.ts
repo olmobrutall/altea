@@ -81,7 +81,7 @@ export namespace WindowsADServer {
 
                 res.jsonTyped({
                     authenticationType: "windows",
-                    token: AuthTokenServer.createToken(user),
+                    token: await AuthTokenServer.createToken(user),
                     userEntity: user,
                 });
             });
@@ -157,7 +157,7 @@ export namespace WindowsADServer {
                 if (user.state === UserState.Deactivated)
                     return fail(throwErrors, LoginAuthMessage.User0IsDeactivated.niceToString(user.userName));
 
-                UserHolder.setCurrent(new UserWithClaims(user));
+                UserHolder.setCurrent(await UserWithClaims.create(user));
                 for (const fn of AuthServer.userLogged) fn(user);
                 AuthLogic.onUserLogingIn(user, "WindowsAuthentication");
                 return user;

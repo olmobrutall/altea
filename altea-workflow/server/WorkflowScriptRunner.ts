@@ -139,7 +139,7 @@ export namespace WorkflowScriptRunner {
         if (systemUser == null)
             throw new Error("WorkflowScriptRunner needs AuthLogic.systemUserName to be set");
 
-        await UserHolder.withUser(new UserWithClaims(systemUser), async () => {
+        await UserHolder.withUser(await UserWithClaims.create(systemUser), async () => {
             nextPlannedExecution = null;
 
             // A fresh identifier per pass, so a row claimed by a previous pass is not picked up twice.

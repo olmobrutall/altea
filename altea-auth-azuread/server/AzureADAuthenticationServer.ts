@@ -77,7 +77,7 @@ export namespace AzureADAuthenticationServer {
 
                 res.jsonTyped({
                     authenticationType: "azureAD",
-                    token: AuthTokenServer.createToken(user),
+                    token: await AuthTokenServer.createToken(user),
                     userEntity: user,
                 });
             });
@@ -180,7 +180,7 @@ export namespace AzureADAuthenticationServer {
                 const ctx = claimsContextFor(config, claims, accessToken);
                 const user = await authorizer.findOrCreateUser(ctx);
 
-                UserHolder.setCurrent(new UserWithClaims(user));
+                UserHolder.setCurrent(await UserWithClaims.create(user));
                 for (const fn of AuthServer.userLogged) fn(user);
                 AuthLogic.onUserLogingIn(user, "AzureAD");
                 return user;

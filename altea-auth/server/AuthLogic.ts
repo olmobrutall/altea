@@ -279,7 +279,7 @@ export namespace AuthLogic {
         if (system == null)
             throw new Error(`SystemUser with name '${systemUserName}' not found`);
 
-        return await UserHolder.withUser(new UserWithClaims(system), fn);
+        return await UserHolder.withUser(await UserWithClaims.create(system), fn);
     }
 }
 

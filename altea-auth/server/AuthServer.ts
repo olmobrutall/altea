@@ -132,7 +132,7 @@ export namespace AuthServer {
                     return loginError(res, e, data.userName!);
                 }
 
-                UserHolder.setCurrent(new UserWithClaims(user));
+                UserHolder.setCurrent(await UserWithClaims.create(user));
                 for (const fn of userLogged) fn(user);
 
                 // SessionLog hangs off the `userLogged` event (guarded by
@@ -148,7 +148,7 @@ export namespace AuthServer {
                 if (data.rememberMe === true && UserTicketLogic.isStarted())
                     await UserTicketServer.onSaveCookie(req, res);
 
-                const token = AuthTokenServer.createToken(user);
+                const token = await AuthTokenServer.createToken(user);
                 res.jsonTyped({ authenticationType: "database", token, userEntity: user });
             });
 
@@ -176,7 +176,7 @@ export namespace AuthServer {
                 if (current == null) { res.jsonTyped(null); return; }
                 const user = await Database.retrieve(UserEntity, current.user.id);
                 AuthLogic.onUserLogingIn(user, "Relogin");
-                res.jsonTyped({ authenticationType: "relogin", token: AuthTokenServer.createToken(user), userEntity: user });
+                res.jsonTyped({ authenticationType: "relogin", token: await AuthTokenServer.createToken(user), userEntity: user });
             });
 
         // POST /api/auth/loginFromCookie — the returning-browser path, ANONYMOUS by definition (the
@@ -190,11 +190,11 @@ export namespace AuthServer {
                 const user = await UserTicketServer.loginFromCookie(req, res);
                 if (user == null) { res.jsonTyped(null); return; }
 
-                UserHolder.setCurrent(new UserWithClaims(user));
+                UserHolder.setCurrent(await UserWithClaims.create(user));
                 for (const fn of userLogged) fn(user);
                 AuthLogic.onUserLogingIn(user, "LoginFromCookie");
 
-                res.jsonTyped({ authenticationType: "cookie", token: AuthTokenServer.createToken(user), userEntity: user });
+                res.jsonTyped({ authenticationType: "cookie", token: await AuthTokenServer.createToken(user), userEntity: user });
             });
 
         // POST /api/auth/logout — clears the server session hooks (client drops its token).
@@ -251,7 +251,7 @@ export namespace AuthServer {
                 user.mustChangePassword = false;
                 await AuthLogic.withDisabled(() => user.save());
 
-                res.jsonTyped({ authenticationType: "changePassword", token: AuthTokenServer.createToken(user), userEntity: user });
+                res.jsonTyped({ authenticationType: "changePassword", token: await AuthTokenServer.createToken(user), userEntity: user });
             });
     }
 }

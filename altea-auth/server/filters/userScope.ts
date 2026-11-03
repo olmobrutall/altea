@@ -31,7 +31,7 @@ async function authenticate(req: AuthRequestLike, res: AuthResponseLike): Promis
     }
     // Permissive fallback: a configured AnonymousUser, else undefined (request proceeds anonymous).
     const anon = await AuthLogic.anonymousUser();
-    return anon != null ? new UserWithClaims(anon) : undefined;
+    return anon != null ? await UserWithClaims.create(anon) : undefined;
 }
 
 /**

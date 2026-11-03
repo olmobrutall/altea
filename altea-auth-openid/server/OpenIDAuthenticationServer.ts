@@ -51,7 +51,7 @@ export namespace OpenIDAuthenticationServer {
 
                 res.jsonTyped({
                     authenticationType: "openID",
-                    token: AuthTokenServer.createToken(user),
+                    token: await AuthTokenServer.createToken(user),
                     userEntity: user,
                 });
             });
@@ -114,7 +114,7 @@ export namespace OpenIDAuthenticationServer {
                 const ctx = new OpenIDClaimsContext(claims, tokens.access_token ?? "", config);
                 const user = await authorizer.findOrCreateUser(ctx);
 
-                UserHolder.setCurrent(new UserWithClaims(user));
+                UserHolder.setCurrent(await UserWithClaims.create(user));
                 for (const fn of AuthServer.userLogged) fn(user);
                 AuthLogic.onUserLogingIn(user, "OpenID");
                 return user;

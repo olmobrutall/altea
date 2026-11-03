@@ -67,7 +67,7 @@ export namespace ResetPasswordServer {
 
                 res.jsonTyped({
                     authenticationType: "resetPassword",
-                    token: AuthTokenServer.createToken(rpr.user),
+                    token: await AuthTokenServer.createToken(rpr.user),
                     userEntity: rpr.user,
                 });
             });

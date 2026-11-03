@@ -27,6 +27,7 @@ export interface IEmailOwnerEntity extends Entity { }
 // Culture, ExternalId, …) filled by the FillClaims hook at login. The claims are read server-side by
 // RoleEntity.Current / UserEntity.CurrentExternalId etc.
 export type FillClaims = (uwc: UserWithClaims, user: IUserEntity) => void;
+export type FillClaimsAsync = (uwc: UserWithClaims, user: IUserEntity) => Promise<void>;
 
 export class UserWithClaims {
     readonly user: Lite<IUserEntity>;
@@ -36,6 +37,23 @@ export class UserWithClaims {
     // fillers (e.g. AuthLogic adds "Role"/"Culture"). Ran once when a UserWithClaims is built from a
     // full user. Kept as an array so several modules can contribute (matching a multicast delegate).
     static fillClaims: FillClaims[] = [];
+
+    /**
+     * The fillers that need the DATABASE — a Signum `FillClaims` handler may query, and an application's
+     * does (BPMPortal's "Represented": the users the logged-in one stands in for). A query is async here, so
+     * it cannot run in the constructor: SERVER code builds a user's claims with {@link create}, which runs
+     * these after the synchronous ones. The client never does (it has no database, and Signum's client has no
+     * claims at all), so a claim filled only here exists only on the server.
+     */
+    static fillClaimsAsync: FillClaimsAsync[] = [];
+
+    /** The server's way to build a user's claims: the constructor's fillers, then {@link fillClaimsAsync}. */
+    static async create(user: IUserEntity): Promise<UserWithClaims> {
+        const uwc = new UserWithClaims(user);
+        for (const fill of UserWithClaims.fillClaimsAsync)
+            await fill(uwc, user);
+        return uwc;
+    }
 
     constructor(user: Lite<IUserEntity>, claims: Record<string, unknown>);
     constructor(user: IUserEntity);

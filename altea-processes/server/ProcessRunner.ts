@@ -465,7 +465,7 @@ export class ExecutingProcess {
         // installed. The `data` lite is resolved to its row first: the scope is read off the entity.
         const scopeCandidates = await this.isolationCandidates(this.currentProcess);
 
-        await UserHolder.withUser(new UserWithClaims(user as IUserEntity), () => ExecutionMode.withIsolationOf(scopeCandidates, async () => {
+        await UserHolder.withUser(await UserWithClaims.create(user as IUserEntity), () => ExecutionMode.withIsolationOf(scopeCandidates, async () => {
             try {
                 await this.algorithm.execute(this);
 
