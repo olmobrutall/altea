@@ -2618,3 +2618,11 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   process, scheduler and workflow-script runners, REST API keys), which is where Signum's constructor runs
   them; the client never does, as Signum's client has no claims. `AuthTokenServer.createToken` is async as
   a consequence. Upgrade_20261103_AsyncServerClaims rewrites an application's server call sites.
+
+- **SQL Server databases are generated with snapshot isolation** (`createSnapshotIsolationScript`, first in
+  the generating pipeline) — Signum's `SchemaGenerator.SnapshotIsolation`. Without it a fresh database
+  blocks a reader on another connection's uncommitted rows, and BPMPortal's seed hung on its own culture
+  cache. `ALTER DATABASE CURRENT` (the Connector has no database name) with `WITH ROLLBACK IMMEDIATE` in
+  place of Signum's SINGLE_USER bracket, which a pooled connector would lock itself out of. The
+  SYNCHRONIZING half (`SchemaSynchronizer.SnapshotIsolation`) is not ported: ALTER DATABASE cannot run in a
+  transaction and altea applies a sync script in one, so it waits for a no-transaction marker.

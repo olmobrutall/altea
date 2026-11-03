@@ -2,7 +2,7 @@ import { Connector } from '../connection/connector';
 import { SchemaName } from '../schema/objectName';
 import type { Schema } from '../schema/schema';
 import { FullTextTableIndex, VectorTableIndex } from '../schema/tableIndex';
-import { SqlPreCommand, Spacing } from './sqlPreCommand';
+import { SqlPreCommand, SqlPreCommandSimple, Spacing } from './sqlPreCommand';
 import { getBoundEnum, enumEntityMembers } from '../../data/enumEntity';
 
 // Builds the database-creation script from an in-memory Schema. Mirrors Signum's
@@ -14,6 +14,29 @@ import { getBoundEnum, enumEntityMembers } from '../../data/enumEntity';
 // Each step reads the dialect-specific SqlBuilder from the ambient
 // Connector.current(), so a connector must be active when generationScript()
 // runs (set Connector.default or wrap in Connector.withConnector).
+
+// Signum's SchemaGenerator.SnapshotIsolation: a SQL Server database is generated with snapshot isolation
+// allowed AND made the default for READ COMMITTED, so a reader never waits on another connection's
+// uncommitted rows — a cache that reloads on its own connection inside a seeding transaction would
+// otherwise block until it times out. Postgres needs nothing (MVCC already reads that way). FIRST, as in
+// Signum.
+//
+// Divergences, mechanics only (the database ends in the same state):
+//  - `ALTER DATABASE CURRENT`, because altea's Connector exposes no database name;
+//  - `WITH ROLLBACK IMMEDIATE` on the statement that needs exclusive access, where Signum brackets both with
+//    SET SINGLE_USER / MULTI_USER — a pooled connector may run the next statement on another connection,
+//    which SINGLE_USER would lock out;
+//  - always emitted: a generation is a fresh database, and both statements are idempotent, so Signum's
+//    "already on?" query (a generating handler here is synchronous) is not needed.
+// The SYNCHRONIZING half is not ported: ALTER DATABASE cannot run in a transaction, and a sync script is
+// applied in one (see port/port.md).
+export function createSnapshotIsolationScript(_schema: Schema): SqlPreCommand | undefined {
+    if (Connector.current().sqlBuilder.isPostgres)
+        return undefined;
+    return SqlPreCommand.combine(Spacing.Simple,
+        new SqlPreCommandSimple("ALTER DATABASE CURRENT SET ALLOW_SNAPSHOT_ISOLATION ON;"),
+        new SqlPreCommandSimple("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;"));
+}
 
 // CREATE EXTENSION IF NOT EXISTS "vector" when the schema has any vector column (Signum's
 // SchemaGenerator extension step). Postgres only — SQL Server's VECTOR type needs no extension.
@@ -117,5 +140,5 @@ export function createEnumValuesScript(schema: Schema): SqlPreCommand | undefine
 export function installDefaultGenerating(schema: Schema): void {
     // Each handler takes the schema as its argument (GeneratingHandler), so they
     // can be registered directly rather than wrapped in schema-capturing closures.
-    schema.generating.push(createExtensionsScript, createSchemasScript, createTablesScript, createIndicesScript, createEnumValuesScript);
+    schema.generating.push(createSnapshotIsolationScript, createExtensionsScript, createSchemasScript, createTablesScript, createIndicesScript, createEnumValuesScript);
 }
