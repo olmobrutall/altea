@@ -2574,3 +2574,17 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   - **`ExceptionLogic.DeleteLogs` handlers** that were missing: EmailMessage (both limits), orphaned
     EmailPackage, orphaned Package / PackageOperation (lines first), WorkflowEventTaskConditionResult.
     SMS's two remain unregistered.
+
+- **Windows authentication on SQL Server goes through ODBC.** Signum uses SqlClient, whose
+  `Integrated Security=true` is SSPI; tedious (mssql's default driver) has no SSPI. So a connection string
+  that asks for it switches `SqlServerConnector` to `mssql/msnodesqlv8` — an OPTIONAL dependency
+  (`msnodesqlv8`, Apache-2.0, a prebuilt N-API binary) over an installed ODBC Driver for SQL Server
+  (17 by default; a `Driver=` key picks another). The connection string stays the ADO.NET one
+  (`toOdbcConnectionString` translates it), so a Signum application's appsettings value is used verbatim.
+  Two adapter differences are absorbed in the connector:
+  - ODBC binds its placeholders as `@P1, @P2…` and SQL Server names are case-insensitive, so altea's
+    positional `@p1` would be declared twice. On this driver only, `@pN` becomes `@_pN` in the statement
+    (outside literals and bracketed names — `renameParameters`) and is bound under that name.
+  - the adapter does not default `useUTC` as tedious does, so it is passed, or every datetime would come
+    back shifted by the machine's offset.
+  Tested live by `test/server/connection/odbcConnection.test.ts` when `ALTEA_ODBC_TEST_DB` is set.

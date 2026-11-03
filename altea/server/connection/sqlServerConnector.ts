@@ -4,9 +4,11 @@
 // `node`. The same name is imported type-only for annotations.
 import mssql from 'mssql';
 import type { config as MssqlConfig } from 'mssql';
-const { ConnectionPool, Transaction: MssqlTransaction, Request: MssqlRequest, ISOLATION_LEVEL } = mssql;
+const { ConnectionPool, Transaction: MssqlTransaction, ISOLATION_LEVEL } = mssql;
 type ConnectionPool = InstanceType<typeof ConnectionPool>;
 type MssqlTransaction = InstanceType<typeof MssqlTransaction>;
+// The tedious driver (`mssql`) or the ODBC one (`mssql/msnodesqlv8`): the same API.
+type MssqlDriver = typeof mssql;
 import type { Schema } from '../schema/schema';
 import type { IColumn } from '../schema/column';
 import { isNullableToBool } from '../schema/dbType';
@@ -49,7 +51,7 @@ interface SqlServerError {
 // Maps altea's dialect-neutral column type to the mssql type SqlBulkCopy needs. Uses the
 // AbstractDbType family predicates + the SQL Server type name for the numeric/date subtypes.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mssql's TYPES are loosely typed
-function mssqlType(col: IColumn): any {
+function mssqlType(mssql: MssqlDriver, col: IColumn): any {
     const t = col.dbType;
     const name = t.sqlServer.toLowerCase();
     const c = col as { precision?: number; scale?: number; size?: number };
@@ -86,10 +88,20 @@ function mssqlIsolation(isolation: IsolationLevel): number {
 class SqlServerConnectionHandle implements ConnectionHandle {
     private tx: MssqlTransaction | undefined;
 
-    constructor(private readonly pool: ConnectionPool) {}
+    /** `odbc`: ODBC binds its own placeholders as `@P1, @P2…` and SQL Server names are case-insensitive,
+     *  so altea's `@p1` would be declared twice — see {@link renameParameters}. */
+    constructor(private readonly driver: MssqlDriver, private readonly pool: ConnectionPool, private readonly odbc = false) {}
+
+    private param(i: number): string {
+        return this.odbc ? `_p${i}` : `p${i}`;
+    }
+
+    private text(sql: string, parameterCount: number): string {
+        return this.odbc && parameterCount > 0 ? renameParameters(sql) : sql;
+    }
 
     async beginTransaction(isolation?: IsolationLevel): Promise<void> {
-        this.tx = new MssqlTransaction(this.pool);
+        this.tx = new this.driver.Transaction(this.pool);
         await this.tx.begin(isolation != null ? mssqlIsolation(isolation) : undefined);
     }
 
@@ -111,10 +123,10 @@ class SqlServerConnectionHandle implements ConnectionHandle {
 
     async executeNonQuery(sql: string, parameters: unknown[] = []): Promise<number> {
         const req = this.request();
-        parameters.forEach((p, i) => req.input(`p${i}`, p));
+        parameters.forEach((p, i) => req.input(this.param(i), p));
         // Parameterless statements go through batch() so standalone-batch DDL runs;
         // parameterized statements must use query(). Mirrors poolExecuteNonQuery.
-        const res = parameters.length === 0 ? await req.batch(sql) : await req.query(sql);
+        const res = parameters.length === 0 ? await req.batch(sql) : await req.query(this.text(sql, parameters.length));
         return (res.rowsAffected ?? []).reduce((a, b) => a + b, 0);
     }
 
@@ -123,7 +135,8 @@ class SqlServerConnectionHandle implements ConnectionHandle {
     // statement and nothing to discard afterwards.
     async executeQuery(sql: string, parameters: unknown[] = [], signal?: AbortSignal): Promise<unknown[]> {
         const req = this.request();
-        parameters.forEach((p, i) => req.input(`p${i}`, p));
+        parameters.forEach((p, i) => req.input(this.param(i), p));
+        sql = this.text(sql, parameters.length);
         if (signal == undefined)
             return (await req.query(sql)).recordset ?? [];
 
@@ -139,9 +152,9 @@ class SqlServerConnectionHandle implements ConnectionHandle {
     // SqlBulkCopy via mssql's Table + request.bulk. The request is bound to the active
     // transaction (see request()), so the bulk copy participates in it and rolls back with it.
     async bulkInsert(destinationTable: string, columns: IColumn[], rows: unknown[][]): Promise<void> {
-        const tbl = new mssql.Table(destinationTable);
+        const tbl = new this.driver.Table(destinationTable);
         for (const c of columns)
-            tbl.columns.add(c.name, mssqlType(c), { nullable: isNullableToBool(c.nullable) });
+            tbl.columns.add(c.name, mssqlType(this.driver, c), { nullable: isNullableToBool(c.nullable) });
         for (const row of rows)
             (tbl.rows as { add: (...v: unknown[]) => void }).add(...row);
         await this.request().bulk(tbl);
@@ -154,14 +167,62 @@ class SqlServerConnectionHandle implements ConnectionHandle {
     }
 
     private request() {
-        return this.tx != null ? new MssqlRequest(this.tx) : this.pool.request();
+        return this.tx != null ? new this.driver.Request(this.tx) : this.pool.request();
     }
+}
+
+/**
+ * Whether an ADO.NET connection string asks for Windows authentication (`Integrated Security=true` / `SSPI`,
+ * `Trusted_Connection=yes`). tedious cannot do it (no SSPI), so such a string goes through ODBC instead.
+ */
+export function isIntegratedSecurity(connectionString: string): boolean {
+    const v = adoValue(connectionString, ["integrated security", "trusted_connection"])?.toLowerCase();
+    return v === "true" || v === "sspi" || v === "yes";
+}
+
+/**
+ * The ODBC form of an ADO.NET connection string, for `msnodesqlv8`. A `Driver` key picks the ODBC driver
+ * (default: ODBC Driver 17 for SQL Server); keys ODBC has no counterpart for are dropped.
+ */
+export function toOdbcConnectionString(connectionString: string): string {
+    const yesNo = (v: string | undefined): string | undefined =>
+        v == undefined ? undefined : ["true", "yes", "sspi", "strict", "mandatory"].includes(v.toLowerCase()) ? "yes" : "no";
+
+    const parts: [string, string | undefined][] = [
+        ["Driver", `{${(adoValue(connectionString, ["driver"]) ?? "ODBC Driver 17 for SQL Server").replace(/^{|}$/g, "")}}`],
+        ["Server", adoValue(connectionString, ["data source", "server", "address", "addr", "network address"])],
+        ["Database", adoValue(connectionString, ["initial catalog", "database"])],
+        ["Trusted_Connection", isIntegratedSecurity(connectionString) ? "yes" : undefined],
+        ["Uid", adoValue(connectionString, ["user id", "uid", "user"])],
+        ["Pwd", adoValue(connectionString, ["password", "pwd"])],
+        ["Encrypt", yesNo(adoValue(connectionString, ["encrypt"]))],
+        ["TrustServerCertificate", yesNo(adoValue(connectionString, ["trustservercertificate", "trust server certificate"]))],
+        ["APP", adoValue(connectionString, ["application name", "app"])],
+    ];
+    return parts.filter(([, v]) => v != undefined && v !== "").map(([k, v]) => `${k}=${v}`).join(";");
+}
+
+/** `@p0` → `@_p0` outside string literals and [bracketed] identifiers. */
+export function renameParameters(sql: string): string {
+    return sql.replace(/('(?:[^']|'')*')|(\[(?:[^\]]|\]\])*\])|@p(\d+)\b/g,
+        (_match, literal: string | undefined, bracketed: string | undefined, index: string) => literal ?? bracketed ?? `@_p${index}`);
+}
+
+function adoValue(connectionString: string, keys: string[]): string | undefined {
+    for (const part of connectionString.split(";")) {
+        const eq = part.indexOf("=");
+        if (eq > 0 && keys.includes(part.slice(0, eq).trim().toLowerCase()))
+            return part.slice(eq + 1).trim();
+    }
+    return undefined;
 }
 
 // SQL Server connector. Dialect: SqlServer column types, [bracket] escaping,
 // 128-char identifier limit, IDENTITY columns, clustered PKs. Executes through a
-// lazily-connected `mssql` pool.
+// lazily-connected `mssql` pool — on the tedious driver, or on ODBC (`msnodesqlv8`, an optional dependency)
+// when the connection string asks for Windows authentication.
 export class SqlServerConnector extends Connector {
+    private driver: MssqlDriver | undefined;
     private pool: ConnectionPool | undefined;
     private connecting: Promise<ConnectionPool> | undefined;
 
@@ -236,7 +297,13 @@ export class SqlServerConnector extends Connector {
 
     private async connect(): Promise<ConnectionPool> {
         try {
-            const pool = new ConnectionPool(this.config);
+            const odbc = typeof this.config === "string" && isIntegratedSecurity(this.config);
+            const driver = this.driver = odbc ? await loadOdbcDriver() : mssql;
+            // tedious reads datetimes as UTC by default; the ODBC adapter must be told to, or every
+            // PlainDateTime would come back shifted by the machine's offset.
+            const pool = odbc
+                ? new driver.ConnectionPool({ connectionString: toOdbcConnectionString(this.config as string), options: { useUTC: true } } as unknown as MssqlConfig)
+                : new driver.ConnectionPool(this.config);
             await pool.connect();
             this.pool = pool;
             return pool;
@@ -257,7 +324,8 @@ export class SqlServerConnector extends Connector {
     }
 
     async openConnection(): Promise<ConnectionHandle> {
-        const handle = new SqlServerConnectionHandle(await this.getPool());
+        const pool = await this.getPool();
+        const handle = new SqlServerConnectionHandle(this.driver!, pool, this.driver !== mssql);
         // The projector normalises a raw DATEPART(weekday) to the ISO day-of-week using the
         // session DATEFIRST (ToDayOfWeekExpression), so cache it once. Read directly on the
         // handle (not executeQuery) so it never shows up in a SQL dump.
@@ -442,5 +510,14 @@ close cur
 deallocate cur`;
 
         return [procedures, views, disableVersioning, constraints, tables, fullTextCatalogs, schemas];
+    }
+}
+
+async function loadOdbcDriver(): Promise<MssqlDriver> {
+    try {
+        return (await import('mssql/msnodesqlv8.js')).default as unknown as MssqlDriver;
+    } catch (e) {
+        throw new Error("Windows authentication (Integrated Security) needs the optional `msnodesqlv8` package and an "
+            + "ODBC Driver for SQL Server on this machine: " + (e as Error).message);
     }
 }
