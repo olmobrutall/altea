@@ -279,10 +279,10 @@ export class PermissionRulePack extends ModelEntity {
 @uniqueIndex((e: RuleOperationEntity) => [e.operation, e.type, e.role])
 @entity("System", "Master")
 export class RuleOperationEntity extends RuleEntity {
-    @legacyColumnName("ResourceOperationID")
+    @legacyColumnName("Resource_OperationID")
     operation: Lite<OperationSymbol>;
 
-    @legacyColumnName("ResourceTypeID")
+    @legacyColumnName("Resource_TypeID")
     type: Lite<TypeEntity>;
 
     fallback: OperationAllowed = OperationAllowed.None;

@@ -2,10 +2,10 @@ import { init, setDefaultDatabaseSchema } from "@altea/altea/data/reflection";
 import { Entity } from "@altea/altea/data/entity";
 import type { Lite } from "@altea/altea/data/lite";
 import type { IQuery } from "@altea/altea/data/iquery";
-import { legacyColumnName, backReference, valueField, entity, part, implementedBy, quoted, rowOrder } from "@altea/altea/data/decorators";
+import { legacyTableName, backReference, valueField, entity, part, implementedBy, quoted } from "@altea/altea/data/decorators";
 import { ComparisonType, countIsValidator, stringLengthValidator } from "@altea/altea/data/validators";
 import { registerEnum } from "@altea/altea/data/registration";
-import { Temporal, type int } from "@altea/altea/data/basics";
+import { Temporal } from "@altea/altea/data/basics";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { msg } from "@altea/altea/data/utils/localization";
 import { CultureInfoEntity } from "@altea/altea/data/cultureInfoEntity";
@@ -54,11 +54,10 @@ export class WhatsNewEntity extends Entity {
 }
 
 /** The news item in ONE culture, as this owner's `@part` row. */
+// No row order: Signum's two MLists here have no [PreserveOrder], so neither table has an Order column.
 @part
 export class WhatsNewMessageEntity extends Entity {
     @backReference whatsNew: Lite<WhatsNewEntity>;
-    @legacyColumnName("Order")
-    @rowOrder rowOrder: int;
 
     culture: CultureInfoEntity;
 
@@ -71,11 +70,11 @@ export class WhatsNewMessageEntity extends Entity {
 }
 
 /** One attachment, as this owner's `@part` row wrapping a FilePathEmbedded. */
+// Signum's MList is `Attachment`, singular, and its table is named after it.
 @part
+@legacyTableName("WhatsNew_Attachment")
 export class WhatsNewEntity_Attachment extends Entity {
     @backReference whatsNew: Lite<WhatsNewEntity>;
-    @legacyColumnName("Order")
-    @rowOrder rowOrder: int;
 
     @valueField file: FilePathEmbedded;
 

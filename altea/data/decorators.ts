@@ -1,12 +1,12 @@
 
-import { getOrCreateTypeInfo, getOrCreateFieldInfo, registerType, FieldInfo, ctorOf, setDefaultTypeDescription, setDefaultMemberDescription } from './reflection';
+import { getOrCreateTypeInfo, getOrCreateFieldInfo, getOwnFieldInfo, registerType, FieldInfo, ctorOf, setDefaultTypeDescription, setDefaultMemberDescription } from './reflection';
 import type { Gender } from './utils/naturalLanguage';
 import type { PrimaryKeyType, ColumnOptions, TranslatableRouteType, FieldInfoOf, ReadOnlyRule } from './reflection';
 import type { Type, Entity, View, ViewType } from "./entity";
 import type { CustomLiteClass } from './lite';
 import type { ExLambda, Quoted } from 'quote-transformer/quoted';
 import { accessedFields, memberPath } from './accessedFields';
-import { declareLegacyCleanName, declareLegacyClassName, declareLegacyOnlyField, setDescriptionOptions, type DescriptionOptionsOverride } from './registration';
+import { declareLegacyCleanName, declareLegacyClassName, declareLegacyOnlyField, declareLegacyAbsentField, setDescriptionOptions, type DescriptionOptionsOverride } from './registration';
 import type { BaseEntity } from "./entity";
 
 export type { ColumnOptions, TranslatableRouteType } from './reflection';
@@ -372,14 +372,14 @@ export function legacyTableName(arg: string | LegacyTableOptions) {
  * model difference stay a model difference instead of being reshaped to match a column name.
  *
  * `RuleOperationEntity` is the case it was written for: Signum keys an operation rule by an embedded PAIR
- * (`OperationTypeEmbedded Resource`), so its columns are `ResourceOperationID` / `ResourceTypeID`; altea
+ * (`OperationTypeEmbedded Resource`), so its columns are `Resource_OperationID` / `Resource_TypeID`; altea
  * keeps two direct FK fields, which is simpler everywhere the rule is read and indexed, and differs from
  * Signum only in what the columns are called.
  *
- * Write the WHOLE logical name, `ID` suffix included (`"ResourceOperationID"`) — what Signum calls the
+ * Write the WHOLE logical name, `ID` suffix included (`"Resource_OperationID"`) — what Signum calls the
  * column is the whole name, not a stem to compose on. It is still mapped to the dialect by
  * `SchemaBuilder.idiomatic`, so one declaration is right on both (`resource_operation_id` on Postgres,
- * `ResourceOperationID` on SQL Server) where a verbatim name could only ever be right on one. Ignored
+ * `Resource_OperationID` on SQL Server) where a verbatim name could only ever be right on one. Ignored
  * entirely when legacy mode is off, and a hand-picked `@column({ columnName })` still wins.
  *
  * Only for a field owning exactly ONE column — a value, a reference or an enum. An embedded's name is a
@@ -832,6 +832,17 @@ export function legacyOnly(target: object, propertyKey: string | symbol): void {
     typeInfo.fields[key] = fi;
 }
 
+// The inverse of @legacyOnly: an altea ADDITION a Signum database has no column for — mapped everywhere
+// except in legacy mode, where it keeps its default (still serialized, so the model stays one shape). For
+// an optional setting with a fallback, e.g. WindowsADConfigurationEmbedded.ldapUrl.
+export function legacyAbsent(target: object, propertyKey: string | symbol): void {
+    const typeInfo = getOrCreateTypeInfo(target);
+    const key = String(propertyKey);
+    const fi = getOrCreateFieldInfo(typeInfo, key);
+    declareLegacyAbsentField(fi);
+    typeInfo.fields[key] = fi;
+}
+
 // Signum's [ForceNotNullable] — the exact inverse: the column is generated NOT NULL even though the
 // field's type is nullable. For a value the model has no sensible EMPTY for but that is always set by
 // the time a row exists: an exception's `exceptionType` is `string | null` because the object is built
@@ -888,14 +899,14 @@ export function overrideImplementedBy<T extends Entity>(type: Type<T>, selector:
     const field = memberPath(selector);
     if (field.includes("."))
         throw new Error(`overrideImplementedBy(${(type as { name?: string }).name}, ...): the selector must read a member of the type itself, not a path through it (got "${field}").`);
-    getOrCreateFieldInfo(getOrCreateTypeInfo(type), field).implementations = { kind: 'implementedBy', types };
+    getOwnFieldInfo(getOrCreateTypeInfo(type), field).implementations = { kind: 'implementedBy', types };
 }
 
 /** Like `overrideImplementedBy`, but ADDS to the field's implementations — what a module that brings its own
  *  implementation of another module's interface uses, so two such modules do not overwrite each other. */
 export function addImplementedBy<T extends Entity>(type: Type<T>, selector: Quoted<(entity: T) => unknown>, types: () => Type<Entity>[]): void {
     const field = memberPath(selector);
-    const fi = getOrCreateFieldInfo(getOrCreateTypeInfo(type), field);
+    const fi = getOwnFieldInfo(getOrCreateTypeInfo(type), field);
     const current = fi.implementations;
     if (current?.kind !== 'implementedBy')
         throw new Error(`addImplementedBy(${(type as { name?: string }).name}, ...): "${field}" is not an @implementedBy field.`);

@@ -382,15 +382,17 @@ function generateSchemaTypes(schema: Schema): TypeEntity[] {
 // Signum application synchronizes back to its own answer, so guessing it from the clean name plus a kind
 // suffix would be a guess about the very value the two applications must agree on.
 export function classNameOf(ctor: Type<BaseEntity> | ViewType<View>): string {
+    // First, also for an enum: Signum's name for one altea spells differently (`EmaiTemplateTargetFrom`)
+    // is declared on its EnumEntity type.
+    const legacy = legacyClassName(ctor);
+    if (legacy != null)
+        return legacy;
     const boundEnum = (ctor as { boundEnum?: object }).boundEnum;
     if (boundEnum != null) {
         const enumName = enumNameOf(boundEnum);
         if (enumName != null)
             return enumName;
     }
-    const legacy = legacyClassName(ctor);
-    if (legacy != null)
-        return legacy;
     return ctor.name;
 }
 

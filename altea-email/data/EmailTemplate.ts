@@ -5,7 +5,7 @@ import { tryGetParentEntity } from "@altea/altea/data/parentEntity";
 import type { BaseEntity } from "@altea/altea/data/entity";
 import {
     entity, part, primaryKey, implementedBy, uniqueIndex, backReference, rowOrder, valueField, quoted, bindParent, column,
-    legacyColumnName,
+    legacyColumnName, legacyOnly
 } from "@altea/altea/data/decorators";
 import {
     stringLengthValidator, validate, noRepeatValidator, countIsValidator, ComparisonType, ValidationMessage,
@@ -15,10 +15,10 @@ import { type int, toInt, type uuid } from "@altea/altea/data/basics";
 import { msg } from "@altea/altea/data/utils/localization";
 import { QueryEntity } from "@altea/altea/data/queryEntity";
 import { CultureInfoEntity, cultureNameOf } from "@altea/altea/data/cultureInfoEntity";
-import { OrderType } from "@altea/altea/data/dynamicQueries";
+import { OrderType, DashboardBehaviour } from "@altea/altea/data/dynamicQueries";
 import type { ExecuteSymbol, DeleteSymbol, ConstructSymbol, From } from "@altea/altea/data/operations";
 import { FileEmbedded } from "@altea/altea-files/data/Files";
-import { QueryTokenEmbedded, QueryFilterBaseEntity } from "@altea/altea-user-assets/data/Queries";
+import { QueryTokenEmbedded, QueryFilterBaseEntity, PinnedQueryFilterEmbedded } from "@altea/altea-user-assets/data/Queries";
 import type { IUserAssetEntity } from "@altea/altea-user-assets/data/UserAssets";
 import { ModelConverterSymbol, TemplateApplicableEval, type IContainsQuery } from "@altea/altea-templating/data/Templating";
 import { EmailModelEntity, EmailRecipientKind } from "./Email";
@@ -373,6 +373,11 @@ export class EmailTemplateEntity_Attachment extends Entity {
 @primaryKey("uuid")
 export class EmailTemplateEntity_Filter extends QueryFilterBaseEntity {
     @backReference emailTemplate: Lite<EmailTemplateEntity>;
+
+    // Signum's template filter is the full QueryFilterEmbedded, pinned members included, though nothing
+    // pins a template filter: the columns are kept (and preserved) for a database shared with Signum.
+    @legacyOnly pinned: PinnedQueryFilterEmbedded | null = null;
+    @legacyOnly dashboardBehaviour: DashboardBehaviour | null = null;
 }
 
 // Signum's `MList<QueryOrderEmbedded> Orders`.

@@ -1,5 +1,5 @@
 import { reflect, init, setDefaultDatabaseSchema } from "@altea/altea/data/reflection";
-import { part, backReference, implementedBy, format } from "@altea/altea/data/decorators";
+import { part, backReference, implementedBy, format, legacyAbsent } from "@altea/altea/data/decorators";
 import { noRepeatValidator, stringLengthValidator, validate, ValidationMessage } from "@altea/altea/data/validators";
 import type { Lite } from "@altea/altea/data/lite";
 import { Entity } from "@altea/altea/data/entity";
@@ -50,6 +50,7 @@ export class WindowsADConfigurationEmbedded extends BaseADConfigurationEmbedded 
      * lets Windows discover a domain controller through DNS SRV records; Node has no such discovery, so the
      * URL is explicit — defaulting to `ldap://<domainName>`, which is what a domain's DNS name resolves to.
      */
+    @legacyAbsent // Signum has no such column: a legacy row always takes the default
     @stringLengthValidator({ max: 300 })
     ldapUrl: string | null = null;
 
@@ -58,6 +59,7 @@ export class WindowsADConfigurationEmbedded extends BaseADConfigurationEmbedded 
      * `System.DirectoryServices` derives it from the bound domain; an LDAP search must be told. Defaults to
      * the domain name split into DC components.
      */
+    @legacyAbsent
     @stringLengthValidator({ max: 300 })
     baseDN: string | null = null;
 

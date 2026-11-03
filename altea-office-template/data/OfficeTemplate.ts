@@ -3,7 +3,7 @@ import { Entity } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
 import {
     entity, part, primaryKey, implementedByAll, uniqueIndex, backReference, rowOrder, quoted, legacyTableName,
-    legacyClassName, legacyColumnName, bindParent,
+    legacyClassName, legacyColumnName, bindParent, legacyOnly
 } from "@altea/altea/data/decorators";
 import { stringLengthValidator, validate, ValidationMessage } from "@altea/altea/data/validators";
 import { type int } from "@altea/altea/data/basics";
@@ -11,11 +11,11 @@ import { msg } from "@altea/altea/data/utils/localization";
 import { Symbol } from "@altea/altea/data/symbol";
 import { QueryEntity } from "@altea/altea/data/queryEntity";
 import { CultureInfoEntity } from "@altea/altea/data/cultureInfoEntity";
-import { OrderType } from "@altea/altea/data/dynamicQueries";
+import { OrderType, DashboardBehaviour } from "@altea/altea/data/dynamicQueries";
 import type { ExecuteSymbol, DeleteSymbol, ConstructSymbol, From } from "@altea/altea/data/operations";
 import { PermissionSymbol } from "@altea/altea/data/permissionSymbol";
 import { FileEntity } from "@altea/altea-files/data/Files";
-import { QueryTokenEmbedded, QueryFilterBaseEntity } from "@altea/altea-user-assets/data/Queries";
+import { QueryTokenEmbedded, QueryFilterBaseEntity, PinnedQueryFilterEmbedded } from "@altea/altea-user-assets/data/Queries";
 import type { IUserAssetEntity } from "@altea/altea-user-assets/data/UserAssets";
 import { ModelConverterSymbol, TemplateApplicableEval, type IContainsQuery } from "@altea/altea-templating/data/Templating";
 import type { IAttachmentGeneratorEntity } from "@altea/altea-email/data/EmailTemplate";
@@ -108,6 +108,11 @@ export class OfficeModelEntity extends Entity {
 @primaryKey("uuid")
 export class OfficeTemplateEntity_Filter extends QueryFilterBaseEntity {
     @backReference officeTemplate: Lite<OfficeTemplateEntity>;
+
+    // Signum's template filter is the full QueryFilterEmbedded, pinned members included, though nothing
+    // pins a template filter: the columns are kept (and preserved) for a database shared with Signum.
+    @legacyOnly pinned: PinnedQueryFilterEmbedded | null = null;
+    @legacyOnly dashboardBehaviour: DashboardBehaviour | null = null;
 }
 
 @part

@@ -1,5 +1,6 @@
 
 import type { BaseEntity, Type, Entity } from './entity';
+import { isLegacyMode } from './registration';
 
 const mixinDeclarationsKey = Symbol.for('altea:mixinDeclarations');
 
@@ -45,13 +46,23 @@ export namespace MixinDeclarations {
 
     export function getMixins(target: Type<BaseEntity>): Type<BaseEntity>[] {
         const thunks = (target as any)?.[mixinDeclarationsKey] as MixinThunk[] | undefined;
-        return thunks?.flatMap(t => t()) ?? [];
+        const mixins = thunks?.flatMap(t => t()) ?? [];
+        return isLegacyMode() ? mixins.filter(m => !absentInLegacy.has(m)) : mixins;
     }
 
     /** Whether `mixin` is declared on `target` — what a module's `start` asserts before relying on it. */
     export function isDeclared(target: Type<BaseEntity>, mixin: Type<BaseEntity>): boolean {
         return getMixins(target).includes(mixin);
     }
+}
+
+const absentInLegacy = new Set<Type<BaseEntity>>();
+
+// LEGACY MODE: a mixin Signum does not have (an altea addition, e.g. CodeSyncMixin) is not declared on any
+// owner, so a Signum database gets none of its columns — nor the tables only it references. Code that
+// reads such a mixin checks `MixinDeclarations.isDeclared` first.
+export function legacyAbsentMixin(target: Type<BaseEntity>): void {
+    absentInLegacy.add(target);
 }
 
 // Attaches one or more mixins to an entity: `@mixin(() => [ColaboratorsMixin])`.

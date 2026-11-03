@@ -68,6 +68,16 @@ export function declareLegacyOnlyField(fi: { notMapped: boolean }): void {
     fi.notMapped = !legacyNames;
 }
 
+// The inverse: fields declared @legacyAbsent, altea additions a Signum database has no column for —
+// mapped everywhere except in legacy mode.
+const legacyAbsentFields = new Set<{ notMapped: boolean }>();
+
+/** Called by @legacyAbsent: the field is mapped only OUTSIDE legacy mode. */
+export function declareLegacyAbsentField(fi: { notMapped: boolean }): void {
+    legacyAbsentFields.add(fi);
+    fi.notMapped = legacyNames;
+}
+
 // Which suffix outranks which, when two types share a clean name. A row model beats an entity because
 // the only entity it can legitimately collide with is an ABSTRACT one, whose clean name is inert: never
 // a `$type` (that is the RUNTIME constructor), never a `basics.type` row (no table), never an
@@ -619,6 +629,8 @@ export function setLegacyMode(enabled: boolean): void {
         indexLegacyAliases(ctor);
     for (const fi of legacyOnlyFields)
         fi.notMapped = !enabled;
+    for (const fi of legacyAbsentFields)
+        fi.notMapped = enabled;
 }
 
 /**

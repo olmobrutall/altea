@@ -2588,3 +2588,25 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   - the adapter does not default `useUTC` as tedious does, so it is passed, or every datetime would come
     back shifted by the machine's offset.
   Tested live by `test/server/connection/odbcConnection.test.ts` when `ALTEA_ODBC_TEST_DB` is set.
+
+- **Legacy-mode gaps against BPMPortal's Signum** (found by the first `sync` against its database, each
+  gated on legacy mode unless said otherwise):
+  - `@legacyAbsentMixin` (data/mixinDeclarations.ts): a mixin Signum does not have is not declared at all
+    in legacy mode — `CodeSyncMixin`, so no `SyncFolderID` / `CodeSyncStateID` columns and no SyncFolder /
+    CodeSyncState tables. Readers check `MixinDeclarations.isDeclared` (AssetSyncLogic, the client widget).
+  - `@legacyAbsent` (data/decorators.ts): the field-level inverse of `@legacyOnly` — an altea addition
+    unmapped in legacy mode, keeping its default. `WindowsADConfigurationEmbedded.ldapUrl` / `baseDN`, both
+    with a fallback from `domainName`.
+  - `EmailTemplateTargetFrom` keeps Signum's misspelt `EmaiTemplateTargetFrom` for its table and type row
+    (`declareLegacyClassName` on its EnumEntity type; `classNameOf` now asks the legacy name first, also
+    for an enum).
+  - `RuleOperation` columns are `Resource_OperationID` / `Resource_TypeID` — the embedded's prefix; the
+    earlier `ResourceOperationID` was right on Postgres only, where both snake to `resource_operation_id`.
+  - `RoleMappingEntity.adNameOrGuid` is Signum's `ADNameOrGuid` (same snake name on Postgres).
+  - Email and Word template filter rows carry `@legacyOnly` `pinned` / `dashboardBehaviour`: Signum's
+    template filter is the full `QueryFilterEmbedded`, so its columns exist (and are preserved) there.
+  - WhatsNew (both modes): its two rows lose `@rowOrder` — Signum's MLists have no `[PreserveOrder]` —
+    and the attachment table is `@legacyTableName("WhatsNew_Attachment")`, after Signum's singular MList.
+  - `overrideImplementedBy` / `addImplementedBy` now change the type's OWN field (`getOwnFieldInfo`):
+    a subclass's TypeInfo is a shallow copy of its base's, so overriding one subclass's inherited field
+    (`ToolbarMenuEntity_Element.content`) used to change every sibling too.

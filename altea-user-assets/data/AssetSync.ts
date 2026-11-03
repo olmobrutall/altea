@@ -5,6 +5,7 @@ import { entity, quoted, uniqueIndex } from "@altea/altea/data/decorators";
 import { stringLengthValidator } from "@altea/altea/data/validators";
 import type { ExecuteSymbol } from "@altea/altea/data/operations";
 import { msg } from "@altea/altea/data/utils/localization";
+import { legacyAbsentMixin } from "@altea/altea/data/mixinDeclarations";
 import type { IUserAssetEntity } from "./UserAssets";
 
 // User-asset CODE SYNC: an asset with a sync folder is controlled by an XML file in the app's repository —
@@ -31,6 +32,9 @@ export enum CodeSyncState {
     ModifiedInDb,
 }
 
+// Signum has no code sync: a legacy database has neither the two columns nor the SyncFolder / CodeSyncState
+// tables.
+@legacyAbsentMixin
 @reflect
 export class CodeSyncMixin extends MixinEntity {
     syncFolder: Lite<SyncFolderEntity> | null;

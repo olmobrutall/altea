@@ -969,6 +969,21 @@ export {
 } from './registration';
 export type { FileInfo } from './registration';
 
+/**
+ * The type's OWN FieldInfo for `key`. A subclass's TypeInfo starts as a SHALLOW copy of its base's, so an
+ * inherited field is the very object the base and every sibling hold; a change meant for one subclass only
+ * (`overrideImplementedBy(ToolbarMenuEntity_Element, e => e.content, …)`) copies it first.
+ */
+export function getOwnFieldInfo(typeInfo: TypeInfo, key: string): FieldInfo {
+    const fi = getOrCreateFieldInfo(typeInfo, key);
+    const base = typeInfo.ctor == null ? undefined : (Object.getPrototypeOf(typeInfo.ctor) as any)?.[typeInfoKey] as TypeInfo | undefined;
+    if (base?.fields[key] !== fi)
+        return fi;
+    const own = Object.assign(new FieldInfo(key), fi);
+    typeInfo.fields[key] = own;
+    return own;
+}
+
 export function getOrCreateFieldInfo(typeInfo: TypeInfo, key: string): FieldInfo {
     const existing = typeInfo.fields[key];
     if (existing) return existing;

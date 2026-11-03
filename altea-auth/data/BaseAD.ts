@@ -55,6 +55,7 @@ export abstract class RoleMappingEntity extends Entity {
     rowOrder: int;
 
     /** The directory group's display name OR its GUID/objectGUID — whichever the directory reports. */
+    @legacyColumnName("ADNameOrGuid") // Signum's spelling; the same snake name on Postgres
     @stringLengthValidator({ max: 100 })
     adNameOrGuid: string;
 

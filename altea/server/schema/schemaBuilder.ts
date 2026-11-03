@@ -1427,7 +1427,7 @@ export class SchemaBuilder {
      * is the whole name and not a stem.
      *
      * Unlike `@column({ columnName })` it still goes through {@link idiomatic}: it names what SIGNUM calls
-     * the column, and mapping a Signum name to the dialect is exactly what `idiomatic` is (`ResourceTypeID`
+     * the column, and mapping a Signum name to the dialect is exactly what `idiomatic` is (`Resource_TypeID`
      * → `resource_type_id` on Postgres, unchanged on SQL Server) — so one declaration is right on both,
      * where a verbatim name could only ever be right on one. A hand-picked `@column({ columnName })` is
      * still verbatim and still wins, because that one is not altea's to re-spell.

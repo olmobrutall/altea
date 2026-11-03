@@ -1,4 +1,6 @@
-import { init } from "@altea/altea/data/reflection";
+import { init, registerEnum } from "@altea/altea/data/reflection";
+import { declareLegacyClassName } from "@altea/altea/data/registration";
+import { EnumEntity } from "@altea/altea/data/enumEntity";
 import { Entity } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
 import { entity, uniqueIndex, implementedByAll, quoted } from "@altea/altea/data/decorators";
@@ -14,8 +16,7 @@ import { EmailTemplateEntity } from "./EmailTemplate";
 // what EmailPackageLogic.sendMultipleEmailsAsync exists for.
 //
 // altea divergence: Signum spells the enum `EmaiTemplateTargetFrom` — a typo (missing "l") that reached its
-// table name. Spelled correctly here; nothing in a Signum database depends on it, because the enum's table
-// only exists where this task type is included.
+// table name. Spelled correctly here; legacy mode keeps Signum's name for the table and the type row.
 
 /** Signum's `EmaiTemplateTargetFrom` (sic) — where the template's target entity comes from. */
 export enum EmailTemplateTargetFrom {
@@ -26,6 +27,9 @@ export enum EmailTemplateTargetFrom {
     /** Every distinct entity a user query returns. */
     UserQuery,
 }
+
+registerEnum(EmailTemplateTargetFrom); // before the call below; the generated one comes last in the file
+declareLegacyClassName(EnumEntity.typeFor(EmailTemplateTargetFrom), "EmaiTemplateTargetFrom");
 
 @entity("Main", "Master")
 export class SendEmailTaskEntity extends Entity implements ITaskEntity {
