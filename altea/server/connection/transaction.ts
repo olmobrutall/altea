@@ -111,11 +111,25 @@ class RealTransaction implements ICoreTransaction {
     get isRolledBack(): boolean { return this.rolledBack; }
     get userData(): TransactionUserData { return (this.data ??= {}); }
 
-    async start(): Promise<void> {
-        if (this.started) return;
-        this.handle = await this.connector.openConnection();
-        await this.handle.beginTransaction(this.isolation);
-        this.started = true;
+    // ONE in-flight start, shared: two statements of the same scope can arrive here together (a
+    // Promise.all), and each used to open its own connection and begin its own transaction, the second
+    // overwriting the first's handle — and a statement could be handed a handle whose BEGIN had not
+    // finished yet. Postgres's client queues statements behind its BEGIN, so it never showed; SQL Server's
+    // driver rejects them ("Transaction has not begun"). The handle is published only once BEGIN has run.
+    private starting: Promise<void> | undefined;
+
+    start(): Promise<void> {
+        return this.starting ??= (async () => {
+            try {
+                const handle = await this.connector.openConnection();
+                await handle.beginTransaction(this.isolation);
+                this.handle = handle;
+                this.started = true;
+            } catch (e) {
+                this.starting = undefined;
+                throw e;
+            }
+        })();
     }
 
     connectionHandle(): ConnectionHandle {
@@ -199,10 +213,19 @@ class NoneTransaction implements ICoreTransaction {
     get isRolledBack(): boolean { return this.rolledBack; }
     get userData(): TransactionUserData { return (this.data ??= {}); }
 
-    async start(): Promise<void> {
-        if (this.started) return;
-        this.handle = await this.connector.openConnection(); // no beginTransaction → autocommit
-        this.started = true;
+    // Shared, as RealTransaction's: concurrent first statements must not each open a connection.
+    private starting: Promise<void> | undefined;
+
+    start(): Promise<void> {
+        return this.starting ??= (async () => {
+            try {
+                this.handle = await this.connector.openConnection(); // no beginTransaction → autocommit
+                this.started = true;
+            } catch (e) {
+                this.starting = undefined;
+                throw e;
+            }
+        })();
     }
 
     connectionHandle(): ConnectionHandle {

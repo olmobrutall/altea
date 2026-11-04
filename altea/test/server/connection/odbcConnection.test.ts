@@ -2,7 +2,8 @@ import { test, describe, beforeAll, afterAll } from "vitest";
 import assert from "node:assert/strict";
 import { SchemaBuilder } from "@altea/altea/server/schema";
 import { SqlServerConnector, isIntegratedSecurity, renameParameters, toOdbcConnectionString } from "@altea/altea/server/connection/sqlServerConnector";
-import type { ConnectionHandle } from "@altea/altea/server/connection/connector";
+import { Connector, type ConnectionHandle } from "@altea/altea/server/connection/connector";
+import { Transaction } from "@altea/altea/server/connection/transaction";
 import { denormalizeTemporal } from "@altea/altea/server/normalizeScalar";
 
 // Windows authentication goes through ODBC (`msnodesqlv8`), because tedious has no SSPI. The connection
@@ -82,6 +83,37 @@ describe.skipIf(connectionString == undefined)("Windows authentication through O
         assert.equal(row.flag, true);
         assert.equal(row.g.toLowerCase(), guid);
         assert.equal(String(denormalizeTemporal(row.at, "dateTime")), "2024-07-01T10:15:30.123");
+    });
+
+    test("an IDENTITY id is a number, as with tedious", async () => {
+        // ODBC reports the column as `int identity`, which mssql's adapter does not recognise; it used to come
+        // back as the STRING "1", so every lookup keyed by the id missed.
+        await handle.executeNonQuery(`INSERT INTO ${probe} (name) VALUES (@p0)`, ["identity"]);
+        const row = (await handle.executeQuery(`SELECT id, big FROM ${probe} WHERE name = @p0`, ["identity"]))[0] as { id: unknown };
+        assert.equal(typeof row.id, "number");
+    });
+
+    test("statements issued together on one transaction run one after the other", async () => {
+        // A Promise.all over queries of one scope: mssql's Transaction refuses a second request while one is
+        // in flight, so the handle queues them, as Postgres's client does.
+        const tx = await connector.openConnection();
+        await tx.beginTransaction();
+        try {
+            const results = await Promise.all([1, 2, 3, 4].map(i =>
+                tx.executeQuery(`SELECT @p0 AS n`, [i]) as Promise<{ n: number }[]>));
+            assert.deepEqual(results.map(r => Number(r[0]!.n)), [1, 2, 3, 4]);
+        } finally {
+            await tx.rollback();
+            await tx.dispose();
+        }
+    });
+
+    test("a new transaction's first statements, issued together, share ONE connection and BEGIN", async () => {
+        // Each used to open its own connection and begin its own transaction, and one could be handed a
+        // handle whose BEGIN had not finished ("Transaction has not begun").
+        const sessions = await Connector.withConnector(connector, () => Transaction.create(() =>
+            Promise.all([1, 2, 3].map(() => connector.executeQuery("SELECT @@SPID AS spid") as Promise<{ spid: number }[]>))));
+        assert.equal(new Set(sessions.map(r => Number(r[0]!.spid))).size, 1);
     });
 
     test("a rolled-back transaction leaves nothing behind", async () => {

@@ -2626,3 +2626,19 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   place of Signum's SINGLE_USER bracket, which a pooled connector would lock itself out of. The
   SYNCHRONIZING half (`SchemaSynchronizer.SnapshotIsolation`) is not ported: ALTER DATABASE cannot run in a
   transaction and altea applies a sync script in one, so it waits for a no-transaction marker.
+
+- **SQL Server through ODBC (Windows authentication), three fixes** found by running BPMPortal's UI on it:
+  - an IDENTITY id came back as a STRING ("3"): ODBC reports the column as `int identity`, which mssql's
+    msnodesqlv8 adapter has no declaration for, so it skipped its numeric-string conversion. Every lookup
+    keyed by id missed — `retrieve` threw EntityNotFound for rows that exist. The handle converts a column
+    with no type and a size of 10 or less (int / smallint / tinyint); a bigint stays a string, as tedious
+    returns it.
+  - a transaction's first statements, issued together (a Promise.all), each opened a connection and began
+    a transaction, the later overwriting the earlier's handle, and one could be handed a handle whose BEGIN
+    had not finished ("Transaction has not begun"). `RealTransaction` / `NoneTransaction.start` now share
+    one in-flight start and publish the handle after BEGIN. Postgres hid it: its client queues statements.
+  - statements of one transaction run one at a time on the SQL Server handle (`serial`), and commit /
+    rollback wait for them — an mssql Transaction refuses a second request while one is running. A
+    statement after commit / rollback now fails with the CALLER's stack instead of mssql's bare
+    "Transaction has not begun".
+  Tests: test/server/connection/odbcConnection.test.ts (live, `ALTEA_ODBC_TEST_DB`).

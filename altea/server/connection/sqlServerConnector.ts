@@ -102,51 +102,117 @@ class SqlServerConnectionHandle implements ConnectionHandle {
 
     async beginTransaction(isolation?: IsolationLevel): Promise<void> {
         this.tx = new this.driver.Transaction(this.pool);
+        this.finished = false;
         await this.tx.begin(isolation != null ? mssqlIsolation(isolation) : undefined);
     }
 
+    // Both wait for the statements still queued (see serial): ending the transaction under one would
+    // fail it, or commit without it.
     async commit(): Promise<void> {
+        await this.queue;
+        this.finished = true;
         if (this.tx != null) await this.tx.commit();
     }
 
     async rollback(): Promise<void> {
+        await this.queue;
+        this.finished = true;
         if (this.tx != null) await this.tx.rollback();
     }
 
+    /** Set once the transaction has committed or rolled back. A statement issued on this handle after that
+     *  is a bug in the CALLER (work that outlived its transaction scope), and mssql's own answer
+     *  ("Transaction has not begun") carries none of the caller's stack — so say it here, where the stack
+     *  is still the caller's. */
+    private finished = false;
+
+    /**
+     * One statement at a time on a TRANSACTION. Two statements of one scope can be in flight together (a
+     * Promise.all over queries), and an mssql Transaction owns a single connection that refuses a second
+     * request while one is running ("There is another request in progress"). Postgres's client queues
+     * them itself, so this makes SQL Server answer the same way. Outside a transaction each statement takes
+     * its own pooled connection, so nothing needs queueing.
+     */
+    private serial<T>(fn: () => Promise<T>): Promise<T> {
+        if (this.tx == null)
+            return fn();
+        const run = this.queue.then(fn, fn);
+        this.queue = run.catch(() => undefined);
+        return run;
+    }
+
+    private queue: Promise<unknown> = Promise.resolve();
+
     async saveSavePoint(name: string): Promise<void> {
-        await this.request().batch(`SAVE TRANSACTION ${name}`);
+        await this.serial(() => this.request().batch(`SAVE TRANSACTION ${name}`));
     }
 
     async rollbackToSavePoint(name: string): Promise<void> {
-        await this.request().batch(`ROLLBACK TRANSACTION ${name}`);
+        await this.serial(() => this.request().batch(`ROLLBACK TRANSACTION ${name}`));
     }
 
-    async executeNonQuery(sql: string, parameters: unknown[] = []): Promise<number> {
-        const req = this.request();
-        parameters.forEach((p, i) => req.input(this.param(i), p));
-        // Parameterless statements go through batch() so standalone-batch DDL runs;
-        // parameterized statements must use query(). Mirrors poolExecuteNonQuery.
-        const res = parameters.length === 0 ? await req.batch(sql) : await req.query(this.text(sql, parameters.length));
-        return (res.rowsAffected ?? []).reduce((a, b) => a + b, 0);
+    executeNonQuery(sql: string, parameters: unknown[] = []): Promise<number> {
+        return this.serial(async () => {
+            const req = this.request();
+            parameters.forEach((p, i) => req.input(this.param(i), p));
+            // Parameterless statements go through batch() so standalone-batch DDL runs;
+            // parameterized statements must use query(). Mirrors poolExecuteNonQuery.
+            const res = parameters.length === 0 ? await req.batch(sql) : await req.query(this.text(sql, parameters.length));
+            return (res.rowsAffected ?? []).reduce((a, b) => a + b, 0);
+        });
     }
 
     // `signal` cancels the statement IN FLIGHT. Unlike Postgres this is per-REQUEST (an attention packet
     // on the same connection), so there is no window in which the cancel could reach somebody else's
     // statement and nothing to discard afterwards.
-    async executeQuery(sql: string, parameters: unknown[] = [], signal?: AbortSignal): Promise<unknown[]> {
-        const req = this.request();
-        parameters.forEach((p, i) => req.input(this.param(i), p));
-        sql = this.text(sql, parameters.length);
-        if (signal == undefined)
-            return (await req.query(sql)).recordset ?? [];
+    executeQuery(sql: string, parameters: unknown[] = [], signal?: AbortSignal): Promise<unknown[]> {
+        return this.serial(async () => {
+            const req = this.request();
+            parameters.forEach((p, i) => req.input(this.param(i), p));
+            const text = this.text(sql, parameters.length);
+            if (signal == undefined)
+                return this.normalized((await req.query(text)).recordset);
 
-        const onAbort = (): void => req.cancel();
-        signal.addEventListener("abort", onAbort, { once: true });
-        try {
-            return (await req.query(sql)).recordset ?? [];
-        } finally {
-            signal.removeEventListener("abort", onAbort);
-        }
+            const onAbort = (): void => req.cancel();
+            signal.addEventListener("abort", onAbort, { once: true });
+            try {
+                return this.normalized((await req.query(text)).recordset);
+            } finally {
+                signal.removeEventListener("abort", onAbort);
+            }
+        });
+    }
+
+    /**
+     * ODBC reports an IDENTITY column's type as `int identity` (`smallint identity`, …), which mssql's
+     * msnodesqlv8 adapter has no declaration for. Such a column comes back with no `type` and — the adapter
+     * reading every number as a string and converting back only the types it knows — its values as STRINGS,
+     * so every primary key read through ODBC was "3" where tedious answers 3, and a lookup keyed by the id
+     * missed (`retrieve` threw EntityNotFound for a row that exists). The column SIZE survives: 10 or less
+     * is an int / smallint / tinyint, which become numbers; a bigint identity (19) stays a string, as tedious
+     * returns every bigint.
+     */
+    private normalized(recordset: unknown[] | undefined): unknown[] {
+        if (recordset == null)
+            return [];
+        if (!this.odbc)
+            return recordset;
+
+        const columns = (recordset as { columns?: Record<string, { name: string; type?: unknown; length?: number }> }).columns;
+        if (columns == null)
+            return recordset;
+
+        const identities = Object.values(columns).filter(c => c.type == null && c.length != null && c.length <= 10).map(c => c.name);
+        if (identities.length === 0)
+            return recordset;
+
+        for (const row of recordset as Record<string, unknown>[])
+            for (const name of identities) {
+                const v = row[name];
+                if (typeof v === "string" && /^-?\d+$/.test(v))
+                    row[name] = Number(v);
+            }
+        return recordset;
     }
 
     // SqlBulkCopy via mssql's Table + request.bulk. The request is bound to the active
@@ -157,7 +223,7 @@ class SqlServerConnectionHandle implements ConnectionHandle {
             tbl.columns.add(c.name, mssqlType(this.driver, c), { nullable: isNullableToBool(c.nullable) });
         for (const row of rows)
             (tbl.rows as { add: (...v: unknown[]) => void }).add(...row);
-        await this.request().bulk(tbl);
+        await this.serial(() => this.request().bulk(tbl));
     }
 
     async dispose(): Promise<void> {
@@ -167,6 +233,10 @@ class SqlServerConnectionHandle implements ConnectionHandle {
     }
 
     private request() {
+        if (this.finished)
+            throw new Error("SQL Server: a statement was issued on a transaction that has already committed or rolled back "
+                + "— work that outlived its transaction scope (an un-awaited promise, or a promise created inside the scope and "
+                + "awaited after it).");
         return this.tx != null ? new this.driver.Request(this.tx) : this.pool.request();
     }
 }
