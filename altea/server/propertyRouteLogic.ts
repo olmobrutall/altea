@@ -12,6 +12,7 @@ import { PropertyRouteEntity } from "../data/propertyRouteEntity";
 import { TypeEntity } from "../data/typeEntity";
 import { PropertyRoute, isPartType, storedMemberName } from "../data/propertyRoute";
 import { legacyPropertyRoutesOf } from "../data/decorators";
+import { MixinDeclarations } from "../data/mixinDeclarations";
 import { cleanTypeName } from "../data/registration";
 import { SafeConsole } from "./safeConsole";
 import chalk from "chalk";
@@ -267,12 +268,17 @@ export namespace PropertyRouteLogic {
  * Signum spelling outright — which is for a member altea deliberately renamed (`durationSeconds` where
  * Signum's property is `Duration`), where only the database still cares what it was called.
  *
- * Only the type's OWN members: a property on an EMBEDDED would be a dotted route (`Owner.address.Foo`),
- * which needs walking the embedded fields — no case needs it yet, and a handler can be added when one does.
+ * The type's OWN members, and those of the MIXINS declared on it — a computed property on a mixin is a route of
+ * its owner, `[UserMixin].LastNameFirstName` on User, spelled as a mixin field's route is. A property on an
+ * EMBEDDED would be a dotted route (`Owner.address.Foo`), which needs walking the embedded fields — no case
+ * needs it yet, and a handler can be added when one does.
  */
 export function declaredLegacyRoutes(ctor: Type<BaseEntity>): string[] {
-    return [...legacyPropertyRoutesOf(ctor)]
+    const own = [...legacyPropertyRoutesOf(ctor)]
         .map(([member, signumName]) => signumName ?? storedMemberName(member));
+    const ofMixins = MixinDeclarations.getMixins(ctor).flatMap(mixin => [...legacyPropertyRoutesOf(mixin)]
+        .map(([member, signumName]) => `[${mixin.name}].${signumName ?? storedMemberName(member)}`));
+    return [...own, ...ofMixins];
 }
 
 // The SYNC mirror of PropertyRouteLogic.properties (see the header): cleanName → path → row.

@@ -2642,3 +2642,12 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     statement after commit / rollback now fails with the CALLER's stack instead of mssql's bare
     "Transaction has not begun".
   Tests: test/server/connection/odbcConnection.test.ts (live, `ALTEA_ODBC_TEST_DB`).
+
+- **`@legacyPropertyRoute` on a MIXIN member** is now a route of the owner, `[Mixin].Member`
+  (`declaredLegacyRoutes`): BPMPortal's `[UserMixin].LastNameFirstName` on User, which a legacy sync was
+  deleting. Test: test/server/declaredLegacyRoutes.test.ts.
+- **OPEN — the translation sync prunes a `@quoted` member's caption.** The sync lists a type's members from
+  its FIELDS, so the `<Member>` a Signum file has for a computed C# property (`UserMixin.LastNameFirstName`,
+  `VideoViewLogEntity.Duration`) is dropped on the first save. The caption is read correctly until then
+  (the metadata blob carries every declared member). Not every such property has a stored route
+  (Duration has none), so `@legacyPropertyRoute` is not the marker for it.
