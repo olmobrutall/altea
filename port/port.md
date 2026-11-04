@@ -2651,3 +2651,8 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   `VideoViewLogEntity.Duration`) is dropped on the first save. The caption is read correctly until then
   (the metadata blob carries every declared member). Not every such property has a stored route
   (Duration has none), so `@legacyPropertyRoute` is not the marker for it.
+
+- **`TypeLogic.synchronizePackageAndIsPart`** (default on). Off, the type sync keeps an existing row's stored
+  `package` / `isPart` (as it always keeps `namespace`), so a row whose only drift is those two columns is not
+  rewritten. For a port in progress against a legacy database, whose every ported type otherwise refreshes
+  the two columns in every sync script (BPMPortal: 166 statements). No test yet — the type sync is DB-backed.

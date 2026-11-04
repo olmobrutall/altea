@@ -141,6 +141,17 @@ export class TypeLogic {
     // `ready()` first. Process-global (the load is single-flighted per lazy; nested loads never overlap).
     static isLoading = false;
 
+    /**
+     * Whether the sync rewrites an EXISTING type row's `package` and `isPart` to the model's answer. Off, the
+     * persisted values are kept (as `namespace` always is), so a row whose only drift is those two columns is
+     * not touched. New rows still get both.
+     *
+     * For a PORT in progress against a legacy database: every ported type would otherwise carry a refresh
+     * of the two columns into every sync script, burying the statements that matter. Set it before the
+     * sync runs, and turn it back on once the port is complete. Default on.
+     */
+    static synchronizePackageAndIsPart = true;
+
     // The caches live on the Schema (not process-global statics), so multiple schemas coexist
     // in one process without clobbering each other. The read methods resolve the registry from
     // the active connection's schema (Signum reaches its caches via Schema.Current); the
@@ -494,6 +505,10 @@ async function synchronizeTypes(replacements: Replacements): Promise<SqlPreComma
             // values a SIGNUM database has, on the first sync, which is exactly what the column is
             // kept to avoid.
             s.namespace = c.namespace;
+            if (!TypeLogic.synchronizePackageAndIsPart) {
+                s.package = c.package;
+                s.isPart = c.isPart;
+            }
             // `isPart` is the opposite case and needs no line here: it IS model metadata, DERIVED, so
             // `copyRowFields` copying it wholesale is exactly right — every existing row is rewritten to
             // whatever the model now says, which is what a derived column has to do. (The sync's own
