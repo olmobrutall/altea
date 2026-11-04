@@ -20,7 +20,7 @@ import { FrameMessage, JavascriptMessage } from '../../data/uiMessages'
 import { TypeContext } from '../TypeContext'
 import type { StyleOptions, EntityFrame } from '../TypeContext'
 import { getTypeInfo, GraphExplorer, parseId, entityInfo, getTypeName, newLite } from '../Reflection'
-import { PropertyRoute, isPartType } from '../../data/propertyRoute'
+import { PropertyRoute, isOwnedPart } from '../../data/propertyRoute'
 import { TypeReference } from '../../data/reflection'
 import { ReadonlyBinding } from '../binding'
 import { computeHasChanges } from './FrameModal'
@@ -358,9 +358,9 @@ export default function FramePage(): React.ReactElement {
   };
 
   // A page is only ever opened for a NAVIGABLE type, which a `@part` is not — but re-rooting at one is
-  // refused (PropertyRoute.isPartType), so ask for the type instead of throwing a blank page at a URL
+  // refused (PropertyRoute.isOwnedPart), so ask for the type instead of throwing a blank page at a URL
   // someone typed by hand. `TypeContext` takes either.
-  const rootRoute = isPartType(ti.ctor) ? new TypeReference({ type: () => ti.ctor! }) : PropertyRoute.root(ti.ctor!);
+  const rootRoute = isOwnedPart(ti.ctor) ? new TypeReference({ type: () => ti.ctor! }) : PropertyRoute.root(ti.ctor!);
   const ctx = new TypeContext<Entity>(undefined, styleOptions, rootRoute, new ReadonlyBinding(entity, "framePage"));
   const settings = Navigator.getSettings(getTypeName(ti.ctor! as any));
 

@@ -67,6 +67,11 @@ export namespace AuthLogic {
     // not started — means there are no tickets to revoke.
     export let onRemoveUserTickets: ((user: UserEntity) => Promise<number | null>) | null = null;
 
+    // Signum's `UserGraph.OnDeactivated` event: an APP's handlers, run by the Deactivate operation (only —
+    // Signum's AutoDeactivate does not raise it either) after the state is set and the tickets are revoked,
+    // inside the operation's transaction.
+    export const onDeactivated: ((user: UserEntity) => Promise<void> | void)[] = [];
+
     // The two user names {@link start} takes. WRITABLE, so a test starter can set one without a restart.
     //
     // `anonymousUserName` is the app's whole unauthenticated posture in one string. With it SET, a request
@@ -330,6 +335,8 @@ function registerUserOperations(sm: FluentStateMachine<UserEntity, UserState>): 
             // The state is set FIRST: removeTickets only acts on a user who is no longer Active, which is
             // what a handler firing after the assignment would see.
             await AuthLogic.onRemoveUserTickets?.(u);
+            for (const handler of AuthLogic.onDeactivated)
+                await handler(u);
         },
     });
 

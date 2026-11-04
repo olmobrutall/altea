@@ -7,6 +7,7 @@ import { getLambdaMembers } from './lambdaMembers';
 import type { Quoted } from 'quote-transformer/quoted';
 import { MixinDeclarations } from './mixinDeclarations';
 import { Implementations } from './implementations';
+import { mlistRowOwner } from './legacyCollections';
 
 // Port of Signum's `PropertyRouteType` (Basics/PropertyRoute.cs). String-valued (not the
 // numeric C# enum) so route dumps read clearly.
@@ -83,6 +84,35 @@ export function isPartType(ctor: Function | undefined): ctor is Type<Entity> {
 }
 
 /**
+ * Is `ctor` a part OWNED by one entity — one whose members are routes of that owner, and whose
+ * authorization is the owner's? Every `@part` outside legacy mode: that is what {@link isPartType}'s note
+ * describes, and why a part may not root a route.
+ *
+ * LEGACY MODE narrows it to the parts that stand in for a Signum MList TABLE (an owner's collection
+ * rows — see `mlistRowOwner`). Signum's `EntityKind.Part` is only a LABEL on a real entity: `AssetEntity`,
+ * `InvestRequestEntity`, a virtual-MList child, a dashboard part's content each have their own table, are
+ * re-rooted at by every reference, own their property routes (`Asset.SerialNumber`) and carry their own
+ * type, operation and property rules. A Signum database stores exactly those rows, and the Signum
+ * application sharing it keeps using them, so here they are what an ordinary entity is: a route root,
+ * not descended into from a referencing owner, and governed by their own rules. `isPartType` itself
+ * keeps answering the KIND (`basics.type.is_part`, the schema's Ticks / EntityData rules).
+ */
+export function isOwnedPart(ctor: Function | undefined): ctor is Type<Entity> {
+    if (!isPartType(ctor))
+        return false;
+    if (!legacyPropertyPaths)
+        return true;
+    // Memoised: the serializer asks once per entity, and the answer is static reflection (an owner's
+    // collection fields and the row's back reference), fixed once the modules have loaded.
+    let isRow = legacyMListRowCache.get(ctor);
+    if (isRow == undefined)
+        legacyMListRowCache.set(ctor, isRow = mlistRowOwner(ctor) != undefined);
+    return isRow;
+}
+
+const legacyMListRowCache = new Map<Function, boolean>();
+
+/**
  * How ONE member is spelled inside a stored path, under whichever mode is active — `PropertyRoute
  * .storedMember` made public so a caller that composes a path WITHOUT a PropertyRoute spells it exactly
  * as a real route would. Its consumer is the synchronizer's expression-route seam
@@ -115,7 +145,7 @@ export class PropertyRoute {
         // a member: `Product.AdditionalInformation/Key` and `(Product_AdditionalInformation).Key` cannot
         // both exist, or a rule written under one is invisible to a lookup made through the other.
         // See {@link isPartType}.
-        if (!allowPartRoot && propertyRouteType === PropertyRouteType.Root && isPartType(rootCtor))
+        if (!allowPartRoot && propertyRouteType === PropertyRouteType.Root && isOwnedPart(rootCtor))
             throw new Error(
                 `${rootCtor!.name} is a @part, so it cannot be the ROOT of a PropertyRoute — a part is a ` +
                 `continuation of the entity that owns it. Reach the member through the owner ` +
@@ -241,7 +271,7 @@ export class PropertyRoute {
         if (this.propertyRouteType !== PropertyRouteType.Root && !this.type.array && this.type.is(Entity)) {
             const imp = this.getImplementations();
             const only = imp.only();
-            if (!isPartType(only)) {
+            if (!isOwnedPart(only)) {
                 if (imp.isByAll || only == undefined)
                     throw new Error(`Attempt to navigate '${member}' through a polymorphic reference (${imp}) on ${this}. Cast first.`);
                 return PropertyRoute.root(only).add(member);
@@ -323,7 +353,7 @@ export class PropertyRoute {
         if (!imp.isByAll && !imp.types.some(t => t === ctor || ctor.prototype instanceof t))
             throw new Error(`${ctor.name} is not an implementation of ${this} (${imp}).`);
 
-        if (!isPartType(ctor))
+        if (!isOwnedPart(ctor))
             return PropertyRoute.root(ctor);
         if (imp.isByAll)
             throw new Error(
@@ -375,7 +405,7 @@ export class PropertyRoute {
         // translatable routes, help, the dynamic-view designer — stay a plain loop; each of them wants
         // exactly this, and none of them should have to know the rule. The two consumers that DO want a
         // part's own members ask for them by name (see memberPaths / rootStandalone).
-        if (isPartType(rootType))
+        if (isOwnedPart(rootType))
             return [];
         const result: PropertyRoute[] = [];
         // LEGACY MODE suppresses the cast descent outright. A cast route is an altea EXTENSION of the
@@ -426,7 +456,7 @@ export class PropertyRoute {
      * list that can be read, and an accidental third is a throw rather than a second name for a member.
      */
     static rootStandalone(rootType: Type<BaseEntity>): PropertyRoute {
-        if (!isPartType(rootType))
+        if (!isOwnedPart(rootType))
             return PropertyRoute.root(rootType);
         let r = PropertyRoute.partRootCache.get(rootType);
         if (r == undefined)
@@ -445,7 +475,7 @@ export class PropertyRoute {
         // for, in the property-auth grid and in the routes table's diff alike. The part's own root still
         // shows them (that is the class, and the client's metadata is keyed by it) — this is about the
         // routes reached THROUGH an owner.
-        const insidePart = isPartType(this.ownerCtor()) && this.propertyRouteType !== PropertyRouteType.Root;
+        const insidePart = isOwnedPart(this.ownerCtor()) && this.propertyRouteType !== PropertyRouteType.Root;
         for (const [name, fi] of Object.entries(this.subMembers())) {
             // Bookkeeping (isNew / _snapshot) is neither serialized nor a column, so it is not a property. A
             // COLUMN kept off the wire (the user's password hash) still is one, and Signum has a route for it.
@@ -469,7 +499,7 @@ export class PropertyRoute {
                 const element = infos.length === 1 ? infos[0]!.ctor : undefined;
                 if (item.type.is(EmbeddedEntity)) {
                     item.generateRoutesInto(result, includeArrayElements, visiting, includeCasts);
-                } else if (isPartType(element) && !visiting.has(element!)) {
+                } else if (isOwnedPart(element) && !visiting.has(element!)) {
                     visiting.add(element!);
                     item.generateRoutesInto(result, includeArrayElements, visiting, includeCasts);
                     visiting.delete(element!);
@@ -483,7 +513,7 @@ export class PropertyRoute {
                 // against the cycle a reference makes possible and an embedded cannot.
                 const infos = t.typeInfos();
                 const single = infos.length === 1 ? infos[0]!.ctor : undefined;
-                if (isPartType(single) && !visiting.has(single!)) {
+                if (isOwnedPart(single) && !visiting.has(single!)) {
                     visiting.add(single!);
                     pr.generateRoutesInto(result, includeArrayElements, visiting, includeCasts);
                     visiting.delete(single!);
@@ -504,7 +534,7 @@ export class PropertyRoute {
                     // is not a set to descend.
                     for (const ti of infos) {
                         const impl = ti.ctor;
-                        if (impl == undefined || !isPartType(impl) || visiting.has(impl))
+                        if (impl == undefined || !isOwnedPart(impl) || visiting.has(impl))
                             continue;
                         visiting.add(impl);
                         pr.addCast(impl).generateRoutesInto(result, includeArrayElements, visiting, includeCasts);
@@ -560,7 +590,7 @@ export class PropertyRoute {
      * has no enclosing route at all. What must never happen is one of those being written down.
      */
     assertNotPartRoot(context?: string): this {
-        if (isPartType(this.rootType))
+        if (isOwnedPart(this.rootType))
             throw new Error(
                 `${context ?? "This route"} is rooted at the @part ${this.rootType.name} (${this}). A part's routes belong to ` +
                 `the entity that owns it — reach the member through the owner (\`owner.thePart.member\`, ` +

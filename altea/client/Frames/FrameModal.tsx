@@ -25,7 +25,7 @@ import { isEntityPack } from '../../data/entityPack'
 import { isGraphModified } from '../../data/changes'
 import { Serializer } from '../../data/serializer'
 import { GraphExplorer, tryGetTypeInfo, getTypeName as reflectGetTypeName, entityInfo } from '../Reflection'
-import { PropertyRoute, isPartType } from '../../data/propertyRoute'
+import { PropertyRoute, isOwnedPart } from '../../data/propertyRoute'
 import { ReadonlyBinding } from '../binding'
 import { ValidationErrors } from './ValidationErrors'
 import type { ValidationErrorsHandle } from './ValidationErrors'
@@ -247,11 +247,11 @@ export function FrameModal<T extends BaseEntity>(p: FrameModalProps<T>): React.J
   let styleOptions: StyleOptions;
   let ctx: TypeContext<any>;
 
-  // A `@part` continues the route it was opened FROM rather than re-rooting (PropertyRoute.isPartType),
+  // A `@part` continues the route it was opened FROM rather than re-rooting (PropertyRoute.isOwnedPart),
   // so its lines keep looking their rules up under the owner — the one spelling they are stored under.
   const partCtor = typeInfo?.ctor;
-  const pr = typeInfo && !isPartType(partCtor) ? PropertyRoute.root(typeInfo.ctor!) :
-    isPartType(partCtor) ? p.propertyRoute?.continueAsPart(partCtor) : p.propertyRoute;
+  const pr = typeInfo && !isOwnedPart(partCtor) ? PropertyRoute.root(typeInfo.ctor!) :
+    isOwnedPart(partCtor) ? p.propertyRoute?.continueAsPart(partCtor) : p.propertyRoute;
   if (!pr)
     throw new Error(typeInfo
       ? `"${typeName}" is an embedded entity or a @part: it can only be opened from its owner, with the owner's propertyRoute`

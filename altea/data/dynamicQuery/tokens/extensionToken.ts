@@ -18,6 +18,9 @@ export interface ExtensionInfo {
     readonly niceName: () => string;
     readonly resultType: TypeReference;
     readonly isProjection: boolean;
+    // Signum's ForceUnit / ForceFormat: set at registration, and winning over what the result type implies.
+    readonly forceUnit?: string;
+    readonly forceFormat?: string;
     readonly implementations?: Implementations;
     // From the expression's Meta on the server: a clean single-route expression exposes that route
     // (Signum's ExtensionToken over CleanMeta); a computed/multi-route one has none.
@@ -51,9 +54,10 @@ export class ExtensionToken extends QueryToken {
     get type(): TypeReference { return this.info.resultType; }
     // Format is derived from the result type: a decimal-typed expression (e.g. Order.totalPrice, whose
     // decimal-ness is inferred at registration from its source columns) formats as "N2" → 0.00, mirroring
-    // an entity-property token. Unit isn't modelled on registered expressions yet (Signum's CleanMeta.Unit).
-    get format(): string | undefined { return defaultFormat(this.info.resultType); }
-    get unit(): string | undefined { return undefined; }
+    // an entity-property token. A registration's forceFormat / forceUnit win, as Signum's ForceFormat /
+    // ForceUnit do; the unit of a clean route (Signum's CleanMeta.Unit) is not modelled yet.
+    get format(): string | undefined { return this.info.forceFormat ?? defaultFormat(this.info.resultType); }
+    get unit(): string | undefined { return this.info.forceUnit; }
 
     // Allowed only if BOTH the parent chain and the expression's source columns are (Signum's token
     // IsAllowed + Meta.IsAllowed). Reasons combine; null ⇒ allowed.

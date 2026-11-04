@@ -294,6 +294,9 @@ const mimeByExtension: Record<string, string> = {
     ".xls": "application/vnd.ms-excel", ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ".ppt": "application/vnd.ms-powerpoint", ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".webm": "video/webm", ".dat": "application/octet-stream",
+    // ASP.NET's FileExtensionContentTypeProvider (Signum's MimeMapping) knows both; an app's attachment
+    // whitelist that names Outlook messages or RTF documents needs them to match.
+    ".msg": "application/vnd.ms-outlook", ".rtf": "application/rtf",
 };
 
 /** The content type for a file name, by extension. */

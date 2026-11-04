@@ -31,7 +31,7 @@
 import { BaseEntity, Entity, EmbeddedEntity, type Type } from "../data/entity";
 import { Lite } from "../data/lite";
 import { Decimal, Temporal } from "../data/basics";
-import { PropertyRoute, PropertyRouteType, isPartType } from "../data/propertyRoute";
+import { PropertyRoute, PropertyRouteType, isOwnedPart } from "../data/propertyRoute";
 import type { TypeReference } from "../data/reflection";
 import { resolveEntityType } from "../data/registration";
 import { Enum } from "../data/enum";
@@ -77,7 +77,7 @@ export namespace MultiSetter {
                 // which continues the route like an embedded (PropertyRoute.assertNotPartRoot).
                 const isEmbedded = pr.type.is(EmbeddedEntity);
                 const ctor = isEmbedded ? embeddedCtorOf(pr) : entityTypeOf(setter, pr);
-                const subPr = isEmbedded || isPartType(ctor) ? pr : PropertyRoute.root(ctor);
+                const subPr = isEmbedded || isOwnedPart(ctor) ? pr : PropertyRoute.root(ctor);
                 const item = createInstance(ctor);
                 MultiSetter.setSetters(item, setter.setters ?? [], subPr, authContext, meta);
                 setValue(entity, pr, route, item);
@@ -88,7 +88,7 @@ export namespace MultiSetter {
 
                 // For an EMBEDDED — and for a `@part`, which behaves as one — the block continues on the
                 // same route; an ordinary entity reference re-roots at the referenced instance's own type.
-                const subPr = item instanceof Entity && !isPartType(item.constructor)
+                const subPr = item instanceof Entity && !isOwnedPart(item.constructor)
                     ? PropertyRoute.root(item.getType()) : pr;
                 MultiSetter.setSetters(item, setter.setters ?? [], subPr, authContext, meta);
                 setValue(entity, pr, route, item);
@@ -156,7 +156,7 @@ function setCollection(entity: BaseEntity, setter: PropertySetter, pr: PropertyR
 // answers what Signum's second branch does, and the first is kept for a collection of real entities.
 function normalizedElementRoute(elementPr: PropertyRoute): PropertyRoute {
     const ctor = elementPr.type.getFunction();
-    return ctor != null && ctor.prototype instanceof Entity && !isPartType(ctor)
+    return ctor != null && ctor.prototype instanceof Entity && !isOwnedPart(ctor)
         ? PropertyRoute.root(ctor) : elementPr;
 }
 
@@ -350,7 +350,7 @@ function resolveContainer(entity: BaseEntity, pr: PropertyRoute, parentRoute: Pr
             // ordinary reference is not — that is a different entity, and building one is what
             // CreateNewEntity is for.
             const ctor = step.type.getFunction();
-            if (!step.type.is(EmbeddedEntity) && !isPartType(ctor))
+            if (!step.type.is(EmbeddedEntity) && !isOwnedPart(ctor))
                 throw new Error(`Cannot navigate ${pr}: '${step.member}' is null`);
             next = createInstance(embeddedCtorOf(step));
             obj[step.member] = next;

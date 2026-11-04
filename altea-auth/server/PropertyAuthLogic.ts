@@ -5,7 +5,7 @@ import { ResetLazy } from "@altea/altea/server/resetLazy";
 import { table } from "@altea/altea/server/table";
 import { Entity, type BaseEntity, type PrimaryKey, type Type } from "@altea/altea/data/entity";
 import type { Lite } from "@altea/altea/data/lite";
-import { PropertyRoute, isPartType } from "@altea/altea/data/propertyRoute";
+import { PropertyRoute, isOwnedPart } from "@altea/altea/data/propertyRoute";
 import { cleanTypeName } from "@altea/altea/data/registration";
 import { PropertyRouteLogic } from "@altea/altea/server/propertyRouteLogic";
 import { PropertyRouteEntity } from "@altea/altea/data/propertyRouteEntity";
@@ -414,7 +414,7 @@ export namespace PropertyAuthLogic {
         for (let r = route.parent; r != undefined; r = r.parent) {
             const tr = r.type;
             const ctor = tr.is(Entity) ? tr.getFunction() : undefined;
-            if (isPartType(ctor))
+            if (isOwnedPart(ctor))
                 return ctor;
         }
         return undefined;
@@ -666,7 +666,7 @@ export namespace PropertyAuthLogic {
                 const pp = split(s);
                 const typeName = ctx.replacements.apply(typeReplacementKey, pp.type);
                 const ctor = ctx.nameToType.get(typeName);
-                if (isPartType(ctor as Function | undefined)) {
+                if (isOwnedPart(ctor as Function | undefined)) {
                     ctx.noteSkipped("Property", s, "a @part in altea: its owner's rules govern it");
                     return undefined;
                 }

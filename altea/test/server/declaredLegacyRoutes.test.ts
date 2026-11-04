@@ -1,7 +1,7 @@
 import { test, describe, afterEach } from "vitest";
 import assert from "node:assert/strict";
 import { reflect } from "@altea/altea/data/reflection";
-import { Entity, MixinEntity } from "@altea/altea/data/entity";
+import { EmbeddedEntity, Entity, MixinEntity } from "@altea/altea/data/entity";
 import { entity, quoted, legacyPropertyRoute } from "@altea/altea/data/decorators";
 import { MixinDeclarations } from "@altea/altea/data/mixinDeclarations";
 import { setLegacyPropertyPaths } from "@altea/altea/data/propertyRoute";
@@ -32,6 +32,20 @@ class LrPersonMixin extends MixinEntity {
 
 MixinDeclarations.register(LrPersonEntity, LrPersonMixin);
 
+// Signum's FilePathEmbedded.FileLengthString in miniature: a computed property on an EMBEDDED.
+@reflect
+class LrFileEmbedded extends EmbeddedEntity {
+    length: number;
+
+    @legacyPropertyRoute
+    @quoted lengthString(): string { return String(this.length); }
+}
+
+@entity("Main", "Master")
+class LrDocumentEntity extends Entity {
+    file: LrFileEmbedded | null;
+}
+
 describe("declaredLegacyRoutes", () => {
     afterEach(() => setLegacyPropertyPaths(false));
 
@@ -45,5 +59,9 @@ describe("declaredLegacyRoutes", () => {
     test("a member of a mixin declared on the type is the owner's [Mixin].Member route", () => {
         setLegacyPropertyPaths(true);
         assert.ok(declaredLegacyRoutes(LrPersonEntity).includes("[LrPersonMixin].LastNameFirst"));
+    });
+    test("a member of an embedded the type reaches is dotted onto the embedded's route", () => {
+        setLegacyPropertyPaths(true);
+        assert.ok(declaredLegacyRoutes(LrDocumentEntity).includes("File.LengthString"), declaredLegacyRoutes(LrDocumentEntity).join(", "));
     });
 });

@@ -85,6 +85,8 @@ export interface ExtensionTokenJson {
     niceName: string;
     resultType: TypeReferenceJson;
     isProjection: boolean;
+    forceUnit?: string;
+    forceFormat?: string;
     implementations?: string;
     propertyRoute?: string;
     allowedReason?: string | null;
@@ -146,6 +148,8 @@ export function serializeExtensionInfo(i: ExtensionInfo): ExtensionTokenJson {
         niceName: i.niceName(),
         resultType: serializeTypeReference(i.resultType),
         isProjection: i.isProjection,
+        forceUnit: i.forceUnit,
+        forceFormat: i.forceFormat,
         implementations: serializeImplementations(i.implementations),
         propertyRoute: i.propertyRoute?.toString(),
         allowedReason: i.allowedReason?.() ?? null,
@@ -163,6 +167,8 @@ export function deserializeServerToken(json: ServerTokenJson, parent: QueryToken
                 niceName: () => json.niceName,
                 resultType: deserializeTypeReference(json.resultType),
                 isProjection: json.isProjection,
+                forceUnit: json.forceUnit,
+                forceFormat: json.forceFormat,
                 implementations: deserializeImplementations(json.implementations),
                 propertyRoute: json.propertyRoute != undefined ? PropertyRoute.parseFull(json.propertyRoute) : undefined,
                 allowedReason: () => json.allowedReason ?? null,

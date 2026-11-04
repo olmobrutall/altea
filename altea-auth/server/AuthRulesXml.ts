@@ -7,7 +7,7 @@ import type { TypeEntity } from "@altea/altea/data/typeEntity";
 import { Connector } from "@altea/altea/server/connection/connector";
 import { updateSqlSync, insertSqlSyncGraph, deleteSqlSyncGraph, insertOwnedRowsSqlSync } from "@altea/altea/server/save";
 import { TypeConditionSymbol, type RuleEntity } from "../data/Rules";
-import { isPartType, usingLegacyPropertyPaths } from "@altea/altea/data/propertyRoute";
+import { isOwnedPart, usingLegacyPropertyPaths } from "@altea/altea/data/propertyRoute";
 import type { TypeCaches } from "@altea/altea/server/typeLogic";
 
 // Shared helpers for the AuthRules XML import/export, used by each dimension's `exportXml` / `importXml`
@@ -95,7 +95,7 @@ export function conditionsXml(
  * the Signum application sharing the database still reads them.
  */
 export function isLegacyPartRule(typeId: PrimaryKey, caches: TypeCaches): boolean {
-    return usingLegacyPropertyPaths() && isPartType(caches.tryGetType(typeId));
+    return usingLegacyPropertyPaths() && isOwnedPart(caches.tryGetType(typeId));
 }
 
 // ---- Import ------------------------------------------------------------------------------------

@@ -416,16 +416,18 @@ describe("PropertyRoute — generateRoutes and casts", () => {
     });
 
     // LEGACY MODE: a cast route is an altea EXTENSION of the stored grammar, so a Signum database has no
-    // counterpart for one and Signum's own synchronizer would delete it. GENERATION is suppressed;
-    // parsing is not, so a path already stored still reads back whichever mode is on.
-    test("LEGACY MODE generates no cast route, but still parses one", () => {
+    // counterpart for one and Signum's own synchronizer would delete it. GENERATION is suppressed. And a
+    // part CONTENT is no MList row, so in legacy mode it is Signum's Part ENTITY (see isOwnedPart): the cast
+    // step re-roots at it, which is exactly how Signum stores the member — `TextContent` of
+    // CastProbeTextPart, not a continuation of the owner.
+    test("LEGACY MODE generates no cast route, and a cast to a part content re-roots", () => {
         setLegacyPropertyPaths(true);
         try {
             const legacy = PropertyRoute.generateRoutes(CastProbeEntity, true, true).map(r => r.propertyString());
             assert.ok(!legacy.some(p => p.includes("(")), legacy.join(", "));
-            assert.equal(
-                PropertyRoute.parse(CastProbeEntity, "Panels/Content.(CastProbeTextPart).TextContent").propertyString(),
-                "Panels/Content.(CastProbeTextPart).TextContent");
+            const parsed = PropertyRoute.parse(CastProbeEntity, "Panels/Content.(CastProbeTextPart).TextContent");
+            assert.equal(parsed.rootType, CastProbeTextPartEntity);
+            assert.equal(parsed.propertyString(), "TextContent");
         } finally {
             setLegacyPropertyPaths(false);
         }

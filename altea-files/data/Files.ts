@@ -3,7 +3,7 @@ import { Metadata } from "@altea/altea/data/metadata";
 import { EmbeddedEntity } from "@altea/altea/data/entity";
 import { ImmutableEntity } from "@altea/altea/data/immutableEntity";
 import { Symbol } from "@altea/altea/data/symbol";
-import { column, entity, format, rowVersionColumn } from "@altea/altea/data/decorators";
+import { column, entity, format, rowVersionColumn, legacyPropertyRoute, quoted } from "@altea/altea/data/decorators";
 import { stringLengthValidator, validate, notNullValidator } from "@altea/altea/data/validators";
 import { type long, toLong } from "@altea/altea/data/basics";
 import { msg } from "@altea/altea/data/utils/localization";
@@ -182,6 +182,11 @@ export class FilePathEmbedded extends EmbeddedEntity {
     toString(): string {
         return `${this.fileName} - ${toComputerSize(this.fileLength)}`;
     }
+
+    /** Signum's `[AutoExpressionField] FileLengthString`, whose route a Signum database stores
+     *  (`CurrentSignatureFile.FileLengthString`). Evaluated in memory; it is not a registered query expression. */
+    @legacyPropertyRoute
+    @quoted fileLengthString(): string { return toComputerSize(Number(this.fileLength)); }
 }
 
 export let forceExtensionIfEmpty: string | null = ".dat";

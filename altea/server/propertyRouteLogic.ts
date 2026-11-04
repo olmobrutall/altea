@@ -10,7 +10,7 @@ import { deleteSqlSync, updateSqlSync } from "./save";
 import { Connector } from "./connection/connector";
 import { PropertyRouteEntity } from "../data/propertyRouteEntity";
 import { TypeEntity } from "../data/typeEntity";
-import { PropertyRoute, isPartType, storedMemberName } from "../data/propertyRoute";
+import { PropertyRoute, isOwnedPart, storedMemberName } from "../data/propertyRoute";
 import { legacyPropertyRoutesOf } from "../data/decorators";
 import { MixinDeclarations } from "../data/mixinDeclarations";
 import { cleanTypeName } from "../data/registration";
@@ -18,7 +18,7 @@ import { SafeConsole } from "./safeConsole";
 import chalk from "chalk";
 import { cleanModified } from "../data/changes";
 import { registerAfterDeserialization } from "../data/serializer";
-import type { BaseEntity, Entity, Type } from "../data/entity";
+import { EmbeddedEntity, type BaseEntity, type Entity, type Type } from "../data/entity";
 import type { Lite } from "../data/lite";
 import type { Schema } from "./schema/schema";
 
@@ -226,7 +226,7 @@ export namespace PropertyRouteLogic {
         // PropertyRoute.assertNotPartRoot. It is what makes the synchronizer REMOVE a part-rooted row,
         // hence the migration note in the header: convert those rows before the sync, or they are
         // dropped and every consumer pointing at one goes with them.
-        if (isPartType(ctor))
+        if (isOwnedPart(ctor))
             return new Set();
 
         // `includeCasts` is ON here, so a `@part` reached through a POLYMORPHIC reference contributes its
@@ -269,16 +269,22 @@ export namespace PropertyRouteLogic {
  * Signum's property is `Duration`), where only the database still cares what it was called.
  *
  * The type's OWN members, and those of the MIXINS declared on it — a computed property on a mixin is a route of
- * its owner, `[UserMixin].LastNameFirstName` on User, spelled as a mixin field's route is. A property on an
- * EMBEDDED would be a dotted route (`Owner.address.Foo`), which needs walking the embedded fields — no case
- * needs it yet, and a handler can be added when one does.
+ * its owner, `[UserMixin].LastNameFirstName` on User, spelled as a mixin field's route is — and those of every
+ * EMBEDDED the type's routes reach, dotted onto the embedded's route: Signum's `FilePathEmbedded.FileLengthString`
+ * is `CurrentSignatureFile.FileLengthString` on an entity holding a file, and
+ * `OwnerHistory/CurrentSignatureFile.FileLengthString` when the file sits in a collection element.
  */
 export function declaredLegacyRoutes(ctor: Type<BaseEntity>): string[] {
-    const own = [...legacyPropertyRoutesOf(ctor)]
-        .map(([member, signumName]) => signumName ?? storedMemberName(member));
-    const ofMixins = MixinDeclarations.getMixins(ctor).flatMap(mixin => [...legacyPropertyRoutesOf(mixin)]
-        .map(([member, signumName]) => `[${mixin.name}].${signumName ?? storedMemberName(member)}`));
-    return [...own, ...ofMixins];
+    const declared = (type: Type<BaseEntity>, prefix: string) => [...legacyPropertyRoutesOf(type)]
+        .map(([member, signumName]) => prefix + (signumName ?? storedMemberName(member)));
+    const own = declared(ctor, "");
+    const ofMixins = MixinDeclarations.getMixins(ctor).flatMap(mixin => declared(mixin, `[${mixin.name}].`));
+    const ofEmbeddeds = PropertyRoute.generateRoutes(ctor).flatMap(pr => {
+        const t = pr.type;
+        const embedded = !t.array && t.is(EmbeddedEntity) ? t.getFunction() as Type<BaseEntity> | undefined : undefined;
+        return embedded == undefined ? [] : declared(embedded, pr.propertyString() + ".");
+    });
+    return [...own, ...ofMixins, ...ofEmbeddeds];
 }
 
 // The SYNC mirror of PropertyRouteLogic.properties (see the header): cleanName → path → row.

@@ -1,5 +1,5 @@
 import type { Schema } from "@altea/altea/server/schema";
-import { getTypeInfo } from "@altea/altea/data/reflection";
+import { isOwnedPart } from "@altea/altea/data/propertyRoute";
 import { FieldReference, FieldEnum, FieldImplementedBy, FieldEntityArray } from "@altea/altea/server/schema/field";
 import type { Type, Entity } from "@altea/altea/data/entity";
 
@@ -17,8 +17,9 @@ import type { Type, Entity } from "@altea/altea/data/entity";
 
 export interface PartEdge { owner: Type<Entity>; part: Type<Entity>; }
 
+// LEGACY MODE: only a Signum MList row is owned; a Signum Part ENTITY has its own rules (see isOwnedPart).
 function isPart(ctor: Type<Entity>): boolean {
-    return getTypeInfo(ctor)?.entityKind === "Part";
+    return isOwnedPart(ctor);
 }
 
 // Scan every table's fields (+ mixin fields) for owned-part edges (owner → part). Enum FKs (FieldEnum) and

@@ -1,4 +1,5 @@
 import type { Quoted } from "quote-transformer/quoted";
+import type { Decimal } from "decimal.js";
 
 // Shared, server-agnostic query surface. Lives in entities/ so entity classes
 // can *declare* navigation methods that return IQuery<T> (e.g. via same-module
@@ -27,6 +28,8 @@ export interface IQuery<T> {
 
     sum(): Promise<T & (number | null | undefined)>;
     sum<V extends (number | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;
+    // A decimal column (Signum's `Sum(x => x.Amount)` over a `decimal`), as the Decimal overload of Array.sum.
+    sum<V extends (Decimal | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;
 
     avg(): Promise<T & (number | null | undefined)>;
     avg<V extends (number | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;

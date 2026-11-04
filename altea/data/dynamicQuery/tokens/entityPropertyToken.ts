@@ -1,4 +1,4 @@
-import { PropertyRoute, isPartType } from "../../propertyRoute";
+import { PropertyRoute, isOwnedPart } from "../../propertyRoute";
 import { FieldInfo, TypeReference, tryGetTypeInfo, defaultFormat } from "../../reflection";
 import type { Implementations } from "../../implementations";
 import { QueryToken, SubTokensOptions, entityCtorOf } from "./queryToken";
@@ -38,7 +38,7 @@ export class EntityPropertyToken extends QueryToken {
         // PARENT's route: `isAllowed` then answers the collection's rule, which is the one that governs
         // the row. Undefined when the parent has none, exactly as the other synthetic tokens
         // (ToString / HasValue / Count) carry none.
-        const route = isPartType(ctor) ? parent.getPropertyRoute() : PropertyRoute.root(ctor);
+        const route = isOwnedPart(ctor) ? parent.getPropertyRoute() : PropertyRoute.root(ctor);
         const t = new EntityPropertyToken(parent, fi, route, true);
         t.priority = 10;
         return t;

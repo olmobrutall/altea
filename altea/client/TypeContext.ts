@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { getTypeName, tryGetTypeInfo, GraphExplorer } from './Reflection'
 import type { PseudoType, MemberInfo } from './Reflection'
-import { PropertyRoute, PropertyRouteType, isPartType } from '../data/propertyRoute'
+import { PropertyRoute, PropertyRouteType, isOwnedPart } from '../data/propertyRoute'
 import { TypeReference } from '../data/reflection'
 import { ReadonlyBinding, createBinding, getLambdaMembers, getFieldMembers, Binding } from './binding'
 import type { IBinding, LambdaMember } from './binding'
@@ -291,7 +291,7 @@ function tryAddLambda(pr: PropertyRoute, lambda: Quoted<(val: any) => any>): Pro
  * The route (or, for a `@part`, the bare TYPE) a context RE-ROOTED at `ctor` gets.
  *
  * Re-rooting at each rendered entity is Signum's own behaviour and altea's — except at a part, which
- * continues its owner's route and may not be a route root at all (PropertyRoute.isPartType). The three
+ * continues its owner's route and may not be a route root at all (PropertyRoute.isOwnedPart). The three
  * callers here are the ones that have NO parent context to continue from (`TypeContext.root`, `cast`,
  * `as`), so a part gets a TypeReference instead: the context still knows its type — which is what the
  * Lines dispatch on — and simply has no route, exactly as a context built from a raw type does.
@@ -300,7 +300,7 @@ function tryAddLambda(pr: PropertyRoute, lambda: Quoted<(val: any) => any>): Pro
  * RenderEntity / EntityTable keep the owner's, which is where its rules are stored.
  */
 function rootRouteOrType(ctor: Type<BaseEntity>): PropertyRoute | TypeReference {
-  return isPartType(ctor) ? new TypeReference({ type: () => ctor }) : PropertyRoute.root(ctor);
+  return isOwnedPart(ctor) ? new TypeReference({ type: () => ctor }) : PropertyRoute.root(ctor);
 }
 
 // ---- TypeContext.equals helpers -------------------------------------------------------------------
@@ -723,7 +723,7 @@ export class TypeContext<T> extends StyleContext {
    *
    * It used to be `propertyString()`, the whole path, which read the same only because the UI RE-ROOTS at
    * every entity it renders — so the path was one step by construction. A `@part` no longer re-roots
-   * (PropertyRoute.isPartType), so an order line's cell would have come out `Details/Product` where every
+   * (PropertyRoute.isOwnedPart), so an order line's cell would have come out `Details/Product` where every
    * other line says `Product`. The route being longer is the point of that change; the ATTRIBUTE saying
    * which line this is, is a different question, and the answer is the last step either way.
    */

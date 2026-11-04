@@ -2656,3 +2656,32 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   `package` / `isPart` (as it always keeps `namespace`), so a row whose only drift is those two columns is not
   rewritten. For a port in progress against a legacy database, whose every ported type otherwise refreshes
   the two columns in every sync script (BPMPortal: 166 statements). No test yet — the type sync is DB-backed.
+
+- **LEGACY MODE: a Signum Part ENTITY is not an owned part** (`isOwnedPart`, data/propertyRoute.ts). altea's
+  `@part` is owned by one entity: its members are routes of the owner, it may not root a route, auth governs
+  it by the owner's rules and gives it none of its own. Signum's `EntityKind.Part` is only a label on a real
+  entity — BPMPortal's AssetEntity (own table, held BY VALUE from four places, 64 stored routes and 110
+  property rules), InvestRequestEntity, a virtual-MList child, a dashboard part's content. Under legacy mode
+  only a part that stands in for a Signum MList TABLE (`mlistRowOwner`, moved from the schema builder to
+  data/legacyCollections.ts so both tiers can ask) is owned; every other part roots its own routes, is not
+  descended into from a referencing owner, and keeps its own type / operation / property rules (rules cache,
+  AuthRules.xml import, PartOwnership). The KIND (`isPartType`: `basics.type.is_part`, Ticks, EntityData) is
+  unchanged. Without it the legacy sync deleted every route rooted at such a type, with the rules and
+  translated instances hanging off them, and auth would have refused AssetEntity's several owners. Changed
+  behaviour: a cast to a part content (`Panels/Content.(TextPart).TextContent`) re-roots at the part in
+  legacy mode, which is Signum's spelling. Tests: test/data/reflection/legacyOwnedPart.test.ts,
+  propertyRoute.test.ts.
+- **`@legacyPropertyRoute` on an EMBEDDED** member is dotted onto every route of the embedded the type reaches
+  (`declaredLegacyRoutes`): `FilePathEmbedded.fileLengthString` (Signum's `[AutoExpressionField]
+  FileLengthString`) is `CurrentSignatureFile.FileLengthString`, and `OwnerHistory/CurrentSignatureFile.
+  FileLengthString` inside a collection element.
+- **Registered expressions take `forceUnit` / `forceFormat`** (ExpressionOptions → ExtensionInfo → the
+  token's `unit` / `format`, and the token JSON): Signum's `ExtensionInfo.ForceUnit` / `ForceFormat`
+  (BPMPortal's RemainingBudget, "€", "N2").
+- **`IQuery.sum` has a Decimal overload**, as Array.sum does, so a decimal column sums without a cast (a
+  cast through `unknown` cannot be quoted).
+- **`AlertLogic.attendAllAlertsOf(query)`** — Signum's `AttendAllAlerts(this IQueryable<AlertEntity>)`.
+- **`AuthLogic.onDeactivated`** — Signum's `UserGraph.OnDeactivated` event: app handlers, run by Deactivate
+  only (not AutoDeactivate, as in Signum).
+- **The MIME table knows `.msg` and `.rtf`** (ASP.NET's FileExtensionContentTypeProvider does), for an
+  attachment whitelist naming Outlook messages or RTF.

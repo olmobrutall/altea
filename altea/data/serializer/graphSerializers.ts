@@ -23,7 +23,7 @@ import type {
     SerializationContext, DeserializationContext, SerializeOptions, DeserializeOptions,
 } from './types';
 import { TEMPORAL_TYPE_NAMES, isTemporal } from './temporalHelpers';
-import { PropertyRoute, isPartType, usingLegacyPropertyPaths } from '../propertyRoute';
+import { PropertyRoute, isOwnedPart, usingLegacyPropertyPaths } from '../propertyRoute';
 
 // ---- Property-authorization hook (Signum's AuthServer serialization filters) -------------------
 //
@@ -407,9 +407,9 @@ class EntitySerializer extends ModifiableSerializer {
             // A (re-rooted) entity computes its OWN property-auth metadata (per Signum's IRootEntity step).
             // A `@part` is NOT re-rooted — it stands in for Signum's embedded / MList element, which is not
             // an IRootEntity there either — so it continues the owner's route AND keeps the owner's
-            // metadata (its type conditions are the owner's). See PropertyRoute.isPartType.
+            // metadata (its type conditions are the owner's). See PropertyRoute.isOwnedPart.
             const prevMeta = sc.authMeta;
-            const isPart = isPartType(entity.constructor);
+            const isPart = isOwnedPart(entity.constructor);
             // The route is needed by the property-auth gate AND by the translated-field hook, so compute
             // it whenever either is installed.
             const ownerRoute = _serAuth == null && _translatedField == null ? undefined
@@ -468,7 +468,7 @@ class EntitySerializer extends ModifiableSerializer {
                 // As on the write side: a `@part` continues the owner's route and keeps the owner's
                 // metadata, because it is not a route root and not an IRootEntity.
                 const prevMeta = dc.authMeta;
-                const isPart = isPartType(this.ctor);
+                const isPart = isOwnedPart(this.ctor);
                 const ownerRoute = _serAuth == null ? undefined
                     : isPart ? continueRoute(dc.route, this.ctor) : PropertyRoute.root(this.ctor);
                 if (_serAuth != null && !isPart) dc.authMeta = _serAuth.getMetadata(original);
@@ -706,7 +706,7 @@ export const Serializer = {
             writeTypes: options?.writeTypes ?? 'Auto', path: new Set(), authContext: options?.authContext,
             avoidTranslations: options?.avoidTranslations,
         };
-        const json = options?.detachedPart && obj instanceof Entity && isPartType(obj.constructor)
+        const json = options?.detachedPart && obj instanceof Entity && isOwnedPart(obj.constructor)
             ? factory.forEntity(obj.getType()).toJson(obj, sc, true, /* parented */ true)
             : factory.dynamic.toJson(obj, sc, true);
         return JSON.stringify(json, null, options?.indent);

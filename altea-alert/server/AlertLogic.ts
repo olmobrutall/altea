@@ -12,6 +12,7 @@ import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { Transaction } from "@altea/altea/server/connection/transaction";
 import { withQuoted } from "@altea/altea/data/decorators";
 import type { IQuery } from "@altea/altea/data/iquery";
+import type { Query } from "@altea/altea/server/query";
 import { Entity, type Type } from "@altea/altea/data/entity";
 import type { Lite } from "@altea/altea/data/lite";
 import { Clock } from "@altea/altea/data/utils/clock";
@@ -239,6 +240,15 @@ export namespace AlertLogic {
         const by = UserHolder.currentUserLite() as Lite<UserEntity> | null;
         await ExecutionMode.global(() => table(AlertEntity)
             .filter(a => a.target!.is(target) && a.alertType!.is(alertType) && a.state == AlertState.Saved)
+            .executeUpdate(a => ({ state: AlertState.Attended, attendedDate: now, attendedBy: by })));
+    }
+
+    /** Signum's `AttendAllAlerts(this IQueryable<AlertEntity>)` — the same UPDATE over any set of alerts the
+     *  caller has narrowed (an app's "every alert of this case"), under `AuthLogic.Disable()` there. */
+    export async function attendAllAlertsOf(alerts: IQuery<AlertEntity>): Promise<void> {
+        const now = Clock.now;
+        const by = UserHolder.currentUserLite() as Lite<UserEntity> | null;
+        await ExecutionMode.global(() => (alerts.filter(a => a.state == AlertState.Saved) as Query<AlertEntity>)
             .executeUpdate(a => ({ state: AlertState.Attended, attendedDate: now, attendedBy: by })));
     }
 

@@ -1,7 +1,7 @@
 import "@altea/altea/server"; // Entity.save()/delete()
 import "@altea/altea/server/dynamicQuery/fluentIncludeQuery"; // withQuery
 import { SchemaBuilder } from "@altea/altea/server/schema";
-import { isPartType } from "@altea/altea/data/propertyRoute";
+import { isOwnedPart } from "@altea/altea/data/propertyRoute";
 import { ResetLazy } from "@altea/altea/server/resetLazy";
 import { table } from "@altea/altea/server/table";
 import { ExecutionMode } from "@altea/altea/server/executionMode";
@@ -759,7 +759,7 @@ export namespace TypeAuthLogic {
                     ctx.noteSkipped("Type", s);
                     return undefined;
                 }
-                if (isPartType(ctx.nameToType.get(name) as Function | undefined)) {
+                if (isOwnedPart(ctx.nameToType.get(name) as Function | undefined)) {
                     ctx.noteSkipped("Type", s, "a @part in altea: its owner's rules govern it");
                     return undefined;
                 }

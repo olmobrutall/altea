@@ -1,5 +1,5 @@
 import "@altea/altea/server"; // Entity.save()/delete()
-import { isPartType } from "@altea/altea/data/propertyRoute";
+import { isOwnedPart } from "@altea/altea/data/propertyRoute";
 import "@altea/altea/server/dynamicQuery/fluentIncludeQuery"; // withQuery
 import { SchemaBuilder } from "@altea/altea/server/schema";
 import { ResetLazy } from "@altea/altea/server/resetLazy";
@@ -473,7 +473,7 @@ export namespace OperationAuthLogic {
                 const operation = symbols.get(ctx.replacements.apply(operationReplacementKey, s.slice(0, s.indexOf("/"))));
                 const typeName = ctx.replacements.apply(typeReplacementKey, s.slice(s.indexOf("/") + 1));
                 const type = ctx.nameToType.get(typeName);
-                if (isPartType(type as Function | undefined)) {
+                if (isOwnedPart(type as Function | undefined)) {
                     ctx.noteSkipped("Operation", s, "a @part in altea: its owner's rules govern it");
                     return undefined;
                 }

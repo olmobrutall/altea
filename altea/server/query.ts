@@ -8,6 +8,7 @@ import type { EntityEvents } from "./schema/entityEvents";
 import type { SqlPreCommandSimple } from "./sync/sqlPreCommand";
 import { ArrayType, LiteralType as SimpleType, ClassType, RuntimeType, FunctionType, ObjectType, type QuotedFunction, quotedFunction, type LambdaTypeResolver, type ResultTypeResolver } from "./runtimeTypes";
 import { toInt, toLong, inSql } from "../data/basics";
+import type { Decimal } from "decimal.js";
 import { SystemTime } from "./systemTime";
 
 // Interface expansion (rather than declaring it in entities/iquery.ts): overrideSystemTime is a
@@ -334,6 +335,7 @@ export class Query<T> implements IQuery<T> {
 
     sum(): Promise<T & (number | null | undefined)>;
     sum<V extends (number | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;
+    sum<V extends (Decimal | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;
     @lambdaTypeForParam(0, ot => [(ot as ArrayType).elementType])
     @resultType((ot, selType) => selType ? (selType as FunctionType).returnType : (ot as ArrayType).elementType)
     sum(valueSelector?: Quoted<(element: T) => unknown>): Promise<unknown> {
