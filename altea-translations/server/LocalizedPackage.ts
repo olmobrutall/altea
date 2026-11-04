@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFile
 import { join } from "node:path";
 import { XMLBuilder, XMLParser } from "fast-xml-parser";
 import { EmbeddedEntity, Entity, MixinEntity, ModelEntity, View } from "@altea/altea/data/entity";
-import { PropertyRoute, isPartType } from "@altea/altea/data/propertyRoute";
+import { PropertyRoute, isOwnedPart } from "@altea/altea/data/propertyRoute";
 import { tryGetTypeInfo } from "@altea/altea/data/reflection";
 import { Localization, type LocalizableMessage } from "@altea/altea/data/utils/localization";
 import { pluralize, detectGender, determinersFor } from "@altea/altea/data/utils/naturalLanguage";
@@ -218,8 +218,9 @@ function structuralOptionsOf(ctor: Type<BaseEntity>): DescriptionOptions {
     // consumer that asks (`typeNiceGender`), which is what these types resolved to anyway.
     //
     // `SharedPart` is NOT a part here, exactly as in `isPartType`: more than one owner means it is reached
-    // as an ordinary reference, and it keeps the full set.
-    if (isPartType(ctor))
+    // as an ordinary reference, and it keeps the full set. Nor, in LEGACY MODE, is a Signum Part ENTITY
+    // (`isOwnedPart`): BPMPortal's AssetEntity is a page with a gender and a plural in Signum's file.
+    if (isOwnedPart(ctor))
         return { hasDescription: true, hasPluralDescription: false, hasGender: false, hasMembers: true };
 
     // Signum's `[DescriptionOptions(All)]` on `Entity`.

@@ -14,6 +14,8 @@ import { registerUserChartXml } from "./UserChartXml";
 import { UserAssetOwnerAuth } from "@altea/altea-user-assets/server/UserAssetOwnerAuth";
 import type { TypeConditionSymbol } from "@altea/altea-auth/data/Rules";
 import { registerUserChartDashboardParts } from "./ChartDashboardXml";
+import { DashboardLogic } from "@altea/altea-dashboard/server/DashboardLogic";
+import { UserChartPartEntity, CombinedUserChartPartEntity } from "../data/DashboardParts";
 import { ToolbarLogic } from "@altea/altea-toolbar/server/ToolbarLogic";
 import { QueryAuthLogic } from "@altea/altea-auth/server/QueryAuthLogic";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
@@ -90,12 +92,20 @@ export namespace UserChartLogic {
     /** Signum's `UserChartLogic.RegisterUserTypeCondition` — this chart belongs to the current USER. */
     export function registerUserTypeCondition(typeCondition: TypeConditionSymbol): void {
         UserAssetOwnerAuth.registerUserTypeCondition(typeCondition, UserChartEntity);
+        registerPartsTypeCondition(typeCondition);
     }
 
     /** Signum's `UserChartLogic.RegisterRoleTypeCondition` — global (no owner), or owned by one of the current
      *  user's roles. */
     export function registerRoleTypeCondition(typeCondition: TypeConditionSymbol): void {
         UserAssetOwnerAuth.registerRoleTypeCondition(typeCondition, UserChartEntity);
+        registerPartsTypeCondition(typeCondition);
+    }
+
+    /** Signum's `DashboardLogic.RegisterTypeConditionForPart` for this module's two parts (legacy mode only, see there). */
+    function registerPartsTypeCondition(typeCondition: TypeConditionSymbol): void {
+        DashboardLogic.registerTypeConditionForPart(typeCondition, UserChartPartEntity);
+        DashboardLogic.registerTypeConditionForPart(typeCondition, CombinedUserChartPartEntity);
     }
 
     // ---- Clone (Signum's UserChartEntity.Clone) --------------------------------------------------

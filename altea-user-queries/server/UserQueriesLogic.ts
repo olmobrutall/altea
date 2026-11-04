@@ -16,6 +16,8 @@ import type { TypeConditionSymbol } from "@altea/altea-auth/data/Rules";
 import { UserQueriesServer } from "./UserQueriesServer";
 import { registerUserQueryXml } from "./UserQueriesXml";
 import { registerUserQueryDashboardParts } from "./UserQueriesDashboardXml";
+import { DashboardLogic } from "@altea/altea-dashboard/server/DashboardLogic";
+import { UserQueryPartEntity, ValueUserQueryListPartEntity, BigValuePartEntity } from "../data/DashboardParts";
 import { ToolbarLogic } from "@altea/altea-toolbar/server/ToolbarLogic";
 import { UserQueryTokenSync } from "./UserQueryTokenSync";
 import { TokenMigrationLogic } from "@altea/altea-user-assets/server/TokenMigrationLogic";
@@ -151,12 +153,21 @@ export namespace UserQueriesLogic {
     /** Signum's `UserQueryLogic.RegisterUserTypeCondition` — this query belongs to the current USER. */
     export function registerUserTypeCondition(typeCondition: TypeConditionSymbol): void {
         UserAssetOwnerAuth.registerUserTypeCondition(typeCondition, UserQueryEntity);
+        registerPartsTypeCondition(typeCondition);
     }
 
     /** Signum's `UserQueryLogic.RegisterRoleTypeCondition` — global (no owner), or owned by one of the current
      *  user's roles. */
     export function registerRoleTypeCondition(typeCondition: TypeConditionSymbol): void {
         UserAssetOwnerAuth.registerRoleTypeCondition(typeCondition, UserQueryEntity);
+        registerPartsTypeCondition(typeCondition);
+    }
+
+    /** Signum's `DashboardLogic.RegisterTypeConditionForPart` for this module's three parts (legacy mode only, see there). */
+    function registerPartsTypeCondition(typeCondition: TypeConditionSymbol): void {
+        DashboardLogic.registerTypeConditionForPart(typeCondition, ValueUserQueryListPartEntity);
+        DashboardLogic.registerTypeConditionForPart(typeCondition, UserQueryPartEntity);
+        DashboardLogic.registerTypeConditionForPart(typeCondition, BigValuePartEntity);
     }
 
     // Every lookup below serves from `userQueriesLazy`, whose factory runs in ExecutionMode.global — so the

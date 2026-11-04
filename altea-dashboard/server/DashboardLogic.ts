@@ -18,6 +18,10 @@ import {
     DashboardEntity, DashboardOperation, DashboardEntity_Part, DashboardEmbedededInEntity, type IPartEntity,
 } from "../data/Dashboard";
 import type { CachedQueryEntity } from "../data/CachedQuery";
+import { DashboardEntity_TokenEquivalenceGroup } from "../data/Dashboard";
+import { TextPartEntity, ToolbarMenuPartEntity, SeparatorPartEntity, HealthCheckPartEntity, CustomPartEntity } from "../data/Parts";
+import { isOwnedPart } from "@altea/altea/data/propertyRoute";
+import { TypeConditionLogic } from "@altea/altea-auth/server/TypeConditionLogic";
 import { registerDashboardXml, registerBasePartsXml } from "./DashboardXml";
 import type { CachedQueryDefinition } from "./CachedQueryDefinitions";
 import { DashboardServer } from "./DashboardServer";
@@ -177,16 +181,54 @@ export namespace DashboardLogic {
     // ---- Owner scoping (Signum's DashboardLogic.RegisterUserTypeCondition / RegisterRoleTypeCondition) --
 
     /** Signum's `DashboardLogic.RegisterUserTypeCondition(sb, typeCondition)` — this dashboard belongs to the
-     *  current USER. altea needs no per-part mirroring: parts inherit the dashboard's conditions structurally
-     *  (see @altea/altea-user-assets' UserAssetOwnerAuth for the full note). */
+     *  current USER. Outside legacy mode the parts inherit it structurally (see @altea/altea-user-assets'
+     *  UserAssetOwnerAuth); under it they are Signum's entities and get it per type (registerPartsTypeCondition). */
     export function registerUserTypeCondition(typeCondition: TypeConditionSymbol): void {
         UserAssetOwnerAuth.registerUserTypeCondition(typeCondition, DashboardEntity);
+        registerPartsTypeCondition(typeCondition);
     }
 
     /** Signum's `DashboardLogic.RegisterRoleTypeCondition(sb, typeCondition)` — this dashboard is global (no
      *  owner) or owned by one of the current user's roles. */
     export function registerRoleTypeCondition(typeCondition: TypeConditionSymbol): void {
         UserAssetOwnerAuth.registerRoleTypeCondition(typeCondition, DashboardEntity);
+        registerPartsTypeCondition(typeCondition);
+    }
+
+    /** The tail of Signum's `RegisterTypeCondition`: the token equivalence groups and this module's five parts. */
+    function registerPartsTypeCondition(typeCondition: TypeConditionSymbol): void {
+        if (!isOwnedPart(DashboardEntity_TokenEquivalenceGroup))
+            TypeConditionLogic.register<DashboardEntity_TokenEquivalenceGroup>(typeCondition, DashboardEntity_TokenEquivalenceGroup,
+                teg => teg.dashboard.entity.inCondition(typeCondition),
+                async teg => {
+                    const dashboard = teg.dashboard;
+                    return await table(DashboardEntity).some(d => d.is(dashboard) && d.inCondition(typeCondition));
+                });
+
+        registerTypeConditionForPart(typeCondition, TextPartEntity);
+        registerTypeConditionForPart(typeCondition, ToolbarMenuPartEntity);
+        registerTypeConditionForPart(typeCondition, SeparatorPartEntity);
+        registerTypeConditionForPart(typeCondition, HealthCheckPartEntity);
+        registerTypeConditionForPart(typeCondition, CustomPartEntity);
+    }
+
+    /**
+     * Signum's `DashboardLogic.RegisterTypeConditionForPart<T>(typeCondition)`: a part's content is in the
+     * condition when a dashboard holding it is. The user-query and chart modules call it for their own parts.
+     *
+     * LEGACY MODE only. Outside it a part content is OWNED and governed by its dashboard's rules, so it has no
+     * conditions of its own (isOwnedPart); under it, it is a Signum Part entity with its own rules, which name
+     * the owner conditions (BPMPortal's AuthRules.xml: `RoleEntities` on CombinedUserChartPart).
+     */
+    export function registerTypeConditionForPart<T extends Entity & IPartEntity>(typeCondition: TypeConditionSymbol, partType: Type<T>): void {
+        if (isOwnedPart(partType))
+            return;
+        TypeConditionLogic.register<T>(typeCondition, partType,
+            p => table(DashboardEntity).some(d => d.inCondition(typeCondition) && d.parts.some(pp => pp.content.is(p))).$v,
+            async p => {
+                const part = p.toLite();
+                return await table(DashboardEntity).some(d => d.inCondition(typeCondition) && d.parts.some(pp => pp.content.is(part)));
+            });
     }
 
     // ---- Lookups (Signum's GetHomePageDashboard / GetDashboards / GetEmbeddedDashboards) --------------

@@ -2685,3 +2685,18 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   only (not AutoDeactivate, as in Signum).
 - **The MIME table knows `.msg` and `.rtf`** (ASP.NET's FileExtensionContentTypeProvider does), for an
   attachment whitelist naming Outlook messages or RTF.
+- **LEGACY MODE: a dashboard part content carries the owner conditions** (`DashboardLogic.
+  registerTypeConditionForPart`, Signum's `RegisterTypeConditionForPart<T>`): registerUser/RoleTypeCondition
+  of Dashboard, UserChart and UserQuery register it on the token equivalence groups and their eleven part
+  types, as Signum does. Needed since such a part is a Signum Part ENTITY with its own rules there
+  (isOwnedPart) — BPMPortal's AuthRules.xml names `RoleEntities` on CombinedUserChartPart, and the import
+  refused it. A no-op outside legacy mode, where the part is owned.
+- **The translation sync gives a Signum Part entity the ENTITY description options in legacy mode** (gender,
+  plural — `isOwnedPart` in LocalizedPackage.structuralOptionsOf); it was dropping BPMPortal's
+  `Gender="f"` / `PluralDescription` on Asset, InvestRequest, AssetsDispatch, AssetLost, BudgetChangeAmount.
+- **OPEN — a manual query's columns have no source route.** Signum's `Select(a => new { a.SerialNumber, … })`
+  gives each column the property route of its source (caption, property auth, format); altea's row-model
+  fields carry only their own reflection, so BPMPortal's AssetReport shows English captions where Signum
+  shows Asset's German ones, and the query's own caption (`AssetQuery.AssetReport`) has no translation
+  entry to come from. Every manual query of an app is affected.
+
