@@ -100,6 +100,19 @@ class SqlServerConnectionHandle implements ConnectionHandle {
         return this.odbc && parameterCount > 0 ? renameParameters(sql) : sql;
     }
 
+    /**
+     * Bind one parameter. Through ODBC an UNTYPED string is declared `nvarchar(MAX)` (mssql's default when
+     * no length is given), which `CONTAINS` / `FREETEXT` refuse ("The argument type nvarchar(max) is invalid
+     * for argument 2"), and which costs every other comparison a conversion. tedious declares
+     * `nvarchar(4000)` for a string that fits, so ODBC is told the same; a longer one stays MAX.
+     */
+    private input(req: { input(name: string, ...rest: unknown[]): unknown }, i: number, value: unknown): void {
+        if (this.odbc && typeof value === "string")
+            req.input(this.param(i), this.driver.NVarChar(value.length <= 4000 ? 4000 : this.driver.MAX), value);
+        else
+            req.input(this.param(i), value);
+    }
+
     async beginTransaction(isolation?: IsolationLevel): Promise<void> {
         this.tx = new this.driver.Transaction(this.pool);
         this.finished = false;
@@ -154,7 +167,7 @@ class SqlServerConnectionHandle implements ConnectionHandle {
     executeNonQuery(sql: string, parameters: unknown[] = []): Promise<number> {
         return this.serial(async () => {
             const req = this.request();
-            parameters.forEach((p, i) => req.input(this.param(i), p));
+            parameters.forEach((p, i) => this.input(req, i, p));
             // Parameterless statements go through batch() so standalone-batch DDL runs;
             // parameterized statements must use query(). Mirrors poolExecuteNonQuery.
             const res = parameters.length === 0 ? await req.batch(sql) : await req.query(this.text(sql, parameters.length));
@@ -168,7 +181,7 @@ class SqlServerConnectionHandle implements ConnectionHandle {
     executeQuery(sql: string, parameters: unknown[] = [], signal?: AbortSignal): Promise<unknown[]> {
         return this.serial(async () => {
             const req = this.request();
-            parameters.forEach((p, i) => req.input(this.param(i), p));
+            parameters.forEach((p, i) => this.input(req, i, p));
             const text = this.text(sql, parameters.length);
             if (signal == undefined)
                 return this.normalized((await req.query(text)).recordset);

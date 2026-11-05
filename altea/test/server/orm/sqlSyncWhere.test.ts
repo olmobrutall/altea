@@ -19,7 +19,8 @@ describe.skipIf(!hasDb)("SqlSyncWhere", () => {
 
         const cmd = updateSqlSync(Connector.current().schema.table(TypeEntity), te, t => t.cleanName == cleanName, "comment")!;
         assert.doesNotMatch(cmd.plainSql(), /= -1/);
-        assert.match(cmd.plainSql(), /clean_name = /);
+        // The column is dialect-spelled: clean_name on Postgres, CleanName on SQL Server.
+        assert.match(cmd.plainSql(), Connector.current().isPostgres ? /clean_name = / : /CleanName = /);
         await Connector.current().executeNonQuery(cmd.plainSql());
 
         const after = await table(TypeEntity).filter(t => t.cleanName == cleanName).single();

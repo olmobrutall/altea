@@ -418,7 +418,10 @@ class DbExpressionNominator extends DbExpressionVisitor {
     // already typed decimal. Returns undefined for a name that isn't a lowerable decimal op.
     private decimalCall(name: string, operands: readonly Expression[]): Expression | undefined {
         const dec = LiteralType.decimal;
-        const numeric = this.isPostgres ? "numeric" : "decimal";
+        // SQL Server's bare `decimal` is decimal(18, 0) — SCALE 0 — so the outer cast rounded every result
+        // to a whole number (1993 / 100 → 20). Postgres' bare `numeric` is unbounded. decimal(38, 10): the
+        // widest precision, ten fractional digits, and 28 integer ones.
+        const numeric = this.isPostgres ? "numeric" : "decimal(38, 10)";
         const toNumeric = (e: Expression): Expression => new SqlCastExpression(dec, e, numeric);
         const arith = (kind: "+" | "-" | "*" | "/" | "%", left: Expression, right: Expression): Expression =>
             toNumeric(new BinaryExpression(kind, left, right));

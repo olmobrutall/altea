@@ -417,6 +417,16 @@ describe.skipIf(!canDestroyDb)("SchemaSynchronizer (live DB)", () => {
         await assertRoundTrip(async () => {
             await connector.executeNonQuery(`ALTER TABLE ${full} SET (SYSTEM_VERSIONING = OFF)`);
             await connector.executeNonQuery(`ALTER TABLE ${full} DROP PERIOD FOR SYSTEM_TIME`);
+            // The period columns carry the (Id, start, end) index both altea and Signum create for a
+            // versioned table, and SQL Server refuses to drop a column an index uses — so it goes first,
+            // and the round trip has to bring it back too.
+            const periodIndexes = await connector.executeQuery(
+                `SELECT DISTINCT i.name FROM sys.index_columns ic ` +
+                `JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id ` +
+                `JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id ` +
+                `WHERE ic.object_id = OBJECT_ID('${full}') AND c.name IN ('${sv.startColumnName!}', '${sv.endColumnName!}')`) as { name: string }[];
+            for (const ix of periodIndexes)
+                await connector.executeNonQuery(`DROP INDEX ${sb.sqlEscape(ix.name)} ON ${full}`);
             await connector.executeNonQuery(`ALTER TABLE ${full} DROP COLUMN ${sb.sqlEscape(sv.startColumnName!)}`);
             await connector.executeNonQuery(`ALTER TABLE ${full} DROP COLUMN ${sb.sqlEscape(sv.endColumnName!)}`);
             await run(sb.dropTable(sv.historyTableName));

@@ -42,7 +42,8 @@ function makeSqlGen(isPostgres: boolean): (q: { expression: any }) => string {
 describe("Decimal arithmetic — SQL generation", () => {
     for (const isPostgres of [true, false]) {
         const dialect = isPostgres ? "postgres" : "sqlserver";
-        const numeric = isPostgres ? "numeric" : "decimal";
+        // A regex fragment: SQL Server's cast carries a precision and scale (a bare decimal is scale 0).
+        const numeric = isPostgres ? "numeric" : "decimal\\(38, 10\\)";
         const sql = makeSqlGen(isPostgres);
 
         describe(dialect, () => {

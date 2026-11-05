@@ -2704,3 +2704,18 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   is its row model's nice name. Test: test/data/reflection/copyMetadataFrom.test.ts.
 - **`PropertyRoute.add("entity")` on a Lite dereferences** before the reference re-roots (Signum's
   `Owner.Entity.Name` → `(Owner).Name`); it used to re-root first and fail on `entity`.
+- **SQL Server through ODBC (Windows authentication), three more fixes**, found running the SQL Server
+  suite on SQL Server 2025 (which has the `vector` type the suite's model needs):
+  - **constraint errors were lost.** msnodesqlv8 emits the 3621 "statement has been terminated" INFO
+    before the error that caused it (2601, 547); mssql 12.6.0's ODBC adapter returned the info as the
+    failure and dropped the real error, so no UniqueKeyException / ForeignKeyException was ever raised.
+    Fixed in mssql itself, as a pnpm patch (`patches/mssql@12.6.0.patch`, `patchedDependencies`): the
+    info is remembered, the real error returns on its own, and `done` fails a terminated statement with
+    what is left. Drop the patch once upstream fixes the ordering.
+  - **string parameters are `nvarchar(4000)`** (MAX beyond it) through ODBC, as tedious declares them;
+    untyped they were `nvarchar(MAX)`, which CONTAINS / FREETEXT refuse.
+  - **Decimal arithmetic casts to `decimal(38, 10)` on SQL Server.** A bare `decimal` is decimal(18, 0)
+    there, so `Decimal.div` rounded to a whole number (1993 / 100 → 20); Postgres keeps `numeric`.
+  Tests corrected beside them: sqlSyncWhere's `CleanName` assertion is dialect-aware, and the
+  versioning round trip drops the (Id, start, end) period index before the period columns, as SQL
+  Server requires. SQL Server suite: 1521 passed, 27 skipped, 0 failed.
