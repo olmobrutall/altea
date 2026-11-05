@@ -2702,6 +2702,9 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   a request for it. Lazily resolved (the source may come later or from another module), field-level only, and
   refused on anything but a ModelEntity. The translation sync lists no member for such a field. A query's title
   is its row model's nice name. Test: test/data/reflection/copyMetadataFrom.test.ts.
+- **`altea-workflow/client/WorkflowUtils.tsx`**: Signum.Workflow's `isWorkflowFrame` / `assertWorkflowFrame`
+  (a frame component that hosts a case activity), the same signatures. BPMPortal's Asset, Training and Travel
+  clients use them; they were three local copies.
 - **`PropertyRoute.add("entity")` on a Lite dereferences** before the reference re-roots (Signum's
   `Owner.Entity.Name` → `(Owner).Name`); it used to re-root first and fail on `entity`.
 - **SQL Server through ODBC (Windows authentication), three more fixes**, found running the SQL Server
