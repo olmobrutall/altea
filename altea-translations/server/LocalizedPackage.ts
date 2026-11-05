@@ -302,7 +302,9 @@ function ownMembersOf(ctor: Type<BaseEntity>): string[] {
             .filter(p => p !== "" && !/[.\/\[\]]/.test(p))
             // A member the model marks as machinery has no label to ask for — see
             // FieldInfo.avoidTranslation, which `@rowOrder` sets.
-            .filter(p => tryGetTypeInfo(ctor)?.fields?.[p]?.avoidTranslation !== true));
+            .filter(p => tryGetTypeInfo(ctor)?.fields?.[p]?.avoidTranslation !== true)
+            // A `@copyMetadataFrom` field has no caption of its own: it reads its SOURCE property's.
+            .filter(p => tryGetTypeInfo(ctor)?.fields?.[p]?.copiedFrom == null));
     return members;
 }
 

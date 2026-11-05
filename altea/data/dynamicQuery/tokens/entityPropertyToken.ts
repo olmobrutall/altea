@@ -92,10 +92,24 @@ export class EntityPropertyToken extends QueryToken {
 
     // Signum's Reflector.GetFormatString: the Id (a primary-key int) formats as "D" — decimal, NO
     // thousands grouping (so "10248", not "10,248"); other fields use their own @format.
-    get format(): string | undefined { return this.isId ? (this.fieldInfo.typeName === "Guid" ? undefined : "D") : (this.fieldInfo?.format ?? defaultFormat(this.fieldInfo)); }
-    // Signum's EntityPropertyToken.Unit: the field's [Unit] (altea's @unit, stored on FieldInfo). The
-    // synthetic id token has no unit.
-    get unit(): string | undefined { return this.isId ? undefined : this.fieldInfo?.unit; }
+    // A ModelEntity field declared `@copyMetadataFrom(...)` formats as its SOURCE property does — an entity's
+    // `id` mirrored into a row model included, which is Signum's "D" too.
+    get format(): string | undefined {
+        if (this.isId)
+            return this.fieldInfo.typeName === "Guid" ? undefined : "D";
+        const source = this.fieldInfo?.copiedFrom?.().fieldInfo;
+        if (source != null)
+            return source.name === "id" ? (source.typeName === "Guid" ? undefined : "D") : (source.format ?? defaultFormat(source));
+        return this.fieldInfo?.format ?? defaultFormat(this.fieldInfo);
+    }
+    // Signum's EntityPropertyToken.Unit: the field's [Unit] (altea's @unit, stored on FieldInfo) — or its
+    // source's, for a `@copyMetadataFrom` field. The synthetic id token has no unit.
+    get unit(): string | undefined {
+        if (this.isId)
+            return undefined;
+        const source = this.fieldInfo?.copiedFrom?.().fieldInfo;
+        return source != null ? source.unit : this.fieldInfo?.unit;
+    }
 
     getImplementations(): Implementations | undefined {
         return this.isId ? undefined : this.route!.tryGetImplementations();
@@ -103,8 +117,14 @@ export class EntityPropertyToken extends QueryToken {
 
     getPropertyRoute(): PropertyRoute | undefined { return this.route; }
 
+    // A `@copyMetadataFrom` field is also governed by its SOURCE property's rules: the report shows
+    // `Asset.CurrentOwner` only to a role that may read it (Signum's projected column, whose Meta route
+    // carries the property authorization).
     isAllowed(): string | null {
-        return this._parent.isAllowed() ?? (this.route?.isAllowed() ?? null);
+        return this._parent.isAllowed()
+            ?? this.route?.isAllowed()
+            ?? this.fieldInfo?.copiedFrom?.().isAllowed()
+            ?? null;
     }
 
     protected subTokensOverride(options: SubTokensOptions): QueryToken[] {

@@ -2,6 +2,7 @@
 import { Localization } from './utils/localization';
 import type { Type, Entity } from './entity';
 import type { EntityKind, EntityData } from './decorators';
+import type { PropertyRoute } from './propertyRoute';
 import type { Quoted } from 'quote-transformer/quoted';
 import { registerType, resolveType, resolveEnum, enumNameOf } from './registration';
 import { MixinDeclarations } from './mixinDeclarations';
@@ -469,7 +470,17 @@ export class FieldInfo extends TypeReference {
         this.name = name;
     }
 
+    /**
+     * Set by `@copyMetadataFrom` (data/copyMetadataFrom.ts) on a ModelEntity field: the property this field
+     * mirrors, resolved LAZILY (a row model is often declared before, or in another module than, its
+     * source). Its caption, format, unit and property authorization are the source's — see there.
+     */
+    copiedFrom?: () => PropertyRoute;
+
     niceToString(): string {
+        const source = this.copiedFrom?.().fieldInfo;
+        if (source != null)
+            return source.niceToString();
         const declared = this.declaringType?.ctor != null
             ? Localization.Internal.tryMemberNiceName(this.declaringType.ctor.name, this.name)
             : undefined;

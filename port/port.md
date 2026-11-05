@@ -2694,9 +2694,13 @@ Known structural divergences from Signum (this is what "fix" means — don't por
 - **The translation sync gives a Signum Part entity the ENTITY description options in legacy mode** (gender,
   plural — `isOwnedPart` in LocalizedPackage.structuralOptionsOf); it was dropping BPMPortal's
   `Gender="f"` / `PluralDescription` on Asset, InvestRequest, AssetsDispatch, AssetLost, BudgetChangeAmount.
-- **OPEN — a manual query's columns have no source route.** Signum's `Select(a => new { a.SerialNumber, … })`
-  gives each column the property route of its source (caption, property auth, format); altea's row-model
-  fields carry only their own reflection, so BPMPortal's AssetReport shows English captions where Signum
-  shows Asset's German ones, and the query's own caption (`AssetQuery.AssetReport`) has no translation
-  entry to come from. Every manual query of an app is affected.
-
+- **`@copyMetadataFrom(SourceType, s => s.path)`** (data/copyMetadataFrom.ts) on a ModelEntity field — a manual
+  query's row column mirrors the property it projects, as Signum's projected column takes caption, format, unit
+  and property authorization from its Meta route. The metadata stays on PROPERTIES (no column metadata): the
+  field's `niceToString()` reads the source's caption, its query token formats as the source (an entity `id` as
+  "D") and is allowed only where the source route is — `subToken` then refuses it, so the server will not parse
+  a request for it. Lazily resolved (the source may come later or from another module), field-level only, and
+  refused on anything but a ModelEntity. The translation sync lists no member for such a field. A query's title
+  is its row model's nice name. Test: test/data/reflection/copyMetadataFrom.test.ts.
+- **`PropertyRoute.add("entity")` on a Lite dereferences** before the reference re-roots (Signum's
+  `Owner.Entity.Name` → `(Owner).Name`); it used to re-root first and fail on `entity`.

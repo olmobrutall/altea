@@ -268,6 +268,12 @@ export class PropertyRoute {
         // an owned embedded, both of which Signum FLATTENS into the owner's route — so it only LOOKS
         // like a reference, and re-rooting would turn `Columns/DisplayName` and `ShipAddress.City` into
         // routes of a type a Signum database has never heard of. See isPartType.
+        // A Lite's `.entity` DEREFERENCES before anything re-roots (Signum's `Owner.Entity.Name`): the
+        // re-root below is for the member AFTER it. Checked first because a Lite is also `is(Entity)`.
+        if ((member === "Entity" || member === "entity" || member === "EntityOrNull" || member === "entityOrNull")
+            && this.type.lite)
+            return new PropertyRoute(PropertyRouteType.LiteEntity, this, undefined, undefined, undefined);
+
         if (this.propertyRouteType !== PropertyRouteType.Root && !this.type.array && this.type.is(Entity)) {
             const imp = this.getImplementations();
             const only = imp.only();
