@@ -188,7 +188,7 @@ export function insertSqlSync(table: Table, entity: Entity): SqlPreCommandSimple
     const sb = Connector.current().sqlBuilder;
     const assignments: ColumnValue[] = [{ column: table.primaryKey.column, value: entity.id }, ...collectAssignments(table, entity)];
     const cols = assignments.map(a => sb.sqlEscape(a.column.name)).join(', ');
-    const values = assignments.map((_, i) => placeholder(sb.isPostgres, i)).join(', ');
+    const values = assignments.map((a, i) => columnPlaceholder(sb.isPostgres, a.column, i)).join(', ');
     return new SqlPreCommandSimple(`INSERT INTO ${sb.objectName(table.name)} (${cols})
 VALUES (${values});`, namedParameters(assignments));
 }
@@ -203,7 +203,7 @@ export function insertSqlSyncGenerated(table: Table, entity: Entity): SqlPreComm
     const sb = Connector.current().sqlBuilder;
     const assignments = collectAssignments(table, entity);
     const cols = assignments.map(a => sb.sqlEscape(a.column.name)).join(', ');
-    const values = assignments.map((_, i) => placeholder(sb.isPostgres, i)).join(', ');
+    const values = assignments.map((a, i) => columnPlaceholder(sb.isPostgres, a.column, i)).join(', ');
     return new SqlPreCommandSimple(`INSERT INTO ${sb.objectName(table.name)} (${cols})
 VALUES (${values});`, namedParameters(assignments));
 }
@@ -317,7 +317,7 @@ export function insertSqlSyncGraph(entity: Entity, ids: Map<Entity, string> = ne
 
         const params = assignments.filter(a => !raw.has(a.column));
         const cols = assignments.map(a => sb.sqlEscape(a.column.name)).join(', ');
-        const values = assignments.map(a => raw.get(a.column) ?? placeholder(sb.isPostgres, params.indexOf(a))).join(', ');
+        const values = assignments.map(a => raw.get(a.column) ?? columnPlaceholder(sb.isPostgres, a.column, params.indexOf(a))).join(', ');
         let sql = new SqlPreCommandSimple(`INSERT INTO ${sb.objectName(table.name)} (${cols})\nVALUES (${values})`, namedParameters(params)).plainSql();
 
         if (row.id == null && children.length > 0) {
@@ -533,6 +533,14 @@ function placeholder(isPostgres: boolean, index: number): string {
     return isPostgres ? `$${index + 1}` : `@p${index}`;
 }
 
+// The placeholder for a value written INTO a column. Parameters are bound untyped, so the SQL Server driver
+// sends a JS null as nvarchar, and SQL Server refuses to convert nvarchar to varbinary implicitly, even a
+// NULL (a new directory user's PasswordHash). The explicit CAST is allowed, and a no-op for a real buffer.
+function columnPlaceholder(isPostgres: boolean, column: IColumn, index: number): string {
+    const p = placeholder(isPostgres, index);
+    return !isPostgres && column.dbType.isBinary() ? `CAST(${p} AS varbinary(max))` : p;
+}
+
 function namedParameters(assignments: ColumnValue[], extra?: { value: unknown }): SqlParameter[] {
     const params: SqlParameter[] = assignments.map((a, i) => ({ name: `p${i}`, value: a.value }));
     if (extra != null)
@@ -553,7 +561,7 @@ function buildInsert(table: Table, assignments: ColumnValue[]): SqlPreCommandSim
     }
 
     const cols = assignments.map(a => sb.sqlEscape(a.column.name)).join(', ');
-    const values = assignments.map((_, i) => placeholder(sb.isPostgres, i)).join(', ');
+    const values = assignments.map((a, i) => columnPlaceholder(sb.isPostgres, a.column, i)).join(', ');
     const sql = sb.isPostgres
         ? `INSERT INTO ${tableName} (${cols}) VALUES (${values}) RETURNING ${idCol};`
         : `INSERT INTO ${tableName} (${cols}) OUTPUT INSERTED.${idCol} VALUES (${values});`;
@@ -577,7 +585,7 @@ function buildInsertMany(table: Table, rows: ColumnValue[][], generated: boolean
         .map(assignments => {
             const placeholders = assignments.map(a => {
                 params.push({ name: `p${p}`, value: a.value });
-                return placeholder(sb.isPostgres, p++);
+                return columnPlaceholder(sb.isPostgres, a.column, p++);
             });
             return `(${placeholders.join(', ')})`;
         })
@@ -612,7 +620,7 @@ function buildUpdate(
     // It earns its keep in a SYNCHRONIZATION SCRIPT, which is read before it is run: a `basics.type` row
     // assigns five columns, and two hundred of those on one line each is a wall nobody can review.
     const sets = assignments
-        .map((a, i) => `  ${sb.sqlEscape(a.column.name)} = ${placeholder(sb.isPostgres, i)}`)
+        .map((a, i) => `  ${sb.sqlEscape(a.column.name)} = ${columnPlaceholder(sb.isPostgres, a.column, i)}`)
         .join(',\n');
 
     const params = namedParameters(assignments, idSql == null ? { value: id } : undefined);
