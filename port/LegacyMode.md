@@ -51,6 +51,7 @@ rule, unconditionally; see `cleanTypeName` in `data/registration`.
 | 13 | An MList row gets no `basics.type` row — Signum has no entity there, and Signum's own synchronizer DELETES rows it does not recognise, so the two applications would take turns adding and removing them. | `TypeLogic.typedTables` |
 | 14 | An MList row gets no `basics.query` row, for the same reason. | `FluentInclude.withQuery` |
 | 15 | A system-versioned MList ROW gets no PK+period index — Signum's `TableMList.GenerateAllIndexes` is a separate method that does not add one. | `generateIndexes` |
+| 15b | A system-versioned table's history table is `<Table>_History` on SQL Server, Signum's `Name + "_" + Idiomatic("History")`, not altea's `<Table>History`. (Postgres's `_history` already agrees.) | `applySystemVersioning` |
 
 ### DDL
 

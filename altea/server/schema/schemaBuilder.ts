@@ -970,8 +970,10 @@ export class SchemaBuilder {
         if (cfg == null)
             return;
         // Default history table name: snake `<table>_history` on Postgres, `<Table>History` on
-        // SQL Server — each unquoted-clean in its dialect (overridable via the decorator).
-        const defaultHistory = table.name.name + (this.settings.isPostgres ? '_history' : 'History');
+        // SQL Server — each unquoted-clean in its dialect (overridable via the decorator). LEGACY MODE
+        // takes Signum's `Name + "_" + Idiomatic("History")` on SQL Server too (`<Table>_History`), or the
+        // sync re-points every versioned table at a new, empty history table (see port/LegacyMode.md).
+        const defaultHistory = table.name.name + (this.settings.isPostgres ? '_history' : this.settings.legacyMode ? '_History' : 'History');
         const historyName = new ObjectName(cfg.historyTableName ?? defaultHistory, table.name.schema);
         const sv = this.settings.isPostgres
             ? SystemVersionedInfo.postgres(historyName, cfg.sysPeriodColumnName ?? this.idiomatic('SysPeriod'))
