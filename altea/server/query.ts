@@ -879,7 +879,7 @@ function rejectReduceInQuery(): never {
         __resultType: rejectReduceInQuery,
     });
 
-type PartialRec<T> = {
+export type PartialRec<T> = {
     [P in keyof T]?:
     T[P] extends EmbeddedEntity ? PartialRec<T[P]> :
     T[P] extends EmbeddedEntity | null ? PartialRec<T[P]> | null :
