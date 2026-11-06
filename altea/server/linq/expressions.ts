@@ -999,6 +999,12 @@ export class ConstantExpression extends Expression {
             // than the bare Array.prototype.
             if (Array.isArray(value))
                 return new ArrayType(value.length ? ConstantExpression.calculateType(value[0]) : LiteralType.null);
+            // A captured Query types as what it yields — its expression's ArrayType — exactly as a captured
+            // array does, so a lambda over it (`employees.some(e => e.is(x))`) gets its element type. The
+            // QueryBinder splices the query in later (visitConstant); typed as ClassType(Query), the lambda's
+            // parameter had no type and every member call on it failed ("Unexpected object type when calling").
+            if (value instanceof Query && value.expression.type instanceof ArrayType)
+                return value.expression.type;
             // A captured Lite must type as LiteType(entity), not ClassType(LiteImp) — else
             // `entityTypeOf`/`.entity` can't unwrap it (e.g. `female.toLite().inDB(a2 => a2.friends)`
             // constant-folds `toLite()` to a Lite value; without this its members won't resolve).
