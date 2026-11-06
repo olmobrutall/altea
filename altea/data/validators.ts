@@ -1049,7 +1049,8 @@ export function numberIsValidator(comparison: ComparisonType, number: number, op
 export class NumberIsValidator extends Validator {
     constructor(public readonly comparison: ComparisonType, public readonly number: number) { super(); }
 
-    isCompatibleWith(type: Function) { return type === Number; }
+    // A Decimal too, as Signum's (a C# decimal is a number there); `Number(value)` reads decimal.js's numeric string.
+    isCompatibleWith(type: Function) { return type === Number || type === Decimal; }
 
     get helpMessage(): string {
         return ValidationMessage.BeA01.niceToString(comparisonName(this.comparison), this.number);

@@ -2702,6 +2702,10 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   a request for it. Lazily resolved (the source may come later or from another module), field-level only, and
   refused on anything but a ModelEntity. The translation sync lists no member for such a field. A query's title
   is its row model's nice name. Test: test/data/reflection/copyMetadataFrom.test.ts.
+- **`NumberIsValidator` accepts a `Decimal` field** (data/validators.ts), as Signum's bounds a C# decimal and as
+  NumberBetweenValidator already did: its compatibility check refused it, so any form showing such a field failed to
+  render (BPMPortal: StandardPresent.Price, InvestPosition.UnitCost / TotalCosts, InvestCurrency.RatioToEuro).
+  `Number(value)` reads decimal.js's numeric string. Test: test/data/validation/numberBounds.test.ts.
 - **`altea-workflow/client/WorkflowUtils.tsx`**: Signum.Workflow's `isWorkflowFrame` / `assertWorkflowFrame`
   (a frame component that hosts a case activity), the same signatures. BPMPortal's Asset, Training and Travel
   clients use them; they were three local copies.

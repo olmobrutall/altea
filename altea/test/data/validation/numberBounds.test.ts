@@ -4,7 +4,9 @@ import "@altea/altea/data/globals";
 import { entityIntegrityCheck } from "@altea/altea/data/validation";
 import {
     ValidationMessage, numberBetweenValidator, NumberBetweenValidator, numberPowerOfTwoValidator,
+    numberIsValidator, ComparisonType,
 } from "@altea/altea/data/validators";
+import { Decimal } from "@altea/altea/data/basics";
 import { getTypeInfo } from "@altea/altea/data/reflection";
 import { Entity } from "@altea/altea/data/entity";
 import { entity } from "@altea/altea/data/decorators";
@@ -117,5 +119,34 @@ describe("NumberPowerOfTwoValidator", () => {
             ValidationMessage._0HasToBe12.niceToString(fi.niceToString(), ValidationMessage.PowerOf.niceToString(), 2));
         assert.equal(fi.validators.find(v => v.helpMessage.includes("2"))!.helpMessage,
             ValidationMessage.BeA01.niceToString(ValidationMessage.PowerOf.niceToString(), 2));
+    });
+});
+
+@entity("Main", "Master")
+class DecimalBoundSample extends Entity {
+    @numberIsValidator(ComparisonType.GreaterThanOrEqualTo, 0)
+    price: Decimal = new Decimal(0);
+
+    @numberIsValidator(ComparisonType.GreaterThan, 0)
+    total: Decimal | null = null;
+}
+
+// Signum's [NumberIsValidator] bounds a C# decimal as well (BPMPortal: StandardPresent.Price, InvestPosition.UnitCost).
+describe("NumberIsValidator on a Decimal", () => {
+
+    test("is compatible and bounds the value", () => {
+        const e = new DecimalBoundSample();
+        assert.equal(errorsOf(e)["price"], undefined);
+        e.price = new Decimal("12.50");
+        assert.equal(errorsOf(e)["price"], undefined);
+        e.price = new Decimal("-0.01");
+        assert.notEqual(errorsOf(e)["price"], undefined);
+    });
+
+    test("a null passes", () => {
+        const e = new DecimalBoundSample();
+        assert.equal(errorsOf(e)["total"], undefined);
+        e.total = new Decimal(0);
+        assert.notEqual(errorsOf(e)["total"], undefined);
     });
 });
