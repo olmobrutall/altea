@@ -29,6 +29,7 @@ interface RegisteredExpression {
     readonly niceName: () => string; // culture-dependent thunk, resolved per request
     readonly lambda: unknown;        // Quoted<(source) => result>
     readonly meta: Meta;
+    readonly forceIsAllowed?: () => string | null;
 }
 
 // Port of Signum's `ExpressionContainer` (DynamicQuery/ExpressionContainer.cs): registers a
@@ -86,7 +87,7 @@ export class ExpressionContainer {
         const meta = MetadataVisitor.gatherMeta(body, bound.parameters[0], sourceType);
         const reg: RegisteredExpression = {
             sourceType, key, resultType: body.type, isProjection, implementations,
-            niceName: opts?.niceName ?? defaultNiceName, lambda, meta,
+            niceName: opts?.niceName ?? defaultNiceName, lambda, meta, forceIsAllowed: opts?.forceIsAllowed,
         };
         let map = this.registered.get(sourceType);
         if (map == undefined) { map = new Map(); this.registered.set(sourceType, map); }
@@ -259,7 +260,7 @@ export class ExpressionContainer {
             isProjection: reg.isProjection,
             implementations: reg.implementations,
             propertyRoute,
-            allowedReason: () => reg.meta.isAllowed(),
+            allowedReason: reg.forceIsAllowed ?? (() => reg.meta.isAllowed()),
             serverInfo: reg,
         };
     }
@@ -308,6 +309,11 @@ export interface ExpressionOptions {
     /** A caption that is not a plain message: a target type's plural, an enum's own name, a format. */
     niceName?: () => string;
     implementations?: Implementations;
+    /**
+     * Signum's `ForceIsAllowed`: why the token is NOT allowed (null when it is), replacing the answer
+     * derived from the columns the body reads — for a body whose sources say nothing useful about who may see it.
+     */
+    forceIsAllowed?: () => string | null;
 }
 
 /** The message overload, normalised — a `LocalizableMessage` becomes the `niceName` thunk it stands for. */
