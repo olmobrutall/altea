@@ -35,6 +35,7 @@ import { Serializer } from "@altea/altea/data/serializer";
 import { setRequestDeserializer } from "@altea/altea/server/webApi";
 import { ServerReadOnlyLogic } from "@altea/altea/server/serverReadOnlyLogic";
 import * as Database from "@altea/altea/server/Database";
+import { Saver } from "@altea/altea/server/saver";
 
 // Port of Signum.Authorization's Rules/PropertyAuthLogic.cs — see port/Auth.md.
 //
@@ -656,6 +657,7 @@ export namespace PropertyAuthLogic {
 
         const caches = await TypeLogic.caches();
         const routes = new Map<string, PropertyRouteEntity>();
+        const newRoutes: PropertyRouteEntity[] = [];
         const rules = conditionedRules<RulePropertyEntity>(PropertyAllowed);
         return syncRulesScript(auth, ctx, {
             rootName: "Properties",
@@ -663,7 +665,9 @@ export namespace PropertyAuthLogic {
             resourceName: PropertyRouteEntity.niceName(),
             stored: (await table(RulePropertyEntity).toArray() as RulePropertyEntity[]).filter(r => !isLegacyPartRule(r.resource.rootType.id, caches)),
             storedKey: r => (caches.idToEntity(r.resource.rootType.id)?.cleanName ?? String(r.resource.rootType.id)) + "|" + r.resource.path,
-            // A PropertyRouteEntity row is demand-populated: one no rule named yet is SAVED here, as Signum does.
+            // A PropertyRouteEntity row is demand-populated: one no rule named yet is created here and SAVED,
+            // with all the others, in beforeScript — one multi-row INSERT instead of a save per route (Signum's
+            // 2fe3a82e4b bulk-creates them too).
             toResource: async s => {
                 const pp = split(s);
                 const typeName = ctx.replacements.apply(typeReplacementKey, pp.type);
@@ -681,10 +685,14 @@ export namespace PropertyAuthLogic {
                 if (!routes.has(key)) {
                     const route = PropertyRouteLogic.propertyRouteEntitySync(ctx.typeToEntity(ctor), path);
                     if (route.isNew)
-                        await route.save();
+                        newRoutes.push(route);
                     routes.set(key, route);
                 }
                 return key;
+            },
+            beforeScript: async () => {
+                if (newRoutes.length > 0)
+                    await Saver.save(newRoutes);
             },
             resourceText: key => key.slice(key.indexOf("|") + 1), // PropertyRouteEntity.ToString() is its Path
             create: (role, key, x) => RulePropertyEntity.create({
