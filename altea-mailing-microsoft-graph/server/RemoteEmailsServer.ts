@@ -79,12 +79,12 @@ export namespace RemoteEmailsServer {
         ws.get("/api/remoteEmailCategories/:userId",
             { params: CustomType<{ userId: string }>(), res: CustomType<string[]>() },
             async (req, res) => {
+                const oid = await RemoteEmailsLogic.mailboxOfUserId(req.params.userId);
                 if (RemoteEmailsLogic.hardCodedCategories != null) {
-                    res.jsonTyped(RemoteEmailsLogic.hardCodedCategories());
+                    res.jsonTyped(RemoteEmailsLogic.hardCodedCategories(oid));
                     return;
                 }
 
-                const oid = await RemoteEmailsLogic.mailboxOfUserId(req.params.userId);
                 const categories = await MicrosoftGraph.get<{ value?: { displayName?: string }[] }>(
                     await RemoteEmailsLogic.getGraphConfig(oid), `users/${oid}/outlook/masterCategories`);
 

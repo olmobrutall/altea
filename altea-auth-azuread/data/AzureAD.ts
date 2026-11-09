@@ -1,5 +1,5 @@
 import { reflect, init, setDefaultDatabaseSchema } from "@altea/altea/data/reflection";
-import { part, backReference, implementedBy, niceName } from "@altea/altea/data/decorators";
+import { part, backReference, implementedBy, niceName, format } from "@altea/altea/data/decorators";
 import { noRepeatValidator, stringLengthValidator, uuidValidator, validate, ValidationMessage, StateValidator } from "@altea/altea/data/validators";
 import type { Lite } from "@altea/altea/data/lite";
 import { Entity } from "@altea/altea/data/entity";
@@ -93,6 +93,7 @@ export class AzureADConfigurationEmbedded extends BaseADConfigurationEmbedded {
     /** Only needed for Microsoft Graph (directory queries, photos, the deactivate-users task) — NOT for
      *  signing in. Your App Registration → Certificates & secrets → + New client secret. */
     @niceName("Client Secret Value")
+    @format("Password")
     @stringLengthValidator({ max: 100 })
     clientSecret: string | null = null;
 
