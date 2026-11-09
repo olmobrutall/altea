@@ -8,8 +8,8 @@ import type { DashboardWithCachedQueries } from "../data/CachedQuery";
 import { DashboardLogic } from "./DashboardLogic";
 
 // Port of Signum's DashboardController + DashboardServer (Signum.Dashboard/DashboardController.cs /
-// DashboardServer.cs) — the lookup endpoints the dashboard page / quick-links / embedded widgets call. Each
-// asserts ViewDashboard server-side.
+// DashboardServer.cs) — the lookup endpoints the dashboard page / quick-links / embedded widgets call. The
+// entity-scoped ones (Signum's entity-pack extensions) assert ViewDashboard server-side.
 //
 // altea divergences:
 //  - Signum's is a POST `/get` taking the lite; altea's is the GET `/:dashboardId` the page already used.
@@ -53,10 +53,11 @@ export namespace DashboardServer {
                 res.jsonTyped(await DashboardLogic.getEmbeddedDashboards(req.params.typeName));
             });
 
+        // `home` and the dashboard itself are not gated, as Signum's DashboardController (only what it puts on
+        // the entity pack is): a role without ViewDashboard still gets its home page dashboard.
         ws.get("/api/dashboard/home",
             { res: CustomType<Lite<DashboardEntity> | null>() },
             async (_req, res) => {
-                await assertAuthorized();
                 const db = await DashboardLogic.getHomePageDashboard();
                 res.jsonTyped(db == null ? null : db.toLite() as Lite<DashboardEntity>);
             });
@@ -64,7 +65,6 @@ export namespace DashboardServer {
         ws.get("/api/dashboard/:dashboardId",
             { params: CustomType<{ dashboardId: string }>(), res: CustomType<DashboardWithCachedQueries | null>() },
             async (req, res) => {
-                await assertAuthorized();
                 const db = await DashboardLogic.retrieveDashboard(req.params.dashboardId);
                 if (db == null) {
                     res.status(404).json({ error: `Dashboard '${req.params.dashboardId}' not found` });
