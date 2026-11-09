@@ -18,9 +18,10 @@ describe.skipIf(!hasDb)("DatabaseMerge", () => {
         assert.equal(albums.length, 2);
         const [a, b] = albums;
 
+        // `album` is read off A's own row: a captured lite in an insert projection cannot be assigned.
         await Database.merge(null,
-            table(AlbumEntity_Song).filter(s => s.album.is(b))
-                .map(s => ({ album: a, name: s.name, seconds: s.seconds, index: s.index, rowOrder: s.rowOrder })),
+            table(AlbumEntity).filter(x => x.is(a)).flatMap(x => table(AlbumEntity_Song).filter(s => s.album.is(b))
+                .map(s => ({ album: x.toLite(), name: s.name, seconds: s.seconds, index: s.index, rowOrder: s.rowOrder }))),
             table(AlbumEntity_Song).filter(s => s.album.is(a)),
             s => s.name);
 
