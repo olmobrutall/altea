@@ -46,6 +46,15 @@ interface SqlServerError {
     message?: string;
 }
 
+// A parameter as mssql can infer its type. Parameters are bound UNTYPED, and mssql recognises binary only
+// as a Node Buffer: a plain Uint8Array (altea's `binaryFile`) was sent as a string and refused ("Invalid
+// string"). A Buffer VIEW over the same memory, no copy.
+function mssqlParameter(value: unknown): unknown {
+    return value instanceof Uint8Array && !Buffer.isBuffer(value)
+        ? Buffer.from(value.buffer, value.byteOffset, value.byteLength)
+        : value;
+}
+
 // Maps altea's dialect-neutral column type to the mssql type SqlBulkCopy needs. Uses the
 // AbstractDbType family predicates + the SQL Server type name for the numeric/date subtypes.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mssql's TYPES are loosely typed
@@ -111,7 +120,7 @@ class SqlServerConnectionHandle implements ConnectionHandle {
 
     async executeNonQuery(sql: string, parameters: unknown[] = []): Promise<number> {
         const req = this.request();
-        parameters.forEach((p, i) => req.input(`p${i}`, p));
+        parameters.forEach((p, i) => req.input(`p${i}`, mssqlParameter(p)));
         // Parameterless statements go through batch() so standalone-batch DDL runs;
         // parameterized statements must use query(). Mirrors poolExecuteNonQuery.
         const res = parameters.length === 0 ? await req.batch(sql) : await req.query(sql);
@@ -123,7 +132,7 @@ class SqlServerConnectionHandle implements ConnectionHandle {
     // statement and nothing to discard afterwards.
     async executeQuery(sql: string, parameters: unknown[] = [], signal?: AbortSignal): Promise<unknown[]> {
         const req = this.request();
-        parameters.forEach((p, i) => req.input(`p${i}`, p));
+        parameters.forEach((p, i) => req.input(`p${i}`, mssqlParameter(p)));
         if (signal == undefined)
             return (await req.query(sql)).recordset ?? [];
 
