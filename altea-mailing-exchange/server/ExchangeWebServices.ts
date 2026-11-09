@@ -13,13 +13,12 @@ import { HeavyProfiler } from "@altea/altea/server/profiler/heavyProfiler";
 //
 // ══ THE ONE THING THAT DOES NOT PORT ═══════════════════════════════════════════════════════════════════
 // `service.UseDefaultCredentials = true` means Windows INTEGRATED authentication (SPNEGO / Kerberos or
-// NTLM). Node has no SSPI, and the native modules that can do it are Windows-only node-gyp builds — the
-// same wall altea-auth-windowsad hit for integrated sign-in. So `negotiateProvider` is a SEAM, null by
+// NTLM). Node has no SSPI of its own, so `negotiateProvider` is a SEAM, null by
 // default: with none installed, a service configured `useDefaultCredentials` fails with a clear message
 // instead of silently POSTing unauthenticated (which Exchange answers with a 401 and no explanation).
 // A host that needs it installs one:
 //
-//     ExchangeWebServices.negotiateProvider = async url => ({ Authorization: await mySspi.token(url) });
+//     ExchangeWebServices.negotiateProvider = negotiateClientHeaders();   // altea-auth-windowsad/server/NegotiateClient
 //
 // Username + password (Basic over HTTPS) works with no provider at all.
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -200,7 +199,7 @@ export namespace ExchangeWebServices {
         if (credentials.useDefaultCredentials) {
             if (negotiateProvider == null)
                 throw new Error("ExchangeWebServiceEmailServiceEntity.useDefaultCredentials is set, but this host"
-                    + " cannot do Windows integrated authentication: Node has no SSPI. Either set a username +"
+                    + " has no Windows integrated authentication installed. Either set a username +"
                     + " password on the service, or install ExchangeWebServices.negotiateProvider (see"
                     + " server/ExchangeWebServices.ts).");
             return await negotiateProvider(url);
