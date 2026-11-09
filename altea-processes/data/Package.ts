@@ -16,8 +16,6 @@ import { ExceptionEntity } from "@altea/altea/data/exception";
 // altea divergences, documented inline:
 //  - the operation's ARGUMENTS are serialised into the package as a
 //    `Uint8Array | null` "Blob" column, read and written by `setOperationArgs` / `getOperationArgs` below.
-//    (The client-side "run this operation over the selected rows" flow — the PackageOperation
-//    contextual menu — is still not ported; a package is built in code, but it can now carry arguments.)
 //  - `PackageEntity` is `@part` in Signum, owned by the process that runs it — but Parts here
 //    have exactly ONE owner and are reached through it, while a package is referenced by `ProcessEntity.data`
 //    (an @implementedByAll Lite, not an owned collection). So it is a "System" entity here, like its lines.
