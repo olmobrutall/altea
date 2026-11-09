@@ -51,7 +51,9 @@ export class ViewBuilder {
      * table is CREATED by altea, so its names are altea's and there is nothing foreign to remap.
      */
     protected columnName(fi: FieldInfo): string {
-        return fi.name;
+        // A declared `@column({ columnName })` wins — Signum's `[ColumnName("Name 2")]` on a view field, for a
+        // foreign view whose columns are not identifiers (BPMPortal's Navision views).
+        return fi.columnOptions?.columnName ?? fi.name;
     }
 
     newView<V extends View>(type: ViewType<V>): Table {

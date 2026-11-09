@@ -2702,6 +2702,10 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   a request for it. Lazily resolved (the source may come later or from another module), field-level only, and
   refused on anything but a ModelEntity. The translation sync lists no member for such a field. A query's title
   is its row model's nice name. Test: test/data/reflection/copyMetadataFrom.test.ts.
+- **A view field may name its column** (server/schema/viewBuilder.ts): `ViewBuilder.columnName` returns a declared
+  `@column({ columnName })` before the field name — Signum's `[ColumnName("Name 2")]` on an IView field, for a foreign
+  view whose columns are not identifiers (BPMPortal's Navision views: `Name 2`, `PLZ Code`, `Verkäufercode`). Test:
+  test/server/schema/viewColumnName.test.ts.
 - **`NumberIsValidator` accepts a `Decimal` field** (data/validators.ts), as Signum's bounds a C# decimal and as
   NumberBetweenValidator already did: its compatibility check refused it, so any form showing such a field failed to
   render (BPMPortal: StandardPresent.Price, InvestPosition.UnitCost / TotalCosts, InvestCurrency.RatioToEuro).
