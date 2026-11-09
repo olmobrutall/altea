@@ -13,10 +13,13 @@ import { TypeLogic, type TypeCaches } from "@altea/altea/server/typeLogic";
 import { markStable, stableValue, type StablePromise } from "@altea/altea/server/stablePromise";
 import { regionMemo } from "@altea/altea/server/promiseResolution";
 import { OperationLogic } from "@altea/altea/server/operationLogic";
+import { registerEntityPackExtension, setEntityPackExtension } from "@altea/altea/server/operationServer";
 import { preSaveGates } from "@altea/altea/server/saver";
 import { postRetrieveGates } from "@altea/altea/server/linq/Retriever";
 import { readTypeGates } from "@altea/altea/server/Database";
 import { UnauthorizedAccessException } from "@altea/altea/server/exceptions";
+import { Enum } from "@altea/altea/data/enum";
+import { AuthMessage } from "../data/AuthMessages";
 import { TypeEntity } from "@altea/altea/data/typeEntity";
 import { cleanTypeName, getLocation } from "@altea/altea/data/registration";
 import type { Lite } from "@altea/altea/data/lite";
@@ -27,15 +30,15 @@ import { AuthLogic, RoleGraph } from "./AuthLogic";
 import { MergeStrategy, RoleEntity } from "../data/Role";
 import {
     RuleTypeEntity, RuleTypeConditionEntity, RuleTypeConditionEntity_Condition,
-    TypeAllowed, TypeAllowedBasic, typeAllowedGet, typeAllowedCreate,
+    TypeAllowed, TypeAllowedBasic, typeAllowedGet, typeAllowedCreate, typeAllowedDB, typeAllowedUI,
     TypeRulePack, TypeAllowedRule, TypeConditionSymbol, DimensionSummaryModel,
-    WithConditionsModel, ConditionRuleModel,
+    WithConditionsModel, ConditionRuleModel, typeAllowedExtensionKey,
 } from "../data/Rules";
 import { isEnumEntityType } from "@altea/altea/data/enumEntity";
 import { computePartRoots, partParentChains } from "./PartOwnership";
 import { UserEntity, UserState, UserTypeCondition } from "../data/User";
 import { TypeConditionLogic } from "./TypeConditionLogic";
-import { WithConditions, ConditionRule, maxBound, minBound, maxDB, maxUI } from "./WithConditions";
+import { WithConditions, ConditionRule, maxBound, minBound, maxDB, maxUI, assertHasConditions } from "./WithConditions";
 import { mergeTypeConditions } from "./TypeConditionMerger";
 import { buildAuthFilter, authFilterLambda, rebasePartFilter, conditionValueLambda } from "./TypeConditionAlgebra";
 import { FilterQueryArgs, findQuerySources, querySourceCtor } from "@altea/altea/server/schema/filterQueryArgs";
@@ -91,7 +94,49 @@ export namespace TypeAuthLogic {
                 return WithConditions.simple(this.graph.getDefaultAllowed(roleKey) ? TypeAllowed.Write : TypeAllowed.None);
             return mergeType(this.graph.getMergeStrategy(roleKey), [...parents].map(p => this.getAllowed(typeId, caches, p)));
         }
+
+        /** What the user may actually DO: {@link getAllowed} with the {@link isGloballyReadOnly} freeze applied.
+         *  `getAllowed` stays the CONFIGURED value, which the rules screen and the XML export show. */
+        getEffectiveAllowed(typeId: PrimaryKey, caches: TypeCaches, roleKey?: string): WithConditions<TypeAllowed> {
+            const wc = this.getAllowed(typeId, caches, roleKey);
+            const ctor = caches.tryGetType(typeId);
+            return ctor != null && isFrozenForCurrentUser(ctor) ? capAtRead(wc) : wc;
+        }
     }
+
+    /**
+     * Application-wide freeze: every type this returns true for is capped at Read for the current user,
+     * whatever the role rules say — saves, unsafe deletes, the metadata blob and the operations follow. A
+     * part follows its root owner. Global mode and AuthLogic.disable() are not affected. Being folded into
+     * the per-role metadata blob, flipping it at runtime needs that blob invalidated.
+     */
+    export let isGloballyReadOnly: ((type: Type<Entity>) => boolean) | null = null;
+
+    /**
+     * The per-record counterpart of {@link isGloballyReadOnly} — for freezing part of the data. Every
+     * operation on such a record is refused except a `forReadonlyEntity` execute, its entity pack says
+     * Read, and `isAllowedFor(…, Write)` answers false. It only decides what is OFFERED: the save gate does
+     * not consult it, so refusing the write itself is up to whoever sets it.
+     */
+    export let isEntityReadOnly: ((entity: Entity) => boolean) | null = null;
+
+    export function isFrozenForCurrentUser(ctor: Type<Entity>): boolean {
+        const hook = isGloballyReadOnly;
+        if (hook == null || !AuthLogic.isEnabled() || AuthLogic.currentRoleKey() == null)
+            return false;
+        const root = partRootCtor.get(ctor);
+        return hook(ctor) || (root != null && hook(root));
+    }
+
+    export function isEntityReadOnlyForCurrentUser(entity: Entity): boolean {
+        const hook = isEntityReadOnly;
+        return hook != null && AuthLogic.isEnabled() && AuthLogic.currentRoleKey() != null && hook(entity);
+    }
+
+    const capBasicAtRead = (b: TypeAllowedBasic): TypeAllowedBasic => b < TypeAllowedBasic.Read ? b : TypeAllowedBasic.Read;
+    const capAtRead = (wc: WithConditions<TypeAllowed>): WithConditions<TypeAllowed> =>
+        wc.mapWithConditions(a => typeAllowedCreate(capBasicAtRead(typeAllowedDB(a)), capBasicAtRead(typeAllowedUI(a))));
+
     let rulesLazy: ResetLazy<TypeRulesCache>;
     /** The two caches a row filter folds its answer from, demanded DURING the bind: cold, `stableValue`
      *  throws PromiseNotLoaded, the enclosing region loads exactly that one and binds again. So a filter can
@@ -196,6 +241,23 @@ export namespace TypeAuthLogic {
         // asks whether ANY of the selected rows is read-only for this role, and hides the operations that
         // would fail anyway. altea core owns the seam (OperationLogic.onAnyReadonly); this is its one filler.
         OperationLogic.onAnyReadonly(anySelectedReadonly);
+        // The blob's maxTypeAllowed is per TYPE; this is the answer for THIS row (its conditions, a
+        // per-record freeze), so a row readable-only under a condition opens read-only.
+        registerEntityPackExtension(async pack => {
+            if (AuthLogic.currentRoleKey() == null || !AuthLogic.isEnabled())
+                return;
+            const entity = pack.entity as Entity;
+            const caches = await TypeLogic.caches();
+            const typeId = caches.tryTypeToId(entity.getType());
+            if (typeId == null)
+                return;
+            const typeAllowed =
+                entity.isNew ? Math.min(await maxTypeAllowedUI(typeId), isEntityReadOnlyForCurrentUser(entity) ? TypeAllowedBasic.Read : TypeAllowedBasic.Write) as TypeAllowedBasic :
+                await isAllowedFor(entity, TypeAllowedBasic.Write, true) ? TypeAllowedBasic.Write :
+                await isAllowedFor(entity, TypeAllowedBasic.Read, true) ? TypeAllowedBasic.Read :
+                TypeAllowedBasic.None;
+            setEntityPackExtension(pack, typeAllowedExtensionKey, typeAllowed);
+        });
         sb.schema.initializing.push(() => {
             for (const ctor of TypeConditionLogic.types())
                 sb.schema.entityEvents(ctor as Type<Entity>).queryFilter.push(authQueryFilterHook);
@@ -206,6 +268,13 @@ export namespace TypeAuthLogic {
             // a direct `table(Part)` query is restricted exactly as the root is. Only conditioned roots matter
             // (an unconditioned root's Read is a plain scalar — no per-row predicate to rebase).
             partChains = partParentChains(sb.schema);
+            // Signum's PreUnsafeDelete → OnIsWriting: a frozen type is not deleted set-based either.
+            for (const ctor of sb.schema.tables.keys())
+                sb.schema.entityEvents(ctor).preUnsafeDelete.push(() => {
+                    if (isFrozenForCurrentUser(ctor))
+                        throw new UnauthorizedAccessException(AuthMessage.NotAuthorizedTo01.niceToString(
+                            Enum.niceName(TypeAllowedBasic, TypeAllowedBasic.Write), ctor.niceName()));
+                });
             const conditioned = new Set(TypeConditionLogic.types());
             for (const [partCtor, chain] of partChains) {
                 const rootCtor = partRootCtor.get(partCtor);
@@ -266,7 +335,7 @@ export namespace TypeAuthLogic {
         const caches = await TypeLogic.caches();
         const rules = await rulesLazy.value();
         for (const [ctor, group] of byType) {
-            const wc = rules.getAllowed(caches.typeToId(ctor), caches);
+            const wc = rules.getEffectiveAllowed(caches.typeToId(ctor), caches);
             if (minBound(wc, true) >= TypeAllowedBasic.Write)
                 continue;
             if (maxBound(wc, true) <= TypeAllowedBasic.Read)
@@ -376,6 +445,12 @@ export namespace TypeAuthLogic {
         const rk = AuthLogic.currentRoleKey();
         if (rk == null || !AuthLogic.isEnabled())
             return;
+        // Unlike a Read rule, the freeze blocks every write: it is not a role's self-service boundary.
+        for (const e of entities)
+            if (isFrozenForCurrentUser(e.getType()))
+                throw new UnauthorizedAccessException(e.isNew
+                    ? AuthMessage.NotAuthorizedTo01.niceToString(Enum.niceName(TypeAllowedBasic, TypeAllowedBasic.Write), e.getType().niceName())
+                    : AuthMessage.NotAuthorizedTo0The1WithId2.niceToString(Enum.niceName(TypeAllowedBasic, TypeAllowedBasic.Write), e.getType().niceName(), String(e.id)));
         // Batch-fill the DB-only conditions of the conditioned entities being saved up front — one query
         // per type — so the per-instance isAllowedFor below
         // reads cached values. (A brand-new row isn't in the DB yet, so its DB-only conditions resolve
@@ -422,7 +497,7 @@ export namespace TypeAuthLogic {
             const wc = rules.getAllowed(caches.typeToId(ctor), caches, rk);
             if (maxBound(wc, false) < TypeAllowedBasic.Write)
                 continue;
-            if (!(await isAllowedFor(e, TypeAllowedBasic.Write, false, rk)))
+            if (!(await isAllowedByRules(e, TypeAllowedBasic.Write, false, rk)))
                 throw new UnauthorizedAccessException(`Not authorized to save ${ctor.name} '${String(e.id)}' — denied by a type condition`);
         }
     }
@@ -490,7 +565,7 @@ export namespace TypeAuthLogic {
         const conditionRules = [...row.conditionRules]
             .orderBy(a => a.rowOrder)
             .map(cr => new ConditionRule<TypeAllowed>(
-                cr.conditions.map(c => {
+                assertHasConditions(cr.conditions, `RuleTypeConditionEntity ${String(cr.id)} of '${row.resource.toString()} for ${row.role.toString()}'`).map(c => {
                     const s = symbolById.get(String(c.symbol.id));
                     if (s == null) throw new Error(`TypeConditionSymbol id ${String(c.symbol.id)} is not registered`);
                     return s;
@@ -523,7 +598,7 @@ export namespace TypeAuthLogic {
      *  None/Read/Write. Shipped per type in the reflection blob so the client can render a `None` type's
      *  EntityLink as text (not a link). */
     export async function maxTypeAllowedUI(typeId: PrimaryKey, roleKey?: string): Promise<TypeAllowedBasic> {
-        return maxBound((await rulesLazy.value()).getAllowed(typeId, await TypeLogic.caches(), roleKey), true);
+        return maxBound((await rulesLazy.value()).getEffectiveAllowed(typeId, await TypeLogic.caches(), roleKey), true);
     }
 
     /** Coarse "can this role reach `requested` for this type AT ALL" — used by the
@@ -534,7 +609,7 @@ export namespace TypeAuthLogic {
         userInterface: boolean,
         roleKey?: string,
     ): Promise<boolean> {
-        const wc = (await rulesLazy.value()).getAllowed(typeId, await TypeLogic.caches(), roleKey);
+        const wc = (await rulesLazy.value()).getEffectiveAllowed(typeId, await TypeLogic.caches(), roleKey);
         return maxBound(wc, userInterface) >= requested;
     }
 
@@ -543,11 +618,17 @@ export namespace TypeAuthLogic {
     // symbol set ALL holds for the entity (in-memory predicates), else the fallback. Used by the save gate
     // + the in-memory branch of the row filter. No current role (auth off) → allowed.
     export async function isAllowedFor(entity: Entity, requested: TypeAllowedBasic, userInterface: boolean, roleKey?: string): Promise<boolean> {
+        if (requested === TypeAllowedBasic.Write && isEntityReadOnlyForCurrentUser(entity))
+            return false;
+        return isAllowedByRules(entity, requested, userInterface, roleKey);
+    }
+
+    async function isAllowedByRules(entity: Entity, requested: TypeAllowedBasic, userInterface: boolean, roleKey?: string): Promise<boolean> {
         const rk = roleKey ?? AuthLogic.currentRoleKey();
         if (rk == null || !AuthLogic.isEnabled())
             return true;
         const caches = await TypeLogic.caches();
-        const tac = (await rulesLazy.value()).getAllowed(caches.typeToId(entity.getType()), caches, rk);
+        const tac = (await rulesLazy.value()).getEffectiveAllowed(caches.typeToId(entity.getType()), caches, rk);
         const min = minBound(tac, userInterface);
         if (requested <= min)
             return true;
@@ -593,7 +674,7 @@ export namespace TypeAuthLogic {
 
         const ctor = lite.entityType as Type<Entity>;
         const caches = await TypeLogic.caches();
-        const wc = (await rulesLazy.value()).getAllowed(caches.typeToId(ctor), caches, rk);
+        const wc = (await rulesLazy.value()).getEffectiveAllowed(caches.typeToId(ctor), caches, rk);
         if (minBound(wc, userInterface) >= requested)
             return true;
         if (maxBound(wc, userInterface) < requested)

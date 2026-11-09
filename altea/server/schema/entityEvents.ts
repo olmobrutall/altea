@@ -37,7 +37,8 @@ export class EntityEvents<T extends Entity> {
     readonly preUnsafeUpdate: ((query: Query<T>) => void | Promise<void>)[] = [];
     // May return a replacement constructor lambda (e.g. altea-isolation stamps the isolation).
     readonly preUnsafeInsert: ((query: Query<T>, constructor: LambdaExpression) => LambdaExpression | void | Promise<LambdaExpression | void>)[] = [];
-    readonly preBulkInsert: (() => void | Promise<void>)[] = [];
+    // With the rows being inserted (for a @part table, the part rows: altea has no MList element to stand in for).
+    readonly preBulkInsert: ((entities: readonly T[]) => void | Promise<void>)[] = [];
     // Rows of T are being written — by a save, or by a set-based DELETE / UPDATE / INSERT (a bulk insert
     // counts as an insert). For whoever only needs to know THAT T changed (a cache), not what or how;
     // runs after the matching specific event.
@@ -102,9 +103,9 @@ export class EntityEvents<T extends Entity> {
         return current;
     }
 
-    async onPreBulkInsert(): Promise<void> {
+    async onPreBulkInsert(entities: readonly T[]): Promise<void> {
         for (const h of [...this.preBulkInsert].reverse())
-            await h();
+            await h(entities);
         await this.onChanged("executeInsert");
     }
 }

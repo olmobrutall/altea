@@ -140,6 +140,29 @@ export class EntityBaseController<P extends EntityBaseProps<V>, V extends BaseEn
     return LineBaseController.propEquals(prevProps, nextProps);
   }
 
+  override overrideProps(p: P, overridenProps: P): void {
+    super.overrideProps(p, overridenProps);
+    EntityBaseController.applyCreateVeto(p, p.ctx.memberType);
+  }
+
+  /**
+   * A create veto (Navigator.createVetoEvent — a freeze, say) applies whether create is the default or set
+   * by the caller, and is told the line's own filters: they are where the new entity would belong. Shared
+   * with EntityListBaseController, which is not an EntityBaseController.
+   */
+  static applyCreateVeto(p: { create?: boolean, findOptions?: FindOptions, findOptionsDictionary?: { [typeName: string]: FindOptions } }, type: TypeReference | undefined): void {
+    if (!p.create || type == null || type.is(EmbeddedEntity) || type.isByAll())
+      return;
+
+    const filters = [
+      ...(p.findOptions?.filterOptions ?? []),
+      ...Object.values(p.findOptionsDictionary ?? {}).flatMap(fo => fo?.filterOptions ?? []),
+    ];
+    const tis = type.typeInfos();
+    if (tis.length > 0 && tis.every(ti => Navigator.isCreateVetoed(cleanTypeName(ti.ctor!), { rawFilterOptions: filters })))
+      p.create = false;
+  }
+
   override getDefaultProps(state: P): void {
     if (state.ctx.memberType) {
       const type = state.ctx.memberType;

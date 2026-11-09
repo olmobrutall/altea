@@ -32,7 +32,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { LineBaseController, type LineBaseProps, defaultTasks } from './LineBase'
 import { getTypeInfo, getTypeName } from '../Reflection'
 import { PropertyRoute, PropertyRouteType } from '../../data/propertyRoute'
-import { type FieldInfo } from '../../data/reflection'
+import { type FieldInfo, type TypeReference } from '../../data/reflection'
 import { cleanTypeName } from '../../data/registration'
 import { toAbsoluteUrl } from '../AppContext'
 import { KeyNames } from '../Components'
@@ -100,17 +100,27 @@ export abstract class EntityListBaseController<P extends EntityListBaseProps<R>,
     [this.dropBorderIndex, this.setDropBorderIndex] = React.useState<IndexWithOffset | undefined>(undefined);
   }
 
+  override overrideProps(p: P, overridenProps: P): void {
+    super.overrideProps(p, overridenProps);
+    if (p.ctx.memberType)
+      EntityBaseController.applyCreateVeto(p, this.elementType(p.ctx.memberType));
+  }
+
+  // Defaults key off the ELEMENT type: the @valueField's type when the line consumes a value
+  // (needsValue), else the row (collection) type.
+  private elementType(memberType: TypeReference): TypeReference {
+    if (this.needsValue && !this.isDirectValueArray(memberType)) {
+      const vf = memberType.typeInfo().valueField;
+      if (vf == null)
+        throw new Error(`${this.constructor.name}: row type '${memberType.getTypeName()}' must declare a @valueField`);
+      return vf;
+    }
+    return memberType;
+  }
+
   override getDefaultProps(state: P): void {
     if (state.ctx.memberType) {
-      // Defaults key off the ELEMENT type: the @valueField's type when the line consumes a value
-      // (needsValue), else the row (collection) type.
-      let targetFi = state.ctx.memberType;
-      if (this.needsValue && !this.isDirectValueArray(state.ctx.memberType)) {
-        const vf = state.ctx.memberType.typeInfo().valueField;
-        if (vf == null)
-          throw new Error(`${this.constructor.name}: row type '${state.ctx.memberType.getTypeName()}' must declare a @valueField`);
-        targetFi = vf;
-      }
+      const targetFi = this.elementType(state.ctx.memberType);
 
       state.create = EntityBaseController.defaultIsCreable(targetFi, false);
       state.view = EntityBaseController.defaultIsViewable(targetFi, false);

@@ -16,6 +16,13 @@ export function evaluateConditions<A>(wc: WithConditions<A>, matches: (tc: TypeC
     return wc.fallback;
 }
 
+/** A condition row with no type conditions (a half-run AuthRules import leaves them) would match everything. */
+export function assertHasConditions<C>(conditions: readonly C[], ruleDescription: string): readonly C[] {
+    if (conditions.length === 0)
+        throw new Error(`${ruleDescription} has no type conditions. Delete it and import the AuthRules again.`);
+    return conditions;
+}
+
 /**
  * Signum's `PropertyCache.AdjustShape`: `values` re-expressed with exactly `shape`'s condition sets, in
  * its order — each one taking the value the LAST rule of `values` whose set it contains would give it, else

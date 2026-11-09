@@ -484,6 +484,10 @@ export class PropertyRulePack extends ModelEntity {
     rules: PropertyAllowedRule[];
 }
 
+/** The entity-pack extension key carrying the role's UI TypeAllowedBasic for THAT row (Signum's
+ *  `EntityPackTS.typeAllowed`): its conditions and a per-record freeze, which the per-type blob cannot say. */
+export const typeAllowedExtensionKey = "typeAllowed";
+
 // ---- Reflection-metadata expansion -----------------------------------------------------------------
 //
 // The authorization dimensions the CLIENT needs, widened onto the core metadata model rather than

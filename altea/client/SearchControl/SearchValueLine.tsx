@@ -11,7 +11,7 @@ import { QueryToken, rowEntityToken } from '../QueryToken'
 import { Lite } from '../../data/lite'
 import { Entity } from '../../data/entity'
 import { EntityControlMessage, SearchMessage } from '../../data/uiMessages'
-import { getQueryKey, getQueryNiceName, getTypeName } from '../Reflection'
+import { getQueryKey, getQueryNiceName, getTypeName, tryGetTypeInfo } from '../Reflection'
 import { QueryTokenString } from '../QueryTokenString'
 import { cleanTypeName } from '../../data/registration'
 import { Navigator } from '../Navigator'
@@ -163,7 +163,9 @@ export default function SearchValueLine(p: SearchValueLineProps): React.JSX.Elem
       {EntityBaseController.getFindIcon()}
     </LinkButton>;
   
-  const create = !p.ctx.frame?.currentDate && (p.create == true || p.create == "ifNull" && value === null) &&
+  const createVetoed = tryGetTypeInfo(fo.queryName) != null &&
+    Navigator.isCreateVetoed(getTypeName(fo.queryName), { isSearch: true, rawFilterOptions: fo.filterOptions });
+  const create = !p.ctx.frame?.currentDate && !p.ctx.readOnly && !createVetoed && (p.create == true || p.create == "ifNull" && value === null) &&
     <LinkButton style={{ display: "flex", alignItems: "center" }} className={classes("sf-line-button sf-create", isFormControl ? "btn input-group-text" : undefined)}
       onClick={handleCreateClick}
       title={ctx.titleLabels ? EntityControlMessage.Create.niceToString() + " " + label : undefined}>

@@ -27,7 +27,7 @@ import {
     typeAllowedUI, typeBasicToProperty,
 } from "../data/Rules";
 import { BasicPermission } from "@altea/altea/data/permissionSymbol";
-import { WithConditions, ConditionRule, evaluateConditions, sliceValue, adjustShape } from "./WithConditions";
+import { WithConditions, ConditionRule, evaluateConditions, sliceValue, adjustShape, assertHasConditions } from "./WithConditions";
 import { section, groupByRole, attrs, conditionsXml, parseEnum, sectionRows, syncRulesScript, conditionedRules, isLegacyPartRule, conditionSymbols, typeReplacementKey, type AuthImportCtx } from "./AuthRulesXml";
 import type { AuthExportCtx } from "./AuthLogic";
 import { setSerializationAuth, type PropertyAccess } from "@altea/altea/data/serializer/graphSerializers";
@@ -298,7 +298,7 @@ export namespace PropertyAuthLogic {
         const conditionRules = [...row.conditionRules]
             .orderBy(a => a.rowOrder)
             .map(cr => new ConditionRule<PropertyAllowed>(
-                cr.conditions.map(c => {
+                assertHasConditions(cr.conditions, `RulePropertyConditionEntity ${String(cr.id)} of '${row.resource.rootType.cleanName}.${row.resource.path} for ${row.role.toString()}'`).map(c => {
                     const s = symbolById.get(String(c.symbol.id));
                     if (s == null) throw new Error(`TypeConditionSymbol id ${String(c.symbol.id)} is not registered`);
                     return s;

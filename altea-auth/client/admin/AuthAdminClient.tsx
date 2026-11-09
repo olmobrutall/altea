@@ -6,6 +6,7 @@ import { Navigator } from "@altea/altea/client/Navigator";
 import { QuickLinkAction } from "@altea/altea/client/QuickLinkClient";
 import { tryGetTypeMetadata, tryGetTypeInfo } from "@altea/altea/client/Reflection";
 import { Metadata } from "@altea/altea/data/metadata";
+import { isEntityPack } from "@altea/altea/data/entityPack";
 import { PropertyRoute, PropertyRouteType } from "@altea/altea/data/propertyRoute";
 import { Entity } from "@altea/altea/data/entity";
 import type { TypeContext, StyleContext } from "@altea/altea/client/TypeContext";
@@ -16,7 +17,7 @@ import { SmallProfilePhoto } from "../public/ProfilePhoto";
 import { UserTicketEntity } from "../../data/UserTicket";
 import { SessionLogEntity } from "../../data/SessionLog";
 import { RoleEntity } from "../../data/Role";
-import { TypeRulePack, PermissionRulePack, OperationRulePack, QueryRulePack, PropertyRulePack, TypeAllowedBasic, PropertyAllowed } from "../../data/Rules";
+import { TypeRulePack, PermissionRulePack, OperationRulePack, QueryRulePack, PropertyRulePack, TypeAllowedBasic, PropertyAllowed, typeAllowedExtensionKey } from "../../data/Rules";
 import { AuthAdminMessage, AuthMessage } from "../../data/AuthMessages";
 import { BasicPermission } from "@altea/altea/data/permissionSymbol";
 import { AuthClient } from "../AuthClient";
@@ -199,9 +200,16 @@ export namespace AuthAdminClient {
                     : TypeAllowedBasic.Write;
             };
 
-            Navigator.isViewableEvent().push(typeName => typeAllowance(typeName) !== TypeAllowedBasic.None);
+            // A pack carries the server's answer for ITS row (conditions, a per-record freeze), which beats
+            // the type's coarse best case.
+            const packAllowance = (pack: unknown): TypeAllowedBasic | undefined => {
+                const ta = isEntityPack(pack) ? pack.extension?.[typeAllowedExtensionKey] : undefined;
+                return typeof ta === "number" ? ta as TypeAllowedBasic : undefined;
+            };
+
+            Navigator.isViewableEvent().push((typeName, pack) => (packAllowance(pack) ?? typeAllowance(typeName)) !== TypeAllowedBasic.None);
             Navigator.isCreableEvent().push(typeName => typeAllowance(typeName) === TypeAllowedBasic.Write);
-            Navigator.isReadonlyEvent().push(typeName => typeAllowance(typeName) < TypeAllowedBasic.Write);
+            Navigator.isReadonlyEvent().push((typeName, pack) => (packAllowance(pack) ?? typeAllowance(typeName)) < TypeAllowedBasic.Write);
 
             // "No results found" is a lie when a QUERY-AUDITOR type condition is what emptied the table:
             // the rows are there, the role simply may not SEE them until it says which ones it wants.

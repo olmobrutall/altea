@@ -245,7 +245,8 @@ function SearchControl(p: SearchControlProps): React.JSX.Element | null {
         showFooter={SearchControlOptions.showFooter(handler, p)}
         allowChangeColumns={SearchControlOptions.allowChangeColumns(handler, p)}
         allowChangeOrder={SearchControlOptions.allowOrderColumns(handler, p)}
-        create={p.create != null ? p.create : (qs?.allowCreate ?? true) && (fop => tis.some(ti => Navigator.isCreable(cleanTypeName(ti.ctor!), { isSearch: true })))}
+        create={p.create == true ? (fop => tis.some(ti => !Navigator.isCreateVetoed(cleanTypeName(ti.ctor!), { isSearch: true, fo: fop }))) :
+          p.create != null ? p.create : (qs?.allowCreate ?? true) && (fop => tis.some(ti => Navigator.isCreable(cleanTypeName(ti.ctor!), { isSearch: true, fo: fop })))}
         createButtonClass={p.createButtonClass}
 
         view={p.view != null ? p.view : tis.some(ti => Navigator.isViewable(cleanTypeName(ti.ctor!), { isSearch: "main" }))}
