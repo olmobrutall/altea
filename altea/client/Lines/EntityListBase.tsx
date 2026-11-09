@@ -308,7 +308,23 @@ export abstract class EntityListBaseController<P extends EntityListBaseProps<R>,
     if (created == null)
       return undefined;
 
+    if (vf == null)
+      await this.constructEmbeddedValue(created as unknown as Entity, pr);
+
     return vf ? await this.valueToRow(created) : (created as R);
+  }
+
+  // A row-editing line (EntityTable, EntityRepeater) constructs the ROW; when that row wraps an EMBEDDED
+  // @valueField — altea's form of Signum's MList<SomeEmbedded> — the value is constructed with it, as
+  // Signum constructs the embedded element. Without it the row's columns read through a null value.
+  private async constructEmbeddedValue(row: Entity, pr: PropertyRoute): Promise<void> {
+    const rowVf = this.props.ctx.memberType?.typeInfo().valueField;
+    const typeName = rowVf?.getTypeName();
+    if (rowVf == null || typeName == null || !rowVf.is(EmbeddedEntity) || (row as unknown as Record<string, unknown>)[rowVf.name] != null)
+      return;
+    const value = await Constructor.construct(typeName, {}, pr.add(rowVf.name));
+    if (value != null)
+      (row as unknown as Record<string, unknown>)[rowVf.name] = value;
   }
 
   defaultFindMany(): Promise<R[] | undefined> {

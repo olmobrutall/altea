@@ -1,7 +1,9 @@
 import { XMLBuilder, XMLParser } from "fast-xml-parser";
 import { table } from "@altea/altea/server/table";
 import type { Entity } from "@altea/altea/data/entity";
-import type { Lite } from "@altea/altea/data/lite";
+import { Lite, LiteImp } from "@altea/altea/data/lite";
+import { Transaction } from "@altea/altea/server/connection/transaction";
+import { RoleEntity } from "@altea/altea-auth/data/Role";
 import { isGraphModified } from "@altea/altea/data/changes";
 import { QueryEntity } from "@altea/altea/data/queryEntity";
 import { TypeEntity } from "@altea/altea/data/typeEntity";
@@ -343,20 +345,45 @@ export namespace UserAssetsImporter {
             toWrite.add(guid);
         }
 
-        const ctx = await fromXmlContext(false, materialized);
+        // Signum imports in ONE transaction, and its ImporterContext.GetEntity builds an asset depth-first, so
+        // every asset it references is saved before it. Here: fill every asset, recording which other assets
+        // it reads through ctx.getEntity, then save each one after the assets it references.
+        await Transaction.create(async () => {
+            const references = new Map<string, Set<string>>();
+            let filling: string | undefined;
+            const ctx = await fromXmlContext(false, materialized, guid => {
+                if (filling != null && guid !== filling)
+                    references.get(filling)!.add(guid);
+            });
 
-        // Second pass: fill (now that all instances exist for cross-refs) and save.
-        for (const [guid, p] of parsedByGuid) {
-            if (!toWrite.has(guid))
-                continue;
-            const cfg = registry.get(p.elementName)!;
-            const entity = materialized.get(guid)!;
-            await cfg.fromXml(entity, p.obj, ctx);
-            await cfg.save(entity);
-        }
+            for (const [guid, p] of parsedByGuid) {
+                if (!toWrite.has(guid))
+                    continue;
+                references.set(guid, new Set());
+                filling = guid;
+                await registry.get(p.elementName)!.fromXml(materialized.get(guid)!, p.obj, ctx);
+            }
+            filling = undefined;
+
+            const saved = new Set<string>();
+            const visiting = new Set<string>();
+            const saveAfterReferences = async (guid: string): Promise<void> => {
+                if (saved.has(guid) || visiting.has(guid) || !toWrite.has(guid))
+                    return;
+                visiting.add(guid);
+                for (const referenced of references.get(guid) ?? [])
+                    await saveAfterReferences(referenced);
+                await registry.get(parsedByGuid.get(guid)!.elementName)!.save(materialized.get(guid)!);
+                saved.add(guid);
+            };
+            for (const guid of toWrite)
+                await saveAfterReferences(guid);
+        });
     }
 
-    export async function fromXmlContext(isPreview: boolean, materialized: Map<string, IUserAssetEntity>): Promise<IFromXmlContext> {
+    export async function fromXmlContext(isPreview: boolean, materialized: Map<string, IUserAssetEntity>,
+        onReference?: (guid: string) => void): Promise<IFromXmlContext> {
+        await warmRoleCache();
         return {
             isPreview,
             binary: inlineBinaryStore,
@@ -370,6 +397,7 @@ export namespace UserAssetsImporter {
                 const e = materialized.get(guid);
                 if (e == null)
                     throw new Error(`UserAssets import: referenced asset '${guid}' not found in file`);
+                onReference?.(guid);
                 return e;
             },
             parseLite: liteKey => parseLiteKey(liteKey),
@@ -447,9 +475,38 @@ function currentCleanName(name: string): string {
     return ctor == undefined ? name : cleanTypeName(ctor);
 }
 
+/**
+ * Signum's ImporterContext.ParseLite over Lite.Parse: a "CleanType;id;toStr" key (or the legacy
+ * "CleanType|guid" FixLegacyLiteKey reads). A ROLE is resolved by its name — `AuthLogic.TryGetRole(toStr)`
+ * — since role ids differ between databases; anything else keeps the file's id.
+ */
 function parseLiteKey(liteKey: string): Lite<Entity> | undefined {
-    // Best-effort: altea lite keys are "TypeName;id"; resolution to a fat lite is left to the caller.
-    return undefined;
+    const key = fixLegacyLiteKey(liteKey);
+    const second = key.indexOf(";", key.indexOf(";") + 1);
+    const typeAndId = second < 0 ? key : key.slice(0, second);
+    const toStr = second < 0 ? "" : key.slice(second + 1);
+    const parsed = Lite.parse(typeAndId);
+    if (parsed.entityType === RoleEntity && toStr !== "")
+        return roleCache.get(toStr);
+    return new LiteImp(parsed.id, parsed.entityType, toStr);
+}
+
+/** Signum's FixLegacyLiteKey: an old "CleanType|guid" key becomes "CleanType;guid". */
+function fixLegacyLiteKey(liteKey: string): string {
+    if (liteKey.includes(";") || !liteKey.includes("|"))
+        return liteKey;
+    const id = liteKey.slice(liteKey.indexOf("|") + 1);
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+        ? liteKey.slice(0, liteKey.indexOf("|")) + ";" + id
+        : liteKey;
+}
+
+const roleCache = new Map<string, Lite<RoleEntity>>();
+
+async function warmRoleCache(): Promise<void> {
+    roleCache.clear();
+    for (const r of await table(RoleEntity).toArray() as RoleEntity[])
+        roleCache.set(r.name, r.toLite() as Lite<RoleEntity>);
 }
 
 // Small caches warmed at import time (populated by warmCaches before an import/preview runs).
