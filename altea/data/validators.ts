@@ -833,25 +833,35 @@ export class IpValidator extends RegexValidator {
 
 // --- FileNameValidator ---
 //
-// Signum tests `Path.GetInvalidPathChars()`, whose answer depends on the machine .NET runs on — the
-// control characters plus '|' on Windows, NUL alone on Unix — so the same entity validates differently
-// per host. altea uses the set Signum's own `RemoveInvalidCharts` uses instead
-// (`GetInvalidFileNameChars`): the characters Windows reserves, plus the control range. It is the
-// stricter of the two and the one that actually means "a file NAME", separator included.
+// Signum's file-name set is `GetInvalidFileNameChars()` plus the Windows-reserved characters, so a name
+// validates the same on every host. Its path set (`allowPaths`) is `GetInvalidPathChars()`, which depends
+// on the host; altea fixes it to .NET's answer on Windows — the control range and '|' — the stricter one.
 const fileNameRegex = /^[^\x00-\x1F<>:"/\\|?*]*$/;
+const filePathRegex = /^[^\x00-\x1F|]*$/;
 
-export function fileNameValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new FileNameValidator(), options);
+export interface FileNameValidatorOptions extends ValidatorOptions {
+    /** Signum's `AllowPaths`: a folder, a path or a file-name template, where only invalid PATH characters are refused. */
+    allowPaths?: boolean;
+}
+
+export function fileNameValidator(options: FileNameValidatorOptions = {}) {
+    const { allowPaths, ...rest } = options;
+    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new FileNameValidator(allowPaths ?? false), rest);
 }
 
 export class FileNameValidator extends RegexValidator {
-    constructor() { super([fileNameRegex]); }
+    constructor(public readonly allowPaths: boolean = false) { super([allowPaths ? filePathRegex : fileNameRegex]); }
     get formatName(): string { return ValidationMessage.FileName.niceToString(); }
 }
 
-/** Strips everything `@fileNameValidator` rejects (Signum's `FileNameValidatorAttribute.RemoveInvalidCharts`). */
+/** Strips every character a file NAME may not hold (Signum's `FileNameValidatorAttribute.RemoveInvalidCharts`). */
 export function removeInvalidFileNameChars(name: string): string {
-    return name.replace(/[\x00-\x1F<>:"/\\|?*]/g, "");
+    return replaceInvalidFileNameChars(name, "");
+}
+
+/** Signum's `FileNameValidatorAttribute.ReplaceInvalidChars`. */
+export function replaceInvalidFileNameChars(name: string, replacement = "_"): string {
+    return name.replace(/[\x00-\x1F<>:"/\\|?*]/g, replacement);
 }
 
 // --- IdentifierValidator ---

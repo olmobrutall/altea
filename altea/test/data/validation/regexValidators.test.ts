@@ -6,7 +6,7 @@ import {
     ValidationMessage, RegexValidator,
     urlValidator, UrlValidator, telephoneValidator, TelephoneValidator, multipleTelephoneValidator,
     emailValidator, alphanumericOnlyValidator, numericTextValidator, ipValidator,
-    fileNameValidator, removeInvalidFileNameChars, identifierValidator, IdentifierType, IdentifierValidator,
+    fileNameValidator, removeInvalidFileNameChars, replaceInvalidFileNameChars, identifierValidator, IdentifierType, IdentifierValidator,
 } from "@altea/altea/data/validators";
 import { getTypeInfo } from "@altea/altea/data/reflection";
 import { Entity } from "@altea/altea/data/entity";
@@ -41,6 +41,9 @@ class RegexSample extends Entity {
 
     @fileNameValidator()
     fileName: string | null = null;
+
+    @fileNameValidator({ allowPaths: true })
+    filePath: string | null = null;
 
     @identifierValidator(IdentifierType.PascalAscii)
     typeName: string | null = null;
@@ -168,6 +171,14 @@ describe("RegexValidator", () => {
         assert.equal(e.fileName, "in/valid?.txt");
 
         assert.equal(removeInvalidFileNameChars("in/valid?.txt"), "invalid.txt");
+        assert.equal(replaceInvalidFileNameChars("in/valid?.txt"), "in_valid_.txt");
+        assert.equal(replaceInvalidFileNameChars("a:b", "-"), "a-b");
+    });
+
+    test("FileName with allowPaths: a folder, path or template; only invalid path characters are refused", () => {
+        accepts("filePath",
+            ["folder/report.pdf", "C:\\exports\\{Name}.xlsx", "Report <Date>?.pdf", 'quote".txt'],
+            ["pipe|name.txt", "bell\u0007.txt", "nul\u0000"]);
     });
 
     // DIVERGENCE: Signum's PascalAscii regex carries a stray '[' that makes it identical to its Ascii one,
