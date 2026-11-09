@@ -356,6 +356,14 @@ export function deserializeFilterValue(token: QueryToken, operation: FilterOpera
     return deserializeSingle(token, raw);
 }
 
+/** .NET's FormatException, which Signum's FilterValueConverter.Parse throws for an unparsable value. */
+class FormatException extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = "FormatException";
+    }
+}
+
 function deserializeSingle(token: QueryToken, raw: unknown): unknown {
     if (raw == null) return raw;
     switch (token.filterType) {
@@ -367,7 +375,13 @@ function deserializeSingle(token: QueryToken, raw: unknown): unknown {
         case "Enum": {
             // The wire carries the enum member NAME; the column stores its ordinal value.
             const e = token.type.getEnum() as Record<string, unknown> | undefined;
-            return e != null && typeof raw === "string" && raw in e ? e[raw] : raw;
+            if (e == null || typeof raw !== "string")
+                return raw;
+            if (raw in e)
+                return e[raw];
+            // Signum's FilterValueConverter rejects an unknown member before any SQL, with its message as it
+            // prints it (the stray `$`s are its `'${expression}'` inside an interpolated string).
+            throw new FormatException(`Impossible to parse expression '$${raw}' to $${token.type.getTypeName()}`);
         }
         case "DateTime":
         case "Time": return coerceTemporal(token, raw);
