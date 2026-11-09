@@ -13,6 +13,7 @@ import {
 } from "@altea/altea/data/registration";
 
 import { tryResolvePackageDir, resolveAppRoot } from "@altea/altea/server/translations";
+import { decodeXmlEntities } from "@altea/altea/server/xml/xmlDocument";
 import type { Type, BaseEntity, ViewType } from "@altea/altea/data/entity";
 
 // Port of Signum.Utilities' `LocalizedAssembly` / `LocalizedType` (the model Signum.Translation's code half
@@ -366,11 +367,29 @@ function folderOf(fileName: string): string {
 // "Standardautorisierung: " and "Nicht autorisiert, um … zu {0} " with the trailing space that separates
 // the label from whatever the caller appends. The parser's default would eat it on read, and — now that
 // the port and the sync page both write files back — bake the loss into the file.
+//
+// Entities: decoded on read by xmlDocument's one-pass `decodeXmlEntities` and encoded on write by `escapeAttribute`,
+// not by fast-xml-parser — it decodes named references but leaves NUMERIC ones, so a Signum line break (`&#xA;`) was
+// read as the literal text and written back as `&amp;#xA;`. Line breaks are written as `&#xA;`, as .NET's XmlWriter
+// (and so every Signum file) does: a raw newline in an attribute would be normalized to a space by a conforming reader.
 const parser = new XMLParser({
     ignoreAttributes: false, attributeNamePrefix: "", trimValues: false,
+    processEntities: false, attributeValueProcessor: (_name, value) => decodeXmlEntities(value),
     isArray: n => n === "Type" || n === "Member",
 });
-const builder = new XMLBuilder({ ignoreAttributes: false, attributeNamePrefix: "", format: true, indentBy: "  ", suppressEmptyNode: true });
+const builder = new XMLBuilder({ ignoreAttributes: false, attributeNamePrefix: "", format: true, indentBy: "  ", suppressEmptyNode: true, processEntities: false });
+
+/** An attribute value as .NET's XmlWriter writes it: the markup characters and the whitespace a reader would normalize. */
+export function escapeAttribute(value: string): string {
+    return value.replace(/[&<>"\r\n\t]/g, c => c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : c === "\"" ? "&quot;"
+        : c === "\r" ? "&#xD;" : c === "\n" ? "&#xA;" : "&#x9;");
+}
+
+/** Every string attribute of the type nodes (and their members), escaped — the builder writes them as they are. */
+function escapeNodes(nodes: Record<string, unknown>[]): Record<string, unknown>[] {
+    return nodes.map(n => Object.fromEntries(Object.entries(n).map(([k, v]) => [k,
+        typeof v === "string" ? escapeAttribute(v) : Array.isArray(v) ? escapeNodes(v as Record<string, unknown>[]) : v])));
+}
 
 /** The `translations/` directory of a package, created on demand. undefined if the package is not installed. */
 export function translationsDirOf(packageName: string, create = false): string | undefined {
@@ -641,7 +660,7 @@ export function exportXml(pkg: LocalizedPackage, options: ExportOptions = {}): v
 
     const xml = builder.build({
         "?xml": { version: "1.0", encoding: "utf-8", standalone: "yes" },
-        Translations: { Type: typeNodes },
+        Translations: { Type: escapeNodes(typeNodes) },
     }) as string;
 
     // Two cosmetic differences from what the builder emits, both so the file stays line-comparable with the

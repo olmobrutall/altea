@@ -2702,6 +2702,12 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   a request for it. Lazily resolved (the source may come later or from another module), field-level only, and
   refused on anything but a ModelEntity. The translation sync lists no member for such a field. A query's title
   is its row model's nice name. Test: test/data/reflection/copyMetadataFrom.test.ts.
+- **Translation files decode numeric character references** (server/translations.ts, altea-translations
+  LocalizedPackage): both readers turn fast-xml-parser's entity handling off and decode attribute values with
+  xmlDocument's one-pass `decodeXmlEntities` — fast-xml-parser decodes only NAMED references, so Signum's line breaks
+  (`&#xA;`, BPMPortal's ProjectMeasureHelpTextLong) reached the UI as the literal "&#xA;" and the translation sync wrote
+  them back as `&amp;#xA;`. The writer escapes attribute values itself (`escapeAttribute`), line breaks as `&#xA;` as
+  .NET's XmlWriter does, so a Signum file round-trips unchanged. Test: test/server/translationEntities.test.ts.
 - **A view field may name its column** (server/schema/viewBuilder.ts): `ViewBuilder.columnName` returns a declared
   `@column({ columnName })` before the field name — Signum's `[ColumnName("Name 2")]` on an IView field, for a foreign
   view whose columns are not identifiers (BPMPortal's Navision views: `Name 2`, `PLZ Code`, `Verkäufercode`). Test:

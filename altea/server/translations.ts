@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { XMLParser } from "fast-xml-parser";
 import { Metadata } from "../data/metadata";
+import { decodeXmlEntities } from "./xml/xmlDocument";
 import type { TypeMetadata } from "../data/metadata";
 
 // Server-side reader for Signum's translation XML files (LocalizedAssembly format) — the per-culture
@@ -24,9 +25,14 @@ import type { TypeMetadata } from "../data/metadata";
 // the C# identifiers (PascalCase, suffixes kept).
 
 // attribute keys kept verbatim (no prefix); Type/Member always arrays even when singular.
+// Entities are decoded by xmlDocument's one-pass `decodeXmlEntities`, not by the parser: fast-xml-parser decodes
+// named references but leaves NUMERIC ones, so Signum's line breaks (`&#xA;`, e.g. ProjectMeasureHelpTextLong)
+// reached the UI as the literal text "&#xA;".
 const parser = new XMLParser({
     ignoreAttributes: false,
     attributeNamePrefix: "",
+    processEntities: false,
+    attributeValueProcessor: (_name, value) => decodeXmlEntities(value),
     isArray: name => name === "Type" || name === "Member",
 });
 
