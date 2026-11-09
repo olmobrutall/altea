@@ -14,6 +14,8 @@ import { Connector } from '../connection/connector';
 import type { Table } from './table';
 import { ViewBuilder } from './viewBuilder';
 import { SafeConsole, Color } from '../safeConsole';
+import { Clock, TimeZoneMode } from '../../data/utils/clock';
+import { Temporal } from '../../data/basics';
 
 // The name the synchronization trace prints for one pipeline step. Signum prints
 // `<DeclaringType>.<MethodName>`, which TypeScript has no counterpart for — a step is a plain function —
@@ -207,6 +209,27 @@ export class Schema {
         return SqlPreCommand.combine(Spacing.Triple, ...parts);
     }
 
+    /**
+     * Signum's `AllowLocalTimeZoneModeOnUtcHost`. In `TimeZoneMode.Local` datetimes are stored in the HOST
+     * time zone, and a UTC host (a container without TZ) usually means a misconfiguration, so `initialize`
+     * throws. Set it for an application that really runs in UTC local time.
+     */
+    allowLocalTimeZoneModeOnUtcHost = false;
+
+    private assertHostTimeZone(): void {
+        if (Clock.mode !== TimeZoneMode.Local || this.allowLocalTimeZoneModeOnUtcHost)
+            return;
+        // Signum's `TimeZoneInfo.Local.HasSameRules(TimeZoneInfo.Utc)`: no offset in winter AND in summer, so a
+        // zone that only happens to sit at +00:00 today (Europe/London in January) is not mistaken for UTC.
+        const zone = Temporal.Now.timeZoneId();
+        const year = Temporal.Now.plainDateISO().year;
+        const offsetAt = (month: number) => Temporal.PlainDateTime.from({ year, month, day: 1 }).toZonedDateTime(zone).offsetNanoseconds;
+        if (offsetAt(1) === 0 && offsetAt(7) === 0)
+            throw new Error(
+                `Clock.mode is TimeZoneMode.Local but the host time zone (${zone}) is UTC, so datetimes would be stored in UTC. ` +
+                `Set the host time zone (e.g. TZ=Europe/Berlin), use TimeZoneMode.Utc, or set schema.allowLocalTimeZoneModeOnUtcHost = true.`);
+    }
+
     // Signum's `Schema.Initialize()` (+ the `Initializing` event). Run AFTER the database has been
     // generated / synchronized to load whatever the engine reads back from it. Modules subscribe by
     // pushing onto `initializing` (Signum's `Schema.Initializing +=`); the core step — loading the
@@ -214,6 +237,8 @@ export class Schema {
     // TypeLogic). Hosts call `schema.initialize()` instead of `TypeLogic.load(schema)` directly.
     readonly initializing: ((schema: Schema) => void | Promise<void>)[] = [];
     async initialize(): Promise<void> {
+        this.assertHostTimeZone();
+
         for (const h of this.initializing)
             await h(this);
     }
