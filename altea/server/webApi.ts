@@ -130,7 +130,13 @@ export type RequestDeserializer = (body: string, authContext?: unknown) => unkno
 let _requestDeserializer: RequestDeserializer = body => Serializer.parse(body);
 export function setRequestDeserializer(fn: RequestDeserializer): void { _requestDeserializer = fn; }
 
-const rawBody = express.text({ type: "*/*", limit: "16mb" });
+/** A request body size: bytes, or a string `bytes` parses ("16mb"); null is unlimited (Kestrel's `MaxRequestBodySize = null`). */
+export type RequestBodySize = number | string | null;
+
+export interface WebBuilderOptions {
+    /** The largest request body a route reads — Kestrel / IIS `MaxRequestBodySize`. Default "16mb". */
+    maxRequestBodySize?: RequestBodySize;
+}
 
 /**
  * The filters every WebBuilder starts with, outermost first — the pipeline that used to be inlined in
@@ -152,7 +158,11 @@ export const defaultFilters: readonly RequestFilter[] = [
 ];
 
 export class WebBuilder {
-    constructor(public readonly app: Express) {
+    /** See `WebBuilderOptions.maxRequestBodySize`; read per request, so a change at start-up applies to every route. */
+    maxRequestBodySize: RequestBodySize;
+
+    constructor(public readonly app: Express, options: WebBuilderOptions = {}) {
+        this.maxRequestBodySize = options.maxRequestBodySize !== undefined ? options.maxRequestBodySize : "16mb";
         // The database initialization gate (Signum's SignumInitializeFilterAttribute), outside even the user
         // scope, because authenticating a request already reads the database — see filters/initializeGate.
         useInitializeGate(app);
@@ -193,6 +203,15 @@ export class WebBuilder {
     /** Binds every registered hub to the listening server. Call once, after `app.listen(...)`. */
     attachWebSockets(server: Parameters<typeof attachHubs>[0]): void {
         attachHubs(server, this.hubs);
+    }
+
+    private rawBodyParser: { size: RequestBodySize; parser: RequestHandler } | undefined;
+
+    private rawBody(): RequestHandler {
+        const size = this.maxRequestBodySize;
+        if (this.rawBodyParser?.size !== size)
+            this.rawBodyParser = { size, parser: express.text({ type: "*/*", limit: size ?? Infinity }) };
+        return this.rawBodyParser.parser;
     }
 
     get<D extends RouteDef>(path: string, def: D, handler: Handler<D>): void { this.route("get", path, def, handler); }
@@ -253,7 +272,7 @@ export class WebBuilder {
         };
         wrapped.httpMeta = { verb, path, allowAnonymous: (def as RouteDef).allowAnonymous, paramsType: paramsRef?.runtimeType, reqType: reqRef?.runtimeType, resType: resRef?.runtimeType };
 
-        const mws: RequestHandler[] = reqRef != null ? [rawBody] : [];
+        const mws: RequestHandler[] = reqRef != null ? [(req, res, next) => this.rawBody()(req, res, next)] : [];
         (this.app as any)[verb](path, ...mws, wrapped);
     }
 
@@ -277,7 +296,7 @@ export function attachmentDisposition(fileName: string): string {
     return `attachment; filename="${fileName.replace(/["\\]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
-export function createWebServer(): WebBuilder {
-    return new WebBuilder(express());
+export function createWebServer(options?: WebBuilderOptions): WebBuilder {
+    return new WebBuilder(express(), options);
 }
 
