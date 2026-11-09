@@ -35,6 +35,7 @@ export default function renderPie({ data, width, height, parameters, loading, on
   var pValue = parameters.Value;
   var pPercent = parameters.Percent;
   var pTotal = parameters.Total;
+  var pLegend = parameters.Legend; // undefined on charts saved before this parameter existed → off
   var dataTotal = data.rows.sum(r => valueColumn.getValue(r));
 
   var size = d3.scaleLinear()
@@ -58,7 +59,10 @@ export default function renderPie({ data, width, height, parameters, loading, on
 
   var detector = ChartClient.getActiveDetector(dashboardFilter, chartRequest);
 
-  var orderedPie = pie(data.rows).orderBy(s => keyColumn.getValueKey(s.data));
+  // An enum value is its ordinal, so its string key would sort "10" before "2": follow the declaration instead.
+  var orderedPie = keyColumn.token?.filterType == "Enum" ?
+    pie(data.rows).orderBy(s => { var n = Number(keyColumn.getValue(s.data) ?? NaN); return isNaN(n) ? Number.MAX_SAFE_INTEGER : n; }) :
+    pie(data.rows).orderBy(s => keyColumn.getValueKey(s.data));
   var numFormat = toNumberFormat('0.#K');
   return (
     <svg direction="ltr" width={width} height={height} role="group"
@@ -117,7 +121,7 @@ export default function renderPie({ data, width, height, parameters, loading, on
                 aria-hidden={true} />
               <SliceText value={pValue == 'OnArc' ? valueText : undefined} percent={pPercent == 'OnArc' ? percentText : undefined} slice={slice} innerRadius={rInner} outerRadius={outerRadious} color={textColor} />
               <g key={slice.index} className="color-legend">
-                {arcHeight > 20 && <TextValueRectangle className="color-legend sf-chart-strong sf-transition"
+                {pLegend != "Right" && arcHeight > 20 && <TextValueRectangle className="color-legend sf-chart-strong sf-transition"
                   rectangleAtts={{ fill: "transparent" }}
                   rectMaxWidth={(width / 2) - Math.abs(Math.sin(m) * outerRadious * legendRadius)}
                   isRight={isRight}
@@ -146,6 +150,24 @@ export default function renderPie({ data, width, height, parameters, loading, on
           {numFormat.format(dataTotal)}
         </TextRectangle>}
       </g>
+      {pLegend == "Right" &&
+        <g className="pie-legend" transform={translate(8, 8)}>
+          {orderedPie.map((slice, i) => {
+            var active = detector?.(slice.data);
+            var swatch = keyColumn.getValueColor(slice.data) ?? color(keyColumn.getValueKey(slice.data));
+            return (
+              <g key={slice.index} transform={translate(0, i * 20)}
+                cursor="pointer" opacity={active == false ? .5 : undefined}
+                onClick={e => onDrillDown(slice.data, e)}>
+                <rect width={12} height={12} y={2} fill={swatch} />
+                <text x={18} y={12} className="sf-chart-strong"
+                  fontWeight={active == true ? "bold" : undefined}>
+                  {keyColumn.getValueNiceName(slice.data)}: {numFormat.format(valueColumn.getValue(slice.data))}
+                </text>
+              </g>
+            );
+          })}
+        </g>}
       <InitialMessage data={data} x={width / 2} y={height / 2} loading={loading} />
     </svg>
   );

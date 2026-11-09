@@ -99,7 +99,8 @@ export default function UserChartPart(p: PanelPartContentProps<UserChartPartEnti
         if (chartRequest == null || p.dashboardController.isLoading)
             return Promise.resolve(undefined);
 
-        if (cachedQuery != null)
+        // After an invalidation the snapshot predates the change another part made.
+        if (cachedQuery != null && refreshKey == 0)
             return ChartClient.getChartScript(chartRequest.chartScript)
                 .then(cs => cachedQuery.then(cq => ChartClient.API.executeChartCached(chartRequest, cs, cq)))
                 .then(result => ({ result }), (error: unknown) => ({ error }));

@@ -155,6 +155,7 @@
     <Member Name="LabelMargin" Description="Margen de la etiqueta" />
     <Member Name="Labels" Description="Etiquetas" />
     <Member Name="LabelsMargin" Description="Margen de las etiquetas" />
+    <Member Name="Legend" Description="Leyenda" />
     <Member Name="LocationAttribute" Description="Atributo de ubicación" />
     <Member Name="LocationMatch" Description="Coincidencia de ubicación" />
     <Member Name="LocationSelector" Description="Selector de ubicación" />

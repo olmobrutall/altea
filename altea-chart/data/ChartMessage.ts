@@ -153,6 +153,7 @@ export const ChartParameter = {
     Value: msg(),
     Percent: msg(),
     Total: msg(),
+    Legend: msg(),
 };
 
 // Signum's ChartParameterGroupMessage (ChartUtils.cs) — parameter-group labels.

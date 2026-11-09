@@ -31,6 +31,10 @@ export class PieChartScript extends ChartScript {
                 new ChartScriptParameter(ChartParameter.Percent, ChartParameterType.Enum, EnumValueList.parse("No|OnLabel|OnArc")),
                 new ChartScriptParameter(ChartParameter.Total, ChartParameterType.Enum, EnumValueList.parse("No|Yes")),
             ]),
+            new ChartScriptParameterGroup(ChartParameterGroupMessage.Arrange, [
+                // Off by default so existing pie charts are unchanged.
+                new ChartScriptParameter(ChartParameter.Legend, ChartParameterType.Enum, EnumValueList.parse("No|Right")),
+            ]),
         ];
     }
 }
