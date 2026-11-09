@@ -11,6 +11,7 @@ import { ClassType, LiteralType } from "@altea/altea/server/runtimeTypes";
 import { SymbolLogic } from "@altea/altea/server/symbolLogic";
 import { TypeLogic, type TypeCaches } from "@altea/altea/server/typeLogic";
 import { markStable, stableValue, type StablePromise } from "@altea/altea/server/stablePromise";
+import { regionMemo } from "@altea/altea/server/promiseResolution";
 import { OperationLogic } from "@altea/altea/server/operationLogic";
 import { preSaveGates } from "@altea/altea/server/saver";
 import { postRetrieveGates } from "@altea/altea/server/linq/Retriever";
@@ -130,8 +131,12 @@ export namespace TypeAuthLogic {
             auditsBySource.set(args.baseQuery, byRole = new Map());
         const key = `${roleKey}|${ctor.name}`;
         let audit = byRole.get(key);
+        // A source reached through a quoted member is a NEW node on every attempt, so the node memo alone
+        // would hand each attempt a new promise that never settles; within one region the same query text
+        // gets the same audit.
         if (audit == null)
-            byRole.set(key, audit = markStable(TypeConditionLogic.auditQueryConditions(ctor, args)));
+            byRole.set(key, audit = regionMemo(`TypeAuthLogic.audit|${key}|${args.baseQuery.toString()}`,
+                () => markStable(TypeConditionLogic.auditQueryConditions(ctor, args))));
         return stableValue(audit) as Map<TypeConditionSymbol, LambdaExpression>;
     }
     // Part ctor → its ROOT owner's ctor (see PartOwnership). A Part inherits the root's allowance, so it

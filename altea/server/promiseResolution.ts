@@ -20,6 +20,27 @@ const MAX_ATTEMPTS = 32;
 // the cache being loaded awaits the in-flight load from inside that very load, and nothing ever settles.
 const awaiting = new AsyncLocalStorage<ReadonlySet<Promise<unknown>>>();
 
+// Values memoised for the lifetime of ONE region (nested regions share it, as they share `awaiting`). Keyed
+// by the region's own set, so the memo is collected with it.
+const regionMemos = new WeakMap<ReadonlySet<Promise<unknown>>, Map<string, unknown>>();
+
+/**
+ * The value `create` makes for `key`, made once per region: what a re-runnable bind needs when the promise it
+ * demands must be the SAME instance on every attempt but the expression node it was keyed by is rebuilt per
+ * attempt (a quoted member expanded afresh). Outside a region it simply creates.
+ */
+export function regionMemo<T>(key: string, create: () => T): T {
+    const region = awaiting.getStore();
+    if (region == null)
+        return create();
+    let memo = regionMemos.get(region);
+    if (memo == null)
+        regionMemos.set(region, memo = new Map());
+    if (!memo.has(key))
+        memo.set(key, create());
+    return memo.get(key) as T;
+}
+
 /**
  * Run a PURE synchronous region in which `.$v` may appear, loading on demand whatever it turns out to read.
  *
