@@ -119,7 +119,7 @@ export default function OperationMapPage(): React.JSX.Element | null {
             {!(operationMapInfo && nodes) ?
                 <span>{JavascriptMessage.loading.niceToString()}</span> :
                 <div ref={setContainer} style={{ display: "flex", flexGrow: 1, minHeight: MAP_MIN_HEIGHT }}>
-                    {size?.height && size?.width &&
+                    {size && size.height > 0 && size.width > 0 &&
                         <OperationMapRenderer
                             operationMapInfo={operationMapInfo}
                             nodes={nodes}

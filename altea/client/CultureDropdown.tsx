@@ -98,7 +98,7 @@ export function CultureDropdownMenuItem(props: {
       <div style={{ display: show ? "block" : "none" }}>
         {catalogue.cultures.map(c =>
           <NavDropdown.Item key={c} data-culture={c} {...dropdownActive(c === current)} onClick={() => CultureClient.changeCurrentCulture(c)}>
-            {props.fullName ? CultureClient.nativeName(c) : simplifyName(CultureClient.nativeName(c))}
+            <FontAwesomeIcon icon="chevron-right" aria-hidden={true} className="me-2" /> {props.fullName ? CultureClient.nativeName(c) : simplifyName(CultureClient.nativeName(c))}
           </NavDropdown.Item>
         )}
       </div>

@@ -12,6 +12,7 @@ import * as React from 'react'
 import { classes } from '../../data/globals'
 import { Navigator } from '../Navigator'
 import type { TypeContext } from '../TypeContext'
+import { FormControlReadonly } from './FormControlReadonly'
 import { FormGroup } from './FormGroup'
 import { BaseEntity, Entity } from '../../data/entity'
 import { Lite, parseLiteList } from '../../data/lite'
@@ -111,7 +112,10 @@ export function EntityStrip<R extends BaseEntity>(props: EntityStripProps<R>): R
       htmlAttributes={{ ...c.baseHtmlAttributes(), ...p.formGroupHtmlAttributes }}
       ariaAttributes={ariaAtts}>
       {inputId => <div className="sf-entity-strip sf-control-container">
-        {p.groupElementsBy == undefined ?
+        {/* A read-only strip has no input, so with no elements it rendered nothing below the label and the field
+            looked missing. The empty read-only box an EntityLine shows in the same case keeps it visible. */}
+        {readOnly && c.getMListItemContext(p.ctx).length == 0 ? <FormControlReadonly id={inputId} ctx={p.ctx} /> :
+        p.groupElementsBy == undefined ?
           <ul id={inputId} className={classes("sf-strip", p.vertical ? "sf-strip-vertical" : "sf-strip-horizontal", p.ctx.labelClass)}>
             {c.getMListItemContext(p.ctx).map((mlec, i) => renderElement(mlec, i))}
             {renderLastElement()}
