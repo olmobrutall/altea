@@ -475,6 +475,11 @@ export namespace OperationLogic {
         QueryLogic.expressions.register(OperationSymbol, (o: OperationSymbol) => o.logs!(),
             OperationMessage.Logs);
 
+        // Signum's `QueryLogic.Expressions.Register((Entity o) => o.LastOperationLog(), OperationMessage.LastOperationLog)`
+        // — on every entity, as OperationLogs.
+        QueryLogic.expressions.register(Entity, (e: Entity) => e.lastOperationLog!(),
+            OperationMessage.LastOperationLog);
+
         // Signum's `[ExpressionField("DurationExpression")] public double? Duration` — how long the
         // operation took, so the log's search page can sort and filter by it. Signum gets the token from
         // the property itself; altea registers it explicitly, because a `@quoted` METHOD is not a
@@ -567,8 +572,8 @@ export namespace OperationLogic {
     }
 }
 
-// The bodies of the five expressions DECLARED in data/operationLog (see there for why the two halves are
-// split). The four on `Entity` are stamped ONCE on `Entity.prototype`, because none of them depends on the
+// The bodies of the six expressions DECLARED in data/operationLog (see there for why the two halves are
+// split). The five on `Entity` are stamped ONCE on `Entity.prototype`, because none of them depends on the
 // type: which types OFFER them as tokens is what the registrations above decide.
 Entity.prototype.operationLogs = withQuoted(function (this: Entity): IQuery<OperationLogEntity> {
     return table(OperationLogEntity).filter(a => a.target!.is(this));
@@ -584,6 +589,16 @@ Entity.prototype.systemValidFrom = withQuoted(function (this: Entity): Temporal.
 
 Entity.prototype.systemValidTo = withQuoted(function (this: Entity): Temporal.PlainDateTime | null {
     return this.systemPeriod().max;
+});
+
+// Signum's `e.OperationLogs().DisableQueryFilter().Where(ol => ol.Exception == null)
+// .OrderByDescending(a => a.End!.Value).FirstOrDefault()`.
+Entity.prototype.lastOperationLog = withQuoted(function (this: Entity): Promise<OperationLogEntity | null> {
+    return table(OperationLogEntity)
+        .disableQueryFilter()
+        .filter(ol => ol.target!.is(this) && ol.exception == null)
+        .orderByDescending(a => a.end)
+        .firstOrNull();
 });
 
 Entity.prototype.previousOperationLog = withQuoted(function (this: Entity): Promise<OperationLogEntity | null> {

@@ -125,6 +125,8 @@ declare module "./entity" {
     interface Entity {
         /** Signum's `OperationLogs()` — every operation ever run on this entity. */
         operationLogs?(): IQuery<OperationLogEntity>;
+        /** Signum's `LastOperationLog()` — the latest operation run on this entity without an exception. */
+        lastOperationLog?(): Promise<OperationLogEntity | null>;
         /** Signum's `PreviousOperationLog()` — the operation that produced THIS row version. */
         previousOperationLog?(): Promise<OperationLogEntity | null>;
         /** Signum's `SystemValidFrom` — when this row version became current. */
