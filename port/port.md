@@ -694,9 +694,17 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     the user only found out on save.
   - **so `propsMeta` is not needed for this.** All of it lives in the ISOMORPHIC data layer, so the same
     rules run on the client: the answer is re-evaluated on every render and follows the entity in hand,
-    and it holds for an entity the client just CONSTRUCTED, which never had a propsMeta. The array is
-    still written (property AUTH fills it), and `Binding.getIsHidden` stays false — altea-auth enforces
-    that dimension through its own line task rather than a second path to the same answer.
+    and it holds for an entity the client just CONSTRUCTED, which never had a propsMeta. `Binding.getIsHidden`
+    stays false — altea-auth enforces that dimension through its own line task.
+  - **`propsMeta` carries what only the SERVER can answer**: property-auth read-only, and the rules
+    registered with `ServerReadOnlyLogic` (server/serverReadOnlyLogic) — Signum's `IsReadonly` events and
+    `GlobalIsReadonly` added from server logic, which may READ THE DATABASE. The codec is synchronous, so
+    those rules are evaluated BEFORE it: `res.jsonTyped` awaits them for every modifiable the response
+    carries (only when a rule is registered — otherwise it sends at once, as before), and altea-auth's
+    request deserializer evaluates them on the stored original so the write gate keeps its value. The
+    results live outside the entity (`data/serverReadOnly`): the server's evaluated set feeds the codec, the
+    deserializer's received set feeds `Binding.getIsReadonly`, so a payload can never set what the server
+    decided.
   - **`@validate<T>` is the former `@fieldValidation` / `customValidators`**, and the validator decorators
     are no longer re-exported from `data/decorators`: `@stringLengthValidator` and friends come from
     `data/validators`, which is where they live. One home per thing.
@@ -706,8 +714,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     runs only on the OVERLAY path (the server applying a POSTed graph onto the retrieved original), so it
     reads the STORED state and the client-receive path is untouched; it keeps the codec's silent-keep
     where Signum throws, which cannot falsely reject a save.
-  - NOT ported: Signum's process-wide `Validator.GlobalIsReadonly` (no consumer), and
-    `ChildPropertyValidation` — which needs no counterpart, because with a parent back-pointer a rule on
+  - NOT ported: `ChildPropertyValidation` — which needs no counterpart, because with a parent back-pointer a rule on
     the child that depends on the owner IS a rule on the child. Southwind's discount rule (a line's
     discount must be a multiple of 5% unless the order is legacy) is a `@validate` on
     `OrderLineEntity.discount` reading `tryGetParentEntity(l, OrderEntity)`, where Signum has to write it

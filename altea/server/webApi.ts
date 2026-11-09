@@ -25,6 +25,7 @@ import { useInitializeGate } from "./filters/initializeGate";
 import { authorizationFilter, serializationAuthFilter } from "./filters/authorizationFilter";
 import { cancellationFilter } from "./filters/cancellationFilter";
 import { versionFilter } from "./filters/versionFilter";
+import { ServerReadOnlyLogic } from "./serverReadOnlyLogic";
 import { cultureFilter } from "./filters/cultureFilter";
 import { heavyProfilerFilter, timeTrackerFilter } from "./filters/profilerFilter";
 
@@ -233,6 +234,8 @@ export class WebBuilder {
             // cancellation keeps the signature it already has.
             (ctx.req as { cancellation?: AbortSignal }).cancellation = ctx.signal;
             await (handler as (r: Request, s: Response) => unknown)(ctx.req, ctx.res);
+            if (ctx.pendingResponse != null)
+                await ctx.pendingResponse;
         });
 
         const wrapped: RequestHandler & { httpMeta?: HttpMeta } = (req, res, next) => {
@@ -244,7 +247,13 @@ export class WebBuilder {
                 const body = (req as { body?: string }).body;
                 return body ? Promise.resolve(_requestDeserializer(body, ctx.authContext)) : Promise.resolve(undefined);
             };
-            (res as any).jsonTyped = (obj: unknown) => res.type("application/json").send(Serializer.stringify(obj, { authContext: ctx.authContext }));
+            const send = (obj: unknown) => res.type("application/json").send(Serializer.stringify(obj, { authContext: ctx.authContext }));
+            // Server-only read-only rules may read the database, so they are asked before the (sync) codec runs.
+            (res as any).jsonTyped = (obj: unknown) => {
+                if (!ServerReadOnlyLogic.hasRules())
+                    return send(obj);
+                ctx.pendingResponse = ServerReadOnlyLogic.evaluate(obj).then(() => { send(obj); });
+            };
             // Flat ModelState body (field → message), NO `exceptionType` — the exact shape the client's
             // ThrowErrorFilter turns into a ValidationError. Same shape the exceptionFilter emits for a
             // Saver IntegrityCheckException, so every validation failure reaches the client identically.

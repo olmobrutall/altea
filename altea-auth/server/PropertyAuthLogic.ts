@@ -33,6 +33,7 @@ import type { AuthExportCtx } from "./AuthLogic";
 import { setSerializationAuth, type PropertyAccess } from "@altea/altea/data/serializer/graphSerializers";
 import { Serializer } from "@altea/altea/data/serializer";
 import { setRequestDeserializer } from "@altea/altea/server/webApi";
+import { ServerReadOnlyLogic } from "@altea/altea/server/serverReadOnlyLogic";
 import * as Database from "@altea/altea/server/Database";
 
 // Port of Signum.Authorization's Rules/PropertyAuthLogic.cs — see port/Auth.md.
@@ -252,6 +253,7 @@ export namespace PropertyAuthLogic {
         let original: Entity;
         try { original = await Database.retrieve(ctor, node.id); }
         catch { return Serializer.parse(body); } // concurrently deleted / not found → build fresh
+        await ServerReadOnlyLogic.evaluate(original);
         return Serializer.parse(body, {
             resolve: (tn, id) => tn === node.$type && String(id) === String(node.id) ? original : undefined,
         });
