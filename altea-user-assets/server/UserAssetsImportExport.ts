@@ -4,6 +4,8 @@ import type { Entity } from "@altea/altea/data/entity";
 import { Lite, LiteImp } from "@altea/altea/data/lite";
 import { Transaction } from "@altea/altea/server/connection/transaction";
 import { RoleEntity } from "@altea/altea-auth/data/Role";
+import { Symbol } from "@altea/altea/data/symbol";
+import type { Type } from "@altea/altea/data/entity";
 import { isGraphModified } from "@altea/altea/data/changes";
 import { QueryEntity } from "@altea/altea/data/queryEntity";
 import { TypeEntity } from "@altea/altea/data/typeEntity";
@@ -384,11 +386,12 @@ export namespace UserAssetsImporter {
     export async function fromXmlContext(isPreview: boolean, materialized: Map<string, IUserAssetEntity>,
         onReference?: (guid: string) => void): Promise<IFromXmlContext> {
         await warmRoleCache();
+        const symbols = await SymbolLogic.allCaches();
         return {
             isPreview,
             binary: inlineBinaryStore,
             typeCaches: await TypeLogic.caches(),
-            symbols: await SymbolLogic.allCaches(),
+            symbols,
             getQuery: queryKey => getQueryByKey(queryKey),
             tryGetQuery: queryKey => tryGetQueryByKey(queryKey),
             getType: cleanName => getTypeByCleanName(cleanName, true)!,
@@ -400,7 +403,7 @@ export namespace UserAssetsImporter {
                 onReference?.(guid);
                 return e;
             },
-            parseLite: liteKey => parseLiteKey(liteKey),
+            parseLite: liteKey => parseLiteKey(liteKey, symbols),
         };
     }
 }
@@ -478,9 +481,10 @@ function currentCleanName(name: string): string {
 /**
  * Signum's ImporterContext.ParseLite over Lite.Parse: a "CleanType;id;toStr" key (or the legacy
  * "CleanType|guid" FixLegacyLiteKey reads). A ROLE is resolved by its name — `AuthLogic.TryGetRole(toStr)`
- * — since role ids differ between databases; anything else keeps the file's id.
+ * — since role ids differ between databases; a symbol by its key for the same reason; anything else
+ * keeps the file's id.
  */
-function parseLiteKey(liteKey: string): Lite<Entity> | undefined {
+function parseLiteKey(liteKey: string, symbols: SymbolCaches): Lite<Entity> | undefined {
     const key = fixLegacyLiteKey(liteKey);
     const second = key.indexOf(";", key.indexOf(";") + 1);
     const typeAndId = second < 0 ? key : key.slice(0, second);
@@ -488,6 +492,9 @@ function parseLiteKey(liteKey: string): Lite<Entity> | undefined {
     const parsed = Lite.parse(typeAndId);
     if (parsed.entityType === RoleEntity && toStr !== "")
         return roleCache.get(toStr);
+    // A SYMBOL's id is per database too; its toStr is its key, which Signum's symbols are found by.
+    if (toStr !== "" && parsed.entityType.prototype instanceof Symbol)
+        return symbols.of(parsed.entityType as unknown as Type<Symbol>).tryToSymbol(toStr)?.toLite();
     return new LiteImp(parsed.id, parsed.entityType, toStr);
 }
 
