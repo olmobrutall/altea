@@ -32,6 +32,8 @@ import { CollectionMessage } from "@altea/altea/data/dynamicQueries";
 import { SearchMessage } from "@altea/altea/data/uiMessages";
 import { TypeConditionSymbol } from "../../data/Rules";
 import type { Type, BaseEntity } from "@altea/altea/data/entity";
+import { ErrorModalOptions } from "@altea/altea/client/Modals/ErrorModal";
+import { ExceptionEntity } from "@altea/altea/data/exception";
 
 // Port of Signum.Authorization's AuthAdminClient.tsx — see port/Auth.md.
 //
@@ -51,6 +53,11 @@ export namespace AuthAdminClient {
         { types: false, properties: false, operations: false, queries: false, permissions: false };
 
     export function start(cb: ClientBuilder, options?: Partial<typeof Options>): void {
+        // Signum's AuthAdminClient: once the admin bundle (and the type metadata) is loaded, the stack
+        // trace link also needs the ExceptionEntity to be viewable — AuthClient.startPublic only sets
+        // the permission half, because the public bundle has no Navigator.
+        ErrorModalOptions.isExceptionViewable = () => AuthClient.isPermissionAuthorized(BasicPermission.ViewErrorDetails) && Navigator.isViewable(ExceptionEntity);
+
         Options.types = options?.types ?? false;
         Options.properties = options?.properties ?? false;
         Options.operations = options?.operations ?? false;

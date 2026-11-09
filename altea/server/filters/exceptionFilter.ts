@@ -22,8 +22,11 @@ import { BasicPermission } from "../../data/permissionSymbol";
 
 // Signum's HttpError.IncludeErrorDetails / SignumExceptionFilterAttribute.ShouldLogException — kept as
 // mutable hooks so a host can suppress stack traces in production or skip logging for some errors.
+// A LOGGED-IN user is required first (Signum's `UserEntity.Current != null && …IsAuthorized()`):
+// PermissionLogic.isAuthorized answers `true` with no current role (auth off / anonymous), so an
+// error on an anonymous endpoint (login, reset password) would otherwise ship its stack trace.
 export let includeErrorDetails: (e: unknown) => boolean | Promise<boolean> =
-    () => PermissionLogic.isAuthorized(BasicPermission.ViewErrorDetails).catch(() => false);
+    () => UserHolder.current() != null && PermissionLogic.isAuthorized(BasicPermission.ViewErrorDetails).catch(() => false);
 export let shouldLogException: (e: unknown) => boolean =
     e => !(e instanceof Error && (e.name === "AbortError" || e.name === "OperationCanceledException"));
 

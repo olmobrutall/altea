@@ -3,6 +3,7 @@ import type { SchemaBuilder } from "@altea/altea/server/schema";
 import { Entity } from "@altea/altea/data/entity";
 import { implementedBy } from "@altea/altea/data/decorators";
 import { CultureInfo } from "@altea/altea/data/utils/cultureInfo";
+import { replaceInvalidFileNameChars } from "@altea/altea/data/validators";
 import type { Type } from "@altea/altea/data/entity";
 import { TextTemplateParser } from "@altea/altea-templating/server/TextTemplateParser";
 import { TextTemplateParameters, type BlockNode } from "@altea/altea-templating/server/TextTemplateParser.Nodes";
@@ -104,5 +105,7 @@ function templateString(attachment: object, text: string, ctx: GenerateAttachmen
 
     const p = new TextTemplateParameters(ctx.entity, ctx.culture, ctx.queryContext);
     p.model = ctx.model ?? undefined;
-    return block.print(p);
+    // The printed name carries ENTITY DATA ("A/B", "..\x"), so it is sanitized like Signum's
+    // FileNameValidatorAttribute.ReplaceInvalidChars: every character a file name may not hold becomes "_".
+    return replaceInvalidFileNameChars(block.print(p));
 }

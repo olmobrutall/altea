@@ -22,6 +22,7 @@ import type { Entity, BaseEntity } from "@altea/altea/data/entity";
 import type { QueryToken } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
 import type { QueryName } from "@altea/altea/data/dynamicQuery/queryUtils";
 import { SubTokensOptionsAll } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
+import { replaceInvalidFileNameChars } from "@altea/altea/data/validators";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { Column, Order, QueryRequest, type Filter } from "@altea/altea/server/dynamicQuery/requests";
 import { QueryContext } from "@altea/altea-templating/server/ValueProviders";
@@ -148,8 +149,9 @@ export class OfficeTemplateRenderer {
         if (this.fileNameBlock == null)
             return this.template.fileName;
 
-        return this.fileNameBlock.print(
-            new TextTemplateParameters(this.entity, this.culture, this.queryContext));
+        // Sanitized: the printed name carries entity data (Signum's FileNameValidatorAttribute.ReplaceInvalidChars).
+        return replaceInvalidFileNameChars(this.fileNameBlock.print(
+            new TextTemplateParameters(this.entity, this.culture, this.queryContext)));
     }
 
     /** Resolve one of the template's stored token strings against the query. */

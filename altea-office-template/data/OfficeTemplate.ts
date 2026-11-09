@@ -6,7 +6,7 @@ import {
     entity, part, primaryKey, implementedByAll, uniqueIndex, backReference, rowOrder, quoted, legacyTableName,
     legacyClassName, legacyColumnName, bindParent,
 } from "@altea/altea/data/decorators";
-import { stringLengthValidator, validate, ValidationMessage } from "@altea/altea/data/validators";
+import { stringLengthValidator, validate, ValidationMessage, hasInvalidFileNameChars as hasInvalidFileNameCharsFor } from "@altea/altea/data/validators";
 import { type int } from "@altea/altea/data/basics";
 import { msg } from "@altea/altea/data/utils/localization";
 import { Symbol } from "@altea/altea/data/symbol";
@@ -229,9 +229,11 @@ export const officeTemplateValidations: {
     fileName?: (t: OfficeTemplateEntity) => string | null;
 } = {};
 
-const invalidFileNameChars = "\\/:*?\"<>|";
+// Both fileName fields are TEMPLATES ("Order @[Entity.Id].docx", "@[Date:yyyy-MM-dd]"), so only invalid PATH
+// characters are refused — Signum's FileNameValidator(allowPaths: true). The rendered name is sanitized
+// separately (replaceInvalidFileNameChars in the renderer / attachment logic).
 function hasInvalidFileNameChars(fileName: string | null): boolean {
-    return fileName != null && [...invalidFileNameChars].some(c => fileName.includes(c));
+    return hasInvalidFileNameCharsFor(fileName, true);
 }
 
 // ---- operations / permissions / messages ---------------------------------------------------------------

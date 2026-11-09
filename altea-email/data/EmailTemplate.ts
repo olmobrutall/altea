@@ -9,7 +9,7 @@ import {
 } from "@altea/altea/data/decorators";
 import {
     stringLengthValidator, validate, noRepeatValidator, countIsValidator, ComparisonType, ValidationMessage,
-    isSetOnlyWhen,
+    isSetOnlyWhen, fileNameValidator,
 } from "@altea/altea/data/validators";
 import { type int, toInt, type uuid } from "@altea/altea/data/basics";
 import { msg } from "@altea/altea/data/utils/localization";
@@ -107,6 +107,7 @@ export interface IAttachmentGeneratorEntity extends Entity { }
 export class ImageAttachmentEntity extends Entity implements IAttachmentGeneratorEntity {
     /** The name the attachment carries. It is itself a TEMPLATE (`Invoice @[Id].pdf`), parsed at send time. */
     @stringLengthValidator({ min: 3, max: 100 })
+    @fileNameValidator({ allowPaths: true }) // a TEMPLATE; the rendered name is sanitized in AttachmentLogic
     fileName: string | null;
 
     @stringLengthValidator({ min: 1, max: 300 })
@@ -126,6 +127,7 @@ export class ImageAttachmentEntity extends Entity implements IAttachmentGenerato
 @part
 export class FileTokenAttachmentEntity extends Entity implements IAttachmentGeneratorEntity {
     @stringLengthValidator({ min: 3, max: 100 })
+    @fileNameValidator({ allowPaths: true }) // a TEMPLATE; the rendered name is sanitized in AttachmentLogic
     fileName: string | null;
 
     @stringLengthValidator({ min: 1, max: 300 })

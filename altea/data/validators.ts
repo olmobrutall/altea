@@ -864,6 +864,16 @@ export function replaceInvalidFileNameChars(name: string, replacement = "_"): st
     return name.replace(/[\x00-\x1F<>:"/\\|?*]/g, replacement);
 }
 
+/**
+ * The FileNameValidator test outside a decorator, for a field whose error needs its own message: true when
+ * `name` holds a character the chosen set refuses. `allowPaths` as Signum's (required there, so every caller
+ * decides): a stored file NAME uses false; a folder, a path or a file-name TEMPLATE (whose `@[Date:yyyy-MM-dd]`
+ * tokens need ':' and '/') uses true.
+ */
+export function hasInvalidFileNameChars(name: string | null | undefined, allowPaths: boolean): boolean {
+    return name != null && !(allowPaths ? filePathRegex : fileNameRegex).test(name);
+}
+
 // --- IdentifierValidator ---
 //
 // A string that has to read as a programming identifier — the name of a generated type, property or
