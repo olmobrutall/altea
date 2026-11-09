@@ -175,7 +175,7 @@ export namespace EmailReceptionLogic {
 
     /** The concrete types `EmailReceptionConfiguration.service` may hold (Signum's
      *  `sb.Schema.FindImplementations(PropertyRoute.Construct(s => s.Service))`). Read off the FieldInfo, so
-     *  an app's `overrideImplementedBy` is what this sees. */
+     *  an app's `decorateField(…, implementedBy(…))` is what this sees. */
     function serviceImplementations(): Type<Entity>[] {
         const impl = getTypeInfo(EmailReceptionConfigurationEntity)?.fields["service"]?.implementations;
         return impl?.kind === "implementedBy" ? impl.types() : [];

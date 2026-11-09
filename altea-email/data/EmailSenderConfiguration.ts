@@ -20,7 +20,7 @@ import { EmailFromEmbedded, EmailRecipientBaseEntity } from "./Email";
 //    keep Signum's names so a stored value round-trips.
 //  - Only the SMTP service is ported (Signum also ships Exchange WS / Microsoft Graph / POP3 senders in
 //    their own packages). `EmailServiceEntity` stays abstract + `@implementedBy([SmtpEmailServiceEntity])`
-//    so an app can widen it with `overrideImplementedBy`.
+//    so an app can widen it with `decorateField(…, implementedBy(…))`.
 //  - `AdditionalRecipients` (an MList of the shared recipient embedded) becomes this owner's `@part` row.
 //  - `ClientCertificationFiles` likewise.
 

@@ -1,6 +1,7 @@
 import { reflect, init, setDefaultDatabaseSchema, getOrCreateFieldInfo, getOrCreateTypeInfo } from "@altea/altea/data/reflection";
 import { Metadata } from "@altea/altea/data/metadata";
 import { EmbeddedEntity } from "@altea/altea/data/entity";
+import type { BaseEntity, FieldDecorator } from "@altea/altea/data/entity";
 import { ImmutableEntity } from "@altea/altea/data/immutableEntity";
 import { Symbol } from "@altea/altea/data/symbol";
 import { column, entity, format, rowVersionColumn } from "@altea/altea/data/decorators";
@@ -272,8 +273,8 @@ export interface FileTypeLimits {
 }
 
 /** `@defaultFileType(() => MyFileType.Attachment)` on a FilePathEmbedded field, or on a collection of them. */
-export function defaultFileType(fileType: () => FileTypeSymbol) {
-    return (target: object, propertyKey: string | symbol): void => {
+export function defaultFileType(fileType: () => FileTypeSymbol): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol): void => {
         getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).defaultFileType = fileType;
     };
 }

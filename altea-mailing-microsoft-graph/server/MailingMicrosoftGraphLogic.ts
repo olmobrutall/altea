@@ -42,9 +42,9 @@ export namespace MailingMicrosoftGraphLogic {
 
         if (!types.includes(MicrosoftGraphEmailServiceEntity as never))
             throw new Error("MicrosoftGraphEmailServiceEntity is not among the implementations of"
-                + " EmailSenderConfigurationEntity.service. Add it with `overrideImplementedBy("
-                + "EmailSenderConfigurationEntity, \"service\", () => [SmtpEmailServiceEntity,"
-                + " MicrosoftGraphEmailServiceEntity, …])` in the app's shared entity-overrides module"
+                + " EmailSenderConfigurationEntity.service. Add it with `EmailSenderConfigurationEntity.decorateField("
+                + "e => e.service, implementedBy(() => [SmtpEmailServiceEntity,"
+                + " MicrosoftGraphEmailServiceEntity, …]))` in the app's shared entity-overrides module"
                 + " (it must run on BOTH tiers).");
     }
 }

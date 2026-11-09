@@ -4,7 +4,7 @@ import "@altea/altea/data/globals";
 import { getTypeInfo } from "@altea/altea/data/reflection"; // also the transformer's @field-injection anchor
 import { Entity } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
-import { entity, part, backReference, overrideImplementedBy } from "@altea/altea/data/decorators";
+import { entity, part, backReference, implementedBy } from "@altea/altea/data/decorators";
 import { SchemaBuilder } from "@altea/altea/server/schema";
 
 // A `@part` takes NO EntityData: it is reached and saved through the entity that owns it, so its data is
@@ -67,7 +67,7 @@ class PdOrphan extends Entity {
 }
 
 // What the application's EntityOverrides does — AFTER the owner's own module would have run.
-overrideImplementedBy<any>(PdWidenedOwner as any, (o: any) => o.content, () => [PdWidenedPart as any]);
+PdWidenedOwner.decorateField(o => o.content, implementedBy(() => [PdWidenedPart]));
 
 describe("a @part's EntityData comes from its owner", () => {
     test("through a collection, a single reference, and a chain of parts", () => {

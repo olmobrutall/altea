@@ -1593,8 +1593,8 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     e => e.stackTrace, config)`, which is what Signum's `Expression<Func<T, BigStringEmbedded>>` is.
     The lambda goes through the quote-transformer (`memberPath`, the single-member counterpart of
     `accessedFields`), so it is compiler-checked, follows a rename, and may walk embeddeds. Same
-    reasoning made **`overrideImplementedBy`** take one: `overrideImplementedBy(ExceptionEntity,
-    e => e.user, () => [UserEntity])`. Both must be written INLINE at the call — that is where the
+    reasoning made **`decorateField`** take one: `ExceptionEntity.decorateField(e => e.user,
+    implementedBy(() => [UserEntity]))`. Both must be written INLINE at the call — that is where the
     transformer stamps the AST.
   - **altea REQUIRES a configuration per route**, listing the missing ones at `schema.initialize()`;
     Signum's `Configurations.GetOrThrow(pr)` only finds out on the first save of that route.

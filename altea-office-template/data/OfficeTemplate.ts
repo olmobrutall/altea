@@ -188,7 +188,7 @@ export class OfficeTemplateEntity extends Entity implements IUserAssetEntity, IC
  * interface, with NO back reference — it is reached through `EmailTemplateEntity_Attachment.attachment`,
  * a polymorphic `@valueField`. @altea/altea-email cannot list this type in that field's `@implementedBy`
  * (it would depend on this package, and this package already depends on it), so OfficeAttachmentLogic
- * WIDENS the field with `overrideImplementedBy` at start-up instead — the extension point altea-email's
+ * WIDENS the field with `decorateField(…, implementedBy(…))` at start-up instead — the extension point altea-email's
  * own comment on IAttachmentGeneratorEntity points at.
  */
 @part

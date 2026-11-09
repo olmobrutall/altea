@@ -253,7 +253,7 @@ function collectionRoute(ownerInfo: TypeInfo, type: Type<Entity>, seen: Set<unkn
  * The entity a `@backReference` points at — normally the field's own declared type.
  *
  * A back reference may instead be declared `@implementedBy(() => [])` and widened by the application
- * (`overrideImplementedBy`), which is what a row type in a FRAMEWORK package needs when its owner is an
+ * (`decorateField(…, implementedBy(…))`), which is what a row type in a FRAMEWORK package needs when its owner is an
  * APP entity it must not name — the accommodation `ChangeLogViewLogEntity.user` already uses. It then
  * resolves to the single implementation: a `@part` row is one TABLE keyed by ONE back reference, so two
  * owners is not a shape it can have (and zero means the app forgot to widen it). Either way
@@ -1153,7 +1153,7 @@ export class SchemaBuilder {
             const legacyParent = fi.isBackReference && this.legacyMListColumnBase(table, fi, undefined) != null;
             const implTypes = fi.implementations.types();
             if (legacyParent && implTypes.length !== 1)
-                throw new Error(`@backReference '${fi.name}' on ${rawTypeName(table.type)}: a collection row's back reference must resolve to exactly ONE implementation (found ${implTypes.length}) — it is the row's single owner. ${implTypes.length === 0 ? "Widen it from the application with overrideImplementedBy(...)." : ""}`);
+                throw new Error(`@backReference '${fi.name}' on ${rawTypeName(table.type)}: a collection row's back reference must resolve to exactly ONE implementation (found ${implTypes.length}) — it is the row's single owner. ${implTypes.length === 0 ? "Widen it from the application with decorateField(…, implementedBy(…))." : ""}`);
             // NULLABILITY, Signum's GenerateFieldImplementedBy exactly: a field with SEVERAL
             // implementations owns several columns of which one is filled, so a non-nullable one is
             // FORCED nullable in the database while staying required in the model; with a SINGLE
@@ -1329,7 +1329,7 @@ export class SchemaBuilder {
             : false;
         if (!points) {
             const found = cf instanceof FieldImplementedBy
-                ? ` It resolves to ${cf.implementationColumns.length === 0 ? "no implementation — widen it from the application with overrideImplementedBy(...)" : cf.implementationColumns.map(c => rawTypeName(c.referenceTable!.type)).join(" / ")}.`
+                ? ` It resolves to ${cf.implementationColumns.length === 0 ? "no implementation — widen it from the application with decorateField(…, implementedBy(…))" : cf.implementationColumns.map(c => rawTypeName(c.referenceTable!.type)).join(" / ")}.`
                 : "";
             throw new Error(`@backReference '${route}' on ${rawTypeName(parentTable.type)}: child property '${field.childFkProperty}' must be a reference back to ${rawTypeName(parentTable.type)}` + (route.includes(".") ? " — a collection inside an embedded belongs to the entity that holds the embedded, so the @backReference must name that entity." : ".") + found);
         }

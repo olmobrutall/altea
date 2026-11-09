@@ -97,6 +97,8 @@ the prefix stays singular even where the namespace is plural.
 | `[NotNullValidator]`, `[StringLengthValidator]`, … | `@notNullValidator()`, `@stringLengthValidator({...})`, … |
 | `[ImplementedBy(typeof(A), typeof(B))]` | `@implementedBy(() => [A, B])` |
 | `[ImplementedByAll]` | `@implementedByAll` |
+| `sb.Schema.Settings.FieldAttributes((E e) => e.F).Replace(new ImplementedByAttribute(…))` (OverrideAttributes) | `E.decorateField(e => e.f, implementedBy(() => […]))`; a class attribute is `E.decorateType(primaryKey("uuid"))`. Any decorator works, checked against `E` |
+| `Validator.PropertyValidator((E e) => e.F).StaticPropertyValidation += …` in server logic | `E.decorateField(e => e.f, validate<E>(async (e, fi) => …))`, from server code only when it needs the database |
 | `LinqHints.DistinctNull(a, b)` | `distinctNull(a, b)` (`@altea/altea/data/linqHints`) |
 | `[Mixin(typeof(CorruptMixin))]` + `Corruption.Strict` | `@mixin(() => [CorruptMixin])` + `Corruption.strict()` (`@altea/altea/data/corruptMixin`) |
 | `[DefaultFileType(nameof(XFileType.Y))]` | `@defaultFileType(() => XFileType.Y)` (altea-files): the store's limits come from its registered algorithm |

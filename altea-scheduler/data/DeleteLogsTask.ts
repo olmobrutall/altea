@@ -1,6 +1,6 @@
 import { init } from "@altea/altea/data/reflection";
 import { Entity } from "@altea/altea/data/entity";
-import { entity, overrideImplementedBy } from "@altea/altea/data/decorators";
+import { entity, implementedBy } from "@altea/altea/data/decorators";
 import { DeleteLogParametersEmbedded, DeleteLogsTypeOverridesEmbedded } from "@altea/altea/data/deleteLogs";
 import type { ExecuteSymbol } from "@altea/altea/data/operations";
 import { type ITaskEntity } from "./Scheduler";
@@ -32,4 +32,4 @@ export namespace DeleteLogsTaskOperation {
 // altea/data/deleteLogs.ts. Top-level, because an implementedBy override has to be applied on both tiers
 // before anything is (de)serialized or the schema is built; there is exactly one possible owner, so unlike
 // `ScheduledTaskEntity.task` it is not the application's choice to make.
-overrideImplementedBy(DeleteLogsTypeOverridesEmbedded, o => o.parameters, () => [DeleteLogsTaskEntity]);
+DeleteLogsTypeOverridesEmbedded.decorateField(o => o.parameters, implementedBy(() => [DeleteLogsTaskEntity]));

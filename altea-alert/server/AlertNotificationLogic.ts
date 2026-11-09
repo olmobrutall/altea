@@ -114,8 +114,8 @@ export namespace AlertNotificationLogic {
 
         if (!types.includes(SendNotificationEmailTaskEntity as never))
             throw new Error("SendNotificationEmailTaskEntity is not among the implementations of"
-                + " ScheduledTaskEntity.task. Add it with `overrideImplementedBy(ScheduledTaskEntity,"
-                + " \"task\", () => [SimpleTaskSymbol, …, SendNotificationEmailTaskEntity])` in the app's"
+                + " ScheduledTaskEntity.task. Add it with `ScheduledTaskEntity.decorateField(s => s.task,"
+                + " implementedBy(() => [SimpleTaskSymbol, …, SendNotificationEmailTaskEntity]))` in the app's"
                 + " shared entity-overrides module (it must run on BOTH tiers).");
     }
 

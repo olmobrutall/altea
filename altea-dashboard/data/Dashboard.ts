@@ -156,7 +156,7 @@ export class DashboardEntity_Part extends Entity implements IGridEntity {
 
     // Signum's [BindParent, ImplementedBy(…the base parts…)] IPartEntity Content. The app WIDENS this list
     // to the parts of every registered module (Signum did the same from Southwind's Starter) — see
-    // eastwind/app/entityOverrides.data.ts's `overrideImplementedBy(DashboardEntity_Part, d => d.content, …)`.
+    // eastwind/app/entityOverrides.data.ts's `DashboardEntity_Part.decorateField(d => d.content, implementedBy(…))`.
     // Signum's [BindParent] on the same member: a part's content is a CONTINUATION of the dashboard,
     // and a rule on the content that has to know the dashboard (BigValuePartEntity's three, in
     // @altea/altea-user-queries) walks up through here. Nothing else changes — the parent lives in a

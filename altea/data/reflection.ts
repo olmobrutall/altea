@@ -9,7 +9,7 @@ import { Decimal, Temporal } from './basics';
 // TYPE-only: the enum's runtime object lives in a module that installs the Temporal prototype
 // augmentations, and reflection.ts is imported by everything — the member NAMES are all it needs.
 import type { DateTimePrecisionKeys } from './globals/dateTimeExtensions';
-import type { BaseEntity, View, ViewType } from "./entity";
+import type { BaseEntity, View, ViewType, Decoratable, FieldDecorator } from "./entity";
 
 // The runtime type of a primary key. `int`/`long` are identity-style integers;
 // `uuid`/`uuid7` are GUID columns (uuid7 is time-ordered). Maps to an
@@ -1117,8 +1117,8 @@ const dateTimePrecisionFormat: Record<DateTimePrecisionKeys, string> = {
 // Bare @field: exists so source type-checks (tsc checks the original AST). The
 // quote-transformer rewrites it to @field({ typeName: ... }) before emit, so
 // reaching this overload at runtime means the transform never ran.
-export function field(target: object, propertyKey: string | symbol): void;
-export function field(options: FieldOptions | false): (target: object, propertyKey: string | symbol, descriptor?: PropertyDescriptor) => void;
+export function field(target: Decoratable, propertyKey: string | symbol): void;
+export function field(options: FieldOptions | false): FieldDecorator;
 export function field(arg1: unknown, arg2?: unknown): unknown {
     // Bare @field reached runtime (called directly as a property decorator).
     if (typeof arg2 === 'string' || typeof arg2 === 'symbol')

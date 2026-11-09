@@ -3,7 +3,7 @@ import { getOrCreateTypeInfo, getOrCreateFieldInfo, tryGetTypeInfo, Validator, r
 import { getLambdaMembers } from './lambdaMembers';
 import type { Quoted } from 'quote-transformer/quoted';
 import type { FieldInfo, IntegrityCheckEnvironment, FieldInfoOf, PropertyValidationRule } from './reflection';
-import type { BaseEntity } from './entity';
+import type { BaseEntity, FieldDecorator, FieldOrTypeDecorator } from './entity';
 import { msg } from './utils/localization';
 import { Decimal, Temporal, type uuid } from './basics';
 import { DateTimePrecision, getPrecision, getTimePrecision } from './globals/dateTimeExtensions';
@@ -181,8 +181,8 @@ function addValidator(target: object, propertyKey: string | symbol, validator: V
 //   @notNullValidator({ disabled: env => env === "Client" })    // required, but not on the client
 // A non-null @backReference / @rowOrder is exempt automatically (wired by the save cascade), no opt-out needed.
 
-export function notNullValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new NotNullValidator(), options);
+export function notNullValidator(options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new NotNullValidator(), options);
 }
 
 export class NotNullValidator extends Validator {
@@ -250,9 +250,9 @@ export function isSetOnlyWhen(value: unknown, shouldBeSet: boolean, propertyName
  * field holding the child `@bindParent` (see data/parentEntity), which is how an order LINE validates
  * against its order.
  */
-export function validate<T>(
+export function validate<T extends BaseEntity>(
     fn: (entity: T, fi: FieldInfoOf<T>, env: IntegrityCheckEnvironment) => string | null | undefined | Promise<string | null | undefined>,
-) {
+): FieldOrTypeDecorator<T> {
     return (target: object, propertyKey?: string | symbol): void => {
         const typeInfo = getOrCreateTypeInfo(target);
         // No propertyKey ⇒ a CLASS decorator (a field one gets the prototype plus the key), as @isReadOnly.
@@ -274,8 +274,8 @@ export interface StringLengthOptions extends ValidatorOptions {
     multiLine?: boolean;
 }
 
-export function stringLengthValidator(options: StringLengthOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => {
+export function stringLengthValidator(options: StringLengthOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => {
         addValidator(target, propertyKey, new StringLengthValidator(options), options);
         // Stamped onto the FieldInfo the way `decimalsValidator` stamps `decimalPlaces`, because the six
         // readers are CLIENT components that hold a `MemberInfo`, not a validator list: AutoLine's
@@ -351,12 +351,12 @@ export interface DecimalsOptions extends ValidatorOptions {
     decimalPlaces?: number;
 }
 
-export function decimalsValidator(decimalPlaces?: number, options?: DecimalsOptions): (target: object, propertyKey: string | symbol) => void;
-export function decimalsValidator(options: DecimalsOptions): (target: object, propertyKey: string | symbol) => void;
-export function decimalsValidator(arg1?: number | DecimalsOptions, arg2?: DecimalsOptions) {
+export function decimalsValidator(decimalPlaces?: number, options?: DecimalsOptions): (target: BaseEntity, propertyKey: string | symbol) => void;
+export function decimalsValidator(options: DecimalsOptions): (target: BaseEntity, propertyKey: string | symbol) => void;
+export function decimalsValidator(arg1?: number | DecimalsOptions, arg2?: DecimalsOptions): FieldDecorator<BaseEntity> {
     const options: DecimalsOptions = typeof arg1 === "number" ? { ...arg2, decimalPlaces: arg1 } : (arg1 ?? {});
     const decimalPlaces = options.decimalPlaces ?? 2;
-    return (target: object, propertyKey: string | symbol) => {
+    return (target: BaseEntity, propertyKey: string | symbol) => {
         addValidator(target, propertyKey, new DecimalsValidator({ ...options, decimalPlaces }), options);
         // The schema (column scale) and the UI (display format) read it from here — see the note above.
         getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).decimalPlaces = decimalPlaces;
@@ -443,8 +443,8 @@ function decimalFractionLength(value: number): number {
 
 export interface DateTimePrecisionOptions extends ValidatorOptions { }
 
-export function dateTimePrecisionValidator(precision: DateTimePrecision, options: DateTimePrecisionOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => {
+export function dateTimePrecisionValidator(precision: DateTimePrecision, options: DateTimePrecisionOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => {
         addValidator(target, propertyKey, new DateTimePrecisionValidator(precision), options);
         // ONLY `defaultFormat` reads this copy — see the note above and FieldInfo.dateTimePrecision.
         getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).dateTimePrecision =
@@ -493,8 +493,8 @@ export class DateTimePrecisionValidator extends Validator {
 
 export interface TimePrecisionOptions extends ValidatorOptions { }
 
-export function timePrecisionValidator(precision: DateTimePrecision, options: TimePrecisionOptions = {}) {
-    return (target: object, propertyKey: string | symbol) =>
+export function timePrecisionValidator(precision: DateTimePrecision, options: TimePrecisionOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) =>
         addValidator(target, propertyKey, new TimePrecisionValidator(precision), options);
 }
 
@@ -534,8 +534,8 @@ export class TimePrecisionValidator extends Validator {
 // compared against today, so today passes either way — Signum reaches the same answer by widening the
 // date to midnight.
 
-export function dateInPastValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new DateInPastValidator(), options);
+export function dateInPastValidator(options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new DateInPastValidator(), options);
 }
 
 export class DateInPastValidator extends Validator {
@@ -551,8 +551,8 @@ export class DateInPastValidator extends Validator {
     }
 }
 
-export function dateInFutureValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new DateInFutureValidator(), options);
+export function dateInFutureValidator(options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new DateInFutureValidator(), options);
 }
 
 export class DateInFutureValidator extends Validator {
@@ -582,8 +582,8 @@ function compareToNow(value: unknown): number | undefined {
 // Signum's [YearGreaterThanValidator(minYear)]: a floor on the YEAR alone, which is what a birth date or
 // a licence date wants — the day and month are free.
 
-export function yearGreaterThanValidator(minYear: number, options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new YearGreaterThanValidator(minYear), options);
+export function yearGreaterThanValidator(minYear: number, options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new YearGreaterThanValidator(minYear), options);
 }
 
 export class YearGreaterThanValidator extends Validator {
@@ -637,8 +637,8 @@ registerEnum(StringCase);
 
 export interface StringCaseOptions extends ValidatorOptions { }
 
-export function stringCaseValidator(textCase: StringCase, options: StringCaseOptions = {}) {
-    return (target: object, propertyKey: string | symbol) =>
+export function stringCaseValidator(textCase: StringCase, options: StringCaseOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) =>
         addValidator(target, propertyKey, new StringCaseValidator(textCase), options);
 }
 
@@ -712,8 +712,8 @@ export abstract class RegexValidator extends Validator {
 // needs one, and the base above makes adding it a regex and a flag.
 const absoluteUrlRegex = /^(https?:\/\/)(([0-9a-z_!~*'().&=+$%-]+: )?[0-9a-z_!~*'().&=+$%-]+@)?(([0-9]{1,3}\.){3}[0-9]{1,3}|([0-9a-z_!~*'()-]+\.)*([0-9a-z][0-9a-z-]{0,61})?[0-9a-z](\.[a-z]{2,6})?)(:[0-9]{1,4})?[/0-9a-z_!~*'().;?:@&=+$,%#-|]+$/i;
 
-export function urlValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new UrlValidator(), options);
+export function urlValidator(options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new UrlValidator(), options);
 }
 
 export class UrlValidator extends RegexValidator {
@@ -726,8 +726,8 @@ export class UrlValidator extends RegexValidator {
 // `\p{Nd}` (any Unicode decimal digit) needs the `u` flag, and is what Signum's telephone shapes accept.
 const telephoneRegex = /^[\p{Nd}+\-/() ]+$/u;
 
-export function telephoneValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new TelephoneValidator(), options);
+export function telephoneValidator(options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new TelephoneValidator(), options);
 }
 
 export class TelephoneValidator extends RegexValidator {
@@ -742,8 +742,8 @@ export class TelephoneValidator extends RegexValidator {
 // so it accepts any string starting with a digit — "5 fine numbers" included.
 const multipleTelephoneRegex = /^[\p{Nd}+\-/() ]+(,\s*[\p{Nd}+\-/() ]+)*$/u;
 
-export function multipleTelephoneValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new MultipleTelephoneValidator(), options);
+export function multipleTelephoneValidator(options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new MultipleTelephoneValidator(), options);
 }
 
 export class MultipleTelephoneValidator extends RegexValidator {
@@ -755,8 +755,8 @@ export class MultipleTelephoneValidator extends RegexValidator {
 
 const emailRegex = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/i;
 
-export function emailValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new EmailValidator(), options);
+export function emailValidator(options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new EmailValidator(), options);
 }
 
 export class EmailValidator extends RegexValidator {
@@ -771,8 +771,8 @@ export class EmailValidator extends RegexValidator {
 // business — whether one is required is the field's nullability.
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function uuidValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new UuidValidator(), options);
+export function uuidValidator(options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new UuidValidator(), options);
 }
 
 export class UuidValidator extends RegexValidator {
@@ -791,8 +791,8 @@ export class UuidValidator extends RegexValidator {
 // "Alphanumeric", like "URL" and "IP" beside it.
 const alphanumericOnlyRegex = /^[A-Za-z0-9]*$/;
 
-export function alphanumericOnlyValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new AlphanumericOnlyValidator(), options);
+export function alphanumericOnlyValidator(options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new AlphanumericOnlyValidator(), options);
 }
 
 export class AlphanumericOnlyValidator extends RegexValidator {
@@ -806,8 +806,8 @@ export class AlphanumericOnlyValidator extends RegexValidator {
 // the property is a string and not a number.
 const numericTextRegex = /^\p{Nd}*$/u;
 
-export function numericTextValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new NumericTextValidator(), options);
+export function numericTextValidator(options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new NumericTextValidator(), options);
 }
 
 export class NumericTextValidator extends RegexValidator {
@@ -822,8 +822,8 @@ export class NumericTextValidator extends RegexValidator {
 // tightening it would reject nothing a database holds today.
 const ipRegex = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
 
-export function ipValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new IpValidator(), options);
+export function ipValidator(options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new IpValidator(), options);
 }
 
 export class IpValidator extends RegexValidator {
@@ -844,9 +844,9 @@ export interface FileNameValidatorOptions extends ValidatorOptions {
     allowPaths?: boolean;
 }
 
-export function fileNameValidator(options: FileNameValidatorOptions = {}) {
+export function fileNameValidator(options: FileNameValidatorOptions = {}): FieldDecorator<BaseEntity> {
     const { allowPaths, ...rest } = options;
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new FileNameValidator(allowPaths ?? false), rest);
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new FileNameValidator(allowPaths ?? false), rest);
 }
 
 export class FileNameValidator extends RegexValidator {
@@ -884,8 +884,8 @@ const pascalAsciiRegex = /^[A-Z][_a-zA-Z0-9]*$/;
 const asciiRegex = /^[_a-zA-Z][_a-zA-Z0-9]*$/;
 const internationalRegex = /^[_\p{Ll}\p{Lu}\p{Lt}\p{Lo}\p{Nl}][_\p{Ll}\p{Lu}\p{Lt}\p{Lo}\p{Nl}\p{Nd}]*$/u;
 
-export function identifierValidator(type: IdentifierType, options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) => addValidator(target, propertyKey, new IdentifierValidator(type), options);
+export function identifierValidator(type: IdentifierType, options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) => addValidator(target, propertyKey, new IdentifierValidator(type), options);
 }
 
 export class IdentifierValidator extends RegexValidator {
@@ -929,10 +929,10 @@ export class IdentifierValidator extends RegexValidator {
 export function noRepeatValidator<T = any>(
     selector?: ((row: T) => unknown) | ValidatorOptions,
     options: ValidatorOptions = {},
-) {
+): FieldDecorator<BaseEntity> {
     const isSelector = typeof selector === "function";
     const opts = isSelector ? options : (selector ?? {});
-    return (target: object, propertyKey: string | symbol) =>
+    return (target: BaseEntity, propertyKey: string | symbol) =>
         addValidator(target, propertyKey, new NoRepeatValidator(isSelector ? selector as (row: unknown) => unknown : undefined), opts);
 }
 
@@ -1047,8 +1047,8 @@ function setReferenceId(o: object): number {
 
 export interface NumberIsOptions extends ValidatorOptions { }
 
-export function numberIsValidator(comparison: ComparisonType, number: number, options: NumberIsOptions = {}) {
-    return (target: object, propertyKey: string | symbol) =>
+export function numberIsValidator(comparison: ComparisonType, number: number, options: NumberIsOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) =>
         addValidator(target, propertyKey, new NumberIsValidator(comparison, number), options);
 }
 
@@ -1084,8 +1084,8 @@ export class NumberIsValidator extends Validator {
 
 export interface NumberBetweenOptions extends ValidatorOptions { }
 
-export function numberBetweenValidator(min: number, max: number, options: NumberBetweenOptions = {}) {
-    return (target: object, propertyKey: string | symbol) =>
+export function numberBetweenValidator(min: number, max: number, options: NumberBetweenOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) =>
         addValidator(target, propertyKey, new NumberBetweenValidator(min, max), options);
 }
 
@@ -1112,8 +1112,8 @@ export class NumberBetweenValidator extends Validator {
 
 // --- NumberPowerOfTwoValidator ---
 
-export function numberPowerOfTwoValidator(options: ValidatorOptions = {}) {
-    return (target: object, propertyKey: string | symbol) =>
+export function numberPowerOfTwoValidator(options: ValidatorOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) =>
         addValidator(target, propertyKey, new NumberPowerOfTwoValidator(), options);
 }
 
@@ -1164,8 +1164,8 @@ function isPowerOfTwo(n: number): boolean {
 
 export interface CountIsOptions extends ValidatorOptions { }
 
-export function countIsValidator(comparison: ComparisonType, number: number, options: CountIsOptions = {}) {
-    return (target: object, propertyKey: string | symbol) =>
+export function countIsValidator(comparison: ComparisonType, number: number, options: CountIsOptions = {}): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol) =>
         addValidator(target, propertyKey, new CountIsValidator(comparison, number), options);
 }
 

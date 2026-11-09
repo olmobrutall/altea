@@ -1,4 +1,4 @@
-import { overrideImplementedBy } from "@altea/altea/data/decorators";
+import { implementedBy } from "@altea/altea/data/decorators";
 import type { Entity, Type } from "@altea/altea/data/entity";
 import { ScheduledTaskEntity } from "@altea/altea-scheduler/data/Scheduler";
 import { ProcessAlgorithmSymbol } from "./Processes";
@@ -16,7 +16,6 @@ export namespace ProcessSchedulerBridgeOverrides {
      *  every OTHER task type the app uses: an override REPLACES the declared list, so omitting
      *  SimpleTaskSymbol would unschedule the simple tasks. */
     export function overrideTaskImplementations(otherTaskTypes: Type<Entity>[]): void {
-        overrideImplementedBy(ScheduledTaskEntity, s => s.task,
-            () => [ProcessAlgorithmSymbol, ...otherTaskTypes]);
+        ScheduledTaskEntity.decorateField(s => s.task, implementedBy(() => [ProcessAlgorithmSymbol, ...otherTaskTypes]));
     }
 }

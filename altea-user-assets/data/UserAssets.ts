@@ -1,5 +1,6 @@
 import { reflect, init } from "@altea/altea/data/reflection";
 import { EmbeddedEntity, ModelEntity, Entity } from "@altea/altea/data/entity";
+import type { FieldDecorator } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
 import { type uuid } from "@altea/altea/data/basics";
 import { column } from "@altea/altea/data/decorators";
@@ -16,7 +17,7 @@ import type { TypeEntity } from "@altea/altea/data/typeEntity";
 // OBJECT. The DynamicQuery vocabulary is `enum XEnum {}` + `type X = keyof typeof XEnum`; typing a field
 // with the string-union alias `X` (no runtime object of that name) made the transformer fall back to a
 // plain column — so `@enumColumn()` pinned it to a varchar member-name string. Prefer the enum OBJECT type.
-export function enumColumn(): (target: object, propertyKey: string | symbol) => void {
+export function enumColumn(): FieldDecorator {
     return column({ pgDbType: "varchar", sqlDbType: "nvarchar", size: 100 });
 }
 

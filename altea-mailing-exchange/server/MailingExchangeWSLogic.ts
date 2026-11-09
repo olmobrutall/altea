@@ -39,9 +39,9 @@ export namespace MailingExchangeWSLogic {
 
         if (!types.includes(ExchangeWebServiceEmailServiceEntity as never))
             throw new Error("ExchangeWebServiceEmailServiceEntity is not among the implementations of"
-                + " EmailSenderConfigurationEntity.service. Add it with `overrideImplementedBy("
-                + "EmailSenderConfigurationEntity, \"service\", () => [SmtpEmailServiceEntity,"
-                + " ExchangeWebServiceEmailServiceEntity, …])` in the app's shared entity-overrides module"
+                + " EmailSenderConfigurationEntity.service. Add it with `EmailSenderConfigurationEntity.decorateField("
+                + "e => e.service, implementedBy(() => [SmtpEmailServiceEntity,"
+                + " ExchangeWebServiceEmailServiceEntity, …]))` in the app's shared entity-overrides module"
                 + " (it must run on BOTH tiers).");
     }
 }

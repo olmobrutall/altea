@@ -57,6 +57,30 @@ export type PrimaryKey = string | number;
  */
 export type Type<T extends BaseEntity> = (abstract new (...args: any[]) => T) & { prototype: T };
 
+/** What a model decorator can be put on: an entity, embedded, mixin or model, or a {@link View}. */
+export type Decoratable = BaseEntity | View;
+
+/** The class of a {@link Decoratable} — {@link Type} for an entity, and the same shape for a view. */
+export type DecoratableType<T extends Decoratable> = (abstract new (...args: any[]) => T) & { prototype: T };
+
+/**
+ * A FIELD decorator. Legacy decorators hand a field one the PROTOTYPE (typed as the instance, `T`) and the
+ * member's name, plus the property descriptor for an `accessor` / getter. Typing `target` as `T` is what
+ * makes `@validate<OrderEntity>` on another class's field a compile error, and what lets
+ * `OrderEntity.decorateField(o => o.shipName, …)` check the decorator against the type.
+ *
+ * A decorator that does not care about the class keeps the default and is accepted on any field: a
+ * parameter is checked contravariantly, so a `FieldDecorator<BaseEntity>` is a `FieldDecorator<OrderEntity>`.
+ */
+export type FieldDecorator<T extends Decoratable = Decoratable> =
+    (target: T, propertyKey: string | symbol, descriptor?: PropertyDescriptor) => void;
+
+/** A CLASS decorator: legacy decorators hand it the class itself, so `target` is the type, not an instance. */
+export type TypeDecorator<T extends Decoratable = Decoratable> = (target: DecoratableType<T>) => void;
+
+/** A decorator that goes on a field or on the class (`@validate`, `@isReadOnly`, `@niceName`). */
+export type FieldOrTypeDecorator<T extends Decoratable = Decoratable> = FieldDecorator<T> & TypeDecorator<T>;
+
 // Instantiate a `Type<T>`. Every type the ENGINE news up is a concrete row / embedded type — the schema
 // only builds tables for those — so this is the one place the narrowing is written down.
 export function newInstance<T extends BaseEntity>(type: Type<T>): T {
@@ -195,6 +219,43 @@ export abstract class BaseEntity {
         return ctor == null || last == null
             ? Localization.Internal.niceMemberName(last?.name ?? "")
             : Localization.Internal.memberNiceName(ctor.name, last.name);
+    }
+
+    /**
+     * Applies field decorators from OUTSIDE the class — Signum's `OverrideAttributes`: an application widening
+     * a framework field's implementations, a legacy column name, or a rule only the server can check.
+     *
+     *     ExceptionEntity.decorateField(e => e.user, implementedBy(() => [UserEntity]));
+     *     CourseDetailsEmbedded.decorateField(c => c.startDate, validate<CourseDetailsEmbedded>(async e => …));
+     *
+     * The field is named by a selector, so the compiler checks it and a rename follows it; the lambda must
+     * be written INLINE (the quote transformer stamps it there) and read exactly one member of the type
+     * itself. A path (`e => e.address.city`) would change an embedded other owners share, so it is refused:
+     * call it on the embedded. A mixin's field is decorated on the mixin.
+     *
+     * Each decorator is checked against `T`: one typed for another class does not compile. They apply in
+     * the order given. It only changes reflection, so it works the same on the client and the server; a
+     * schema decorator (`implementedBy`, `legacyColumnName`) has to run before the server builds its schema.
+     */
+    static decorateField<T extends BaseEntity>(this: Type<T>, selector: Quoted<(entity: T) => unknown>, ...decorators: FieldDecorator<NoInfer<T>>[]): void {
+        const members = getLambdaMembers(selector);
+        const member = members.length === 1 ? members[0] : undefined;
+        if (member == null || member.type !== "Member")
+            throw new Error(`${this.name}.decorateField: the selector must read one member of the type itself (e => e.name), not a path or a mixin; decorate the embedded or the mixin instead.`);
+
+        const prototype = this.prototype;
+        const descriptor = Object.getOwnPropertyDescriptor(prototype, member.name);
+        for (const decorator of decorators)
+            decorator(prototype, member.name, descriptor);
+    }
+
+    /**
+     * Applies class decorators from OUTSIDE the class (`FileEntity.decorateType(primaryKey("uuid"))`), checked
+     * against `T` as {@link decorateField} checks a field's. They apply in the order given.
+     */
+    static decorateType<T extends BaseEntity>(this: Type<T>, ...decorators: TypeDecorator<NoInfer<T>>[]): void {
+        for (const decorator of decorators)
+            decorator(this);
     }
 
     // Resolve a clean type name (the $type / URL discriminator) to its Type, checking it inherits

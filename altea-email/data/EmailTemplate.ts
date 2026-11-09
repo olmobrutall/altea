@@ -94,7 +94,7 @@ export enum EmailTemplateVisibleOn {
 
 /** Signum's IAttachmentGeneratorEntity — one attachment RULE on a template. Implemented by
  *  ImageAttachmentEntity and FileTokenAttachmentEntity; an app may add its own and widen the
- *  `attachments` field with `overrideImplementedBy`. */
+ *  `attachments` field with `decorateField(…, implementedBy(…))`. */
 export interface IAttachmentGeneratorEntity extends Entity { }
 
 // Signum's ImageAttachmentEntity — a fixed file stored on the template itself.
