@@ -527,10 +527,10 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     `client/Basics/changeLogMerge` module because ChangeLogClient imports the ajax layer (which touches
     `document` at load) and the algorithm is worth unit-testing headless — Signum keeps them together
     and tests neither. Pinned by `altea/test/client/changeLog.test.ts` (8 cases).
-  - **Signum's `VersionChangedAlert` is NOT ported**, so neither is the `VersionInfo` /
-    `VersionInfoTooltip` pair the viewer hangs off there — in Signum this component IS the version-info
-    navbar item. altea has no build/version surface, so the button stands alone and renders nothing
-    without a user (there is no per-user read state to badge then).
+  - in Signum this component IS the version-info navbar item; here the button stands alone and renders
+    nothing without a user (there is no per-user read state to badge then). `VersionChangedAlert`,
+    `VersionInfo` and `VersionInfoTooltip` live in `client/Frames/VersionChangedAlert`, fed by the
+    server's `versionFilter` (`X-App-Version` / `X-App-BuildTime`, a default filter).
   - luxon is unnecessary: every date use is a comparison or a group key and ISO dates compare correctly
     as strings (Signum imports luxon here and then compares `implDate < date` as strings anyway); the
     viewer's own comparison goes through `Temporal.PlainDateTime.compare`.

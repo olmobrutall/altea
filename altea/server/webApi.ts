@@ -24,6 +24,7 @@ import { useUserScope } from "./filters/userScope";
 import { useInitializeGate } from "./filters/initializeGate";
 import { authorizationFilter, serializationAuthFilter } from "./filters/authorizationFilter";
 import { cancellationFilter } from "./filters/cancellationFilter";
+import { versionFilter } from "./filters/versionFilter";
 import { cultureFilter } from "./filters/cultureFilter";
 import { heavyProfilerFilter, timeTrackerFilter } from "./filters/profilerFilter";
 
@@ -150,6 +151,7 @@ export interface WebBuilderOptions {
  */
 export const defaultFilters: readonly RequestFilter[] = [
     cancellationFilter,
+    versionFilter,
     heavyProfilerFilter,
     timeTrackerFilter,
     authorizationFilter,

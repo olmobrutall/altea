@@ -15,12 +15,10 @@ import "./ChangeLog.css";
 // badge counting the deployments the user has not read yet.
 //
 // altea divergences:
-//  - **Signum's `VersionChangedAlert` is not ported**, so neither is the `VersionInfo` /
-//    `VersionInfoTooltip` pair this hangs off there. In Signum this component IS the version-info navbar
-//    item (it falls back to `<VersionInfo/>` with no user, and wraps its own button in a tooltip showing
-//    the build). altea has no build/version surface to show, so the button stands alone and renders
-//    NOTHING without a user — there is no per-user read state to badge, and the login screen has no
-//    changelog to offer.
+//  - In Signum this component IS the version-info navbar item (it falls back to `<VersionInfo/>` with no
+//    user, and wraps its own button in a tooltip showing the build). Here the button stands alone and
+//    renders NOTHING without a user; an app that wants the build tooltip renders `VersionInfo`
+//    (Frames/VersionChangedAlert) beside it.
 //  - luxon → `Temporal.PlainDateTime`. The dates arrive as ISO strings and only ever get compared, so the
 //    comparison goes through `Temporal.PlainDateTime.compare` (altea's own idiom — Temporal has no
 //    relational operators).
