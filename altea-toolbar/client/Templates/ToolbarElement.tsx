@@ -12,9 +12,9 @@ import { parseIcon } from "@altea/altea/client/Components/IconHelpers";
 import { QueryEntity } from "@altea/altea/data/queryEntity";
 import { PermissionSymbol } from "@altea/altea/data/permissionSymbol";
 import {
-    ToolbarElementType, ShowCount, type ToolbarElementBaseEntity, type ShowCountKeys,
+    ToolbarElementType, ShowCount, ToolbarMenuEntity, type ToolbarElementBaseEntity, type ShowCountKeys,
 } from "../../data/Toolbar";
-import { ToolbarCount } from "../QueryToolbarConfig";
+import { ToolbarCount } from "../ToolbarCount";
 
 // Port of Signum.Toolbar's Templates/ToolbarElement.tsx — see port/Toolbar.md.
 //
@@ -68,7 +68,7 @@ export default function ToolbarElement(p: { ctx: TypeContext<ToolbarElementBaseE
                     <div className="col-sm-5">
                         <IconTypeaheadLine ctx={ctx4.subCtx(t => t.iconName)} onChange={() => forceUpdate()} />
                         <AutoLine ctx={ctx4.subCtx(t => t.iconColor)} onChange={() => forceUpdate()} />
-                        {isQueryish && <AutoLine ctx={ctx4.subCtx(a => a.showCount)} onChange={() => forceUpdate()} />}
+                        {(isQueryish || content?.entityType === ToolbarMenuEntity) && <AutoLine ctx={ctx4.subCtx(a => a.showCount)} onChange={() => forceUpdate()} />}
                     </div>
                     <div className="col-sm-1">
                         {icon && <div style={{ marginTop: "17px" }}>

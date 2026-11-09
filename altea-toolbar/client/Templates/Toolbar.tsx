@@ -20,7 +20,7 @@ import {
     type ToolbarElementBaseEntity, type ToolbarMenuEntity_Element, type ShowCountKeys,
 } from "../../data/Toolbar";
 import { ToolbarClient } from "../ToolbarClient";
-import { ToolbarCount } from "../QueryToolbarConfig";
+import { ToolbarCount } from "../ToolbarCount";
 
 // Port of Signum.Toolbar's Templates/Toolbar.tsx — see port/Toolbar.md.
 //

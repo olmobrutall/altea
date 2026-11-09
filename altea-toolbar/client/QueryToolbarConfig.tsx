@@ -1,7 +1,6 @@
 import * as React from "react";
 import type { Location } from "react-router";
 import type { IconProp } from "@fortawesome/fontawesome-svg-core";
-import { classes } from "@altea/altea/data/globals";
 import { cleanTypeName } from "@altea/altea/data/registration";
 import type { Entity } from "@altea/altea/data/entity";
 import type { Lite } from "@altea/altea/data/lite";
@@ -14,6 +13,7 @@ import { useAPI, useInterval } from "@altea/altea/client/Hooks";
 import type { ShowCountKeys } from "../data/Toolbar";
 import type { ToolbarResponse } from "../data/ToolbarResponse";
 import { ToolbarConfig } from "./ToolbarConfig";
+import { ToolbarCount } from "./ToolbarCount";
 
 // Port of Signum.Toolbar's QueryToolbarConfig.tsx — see port/Toolbar.md.
 //
@@ -42,6 +42,16 @@ export default class QueryToolbarConfig extends ToolbarConfig<QueryEntity> {
         }
 
         return undefined;
+    }
+
+    override getCountReporter(element: ToolbarResponse<QueryEntity>, entity: Lite<Entity> | null, onCount: (num: number | null | undefined) => void): React.ReactElement | undefined {
+        return (
+            <SearchToolbarCount
+                findOptions={{ queryName: element.content!.toString() }}
+                autoRefreshPeriod={element.autoRefreshPeriod}
+                showCount={element.showCount ?? "Always"}
+                onCount={onCount} />
+        );
     }
 
     getDefaultIcon(): IconProp {
@@ -74,6 +84,8 @@ interface CountIconProps {
     findOptions: FindOptions;
     moreThanZero?: boolean;
     showCount: ShowCountKeys;
+    /** Reports the count instead of rendering a badge, so a ToolbarMenu can add up its elements. */
+    onCount?: (num: number | null | undefined) => void;
 }
 
 /** The live count badge — refreshed on a timer AND whenever an entity of one of
@@ -93,19 +105,10 @@ export function SearchToolbarCount(p: CountIconProps): React.JSX.Element {
     return <SearchValue deps={[deps, invalidations]}
         findOptions={p.findOptions}
         avoidNotifyPendingRequest={true}
-        onRender={(val: number | null | undefined) => val == 0 && p.moreThanZero ? null :
+        onValueChange={p.onCount}
+        onRender={(val: number | null | undefined) => p.onCount ? null : val == 0 && p.moreThanZero ? null :
             <ToolbarCount num={val} showCount={p.showCount} />}
     />;
 }
 
-export function ToolbarCount(p: { num: number | null | undefined, showCount: ShowCountKeys }): React.JSX.Element | null {
-
-    if (!p.num && p.showCount == "MoreThan0")
-        return null;
-
-    return (
-        <div className="sf-toolbar-count-container">
-            <div className={classes("badge badge-pill sf-toolbar-count", !p.num ? "text-bg-tertiary" : "text-bg-danger")}>{p.num ?? "…"}</div>
-        </div>
-    );
-}
+export { ToolbarCount };

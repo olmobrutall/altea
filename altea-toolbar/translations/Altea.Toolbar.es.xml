@@ -7,6 +7,7 @@
   </Type>
   <Type Name="ShowCount" Description="Mostrar el recuento">
     <Member Name="Always" Description="Siempre" />
+    <Member Name="Indicator" Description="Solo indicador" />
     <Member Name="MoreThan0" Description="Más de 0" />
   </Type>
   <Type Name="SubPageMessage">
@@ -67,6 +68,7 @@
     <Member Name="Content" Description="Contenido" />
     <Member Name="ExtraIconCanNotComeAfterDivider" Description="Un icono adicional no puede ir después de un separador" />
     <Member Name="FirstElementCanNotBeExtraIcon" Description="El primer elemento no puede ser un icono adicional" />
+    <Member Name="HasEntries" Description="Hay entradas" />
     <Member Name="If0Selected" Description="Si {0} está seleccionado" />
     <Member Name="InvalidUrl0" Description="URL no válida: {0}" />
     <Member Name="Label" Description="Etiqueta" />

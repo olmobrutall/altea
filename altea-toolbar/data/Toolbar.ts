@@ -57,12 +57,14 @@ export enum ToolbarElementType {
     ExtraIcon = 5,
 }
 
-// Whether the element's result count badge is always shown, or only when
-// it is greater than zero.
+// Whether the element's result count badge is always shown, only when it is greater than zero, or (Indicator)
+// as a dot without the number when it is greater than zero.
 export enum ShowCount {
     MoreThan0 = 1,
     Always = 2,
+    Indicator = 3,
 }
+Enum.setNiceName(ShowCount, "Indicator", "Indicator only");
 
 // The string-union twins of the three enums above: the member NAMES are what travels on the wire, so the
 // ToolbarResponse DTOs and the client comparisons use these (`res.type == "Divider"`).
@@ -382,6 +384,7 @@ export const ToolbarMessage = {
     If0Selected: msg("If {0} selected"),
     No0Selected: msg("No {0} selected"),
     ShowTogether: msg("Show together"),
+    HasEntries: msg("Has entries"),
     // altea-only:
     _0IsMandatoryWhen1IsNotSet: msg("{0} is mandatory when {1} is not set"),
     AutoRefreshPeriodMustBeGreaterThanOrEqualTo10Seconds: msg("Auto refresh period must be greater than or equal to 10 seconds"),

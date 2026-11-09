@@ -42,6 +42,14 @@ export default class UserQueryToolbarConfig extends ToolbarConfig<UserQueryEntit
         return undefined;
     }
 
+    override getCountReporter(element: ToolbarResponse<UserQueryEntity>, entity: Lite<Entity> | null, onCount: (num: number | null | undefined) => void): React.ReactElement | undefined {
+        return <SearchUserQueryCount userQuery={element.content!}
+            entity={entity}
+            autoRefreshPeriod={element.autoRefreshPeriod}
+            showCount={element.showCount ?? "Always"}
+            onCount={onCount} />;
+    }
+
     getDefaultIcon(): IconProp {
         return "rectangle-list";
     }
@@ -94,15 +102,16 @@ interface CountUserQueryIconProps {
     color?: string;
     autoRefreshPeriod?: number;
     showCount: ShowCountKeys;
+    onCount?: (num: number | null | undefined) => void;
 }
 
-export function SearchUserQueryCount(p: CountUserQueryIconProps): React.JSX.Element {
+export function SearchUserQueryCount(p: CountUserQueryIconProps): React.JSX.Element | null {
 
     const userQuery = Navigator.useFetchInState(p.userQuery);
     const findOptions = useAPI(() => userQuery ? UserQueriesClient.Converter.toFindOptions(userQuery, p.entity ?? undefined) : Promise.resolve(undefined), [userQuery, p.entity]);
 
     if (findOptions == null)
-        return <ToolbarCount num={undefined} showCount={p.showCount} />;
+        return p.onCount ? null : <ToolbarCount num={undefined} showCount={p.showCount} />;
 
-    return <SearchToolbarCount findOptions={findOptions} autoRefreshPeriod={p.autoRefreshPeriod} color={p.color} showCount={p.showCount} />;
+    return <SearchToolbarCount findOptions={findOptions} autoRefreshPeriod={p.autoRefreshPeriod} color={p.color} showCount={p.showCount} onCount={p.onCount} />;
 }

@@ -2,13 +2,15 @@
     --sidebar-principal: var(--bs-secondary-color);
     --sidebar-accent: var(--bs-emphasis-color);
     --sidebar-width: 250px;
-    --sidebar-highlight: var(--bs-secondary-bg);
 }
 
+/* A custom property holding var() resolves where it is declared: on :root alone it kept the light theme's
+   colours below <body data-bs-theme="dark">. Redeclared on every theme scope it follows the theme. */
 :root,
-[data-bs-theme="dark"] {
+[data-bs-theme] {
   --sidebar-principal: var(--bs-secondary-color);
   --sidebar-accent: var(--bs-emphasis-color);
+  --sidebar-highlight: var(--bs-secondary-bg);
 }
 
 .sidebar-container {
