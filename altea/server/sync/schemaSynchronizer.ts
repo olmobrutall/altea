@@ -17,7 +17,7 @@ import { getDatabaseDescription as getPostgresDescription, getSchemaNames as get
 import "../../data/globals"; // Array.prototype.toMap
 import type { EnumEntity } from "../../data/enumEntity";
 import { getBoundEnum, enumEntityMembers } from "../../data/enumEntity";
-import { insertSqlSync, updateSqlSync, deleteSqlSync, copyRowFields } from "../save";
+import { insertManySqlSync, updateSqlSync, deleteSqlSync, copyRowFields } from "../save";
 import { newInstance } from "../../data/entity";
 import type { PrimaryKey, Type } from "../../data/entity";
 import { existsTable, commentedError } from "./syncTableRead";
@@ -903,8 +903,14 @@ async function syncEnums(schema: Schema, sqlBuilder: SqlBuilder, table: Table,
     current: Map<string, EnumEntity>, should: Map<string, EnumEntity>): Promise<SqlPreCommand | undefined> {
 
     const deletes: (SqlPreCommand | undefined)[] = [];
-    const moves: (SqlPreCommand | undefined)[] = [];
-    const creates: (SqlPreCommand | undefined)[] = [];
+    const updates: (SqlPreCommand | undefined)[] = [];
+    // A move (same name, new id) is INSERT new row → move every reference → DELETE old row. The three
+    // phases are batched across members — one multi-row INSERT for all the new rows, then the
+    // reference moves, then the deletes — which keeps each member's insert-before-delete order.
+    const moveInserts: EnumEntity[] = [];
+    const moveReferencesCmds: (SqlPreCommand | undefined)[] = [];
+    const moveDeletes: (SqlPreCommand | undefined)[] = [];
+    const creates: EnumEntity[] = [];
 
     for (const [name, cur] of current)
         if (!should.has(name))
@@ -913,7 +919,7 @@ async function syncEnums(schema: Schema, sqlBuilder: SqlBuilder, table: Table,
     for (const [name, s] of should) {
         const cur = current.get(name);
         if (cur == null) {
-            creates.push(insertSqlSync(table, s));
+            creates.push(s);
         } else if (s.id === cur.id) {
             // Copy the expected values onto the RETRIEVED row and let its own change tracking decide —
             // updateSqlSync returns undefined for a row that did not drift. (Signum updates the
@@ -921,15 +927,17 @@ async function syncEnums(schema: Schema, sqlBuilder: SqlBuilder, table: Table,
             // its id; altea's name is a plain column, so the copy is what makes an accepted rename
             // actually script.)
             copyRowFields(cur, s);
-            moves.push(updateSqlSync(table, cur));
+            updates.push(updateSqlSync(table, cur));
         } else {
-            moves.push(insertSqlSync(table, s));
-            moves.push(moveReferences(schema, sqlBuilder, table, cur.id, s.id));
-            moves.push(await deleteSqlSync(table, cur));
+            moveInserts.push(s);
+            moveReferencesCmds.push(moveReferences(schema, sqlBuilder, table, cur.id, s.id));
+            moveDeletes.push(await deleteSqlSync(table, cur));
         }
     }
 
-    return SqlPreCommand.combine(Spacing.Double, ...deletes, ...moves, ...creates);
+    return SqlPreCommand.combine(Spacing.Double, ...deletes, ...updates,
+        insertManySqlSync(table, moveInserts), ...moveReferencesCmds, ...moveDeletes,
+        insertManySqlSync(table, creates));
 }
 
 // UPDATE every incoming reference to an enum row from oldId to newId (Signum's re-index move).

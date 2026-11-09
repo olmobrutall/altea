@@ -73,7 +73,7 @@ export function getBoundEnum(type: unknown): object | undefined {
 // name = the member name. TS numeric enums carry reverse value→name entries too;
 // keep only the name→number side. Members marked not-mapped (Enum.markAsNotMapped) are
 // excluded, so they never get a database row — this is the hook by which not-mapped members
-// influence both the Schema Generator (insertEnumValues) and the Synchronizer.
+// influence both the Schema Generator (createEnumValuesScript) and the Synchronizer.
 export function enumEntityMembers(enumObject: object): { id: number; name: string }[] {
     return Object.entries(enumObject)
         .filter(([, v]) => typeof v === 'number')

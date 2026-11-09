@@ -7,7 +7,7 @@ import { getBoundEnum, enumEntityMembers } from '../../data/enumEntity';
 import type { EnumEntity } from '../../data/enumEntity';
 import { newInstance } from '../../data/entity';
 import type { Type } from '../../data/entity';
-import { insertSqlSync } from '../save';
+import { insertManySqlSync } from '../save';
 import { simplifyDiffEnums } from './schemaSynchronizer';
 
 // Builds the database-creation script from an in-memory Schema. Mirrors Signum's
@@ -108,19 +108,16 @@ export function createIndicesScript(schema: Schema): SqlPreCommand | undefined {
 // INSERT one row per member into each EnumEntity<T> table. Runs after the tables
 // (and FKs) exist; enum tables have no incoming FK so order among them is free.
 //
-// An enum table with mixin columns, or any app with a `simplifyDiffEnums` hook, gets full rows instead:
-// Signum's EnumLogic generates through InsertSqlSync, the same insert its sync uses, so a mixin's columns
-// (filled by the app, e.g. a NOT NULL nice-name column) are written at generation too.
+// Every table gets full rows: Signum's EnumLogic generates through InsertSqlSync, the same insert its
+// sync uses, so a mixin's columns (filled by the app, e.g. a NOT NULL nice-name column) and whatever a
+// `simplifyDiffEnums` hook adjusts are written at generation too — as multi-row INSERTs per table
+// (insertManySqlSync), with or without mixins.
 export function createEnumValuesScript(schema: Schema): SqlPreCommand | undefined {
-    const sqlBuilder = Connector.current().sqlBuilder;
     const cmds = [...schema.tables.values()].map(t => {
         const enumObject = getBoundEnum(t.type);
         if (enumObject == null)
             return undefined;
         const members = enumEntityMembers(enumObject);
-        if (Object.keys(t.mixins).length === 0 && simplifyDiffEnums.length === 0)
-            return sqlBuilder.insertEnumValues(t, members);
-
         const enumCtor = t.type as Type<EnumEntity>;
         const should = members.map(m => {
             const e = newInstance(enumCtor);
@@ -130,7 +127,7 @@ export function createEnumValuesScript(schema: Schema): SqlPreCommand | undefine
         }).toMap(e => e.name);
         for (const simplify of simplifyDiffEnums)
             simplify(t, should, new Map());
-        return SqlPreCommand.combine(Spacing.Simple, ...[...should.values()].map(e => insertSqlSync(t, e)));
+        return insertManySqlSync(t, [...should.values()]);
     });
     return SqlPreCommand.combine(Spacing.Double, ...cmds);
 }

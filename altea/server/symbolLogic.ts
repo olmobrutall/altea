@@ -11,7 +11,7 @@ import type { Schema, SynchronizingHandler } from "./schema/schema";
 import { Connector } from "./connection/connector";
 import { SqlPreCommand, Spacing } from "./sync/sqlPreCommand";
 import { Synchronizer, Replacements } from "./sync/synchronizer";
-import { insertSqlSyncGenerated, updateSqlSync, deleteSqlSync, copyRowFields } from "./save";
+import { insertSqlSyncGenerated, insertManySqlSyncGenerated, updateSqlSync, deleteSqlSync, copyRowFields } from "./save";
 import { Administrator } from "./Administrator";
 import { table } from "./table";
 
@@ -257,8 +257,8 @@ async function buildCache<T extends Symbol>(ctor: Type<T>): Promise<Map<string, 
 
 // Generation (Signum's SymbolLogic<T>.Schema_Generating): INSERT one row per DECLARED symbol WITHOUT an id
 // (the IDENTITY PK is DB-assigned — insertSqlSyncGenerated omits it), in a deterministic sorted-by-key
-// order so the DB-assigned ids are reproducible across a fresh generate. Per-row statements (not one
-// multi-row VALUES) so the identity ids increment in that order (as TypeLogic seeds TypeEntity).
+// order so the DB-assigned ids are reproducible across a fresh generate. One multi-row INSERT that assigns
+// the identity ids in that order (insertManySqlSyncGenerated — as TypeLogic seeds TypeEntity).
 function generateSymbols(schema: Schema, ctor: Type<Symbol>): SqlPreCommand | undefined {
     const stl = byCtor.get(ctor);
     const table = schema.tryTable(ctor);
@@ -267,8 +267,7 @@ function generateSymbols(schema: Schema, ctor: Type<Symbol>): SqlPreCommand | un
     const sorted = [...stl.getSymbols()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
     if (sorted.length === 0)
         return undefined;
-    const cmds = sorted.map(sym => insertSqlSyncGenerated(table, sym));
-    return SqlPreCommand.combine(Spacing.Simple, ...cmds);
+    return insertManySqlSyncGenerated(table, sorted);
 }
 
 // Synchronization (Signum's SymbolLogic<T>.Schema_Synchronizing): diff the declared symbols (should) vs the

@@ -55,20 +55,34 @@ export function insertEntityRow(entity: Entity, forbidden: Forbidden = NO_FORBID
     return insertEntityRows([entity], [forbidden]);
 }
 
-// INSERTs a group of new entities of the SAME table in one multi-row statement
+// INSERTs a group of new entities of the SAME table in multi-row statements
 // (`INSERT INTO t (cols) VALUES (…),(…),… `), the Saver's batching win for collections
-// (many part-entity rows of one type at the same dependency level). Two modes, decided by
-// whether the database assigns the primary key:
-//   - generated (id == null): omit the PK column, read the DB-assigned ids back via
-//     RETURNING (pg) / OUTPUT (SS), and map them to the entities BY POSITION (a single
-//     multi-row INSERT returns them in VALUES order on both dialects, as Signum relies on);
+// (many part-entity rows of one type at the same dependency level). Two modes, decided PER
+// ENTITY by whether the database assigns the primary key (a mixed group is split in two):
+//   - generated (id == null): omit the PK column and read the DB-assigned ids back (see
+//     buildInsertMany's "readIds" mode for how each id is matched to its entity);
 //   - explicit (id already set — a client/UUID/enum key, "without identity"): write the PK
 //     in each tuple and skip the read-back.
+// The rows are chunked so no statement exceeds the dialect's parameter / row limits
+// (rowsPerStatement). Every chunk runs on the ambient connection, so the Saver's transaction
+// keeps them atomic.
 // `forbiddens[i]` is entity i's cycle-deferral set (its FK to a not-yet-saved target is
 // NULLed, filled later by the Saver's deferred UPDATE). No pre-compiled parameter builder —
 // `collectAssignments` reflects per row, which is negligible next to the round-trip.
 export async function insertEntityRows(entities: Entity[], forbiddens?: Forbidden[]): Promise<void> {
     if (entities.length === 0) return;
+
+    // One statement shape per mode: a new entity that already carries its key (an XML import into an
+    // identity table, say) cannot share a statement with one whose key the database assigns.
+    const generatedIdx: number[] = [];
+    const explicitIdx: number[] = [];
+    entities.forEach((e, i) => (e.id == null ? generatedIdx : explicitIdx).push(i));
+    if (generatedIdx.length > 0 && explicitIdx.length > 0) {
+        for (const idx of [generatedIdx, explicitIdx])
+            await insertEntityRows(idx.map(i => entities[i]), forbiddens && idx.map(i => forbiddens[i]));
+        return;
+    }
+
     const connector = Connector.current();
     const table = connector.schema.table(entities[0].constructor as Type<Entity>);
     const generated = entities[0].id == null;
@@ -95,15 +109,19 @@ export async function insertEntityRows(entities: Entity[], forbiddens?: Forbidde
             const row = back[0] as Record<string, unknown> | undefined;
             e.id = (row?.[idColumn] ?? row?.['id']) as PrimaryKey;
         }
-    } else if (generated) {
-        const idColumn = table.primaryKey.column.name;
-        const result = await buildInsertMany(table, rows, true).executeQuery() as Record<string, unknown>[];
-        entities.forEach((e, i) => {
-            const row = result[i];
-            e.id = (row?.[idColumn] ?? row?.['id']) as PrimaryKey;
-        });
     } else {
-        await buildInsertMany(table, rows, false).executeNonQuery();
+        const isPostgres = connector.sqlBuilder.isPostgres;
+        const size = rowsPerStatement(isPostgres, rows[0].length);
+        for (let start = 0; start < rows.length; start += size) {
+            const chunk = rows.slice(start, start + size);
+            if (generated) {
+                const result = await buildInsertMany(table, chunk, "readIds").executeQuery() as Record<string, unknown>[];
+                const ids = readGeneratedIds(table, result, chunk.length, isPostgres);
+                ids.forEach((id, i) => entities[start + i].id = id);
+            } else {
+                await buildInsertMany(table, chunk, "explicit").executeNonQuery();
+            }
+        }
     }
 
     for (const e of entities)
@@ -206,6 +224,34 @@ export function insertSqlSyncGenerated(table: Table, entity: Entity): SqlPreComm
     const values = assignments.map((a, i) => columnPlaceholder(sb.isPostgres, a.column, i)).join(', ');
     return new SqlPreCommandSimple(`INSERT INTO ${sb.objectName(table.name)} (${cols})
 VALUES (${values});`, namedParameters(assignments));
+}
+
+// insertSqlSync for MANY rows of one table: explicit primary keys + every column (incl mixins), as
+// multi-row `INSERT … VALUES (…),(…)` statements chunked under the dialect's limits. The enum
+// generator/synchronizer use it, so an enum table — mixins or not — is seeded in one statement.
+export function insertManySqlSync(table: Table, entities: Entity[]): SqlPreCommand | undefined {
+    const rows = entities.map(e => [{ column: table.primaryKey.column, value: e.id } as ColumnValue, ...collectAssignments(table, e)]);
+    return insertManyScript(table, rows, "explicit");
+}
+
+// insertSqlSyncGenerated for MANY rows: the PK is omitted (identity) and the DB must assign the ids
+// in the ORDER OF `entities` — symbol / TypeEntity generation relies on that so a fresh database's ids
+// are reproducible. See buildInsertMany's "orderedIds" mode for how each dialect guarantees it.
+export function insertManySqlSyncGenerated(table: Table, entities: Entity[]): SqlPreCommand | undefined {
+    const rows = entities.map(e => collectAssignments(table, e));
+    if (rows.length > 0 && rows[0].length === 0)
+        return SqlPreCommand.combine(Spacing.Simple, ...entities.map(e => insertSqlSyncGenerated(table, e)));
+    return insertManyScript(table, rows, "orderedIds");
+}
+
+function insertManyScript(table: Table, rows: ColumnValue[][], mode: InsertManyMode): SqlPreCommand | undefined {
+    if (rows.length === 0)
+        return undefined;
+    const size = rowsPerStatement(Connector.current().sqlBuilder.isPostgres, rows[0].length);
+    const chunks: SqlPreCommand[] = [];
+    for (let start = 0; start < rows.length; start += size)
+        chunks.push(buildInsertMany(table, rows.slice(start, start + size), mode));
+    return SqlPreCommand.combine(Spacing.Simple, ...chunks);
 }
 
 // UPDATE all non-PK columns (incl mixins) of the row WHERE id = entity.id. No optimistic
@@ -568,40 +614,102 @@ function buildInsert(table: Table, assignments: ColumnValue[]): SqlPreCommandSim
     return new SqlPreCommandSimple(sql, namedParameters(assignments));
 }
 
+// Per-statement limits for a multi-row INSERT. SQL Server accepts at most 2100 parameters (Signum's
+// SchemaSettings.MaxNumberOfParameters keeps 2000) and at most 1000 rows in an INSERT's VALUES list;
+// Postgres' wire protocol counts parameters in an Int16 (65535). A row wider than the budget still
+// goes alone — no statement can do better.
+const SQL_SERVER_MAX_PARAMETERS = 2000;
+const SQL_SERVER_MAX_VALUES_ROWS = 1000;
+const POSTGRES_MAX_PARAMETERS = 65535;
+
+export function rowsPerStatement(isPostgres: boolean, columnsPerRow: number): number {
+    const maxParameters = isPostgres ? POSTGRES_MAX_PARAMETERS : SQL_SERVER_MAX_PARAMETERS;
+    const maxRows = isPostgres ? Number.MAX_SAFE_INTEGER : SQL_SERVER_MAX_VALUES_ROWS;
+    return Math.max(1, Math.min(maxRows, Math.floor(maxParameters / Math.max(1, columnsPerRow))));
+}
+
+// The hidden column that numbers the source rows of an ordered multi-row INSERT (SQL Server only).
+const POSITION_COLUMN = "_position";
+
+// - "explicit":   the PK is in each row's values; nothing is read back.
+// - "readIds":    the DB assigns the PK and the statement returns each new id with what identifies
+//                 its row (readGeneratedIds maps them back).
+// - "orderedIds": the DB assigns the PK in row order; nothing is read back (generation scripts).
+type InsertManyMode = "explicit" | "readIds" | "orderedIds";
+
 // One multi-row INSERT for a group of same-table rows. Each `rows[k]` is that row's
 // column/value list (identical columns and order across rows — collectAssignments is
-// deterministic per table). Parameters are flattened p0..pN across all tuples. When
-// `generated`, the DB assigns the PK, so add RETURNING (pg) / OUTPUT INSERTED.<pk> (SS) to
-// stream the new ids back in row order; otherwise the PK is already in each row's values.
-function buildInsertMany(table: Table, rows: ColumnValue[][], generated: boolean): SqlPreCommandSimple {
+// deterministic per table). Parameters are flattened p0..pN across all tuples; the caller
+// chunks `rows` under rowsPerStatement.
+//
+// How a generated id is tied to its row:
+//   - Postgres: a plain `INSERT … VALUES (…),(…) RETURNING id`. The VALUES rows are inserted, and
+//     their identity defaults drawn, in list order, and RETURNING streams them in that order (what
+//     Django's bulk_create relies on). The VALUES list must stay DIRECT: inside a sub-select an
+//     untyped `$n` resolves to text and no longer converts to the target column.
+//   - SQL Server: OUTPUT's order is documented as NOT guaranteed, so "readIds" is EF Core's pattern —
+//     a MERGE that never matches (`ON 1 = 0`) over the numbered VALUES, whose OUTPUT can name the
+//     SOURCE row's position next to INSERTED.id. "orderedIds" uses `INSERT … SELECT … ORDER BY`,
+//     which SQL Server documents as assigning identity values in the ORDER BY order.
+function buildInsertMany(table: Table, rows: ColumnValue[][], mode: InsertManyMode): SqlPreCommandSimple {
     const sb = Connector.current().sqlBuilder;
     const tableName = sb.objectName(table.name);
     const idCol = sb.sqlEscape(table.primaryKey.column.name);
-    const cols = rows[0].map(a => sb.sqlEscape(a.column.name)).join(', ');
+    const colNames = rows[0].map(a => sb.sqlEscape(a.column.name));
+    const cols = colNames.join(', ');
+    // Only a SQL Server statement of SEVERAL generated rows needs the position column; one row has
+    // no order to lose, so it stays the plain INSERT … OUTPUT.
+    const numbered = !sb.isPostgres && mode !== "explicit" && rows.length > 1;
 
     const params: SqlParameter[] = [];
     let p = 0;
     const tuples = rows
-        .map(assignments => {
+        .map((assignments, position) => {
             const placeholders = assignments.map(a => {
                 params.push({ name: `p${p}`, value: a.value });
                 return columnPlaceholder(sb.isPostgres, a.column, p++);
             });
+            if (numbered)
+                placeholders.push(String(position));
             return `(${placeholders.join(', ')})`;
         })
         .join(', ');
 
-    // Writing an explicit value into a real identity/serial PK needs an override: pg's
-    // GENERATED ALWAYS PKs want OVERRIDING SYSTEM VALUE; SQL Server needs SET IDENTITY_INSERT
-    // around the statement (mirrors queryFormatter.visitInsertSelect).
-    const identityOverride = !generated && table.primaryKey.column.identity;
-
-    let sql = sb.isPostgres
-        ? `INSERT INTO ${tableName} (${cols})${identityOverride ? ' OVERRIDING SYSTEM VALUE' : ''} VALUES ${tuples}${generated ? ` RETURNING ${idCol}` : ''};`
-        : `INSERT INTO ${tableName} (${cols})${generated ? ` OUTPUT INSERTED.${idCol}` : ''} VALUES ${tuples};`;
-    if (identityOverride && !sb.isPostgres)
-        sql = `SET IDENTITY_INSERT ${tableName} ON;\n${sql}\nSET IDENTITY_INSERT ${tableName} OFF;`;
+    let sql: string;
+    if (sb.isPostgres) {
+        // Writing an explicit value into a real identity PK needs OVERRIDING SYSTEM VALUE (GENERATED
+        // ALWAYS) — mirrors queryFormatter.visitInsertSelect.
+        const identityOverride = mode === "explicit" && table.primaryKey.column.identity;
+        sql = `INSERT INTO ${tableName} (${cols})${identityOverride ? ' OVERRIDING SYSTEM VALUE' : ''} VALUES ${tuples}${mode === "readIds" ? ` RETURNING ${idCol}` : ''};`;
+    } else if (mode === "explicit") {
+        sql = `INSERT INTO ${tableName} (${cols}) VALUES ${tuples};`;
+        if (table.primaryKey.column.identity)
+            sql = `SET IDENTITY_INSERT ${tableName} ON;\n${sql}\nSET IDENTITY_INSERT ${tableName} OFF;`;
+    } else if (!numbered) {
+        sql = `INSERT INTO ${tableName} (${cols})${mode === "readIds" ? ` OUTPUT INSERTED.${idCol}` : ''} VALUES ${tuples};`;
+    } else {
+        const position = sb.sqlEscape(POSITION_COLUMN);
+        const source = `(VALUES ${tuples}) AS s (${cols}, ${position})`;
+        sql = mode === "readIds"
+            ? `MERGE INTO ${tableName} USING ${source} ON 1 = 0\nWHEN NOT MATCHED THEN INSERT (${cols}) VALUES (${colNames.map(c => `s.${c}`).join(', ')})\nOUTPUT INSERTED.${idCol}, s.${position};`
+            : `INSERT INTO ${tableName} (${cols})\nSELECT ${colNames.map(c => `s.${c}`).join(', ')} FROM ${source}\nORDER BY s.${position};`;
+    }
     return new SqlPreCommandSimple(sql, params);
+}
+
+// The ids a "readIds" buildInsertMany returned, in ROW order: as streamed on Postgres, by the
+// numbered source position on SQL Server. Throws rather than mis-assign when a row is missing.
+function readGeneratedIds(table: Table, result: Record<string, unknown>[], count: number, isPostgres: boolean): PrimaryKey[] {
+    const idColumn = table.primaryKey.column.name;
+    const idOf = (row: Record<string, unknown>) => (row[idColumn] ?? row['id']) as PrimaryKey;
+    if (result.length !== count)
+        throw new Error(`INSERT into ${table.name.name} returned ${result.length} ids for ${count} rows.`);
+    if (isPostgres || count === 1)
+        return result.map(idOf);
+    const ids = new Array<PrimaryKey>(count);
+    for (const row of result)
+        ids[Number(row[POSITION_COLUMN])] = idOf(row);
+    return ids;
 }
 
 function buildUpdate(

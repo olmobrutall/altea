@@ -7,7 +7,7 @@ import { quotedFunction } from "./query";
 import { ClassType } from "./runtimeTypes";
 import { ResetLazy } from "./resetLazy";
 import { PromiseNotLoaded, type StablePromise } from "./stablePromise";
-import { insertSqlSyncGenerated, updateSqlSync, deleteSqlSync, copyRowFields } from "./save";
+import { insertSqlSyncGenerated, insertManySqlSyncGenerated, updateSqlSync, deleteSqlSync, copyRowFields } from "./save";
 import { table as table_ } from "./table";
 import { existsTable } from "./sync/syncTableRead";
 import { Administrator } from "./Administrator";
@@ -409,15 +409,14 @@ function packageOf(ctor: Type<BaseEntity> | ViewType<View>): string | null {
 
 // Generation step (Signum's TypeLogic.Schema_Generating): INSERT one row per entity type into
 // the TypeEntity table, in the deterministic sorted order, WITHOUT an id (the identity PK is
-// DB-assigned — insertSqlSyncGenerated omits it). Per-row statements (not one multi-row VALUES)
-// so the identity ids increment in a defined order, matching the bootstrap. Runs after the
+// DB-assigned and omitted). One multi-row INSERT that assigns the identity ids in that defined
+// order (insertManySqlSyncGenerated), matching the bootstrap. Runs after the
 // tables exist (pushed onto schema.generating). Reads the rows off the schema it is invoked with.
 function generateTypeEntities(schema: Schema): SqlPreCommand | undefined {
     const table = schema.tryTable(TypeEntity as never);
     if (table == null)
         return undefined;
-    const cmds = generateSchemaTypes(schema).map(te => insertSqlSyncGenerated(table, te));
-    return SqlPreCommand.combine(Spacing.Simple, ...cmds);
+    return insertManySqlSyncGenerated(table, generateSchemaTypes(schema));
 }
 
 // Synchronization step (Signum's TypeLogic.Schema_Synchronizing): diff the model types

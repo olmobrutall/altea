@@ -1,4 +1,7 @@
-import { beforeAll, describe } from "vitest";
+import { beforeAll, describe, it } from "vitest";
+import type { PrimaryKey } from "@altea/altea/data/entity";
+import { Saver } from "@altea/altea/server/saver";
+import { rowsPerStatement } from "@altea/altea/server/save";
 import assert from "node:assert/strict";
 import { table } from "@altea/altea/server/table";
 import { retrieve } from "@altea/altea/server/Database";
@@ -85,10 +88,6 @@ describe.skipIf(!hasDb)("SaverTest", () => {
         assert.equal(dbBand.members.length, 2);
     });
 
-    // The batching win: a new band with 3 members (same table, same dependency level) is
-    // saved with the members going in ONE multi-row INSERT — so the whole graph is 2 insert
-    // round-trips (band + members), not 4 (band + 3 × member). Proven by counting the INSERT
-    // statements the connector actually issues.
     // Signum's Saved runs inside the save, so a handler may query and write: the saver awaits it, and the
     // save does not finish before the handler does.
     txTest("SavedHandlersAreAwaitedInsideTheSave", async () => {
@@ -108,6 +107,10 @@ describe.skipIf(!hasDb)("SaverTest", () => {
         }
     });
 
+    // The batching win: a new band with 3 members (same table, same dependency level) is
+    // saved with the members going in ONE multi-row INSERT — so the whole graph is 2 insert
+    // round-trips (band + members), not 4 (band + 3 × member). Proven by counting the INSERT
+    // statements the connector actually issues (on SQL Server the multi-row one is a MERGE).
     txTest("BatchesCollectionInsertsInOneStatement", async () => {
         const artists = (await table(ArtistEntity).orderBy(a => a.name).toArray()).slice(0, 3);
         assert.equal(artists.length, 3, "need 3 seeded artists");
@@ -128,7 +131,7 @@ describe.skipIf(!hasDb)("SaverTest", () => {
             Connector.currentLogger = previous;
         }
 
-        const inserts = sqls.filter(s => /insert\s+into/i.test(s));
+        const inserts = sqls.filter(s => /\b(insert|merge)\s+into/i.test(s));
         assert.equal(inserts.length, 2, `band + one batched members insert (got ${inserts.length})`);
         // The members statement carries 3 value tuples → two "),(" separators.
         assert.ok(
@@ -136,5 +139,65 @@ describe.skipIf(!hasDb)("SaverTest", () => {
             "the 3 member rows are one multi-row VALUES statement");
         assert.ok(band.members.every(m => m.id != null), "every member row got an id");
         assert.equal(new Set(band.members.map(m => m.id)).size, 3, "distinct ids, mapped by position");
+    });
+
+    // A collection past the dialect's per-statement limits (SQL Server: 2000 parameters / 1000 VALUES
+    // rows) is split into several statements, and every generated id still lands on ITS row: read back
+    // in @rowOrder, member i of the database is member i in memory, with the same id and artist.
+    txTest("ChunksLargeCollectionInsertsAndMapsIdsToTheirRows", async () => {
+        const artists = await table(ArtistEntity).orderBy(a => a.name).toArray();
+        const count = 1500;
+        const band = BandEntity.create({
+            name: "Big Band",
+            members: Array.from({ length: count }, (_, i) => BandEntity_Member.create({ member: artists[i % artists.length] })),
+            lastAward: null,
+            otherAwards: [],
+        });
+
+        const sqls: string[] = [];
+        const previous = Connector.currentLogger;
+        Connector.currentLogger = { log: (sql: string) => { sqls.push(sql); } };
+        try {
+            await band.save();
+        } finally {
+            Connector.currentLogger = previous;
+        }
+
+        const memberTable = Connector.current().schema.table(BandEntity_Member);
+        const memberColumns = Object.keys(memberTable.columns).length - 1; // all but the generated PK
+        const expected = Math.ceil(count / rowsPerStatement(Connector.current().isPostgres, memberColumns));
+        const memberInserts = sqls.filter(s => /\b(insert|merge)\s+into/i.test(s) && /member/i.test(s));
+        assert.equal(memberInserts.length, expected, `members in ${expected} statement(s) of ${memberColumns} columns`);
+
+        const dbBand = await retrieve(BandEntity, band.id);
+        assert.equal(dbBand.members.length, count);
+        dbBand.members.forEach((m, i) => {
+            assert.equal(m.id, band.members[i].id, `row ${i} id`);
+            assert.equal(m.member.id, band.members[i].member.id, `row ${i} artist`);
+        });
+    });
+
+    // One save with two new labels, one whose key is preset and one the database assigns: they go in
+    // separate statements (one shape each) instead of one statement built for the first entity's mode.
+    txTest("SplitsPresetAndGeneratedIdsOfOneTable", async () => {
+        const usa = await table(CountryEntity).first();
+        const preset = LabelEntity.create({ name: "Preset Id", country: usa, owner: null });
+        const presetId = 900_000_000 as PrimaryKey;
+        preset.id = presetId;
+        const generated = LabelEntity.create({ name: "Generated Id", country: usa, owner: null });
+
+        await Saver.save([generated, preset]);
+
+        assert.equal(preset.id, presetId, "the preset key is kept");
+        assert.ok(generated.id != null && generated.id !== presetId, "the other gets a DB key");
+        assert.equal((await retrieve(LabelEntity, presetId)).name, "Preset Id");
+        assert.equal((await retrieve(LabelEntity, generated.id)).name, "Generated Id");
+    });
+
+    it("rowsPerStatement stays under each dialect's limits", () => {
+        assert.equal(rowsPerStatement(false, 3), 666, "SQL Server: 2000 parameters / 3 columns");
+        assert.equal(rowsPerStatement(false, 1), 1000, "SQL Server: at most 1000 VALUES rows");
+        assert.equal(rowsPerStatement(false, 5000), 1, "a row wider than the budget still goes alone");
+        assert.equal(rowsPerStatement(true, 3), 21845, "Postgres: 65535 parameters / 3 columns");
     });
 });

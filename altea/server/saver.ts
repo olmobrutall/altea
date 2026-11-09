@@ -38,9 +38,9 @@ import { HeavyProfiler } from './profiler/heavyProfiler';
 //   5. Re-baseline every saved entity (clean snapshot) once the transaction commits.
 //
 // vs Signum: same SelfModified→propagate→Modified→save-only-modified shape, but
-// self-modified is computed from the snapshot rather than tracked by setters, and
-// there is no separate InsertMany/UpdateMany batching yet (rows are written one
-// statement at a time).
+// self-modified is computed from the snapshot rather than tracked by setters. New rows
+// of one table at one dependency level are INSERTed together in multi-row statements
+// (save.ts insertEntityRows — Signum's InsertMany); UPDATEs are still one per row.
 
 // `entity.save()` is declared and installed in ./logic (with the other entity/lite
 // extension methods); it delegates to `Saver.save` below.
@@ -152,8 +152,8 @@ export namespace Saver {
             // out-edge → every new entity it references is already written) and processes
             // the whole level, then removes it so its referrers become the next level's
             // sinks. `inv` (fixed) tells removeFullNode which in-edges to drop. New rows are
-            // INSERTed grouped by table into one multi-row statement (the batching win for
-            // collections); existing rows UPDATE one at a time (updates don't batch cleanly
+            // INSERTed grouped by table into multi-row statements, chunked under the dialect's
+            // limits (the batching win for collections); existing rows UPDATE one at a time (updates don't batch cleanly
             // on node-pg — bulk stays bulkInsert/unsafeUpdate).
             const inv = graph.inverse();
             // Entity's cycle-deferral set (empty when there are no back edges → harmless).

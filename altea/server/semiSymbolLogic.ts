@@ -10,7 +10,7 @@ import type { Schema, SynchronizingHandler } from "./schema/schema";
 import { Connector } from "./connection/connector";
 import { SqlPreCommand, Spacing } from "./sync/sqlPreCommand";
 import { Synchronizer, Replacements } from "./sync/synchronizer";
-import { insertSqlSyncGenerated, updateSqlSync, deleteSqlSync, copyRowFields } from "./save";
+import { insertSqlSyncGenerated, insertManySqlSyncGenerated, updateSqlSync, deleteSqlSync, copyRowFields } from "./save";
 import { table } from "./table";
 import { Administrator } from "./Administrator";
 
@@ -181,7 +181,7 @@ function createSemiSymbols(symbols: Iterable<SemiSymbol>): SemiSymbol[] {
     return result;
 }
 
-// Generation: one INSERT per DECLARED semi-symbol (Signum's Schema_Generating).
+// Generation: one multi-row INSERT of the DECLARED semi-symbols, ids in key order (Signum's Schema_Generating).
 function generateSemiSymbols<T extends SemiSymbol>(schema: Schema, ctor: Type<T>): SqlPreCommand | undefined {
     const stl = byCtor.get(ctor);
     const semiTable = schema.tryTable(ctor as never);
@@ -192,7 +192,7 @@ function generateSemiSymbols<T extends SemiSymbol>(schema: Schema, ctor: Type<T>
     if (sorted.length === 0)
         return undefined;
 
-    return SqlPreCommand.combine(Spacing.Simple, ...sorted.map(s => insertSqlSyncGenerated(semiTable, s as Entity)));
+    return insertManySqlSyncGenerated(semiTable, sorted as Entity[]);
 }
 
 // Synchronization (Signum's Schema_Synchronizing). The ONE thing that makes this not SymbolLogic: `current`
