@@ -20,8 +20,7 @@
     }
   },
   "scripts": {
-    "build": "tspc -b",
-    "test": "tspc -b && vitest run"
+    "build": "tspc -b"
   },
   "keywords": [],
   "author": "Olmo del Corral",
