@@ -28,9 +28,9 @@ import { PermissionLogic } from "@altea/altea/server/permissionLogic";
 //    files in place. The port reads the same answers from a dictionary, which is what makes it repeatable
 //    and reviewable. It is a sibling module rather than part of this starter because it runs with no
 //    schema and no database — a file-to-file tool, not a piece of the module.
-//  - **`CopyTranslations` has no counterpart.** It copies the files out of a build output back into the
-//    source tree; a package's `translations/` directory IS the source here, nothing is copied at build
-//    time, and a renamed type simply loses its entry — which the sync page then offers to re-fill.
+//  - **`CopyTranslations` is `TranslationCopy` (a sibling file tool).** In development the pages write
+//    straight into each package's `translations/` source directory, so it is for the files a DEPLOYED
+//    copy's pages wrote: it copies them back into the package each belongs to.
 //  - the default translator chain is `Replacer(AlreadyTranslated)` — the free, offline one — so the pages
 //    are useful before anyone configures an API key. An app adds Azure / DeepL by passing them in.
 export namespace TranslationLogic {
