@@ -86,6 +86,14 @@ async function runHandlers(handlers: CommitHandler[], userData: TransactionUserD
         await handlers[i](userData);
 }
 
+// Signum's RealTransaction.OnPreRealCommit: each pre-commit handler runs ONCE and is removed as it runs,
+// and the loop goes on while handlers remain, so one that a handler enqueues runs too, and a later
+// commit (or `preRealCommitOnly`) does not run the same handler twice.
+async function runPreRealCommit(handlers: CommitHandler[], userData: TransactionUserData): Promise<void> {
+    while (handlers.length > 0)
+        await handlers.shift()!(userData);
+}
+
 // ---- Core transaction implementations ---------------------------------------
 
 // The outermost transaction (or any forceNew): owns a real connection + database
@@ -140,8 +148,13 @@ class RealTransaction implements ICoreTransaction {
 
     async commit(): Promise<void> {
         if (!this.started) return; // no statement ran → nothing to commit
-        await runHandlers(this.pre, this.userData);
+        await this.runPreRealCommit();
         await this.handle!.commit();
+    }
+
+    // Signum's RealTransaction.OnPreRealCommit (also what Transaction.preRealCommitOnly runs).
+    runPreRealCommit(): Promise<void> {
+        return runPreRealCommit(this.pre, this.userData);
     }
 
     async rollback(error: unknown): Promise<void> {
@@ -235,7 +248,7 @@ class NoneTransaction implements ICoreTransaction {
     }
 
     async commit(): Promise<void> {
-        if (this.started) await runHandlers(this.pre, this.userData);
+        if (this.started) await runPreRealCommit(this.pre, this.userData);
     }
 
     async rollback(error: unknown): Promise<void> {
@@ -487,6 +500,24 @@ export class Transaction {
     // Runs just before the real COMMIT (may execute statements on the transaction).
     static preRealCommit(handler: CommitHandler): void {
         getCurrentCore().addPreRealCommit(handler);
+    }
+
+    /**
+     * Signum's `Transaction.PreRealCommitOnly()`: run the pre-commit handlers of the surrounding REAL
+     * transaction now, without committing — for a test inside {@link noCommit}, which never commits, to
+     * exercise what runs just before a COMMIT (the authorization save check among them). Each handler
+     * runs once: it is removed as it runs, as on a real commit. A nested (faked) scope reaches its real
+     * transaction; a savepoint, a `none` scope or no transaction at all is refused, as in Signum.
+     */
+    static async preRealCommitOnly(): Promise<void> {
+        let core = getCurrentCore();
+        while (core instanceof FakedTransaction)
+            core = core.parent;
+        if (core.isRolledBack)
+            throw new Error('The transaction is rolled back and can not be committed.');
+        if (!(core instanceof RealTransaction))
+            throw new Error('preRealCommitOnly is meant for testing purposes, and only a real transaction can execute it.');
+        await core.runPreRealCommit();
     }
 
     // Runs after the real COMMIT succeeds (the connection is already released).

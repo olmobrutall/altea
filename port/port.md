@@ -2736,3 +2736,10 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   Tests corrected beside them: sqlSyncWhere's `CleanName` assertion is dialect-aware, and the
   versioning round trip drops the (Id, start, end) period index before the period columns, as SQL
   Server requires. SQL Server suite: 1521 passed, 27 skipped, 0 failed.
+- **`Transaction.preRealCommitOnly()`** (server/connection/transaction.ts): Signum's `PreRealCommitOnly()` — run the
+  surrounding real transaction's pre-commit handlers without committing, for a test inside `noCommit`. Pre-commit
+  handlers now run ONCE each, removed as they run (Signum's OnPreRealCommit loop), so a later commit does not run
+  them again. Migration: a test that expected a type-condition refusal from `save()` inside `noCommit` gets it from
+  `await Transaction.preRealCommitOnly()` instead (the check of a MODIFIED row reads its committed state, so it
+  needs committed data). Tests: test/server/connection/preRealCommit.test.ts; altea-auth
+  test/server/saveCheckAtPreCommit.test.ts.
