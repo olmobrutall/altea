@@ -527,10 +527,10 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     `client/Basics/changeLogMerge` module because ChangeLogClient imports the ajax layer (which touches
     `document` at load) and the algorithm is worth unit-testing headless — Signum keeps them together
     and tests neither. Pinned by `altea/test/client/changeLog.test.ts` (8 cases).
-  - **Signum's `VersionChangedAlert` is NOT ported**, so neither is the `VersionInfo` /
-    `VersionInfoTooltip` pair the viewer hangs off there — in Signum this component IS the version-info
-    navbar item. altea has no build/version surface, so the button stands alone and renders nothing
-    without a user (there is no per-user read state to badge then).
+  - in Signum this component IS the version-info navbar item; here the button stands alone and renders
+    nothing without a user (there is no per-user read state to badge then). `VersionChangedAlert`,
+    `VersionInfo` and `VersionInfoTooltip` live in `client/Frames/VersionChangedAlert`, fed by the
+    server's `versionFilter` (`X-App-Version` / `X-App-BuildTime`, a default filter).
   - luxon is unnecessary: every date use is a comparison or a group key and ISO dates compare correctly
     as strings (Signum imports luxon here and then compares `implDate < date` as strings anyway); the
     viewer's own comparison goes through `Temporal.PlainDateTime.compare`.
@@ -694,9 +694,17 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     the user only found out on save.
   - **so `propsMeta` is not needed for this.** All of it lives in the ISOMORPHIC data layer, so the same
     rules run on the client: the answer is re-evaluated on every render and follows the entity in hand,
-    and it holds for an entity the client just CONSTRUCTED, which never had a propsMeta. The array is
-    still written (property AUTH fills it), and `Binding.getIsHidden` stays false — altea-auth enforces
-    that dimension through its own line task rather than a second path to the same answer.
+    and it holds for an entity the client just CONSTRUCTED, which never had a propsMeta. `Binding.getIsHidden`
+    stays false — altea-auth enforces that dimension through its own line task.
+  - **`propsMeta` carries what only the SERVER can answer**: property-auth read-only, and the rules
+    registered with `ServerReadOnlyLogic` (server/serverReadOnlyLogic) — Signum's `IsReadonly` events and
+    `GlobalIsReadonly` added from server logic, which may READ THE DATABASE. The codec is synchronous, so
+    those rules are evaluated BEFORE it: `res.jsonTyped` awaits them for every modifiable the response
+    carries (only when a rule is registered — otherwise it sends at once, as before), and altea-auth's
+    request deserializer evaluates them on the stored original so the write gate keeps its value. The
+    results live outside the entity (`data/serverReadOnly`): the server's evaluated set feeds the codec, the
+    deserializer's received set feeds `Binding.getIsReadonly`, so a payload can never set what the server
+    decided.
   - **`@validate<T>` is the former `@fieldValidation` / `customValidators`**, and the validator decorators
     are no longer re-exported from `data/decorators`: `@stringLengthValidator` and friends come from
     `data/validators`, which is where they live. One home per thing.
@@ -706,8 +714,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     runs only on the OVERLAY path (the server applying a POSTed graph onto the retrieved original), so it
     reads the STORED state and the client-receive path is untouched; it keeps the codec's silent-keep
     where Signum throws, which cannot falsely reject a save.
-  - NOT ported: Signum's process-wide `Validator.GlobalIsReadonly` (no consumer), and
-    `ChildPropertyValidation` — which needs no counterpart, because with a parent back-pointer a rule on
+  - NOT ported: `ChildPropertyValidation` — which needs no counterpart, because with a parent back-pointer a rule on
     the child that depends on the owner IS a rule on the child. Southwind's discount rule (a line's
     discount must be a multiple of 5% unless the order is legacy) is a `@validate` on
     `OrderLineEntity.discount` reading `tryGetParentEntity(l, OrderEntity)`, where Signum has to write it
@@ -1586,8 +1593,8 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     e => e.stackTrace, config)`, which is what Signum's `Expression<Func<T, BigStringEmbedded>>` is.
     The lambda goes through the quote-transformer (`memberPath`, the single-member counterpart of
     `accessedFields`), so it is compiler-checked, follows a rename, and may walk embeddeds. Same
-    reasoning made **`overrideImplementedBy`** take one: `overrideImplementedBy(ExceptionEntity,
-    e => e.user, () => [UserEntity])`. Both must be written INLINE at the call — that is where the
+    reasoning made **`decorateField`** take one: `ExceptionEntity.decorateField(e => e.user,
+    implementedBy(() => [UserEntity]))`. Both must be written INLINE at the call — that is where the
     transformer stamps the AST.
   - **altea REQUIRES a configuration per route**, listing the missing ones at `schema.initialize()`;
     Signum's `Configurations.GetOrThrow(pr)` only finds out on the first save of that route.
@@ -2136,9 +2143,8 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     be entered without a callback, and the data layer ships no node types. `IsolationMixin`'s
     `IsRetrieving ? null : Current` initializer goes with it, losing nothing — Signum also stamps in its
     global PreSaving, which is what the port does for every new row.
-  - **`[AttachToUniqueIndexes]` / `[ForceNotNullable]` are applied from `start`**, not as decorators (two
-    general Signum attributes with one user between them): the unique indexes of every isolated table are
-    rewritten on `schemaCompleted` — where Signum applies the first too — and the required rule is a
+  - **`[AttachToUniqueIndexes]` is `@attachToUniqueIndexes`** on `IsolationMixin.isolation`, applied by
+    `SchemaBuilder.complete()`; **`[ForceNotNullable]` is applied from `start`**: the required rule is a
     `NotNullValidator` pushed onto the route's FieldInfo. That route needs the MIXIN STEP even though the
     column is flat, the accommodation altea-diff-log documents.
   - `EntityEventsGlobal.PreSaving` → a per-type handler on the isolated types only; `IsolationStrategy` →
@@ -2568,7 +2574,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     would go on evaluating.
   - **`addImplementedBy`** (data/decorators.ts) — `overrideImplementedBy` that adds instead of replacing,
     so two modules that each bring an implementation of a third module's interface (an e-mail attachment
-    type) do not overwrite each other.
+    type) do not overwrite each other. (Since the signumCompat merge: removed with `overrideImplementedBy`; ExcelAttachmentLogic adds to the declared types through `decorateField(…, implementedBy(…))`.)
   - **`FileNameValidator(allowPaths)`** → `fileNameValidator({ allowPaths: true })`: the separators pass.
   - **`ExcelAttachmentEntity`** is ported (see [OfficeTemplate.md](OfficeTemplate.md)).
   - **`ExceptionLogic.DeleteLogs` handlers** that were missing: EmailMessage (both limits), orphaned
@@ -2609,7 +2615,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     and the attachment table is `@legacyTableName("WhatsNew_Attachment")`, after Signum's singular MList.
   - `overrideImplementedBy` / `addImplementedBy` now change the type's OWN field (`getOwnFieldInfo`):
     a subclass's TypeInfo is a shallow copy of its base's, so overriding one subclass's inherited field
-    (`ToolbarMenuEntity_Element.content`) used to change every sibling too.
+    (`ToolbarMenuEntity_Element.content`) used to change every sibling too. (Since the signumCompat merge `Entity.decorateField` does the same copy.)
 
 - **Async claim fillers** (`UserWithClaims.fillClaimsAsync` + `UserWithClaims.create`, data/security). A Signum
   `FillClaims` handler may QUERY — BPMPortal's "Represented" lists the users the logged-in one stands in

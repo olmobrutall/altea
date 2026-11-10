@@ -53,6 +53,7 @@ rule, unconditionally; see `cleanTypeName` in `data/registration`.
 | 15 | A system-versioned MList ROW gets no PK+period index — Signum's `TableMList.GenerateAllIndexes` is a separate method that does not add one. | `generateIndexes` |
 | 15b | `@legacyAbsent` — an altea ADDITION Signum has no column for (`WindowsADConfigurationEmbedded.ldapUrl`) is unmapped, keeping its default; the inverse of `@legacyOnly`. | `declareLegacyAbsentField` |
 | 15c | `@legacyAbsentMixin` — a mixin Signum does not have (`CodeSyncMixin`) is declared on no owner, so neither its columns nor the tables only it references exist. | `MixinDeclarations.getMixins` |
+| 15d | A system-versioned table's history table is `<Table>_History` on SQL Server, Signum's `Name + "_" + Idiomatic("History")`, not altea's `<Table>History`. (Postgres's `_history` already agrees.) | `applySystemVersioning` |
 
 ### DDL
 

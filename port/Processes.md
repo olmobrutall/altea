@@ -33,8 +33,10 @@ four symbols removed and four added.
 
 The gap was smaller than the note implied: `ProcessLogic.start` already included all three tables and
 registered the three `*LastProcess` queries, so what was missing is the four ALGORITHMS and the helpers that
-BUILD a package. Hence no `packages` / `packageOperations` flags — Signum's two gate the table half, and
-there is nothing left for them to gate.
+BUILD a package. Hence no `packages` / `packageOperations` flags on the SERVER — Signum's two gate the table
+half, and there is nothing left for them to gate. The CLIENT keeps them (`ProcessClient.start(cb, { packages,
+packageOperations })`): they register the Package / PackageOperation / PackageLine views, and the second is
+what makes `PackageOperationEntity` viewable — the condition the contextual "run as a process" gear checks.
 
 **Registration order does not matter**, unlike what `ProcessLogic.register`'s own doc-comment says.
 `SymbolLogic.start` stores `getSymbols` as a THUNK and calls it from `schema.generating` /
@@ -94,9 +96,6 @@ the run:
 
 ## Not ported
 
-- **the PackageOperation CONTEXTUAL MENU** — "pick rows in a search, run an operation over them as a
-  process". It needs its own contextual-item and operation-settings machinery; an app builds its packages in
-  code for now, though they can carry arguments.
 - **no `ProgressProxy` argument.** Signum appends one to every per-line operation so it can report
   sub-progress; altea's operation signatures take plain args. Cancellation is still honoured at the LINE
   boundary, because `ExecutingProcess.forEach` checks the signal — which is where Signum's `ForEachLine`

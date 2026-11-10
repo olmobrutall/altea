@@ -178,6 +178,10 @@ export interface RuleSync<R extends RuleEntity> {
     storedKey(rule: R): string;
     /** Signum's `toResource`: the file's `Resource` as that key, or undefined when it no longer resolves. */
     toResource(resource: string): string | undefined | Promise<string | undefined>;
+    /** Runs once every resource is resolved and before any SQL is generated: a dimension whose resources
+     *  are demand-created rows (PropertyRouteEntity) saves them here IN ONE GO, so the script can read their
+     *  ids — Signum's 2fe3a82e4b bulk-creates them instead of one save per route. */
+    beforeScript?(): Promise<void>;
     /** The resource as the comments print it (its `ToString()`); the key by default. */
     resourceText?(key: string): string;
     /** A new rule of `role` for the resource, holding the row's allowance (Signum's parseAllowed + SetRuleAllowed). */
@@ -217,6 +221,8 @@ export async function syncRulesScript<R extends RuleEntity>(auth: Record<string,
         }
         should.set(role.key(), { role, rules });
     }
+
+    await spec.beforeScript?.();
 
     const text = (key: string): string => spec.resourceText?.(key) ?? key;
     const comment = (role: Lite<RoleEntity>, key: string, allowed: string): string =>

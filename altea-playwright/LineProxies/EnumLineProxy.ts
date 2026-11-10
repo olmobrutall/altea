@@ -3,8 +3,8 @@ import { BaseLineProxy } from "./BaseLineProxy";
 import { waitVisible } from "../PlaywrightExtensions";
 import { editorText, editorValue } from "../tokens";
 
-// Port of Signum.Playwright's LineProxies/EnumLineProxy.cs (EnumLine.tsx): either a plain `<select>` or the
-// react-widgets dropdown, depending on how the line was configured — the proxy handles both, as Signum does.
+// Port of Signum.Playwright's LineProxies/EnumLineProxy.cs (EnumLine.tsx): a plain `<select>`, a radio group, or the
+// react-widgets dropdown, depending on how the line was configured — the proxy handles all three, as Signum does.
 //
 // altea divergence: the DOM holds the enum's NUMBER (`value={toStr(oi.value)}`, `data-value={ctx.value}` —
 // EnumLine.tsx), where Signum's holds the member name. Either way a test should speak in enum VALUES
@@ -24,9 +24,17 @@ export class EnumLineProxy<S = unknown> extends BaseLineProxy {
 
     get widget(): Locator { return this.element.locator("div.rw-dropdown-list").first(); }
 
+    /** The radios of `lineType="RadioGroup"` (Signum's RadioLocator); each `value` holds the enum NUMBER too. */
+    get radios(): Locator { return this.element.locator("input[type=radio]"); }
+
     /** The enum value (or its member name — both spellings reach the same option). */
     async setValue(value: S | null): Promise<void> {
         const strValue = value == null ? "" : editorText(value, this.route);
+
+        if (await this.radios.count() > 0) {
+            await this.element.locator(`input[type=radio][value='${strValue}' i]`).first().check();
+            return;
+        }
 
         if (await this.widget.count() > 0) {
             const popup = this.widget.locator(".rw-popup-container");
@@ -45,7 +53,10 @@ export class EnumLineProxy<S = unknown> extends BaseLineProxy {
     async getValue(): Promise<S | null> {
         let value: string | null;
 
-        if (await this.widget.count() > 0) {
+        if (await this.radios.count() > 0) {
+            const checked = this.element.locator("input[type=radio]:checked");
+            value = await checked.count() == 0 ? null : await checked.first().getAttribute("value");
+        } else if (await this.widget.count() > 0) {
             value = await this.widget.locator("[data-value]").first().getAttribute("data-value");
         } else {
             const element = this.select;

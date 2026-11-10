@@ -27,13 +27,15 @@ import {
     typeAllowedUI, typeBasicToProperty,
 } from "../data/Rules";
 import { BasicPermission } from "@altea/altea/data/permissionSymbol";
-import { WithConditions, ConditionRule, evaluateConditions, sliceValue, adjustShape } from "./WithConditions";
+import { WithConditions, ConditionRule, evaluateConditions, sliceValue, adjustShape, assertHasConditions } from "./WithConditions";
 import { section, groupByRole, attrs, conditionsXml, parseEnum, sectionRows, syncRulesScript, conditionedRules, isLegacyPartRule, conditionSymbols, typeReplacementKey, type AuthImportCtx } from "./AuthRulesXml";
 import type { AuthExportCtx } from "./AuthLogic";
 import { setSerializationAuth, type PropertyAccess } from "@altea/altea/data/serializer/graphSerializers";
 import { Serializer } from "@altea/altea/data/serializer";
 import { setRequestDeserializer } from "@altea/altea/server/webApi";
+import { ServerReadOnlyLogic } from "@altea/altea/server/serverReadOnlyLogic";
 import * as Database from "@altea/altea/server/Database";
+import { Saver } from "@altea/altea/server/saver";
 
 // Port of Signum.Authorization's Rules/PropertyAuthLogic.cs — see port/Auth.md.
 //
@@ -252,6 +254,7 @@ export namespace PropertyAuthLogic {
         let original: Entity;
         try { original = await Database.retrieve(ctor, node.id); }
         catch { return Serializer.parse(body); } // concurrently deleted / not found → build fresh
+        await ServerReadOnlyLogic.evaluate(original);
         return Serializer.parse(body, {
             resolve: (tn, id) => tn === node.$type && String(id) === String(node.id) ? original : undefined,
         });
@@ -296,7 +299,7 @@ export namespace PropertyAuthLogic {
         const conditionRules = [...row.conditionRules]
             .orderBy(a => a.rowOrder)
             .map(cr => new ConditionRule<PropertyAllowed>(
-                cr.conditions.map(c => {
+                assertHasConditions(cr.conditions, `RulePropertyConditionEntity ${String(cr.id)} of '${row.resource.rootType.cleanName}.${row.resource.path} for ${row.role.toString()}'`).map(c => {
                     const s = symbolById.get(String(c.symbol.id));
                     if (s == null) throw new Error(`TypeConditionSymbol id ${String(c.symbol.id)} is not registered`);
                     return s;
@@ -654,6 +657,7 @@ export namespace PropertyAuthLogic {
 
         const caches = await TypeLogic.caches();
         const routes = new Map<string, PropertyRouteEntity>();
+        const newRoutes: PropertyRouteEntity[] = [];
         const rules = conditionedRules<RulePropertyEntity>(PropertyAllowed);
         return syncRulesScript(auth, ctx, {
             rootName: "Properties",
@@ -661,7 +665,9 @@ export namespace PropertyAuthLogic {
             resourceName: PropertyRouteEntity.niceName(),
             stored: (await table(RulePropertyEntity).toArray() as RulePropertyEntity[]).filter(r => !isLegacyPartRule(r.resource.rootType.id, caches)),
             storedKey: r => (caches.idToEntity(r.resource.rootType.id)?.cleanName ?? String(r.resource.rootType.id)) + "|" + r.resource.path,
-            // A PropertyRouteEntity row is demand-populated: one no rule named yet is SAVED here, as Signum does.
+            // A PropertyRouteEntity row is demand-populated: one no rule named yet is created here and SAVED,
+            // with all the others, in beforeScript — one multi-row INSERT instead of a save per route (Signum's
+            // 2fe3a82e4b bulk-creates them too).
             toResource: async s => {
                 const pp = split(s);
                 const typeName = ctx.replacements.apply(typeReplacementKey, pp.type);
@@ -679,10 +685,14 @@ export namespace PropertyAuthLogic {
                 if (!routes.has(key)) {
                     const route = PropertyRouteLogic.propertyRouteEntitySync(ctx.typeToEntity(ctor), path);
                     if (route.isNew)
-                        await route.save();
+                        newRoutes.push(route);
                     routes.set(key, route);
                 }
                 return key;
+            },
+            beforeScript: async () => {
+                if (newRoutes.length > 0)
+                    await Saver.save(newRoutes);
             },
             resourceText: key => key.slice(key.indexOf("|") + 1), // PropertyRouteEntity.ToString() is its Path
             create: (role, key, x) => RulePropertyEntity.create({

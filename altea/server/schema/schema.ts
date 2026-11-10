@@ -1,3 +1,4 @@
+import { hostname } from 'node:os';
 import type { Entity, PrimaryKey, Type, View, ViewType, BaseEntity } from '../../data/entity';
 import type { ResetLazy } from '../../server/resetLazy';
 import type { TypeCaches } from '../typeLogic';
@@ -13,6 +14,8 @@ import { Connector } from '../connection/connector';
 import type { Table } from './table';
 import { ViewBuilder } from './viewBuilder';
 import { SafeConsole, Color } from '../safeConsole';
+import { Clock, TimeZoneMode } from '../../data/utils/clock';
+import { Temporal } from '../../data/basics';
 
 // The name the synchronization trace prints for one pipeline step. Signum prints
 // `<DeclaringType>.<MethodName>`, which TypeScript has no counterpart for — a step is a plain function —
@@ -21,6 +24,10 @@ import { SafeConsole, Color } from '../safeConsole';
 // constructor), and where a step is built per argument it names itself (SymbolLogic, EmailModelLogic).
 function stepName(step: Function, index: number): string {
     return step.name !== '' ? step.name : `synchronizing[${index}]`;
+}
+
+function safeHostname(): string {
+    try { return hostname(); } catch { return "unknown"; }
 }
 
 // A step in the generation pipeline: given the schema, contributes a piece of the
@@ -58,6 +65,21 @@ export class Schema {
     /** Signum's Schema.Version: the application's version, set by its starter and stamped on every logged exception. */
     version: string | undefined;
 
+    private machineNameValue: string | undefined;
+
+    /**
+     * Signum's Schema.MachineName: the name this server goes by in the process and scheduler tables (which
+     * runner owns a row), the system event log and the email sender panels. The host name unless the starter
+     * sets one — a container's host name changes with every deploy, so an app names its slot instead.
+     * Exceptions and the REST log keep the real host name, as in Signum.
+     */
+    get machineName(): string {
+        return this.machineNameValue ??= safeHostname();
+    }
+    set machineName(value: string) {
+        this.machineNameValue = value;
+    }
+
     readonly tables = new Map<Type<Entity>, Table>();
     readonly nameToType = new Map<string, Type<Entity>>();
     readonly typeToName = new Map<Type<Entity>, string>();
@@ -74,6 +96,9 @@ export class Schema {
     // projected without its owner ever being materialised — a SearchControl column over `Category.Picture`
     // selects that embedded and nothing else — and the position must survive that.
     readonly embeddedRoutePositions = new Map<Type<BaseEntity>, (embedded: any, position: RoutePosition) => void>();
+
+    /** The role (Postgres) / login (SQL Server) the generation and migration scripts run as, and that owns the schemas and tables a sync keeps (Signum's `Schema.ExecuteAs`). */
+    executeAs?: string;
 
     // Generation event chain (mirrors Signum's Schema.Generating). Seeded with
     // the default schema/table/FK steps; apps may push more (e.g. seed data).
@@ -184,6 +209,27 @@ export class Schema {
         return SqlPreCommand.combine(Spacing.Triple, ...parts);
     }
 
+    /**
+     * Signum's `AllowLocalTimeZoneModeOnUtcHost`. In `TimeZoneMode.Local` datetimes are stored in the HOST
+     * time zone, and a UTC host (a container without TZ) usually means a misconfiguration, so `initialize`
+     * throws. Set it for an application that really runs in UTC local time.
+     */
+    allowLocalTimeZoneModeOnUtcHost = false;
+
+    private assertHostTimeZone(): void {
+        if (Clock.mode !== TimeZoneMode.Local || this.allowLocalTimeZoneModeOnUtcHost)
+            return;
+        // Signum's `TimeZoneInfo.Local.HasSameRules(TimeZoneInfo.Utc)`: no offset in winter AND in summer, so a
+        // zone that only happens to sit at +00:00 today (Europe/London in January) is not mistaken for UTC.
+        const zone = Temporal.Now.timeZoneId();
+        const year = Temporal.Now.plainDateISO().year;
+        const offsetAt = (month: number) => Temporal.PlainDateTime.from({ year, month, day: 1 }).toZonedDateTime(zone).offsetNanoseconds;
+        if (offsetAt(1) === 0 && offsetAt(7) === 0)
+            throw new Error(
+                `Clock.mode is TimeZoneMode.Local but the host time zone (${zone}) is UTC, so datetimes would be stored in UTC. ` +
+                `Set the host time zone (e.g. TZ=Europe/Berlin), use TimeZoneMode.Utc, or set schema.allowLocalTimeZoneModeOnUtcHost = true.`);
+    }
+
     // Signum's `Schema.Initialize()` (+ the `Initializing` event). Run AFTER the database has been
     // generated / synchronized to load whatever the engine reads back from it. Modules subscribe by
     // pushing onto `initializing` (Signum's `Schema.Initializing +=`); the core step — loading the
@@ -191,6 +237,8 @@ export class Schema {
     // TypeLogic). Hosts call `schema.initialize()` instead of `TypeLogic.load(schema)` directly.
     readonly initializing: ((schema: Schema) => void | Promise<void>)[] = [];
     async initialize(): Promise<void> {
+        this.assertHostTimeZone();
+
         for (const h of this.initializing)
             await h(this);
     }

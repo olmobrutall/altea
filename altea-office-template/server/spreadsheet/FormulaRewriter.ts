@@ -30,11 +30,13 @@ const refRegex = /^(\$?)([A-Za-z]{1,3})(\$?)([0-9]+)/;
  *
  * Skips quoted string literals (honouring `""` escapes) and identifiers such as function names, so
  * `SUM(A1:A5)` rewrites both references while `LOG10(A1)` leaves `LOG10` alone.
+ * Sheet-qualified references (`Other!$A$1:$A$9`) are copied verbatim: that sheet's rows don't move.
  */
 export function rewriteRefs(formula: string, transform: (r: A1Ref) => A1Ref): string {
     const sb: string[] = [];
     let i = 0;
     let prev = "\0";
+    let lastRefQualified = false;
 
     while (i < formula.length) {
         const c = formula[i];
@@ -64,7 +66,11 @@ export function rewriteRefs(formula: string, transform: (r: A1Ref) => A1Ref): st
                 const next = after < formula.length ? formula[after] : "\0";
                 // `A1(` is a call and `A1B` is a longer identifier — neither is a reference.
                 if (!(next === "(" || isLetter(next))) {
-                    const text = refToString(transform({
+                    // `Sheet!A1`, and the end of a `Sheet!A1:B2` range
+                    const qualified: boolean = prev === "!" || (prev === ":" && lastRefQualified);
+                    lastRefQualified = qualified;
+
+                    const text = qualified ? m[0] : refToString(transform({
                         colAbs: m[1] === "$",
                         col: m[2],
                         rowAbs: m[3] === "$",

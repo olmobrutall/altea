@@ -5,7 +5,7 @@ import { reflect, setDatabaseSchema } from "@altea/altea/data/reflection"; // an
 import { Entity, EmbeddedEntity, MixinEntity } from "@altea/altea/data/entity";
 import { MixinDeclarations } from "@altea/altea/data/mixinDeclarations";
 import { Lite } from "@altea/altea/data/lite";
-import { legacyColumnName, entity, part, backReference, valueField, rowOrder, implementedBy, overrideImplementedBy, uniqueIndex } from "@altea/altea/data/decorators";
+import { legacyColumnName, entity, part, backReference, valueField, rowOrder, implementedBy, uniqueIndex } from "@altea/altea/data/decorators";
 import { SchemaBuilder } from "@altea/altea/server/schema";
 import { IsNullable } from "@altea/altea/server/schema/dbType";
 import { wireOwnedChildren } from "@altea/altea/server/saver";
@@ -98,7 +98,7 @@ class EcBad_Tag extends Entity {
 
 // The CROSS-PACKAGE shape: a row type declared where the owning entity cannot be named (a framework
 // package whose owner is an application entity), so its back reference is an empty @implementedBy the
-// application widens with overrideImplementedBy. This is how the three directory configurations reach
+// application widens with decorateField(…, implementedBy(…)). This is how the three directory configurations reach
 // eastwind's ApplicationConfigurationEntity.
 @entity("Main", "Master")
 class EcAppOwner extends Entity {
@@ -119,7 +119,7 @@ class EcApp_Tag extends Entity {
 }
 
 // What the application's EntityOverrides does.
-overrideImplementedBy<any>(EcApp_Tag as any, (t: any) => t.owner, () => [EcAppOwner as any]);
+EcApp_Tag.decorateField(t => t.owner, implementedBy(() => [EcAppOwner]));
 
 function build(configure?: (sb: SchemaBuilder) => void): SchemaBuilder {
     const sb = new SchemaBuilder();

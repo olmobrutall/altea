@@ -75,7 +75,7 @@ export namespace AuthReflectionServer {
                     // undefined for an enum side-table / view — not type-auth'd.
                     const typeId = caches.tryTypeToId(ctor);
                     if (typeId == null) continue;
-                    const allowed = typeRules.getAllowed(typeId, caches, roleKey);
+                    const allowed = typeRules.getEffectiveAllowed(typeId, caches, roleKey);
                     const maxUI = maxBound(allowed, true);
 
                     if (maxUI === TypeAllowedBasic.None) {

@@ -1,11 +1,12 @@
 import { init, setDefaultDatabaseSchema, renameSymbolContainer } from "@altea/altea/data/reflection";
+import { setDefaultTypeDescription } from "@altea/altea/data/registration";
 import { Entity } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
 import {
     entity, part, primaryKey, implementedByAll, uniqueIndex, backReference, rowOrder, quoted, legacyTableName,
     legacyClassName, legacyColumnName, bindParent, legacyOnly
 } from "@altea/altea/data/decorators";
-import { stringLengthValidator, validate, ValidationMessage } from "@altea/altea/data/validators";
+import { stringLengthValidator, validate, ValidationMessage, hasInvalidFileNameChars as hasInvalidFileNameCharsFor } from "@altea/altea/data/validators";
 import { type int } from "@altea/altea/data/basics";
 import { msg } from "@altea/altea/data/utils/localization";
 import { Symbol } from "@altea/altea/data/symbol";
@@ -192,7 +193,7 @@ export class OfficeTemplateEntity extends Entity implements IUserAssetEntity, IC
  * interface, with NO back reference — it is reached through `EmailTemplateEntity_Attachment.attachment`,
  * a polymorphic `@valueField`. @altea/altea-email cannot list this type in that field's `@implementedBy`
  * (it would depend on this package, and this package already depends on it), so OfficeAttachmentLogic
- * WIDENS the field with `overrideImplementedBy` at start-up instead — the extension point altea-email's
+ * WIDENS the field with `decorateField(…, implementedBy(…))` at start-up instead — the extension point altea-email's
  * own comment on IAttachmentGeneratorEntity points at.
  */
 @part
@@ -233,9 +234,11 @@ export const officeTemplateValidations: {
     fileName?: (t: OfficeTemplateEntity) => string | null;
 } = {};
 
-const invalidFileNameChars = "\\/:*?\"<>|";
+// Both fileName fields are TEMPLATES ("Order @[Entity.Id].docx", "@[Date:yyyy-MM-dd]"), so only invalid PATH
+// characters are refused — Signum's FileNameValidator(allowPaths: true). The rendered name is sanitized
+// separately (replaceInvalidFileNameChars in the renderer / attachment logic).
 function hasInvalidFileNameChars(fileName: string | null): boolean {
-    return fileName != null && [...invalidFileNameChars].some(c => fileName.includes(c));
+    return hasInvalidFileNameCharsFor(fileName, true);
 }
 
 // ---- operations / permissions / messages ---------------------------------------------------------------
@@ -274,6 +277,10 @@ export function useLegacyWordNames(): void {
         CreateOfficeTemplateFromOfficeModel: "CreateWordTemplateFromWordModel",
     });
     renameSymbolContainer(OfficeTemplatePermission, "WordTemplatePermission");
+
+    // The DISPLAY names Signum's users know (searches, "Create new …"); a loaded translation still wins.
+    setDefaultTypeDescription(OfficeTemplateEntity.name, { description: "Word template", pluralDescription: "Word templates" });
+    setDefaultTypeDescription(OfficeModelEntity.name, { description: "Word model", pluralDescription: "Word models" });
 }
 
 export const OfficeTemplateMessage = {

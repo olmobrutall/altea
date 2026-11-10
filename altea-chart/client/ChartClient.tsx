@@ -12,7 +12,7 @@ declare module '@altea/altea/client/AppContext' {
   }
 }
 import { Lite } from '@altea/altea/data/lite';
-import type { Entity } from '@altea/altea/data/entity';
+import type { Entity, Type } from '@altea/altea/data/entity';
 import { Enum } from '@altea/altea/data/enum';
 import { enumEntityMembers } from '@altea/altea/data/enumEntity';
 import { OrderType } from '@altea/altea/data/dynamicQueries';
@@ -30,6 +30,8 @@ import type { CachedQueryJS } from '@altea/altea-dashboard/data/CachedQuery';
 import { Finder } from '@altea/altea/client/Finder';
 import { QueryString } from '@altea/altea/client/QueryString';
 import { toNumberFormat } from '@altea/altea/client/numberFormat';
+import { Temporal } from '@altea/altea/data/basics';
+import { formatDateValue, toDateFormatOptions } from '@altea/altea/client/Lines/ReactWidgetsLocalizer';
 import * as DataChartUtils from '../data/ChartUtils';
 import { ChartColumnType } from '../data/ChartScriptColumn';
 import type { ChartScriptInfo, ChartScriptParameterInfo, EnumValueListInfo, NumberIntervalInfo, ScalaInfo, SpecialParameterInfo, StringValueInfo } from '../data/ChartDtos';
@@ -722,6 +724,13 @@ export namespace ChartClient {
     // altea divergences vs Signum: enum detection uses `token.filterType == "Enum"` + `token.type.getTypeName()`
     // (altea's TypeInfo.kind is always "Entity", so Signum's `tis[0].kind == "Enum"` can't be used); the entity
     // key is `cleanTypeName(lite.entityType)` (Signum's `lite.EntityType` clean-name string).
+    const liteColors: { [cleanName: string]: (lite: Lite<Entity>) => string | null | undefined } = {};
+
+    // The colour has to travel in the lite model; it wins over the type's ColorPalette.
+    export function registerLiteColor<T extends Entity>(type: Type<T>, getColor: (lite: Lite<T>) => string | null | undefined): void {
+      liteColors[cleanTypeName(type)] = getColor as (lite: Lite<Entity>) => string | null | undefined;
+    }
+
     export function getColor(token: QueryToken, palettes: { [type: string]: ColorPaletteClient.ColorPalette | null }): ((val: unknown) => string | null) {
 
       if (token.filterType == "Enum") {
@@ -749,7 +758,12 @@ export namespace ChartClient {
             return "#555";
 
           const lite = v as Lite<Entity>;
-          const cp = palettes[cleanTypeName(lite.entityType)];
+          const cleanName = cleanTypeName(lite.entityType);
+          const ownColor = liteColors[cleanName]?.(lite);
+          if (ownColor)
+            return ownColor;
+
+          const cp = palettes[cleanName];
           return (cp && cp.getColor(String(lite.id))) || null;
         };
       }
@@ -813,10 +827,26 @@ export namespace ChartClient {
         };
       }
 
+      // Signum's chain: the column's format, "K1" for a Sum, the token's, else "0" — plain digits, no
+      // thousands separator (an axis reads 1000, not 1.000).
       if (token.filterType == "Decimal" || token.filterType == "Integer")
         return v => {
           var number = v as number | null;
-          return number == null ? nullString() : toNumberFormat(chartColumn.format ?? undefined).format(number);
+          var format = chartColumn.format || (token.key == "Sum" ? "K1" : undefined) || token.format || "0";
+          return number == null ? nullString() : toNumberFormat(format).format(number);
+        };
+
+      // Signum's DateTime branch: the column's (or token's) .NET format in the UI culture, not ISO.
+      if (token.filterType == "DateTime")
+        return v => {
+          if (v == null)
+            return nullString();
+          const s = String(v);
+          const type = token.type.typeName == "PlainDate" ? "PlainDate" : "PlainDateTime";
+          try {
+            const value = type == "PlainDate" ? Temporal.PlainDate.from(s) : Temporal.PlainDateTime.from(s);
+            return formatDateValue(value, toDateFormatOptions(chartColumn.format || token.format, type));
+          } catch { return s; }
         };
 
       return v => v == null ? nullString() : String(v);

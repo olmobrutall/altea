@@ -1,10 +1,11 @@
 import { reflect, init, setDefaultDatabaseSchema, getOrCreateFieldInfo, getOrCreateTypeInfo } from "@altea/altea/data/reflection";
 import { Metadata } from "@altea/altea/data/metadata";
 import { EmbeddedEntity } from "@altea/altea/data/entity";
+import type { BaseEntity, FieldDecorator } from "@altea/altea/data/entity";
 import { ImmutableEntity } from "@altea/altea/data/immutableEntity";
 import { Symbol } from "@altea/altea/data/symbol";
 import { column, entity, format, rowVersionColumn, legacyPropertyRoute, quoted } from "@altea/altea/data/decorators";
-import { stringLengthValidator, validate, notNullValidator } from "@altea/altea/data/validators";
+import { stringLengthValidator, validate, notNullValidator, hasInvalidFileNameChars as hasInvalidFileNameCharsFor } from "@altea/altea/data/validators";
 import { type long, toLong } from "@altea/altea/data/basics";
 import { msg } from "@altea/altea/data/utils/localization";
 
@@ -196,8 +197,10 @@ export function setForceExtensionIfEmpty(value: string | null): void {
 
 const invalidFileNameChars = `\\/:*?"<>|`;
 
+// A stored file NAME: Signum's FileNameValidator(allowPaths: false) — the OS-independent file-name set,
+// control characters included (the message lists only the printable ones).
 function hasInvalidFileNameChars(fileName: string | null): boolean {
-    return fileName != null && [...invalidFileNameChars].some(c => fileName.includes(c));
+    return hasInvalidFileNameCharsFor(fileName, false);
 }
 
 function hasExtension(fileName: string): boolean {
@@ -277,8 +280,8 @@ export interface FileTypeLimits {
 }
 
 /** `@defaultFileType(() => MyFileType.Attachment)` on a FilePathEmbedded field, or on a collection of them. */
-export function defaultFileType(fileType: () => FileTypeSymbol) {
-    return (target: object, propertyKey: string | symbol): void => {
+export function defaultFileType(fileType: () => FileTypeSymbol): FieldDecorator<BaseEntity> {
+    return (target: BaseEntity, propertyKey: string | symbol): void => {
         getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).defaultFileType = fileType;
     };
 }

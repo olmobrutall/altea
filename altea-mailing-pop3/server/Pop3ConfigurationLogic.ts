@@ -84,8 +84,8 @@ export namespace Pop3ConfigurationLogic {
 
         if (!types.includes(Pop3EmailReceptionServiceEntity as never))
             throw new Error("Pop3EmailReceptionServiceEntity is not among the implementations of"
-                + " EmailReceptionConfigurationEntity.service. Add it with `overrideImplementedBy("
-                + "EmailReceptionConfigurationEntity, \"service\", () => [Pop3EmailReceptionServiceEntity])`"
+                + " EmailReceptionConfigurationEntity.service. Add it with `EmailReceptionConfigurationEntity.decorateField("
+                + "e => e.service, implementedBy(() => [Pop3EmailReceptionServiceEntity]))`"
                 + " in the app's shared entity-overrides module (it must run on BOTH tiers).");
     }
 

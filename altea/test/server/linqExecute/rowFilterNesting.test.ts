@@ -8,7 +8,9 @@ import { replaceParameter } from "@altea/altea/server/linq/expressionReplacer";
 import { SchemaBuilder } from "@altea/altea/server/schema";
 import { Connector } from "@altea/altea/server/connection/connector";
 import { LiteralType, quotedFunction, type RuntimeType } from "@altea/altea/server/runtimeTypes";
-import type { AdditionalBindingSpec, QueryFilterHandler } from "@altea/altea/server/schema/entityEvents";
+import type { AdditionalBindingSpec, QueryFilterOptions } from "@altea/altea/server/schema/entityEvents";
+// The handler type signumCompat no longer names (EntityEvents.queryFilter takes QueryFilterOptions).
+type QueryFilterHandler = (options: QueryFilterOptions) => LambdaExpression | undefined;
 import type { Entity, Type } from "@altea/altea/data/entity";
 import type { Quoted } from "quote-transformer/quoted";
 import { MusicLogic } from "../MusicLogic";

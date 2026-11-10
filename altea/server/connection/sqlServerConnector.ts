@@ -48,6 +48,15 @@ interface SqlServerError {
     message?: string;
 }
 
+// A parameter as mssql can infer its type. Parameters are bound UNTYPED, and mssql recognises binary only
+// as a Node Buffer: a plain Uint8Array (altea's `binaryFile`) was sent as a string and refused ("Invalid
+// string"). A Buffer VIEW over the same memory, no copy.
+function mssqlParameter(value: unknown): unknown {
+    return value instanceof Uint8Array && !Buffer.isBuffer(value)
+        ? Buffer.from(value.buffer, value.byteOffset, value.byteLength)
+        : value;
+}
+
 // Maps altea's dialect-neutral column type to the mssql type SqlBulkCopy needs. Uses the
 // AbstractDbType family predicates + the SQL Server type name for the numeric/date subtypes.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mssql's TYPES are loosely typed
@@ -104,13 +113,14 @@ class SqlServerConnectionHandle implements ConnectionHandle {
      * Bind one parameter. Through ODBC an UNTYPED string is declared `nvarchar(MAX)` (mssql's default when
      * no length is given), which `CONTAINS` / `FREETEXT` refuse ("The argument type nvarchar(max) is invalid
      * for argument 2"), and which costs every other comparison a conversion. tedious declares
-     * `nvarchar(4000)` for a string that fits, so ODBC is told the same; a longer one stays MAX.
+     * `nvarchar(4000)` for a string that fits, so ODBC is told the same; a longer one stays MAX. Any other
+     * value goes through {@link mssqlParameter}, so a Uint8Array is bound as binary.
      */
     private input(req: { input(name: string, ...rest: unknown[]): unknown }, i: number, value: unknown): void {
         if (this.odbc && typeof value === "string")
             req.input(this.param(i), this.driver.NVarChar(value.length <= 4000 ? 4000 : this.driver.MAX), value);
         else
-            req.input(this.param(i), value);
+            req.input(this.param(i), mssqlParameter(value));
     }
 
     async beginTransaction(isolation?: IsolationLevel): Promise<void> {

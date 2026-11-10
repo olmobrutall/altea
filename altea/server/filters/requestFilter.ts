@@ -46,6 +46,8 @@ export interface RequestFilterContext {
      * `req.cancellation`, and travels onward only where a call site passes it explicitly.
      */
     signal?: AbortSignal;
+    /** A response `res.jsonTyped` is still preparing (server read-only rules); the handler's frame awaits it. */
+    pendingResponse?: Promise<void>;
 }
 
 /** Wrap the rest of the pipeline. Await `next()` exactly once; whatever you hold stays held across it. */

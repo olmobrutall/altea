@@ -4,6 +4,12 @@ import { UnauthorizedAccessException } from "@altea/altea/server/exceptions";
 import { ProcessPermission } from "../data/Processes";
 import type { ProcessLogicState, ProcessHealth } from "../data/ProcessLogicState";
 import { ProcessRunner } from "./ProcessRunner";
+import { PackageLogic } from "./PackageLogic";
+import { OperationLogic } from "@altea/altea/server/operationLogic";
+import { getEntityPack } from "@altea/altea/server/operationServer";
+import type { Entity } from "@altea/altea/data/entity";
+import type { EntityPack } from "@altea/altea/data/entityPack";
+import type { MultiOperationRequest } from "@altea/altea/data/operations";
 
 // The panel's calls, plus the shutdown hook Signum registers on
 // the host's ApplicationStopping token (altea's web host has no lifetime object, so it hooks the signals).
@@ -18,6 +24,19 @@ export namespace ProcessesServer {
         if (started)
             return;
         started = true;
+
+        // The contextual "run this operation over the selection as a process" (ProcessClient's gear).
+        ws.post("/api/processes/constructFromMany/:operationKey",
+            { params: CustomType<{ operationKey: string }>(), req: CustomType<MultiOperationRequest>(), res: CustomType<EntityPack<Entity>>() },
+            async (req, res) => {
+                const { lites, args } = await req.jsonTyped() as MultiOperationRequest;
+                const key = req.params.operationKey;
+                const operation = OperationLogic.registeredOperations().find(s => s.key === key);
+                if (operation == undefined)
+                    throw new Error(`Operation '${key}' is not registered.`);
+                const process = await PackageLogic.createPackageOperation(lites, operation, ...(args ?? []));
+                res.jsonTyped(await getEntityPack(process));
+            });
 
         ws.get("/api/processes/view",
             { res: CustomType<ProcessLogicState>() },

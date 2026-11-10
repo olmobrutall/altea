@@ -106,6 +106,30 @@ export function setResetUI(reset: () => void): void {
   resetUI = reset;
 }
 
+/** A page asks the layout for the whole width (hide a sidebar, go `container-fluid`); the layout installs the two callbacks. */
+export namespace Expander {
+  export const Options = {
+    onGetExpanded: undefined as (() => boolean) | undefined,
+    onSetExpanded: undefined as ((isExpanded: boolean) => void) | undefined
+  };
+
+  export function setExpanded(expanded: boolean): boolean {
+    const wasExpanded = Options.onGetExpanded != null && Options.onGetExpanded();
+    if (Options.onSetExpanded)
+      Options.onSetExpanded(expanded);
+
+    return wasExpanded;
+  }
+}
+
+/** Expand while the calling page is mounted, and restore the previous state after. */
+export function useExpand(): void {
+  React.useEffect(() => {
+    const wasExpanded = Expander.setExpanded(true);
+    return () => { Expander.setExpanded(wasExpanded); };
+  }, []);
+}
+
 // `.after` is an altea String extension (entities/globals/stringExtensions); `__baseName`
 // is declared in ./domGlobals.
 export function toAbsoluteUrl(appRelativeUrl: string, baseName?: string): string {

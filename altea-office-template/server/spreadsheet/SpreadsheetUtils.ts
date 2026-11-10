@@ -205,7 +205,7 @@ function removeNotes(package_: OxmlPackage, wsPart: OxmlPart, commentsPart: Oxml
 /**
  * After the renderer cloned the body rows of each row-level `@foreach`, renumber every row and cell and
  * rewrite the formula references (see SpreadsheetBlockPlan for the mapping), then repair the sheet-level
- * bookkeeping: merges, data validations, the dimension, the calc chain and the recalc flag.
+ * bookkeeping: merges, data validations, conditional formatting, the dimension, the calc chain and the recalc flag.
  */
 export function finalize(package_: OxmlPackage, blocks: readonly SpreadsheetForeachBlock[]): void {
     for (const part of worksheetParts(package_)) {
@@ -234,7 +234,8 @@ function finalizeSheet(root: OxmlElement, sheetData: OxmlElement, blocks: Spread
     }
 
     remapMerges(root, plan);
-    dropDataValidations(root);
+    remapDataValidations(root, plan);
+    remapConditionalFormatting(root, plan);
     fixDimension(root, sheetData);
 }
 
@@ -305,10 +306,128 @@ function remapMerges(root: OxmlElement, plan: SpreadsheetBlockPlan): void {
         merges.setAttribute("count", String(remaining.length));
 }
 
-/** A generated report is not a fill-in form, and validations anchored to template rows would be stale. */
-function dropDataValidations(root: OxmlElement): void {
-    for (const dv of [...root.elements("dataValidations")])
-        dv.remove();
+const X14_NS = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
+const XM_NS = "http://schemas.microsoft.com/office/excel/2006/main";
+
+function isNamed(e: OxmlElement, localName: string, namespaceUri: string): boolean {
+    return e.localName === localName && e.namespaceUri === namespaceUri;
+}
+
+/**
+ * A validation on a `@foreach` body row expands to all the data rows; the rest shift with their rows.
+ * Covers both the classic `<dataValidations>` and the x14 ones Excel stores in the extLst (e.g. lists
+ * sourced from another sheet).
+ */
+function remapDataValidations(root: OxmlElement, plan: SpreadsheetBlockPlan): void {
+    for (const dvs of [...root.elements("dataValidations")]) {
+        for (const dv of [...dvs.elements("dataValidation")]) {
+            const remapped = remapSqref(dv.getAttribute("sqref"), plan);
+            if (remapped == null) {
+                dv.remove();
+                continue;
+            }
+
+            dv.setAttribute("sqref", remapped.sqref);
+            for (const f of [dv.element("formula1"), dv.element("formula2")])
+                if (f != null)
+                    setText(f, remapRelativeFormula(f.innerText, remapped.topShift, plan));
+        }
+
+        const remaining = [...dvs.elements("dataValidation")].length;
+        if (remaining === 0)
+            dvs.remove();
+        else
+            dvs.setAttribute("count", String(remaining));
+    }
+
+    for (const dvs of [...root.descendants()].filter(e => isNamed(e, "dataValidations", X14_NS))) {
+        const dvsChildren = () => dvs.childElements
+            .filter((c): c is OxmlElement => c instanceof OxmlElement && isNamed(c, "dataValidation", X14_NS));
+
+        for (const dv of dvsChildren()) {
+            const sqrefElement = dv.childElements
+                .find((c): c is OxmlElement => c instanceof OxmlElement && isNamed(c, "sqref", XM_NS));
+            const remapped = remapSqref(sqrefElement?.innerText, plan);
+            if (remapped == null) {
+                dv.remove();
+                continue;
+            }
+
+            setText(sqrefElement!, remapped.sqref);
+            for (const f of [...dv.descendants()].filter(e => isNamed(e, "f", XM_NS)))
+                setText(f, remapRelativeFormula(f.innerText, remapped.topShift, plan));
+        }
+
+        const remaining = dvsChildren().length;
+        if (remaining === 0) {
+            const ext = dvs.parent!;
+            const extList = ext.parent!;
+            ext.remove();
+            if (extList.childElements.length === 0)
+                extList.remove();
+        } else
+            dvs.setAttribute("count", String(remaining));
+    }
+}
+
+function remapConditionalFormatting(root: OxmlElement, plan: SpreadsheetBlockPlan): void {
+    for (const cf of [...root.elements("conditionalFormatting")]) {
+        const remapped = remapSqref(cf.getAttribute("sqref"), plan);
+        if (remapped == null) {
+            cf.remove();
+            continue;
+        }
+
+        cf.setAttribute("sqref", remapped.sqref);
+        for (const f of cf.descendantsNamed("formula"))
+            setText(f, remapRelativeFormula(f.innerText, remapped.topShift, plan));
+    }
+}
+
+/**
+ * Remaps a space-separated list of ranges ("C4:I4 F13"). A range on body rows expands to the data rows; a
+ * range only on a marker row, or on the body of an empty block, disappears. Undefined if nothing is left.
+ * `topShift` is how far the first range's top-left cell moved, which is what relative references in the
+ * validation / rule formula are relative to.
+ */
+export function remapSqref(sqref: string | undefined, plan: SpreadsheetBlockPlan): { sqref: string; topShift: number } | undefined {
+    if (sqref == null || sqref.trim() === "")
+        return undefined;
+
+    let topShift = 0;
+    const result: string[] = [];
+    for (const range of sqref.split(" ").filter(r => r !== "")) {
+        const parts = range.split(":");
+        const first = parts[0];
+        const last = parts[parts.length - 1];
+        const r1 = rowDigits(first);
+        const r2 = rowDigits(last);
+
+        if (plan.isMarkerRow(r1) && plan.isMarkerRow(r2) && r1 === r2)
+            continue;
+
+        const n1 = plan.mapRow(r1);
+        const n2 = plan.mapRowEnd(r2);
+        if (n2 < n1)
+            continue;
+
+        if (result.length === 0)
+            topShift = n1 - r1;
+
+        const c1 = columnLetters(first);
+        const c2 = columnLetters(last);
+        result.push(c1 === c2 && n1 === n2 ? `${c1}${n1}` : `${c1}${n1}:${c2}${n2}`);
+    }
+
+    return result.length === 0 ? undefined : { sqref: result.join(" "), topShift };
+}
+
+// Relative refs follow the top-left cell of the range; absolute ones remap by position.
+function remapRelativeFormula(formula: string, topShift: number, plan: SpreadsheetBlockPlan): string {
+    return rewriteRefs(formula, r => {
+        r.row = r.rowAbs ? plan.mapRow(r.row) : r.row + topShift;
+        return r;
+    });
 }
 
 function fixDimension(root: OxmlElement, sheetData: OxmlElement): void {

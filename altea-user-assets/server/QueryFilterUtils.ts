@@ -43,7 +43,9 @@ export namespace QueryFilterUtils {
             if (row.isGroup) {
                 // The children are consumed either way — a skipped group takes its whole subtree with it.
                 const [children, next] = build(queryName, rows, i + 1, (row.indentation as number) + 1);
-                if (!skipAsFilter(row, undefined))
+                // Every child inactive (unchecked or empty pinned filters): the group imposes no condition.
+                // Kept empty, an "Or" group would evaluate to false and hide every row (Signum's ToFilterList).
+                if (!skipAsFilter(row, undefined) && children.length > 0)
                     result.push(new FilterGroup(
                         groupOperation(row.groupOperation),
                         row.token == null ? undefined : token(queryName, row.token.tokenString),
@@ -105,7 +107,9 @@ export namespace QueryFilterUtils {
 
         // "Only when it has a value" — and it has none. For a GROUP the value is never parsed, so the group
         // itself is dropped. TODO (Signum's): "works for empty groups".
-        if (active === "WhenHasValue" && (row.isGroup || parsedValue == null))
+        // An IsIn / IsNotIn with nothing picked is an EMPTY list, which is no value either (as the client's
+        // Finder.toFilterRequest treats it): sent as "IsIn []" it would match no row.
+        if (active === "WhenHasValue" && (row.isGroup || parsedValue == null || Array.isArray(parsedValue) && parsedValue.length === 0))
             return true;
 
         return false;

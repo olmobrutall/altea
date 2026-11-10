@@ -46,7 +46,7 @@ export class OperationLogEntity extends Entity {
 
     // Signum's `[ImplementedBy(typeof(UserEntity))] Lite<IUserEntity> User`. Core declares NO
     // implementations (`@implementedBy(() => [])`) so it needn't reference altea-auth; the app overrides it
-    // to the concrete user type via `overrideImplementedBy(OperationLogEntity, o => o.user, () => [UserEntity])`
+    // to the concrete user type via `OperationLogEntity.decorateField(o => o.user, implementedBy(() => [UserEntity]))`
     // in its EntityOverrides. Set in OperationLogic.logOperation from UserHolder. NOT NULL, as in Signum: an
     // operation has a user — an anonymous caller runs as the app's anonymous user.
     @implementedBy(() => [])
@@ -125,6 +125,8 @@ declare module "./entity" {
     interface Entity {
         /** Signum's `OperationLogs()` — every operation ever run on this entity. */
         operationLogs?(): IQuery<OperationLogEntity>;
+        /** Signum's `LastOperationLog()` — the latest operation run on this entity without an exception. */
+        lastOperationLog?(): Promise<OperationLogEntity | null>;
         /** Signum's `PreviousOperationLog()` — the operation that produced THIS row version. */
         previousOperationLog?(): Promise<OperationLogEntity | null>;
         /** Signum's `SystemValidFrom` — when this row version became current. */

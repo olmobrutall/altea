@@ -76,7 +76,7 @@ export class RestLogEntity extends Entity {
 
     /**
      * `IUserEntity` is an INTERFACE with no runtime constructor, so the implementations are declared empty
-     * here and the app widens them — `overrideImplementedBy(RestLogEntity, r => r.user, () => [UserEntity])`
+     * here and the app widens them — `RestLogEntity.decorateField(r => r.user, implementedBy(() => [UserEntity]))`
      * in its EntityOverrides. Same shape as `ExceptionEntity.user`.
      */
     @implementedBy(() => [])

@@ -40,7 +40,7 @@ import { Schema } from './schema';
 import { Table } from './table';
 import { FluentInclude } from './fluentInclude';
 import { SystemVersionedInfo } from './systemVersioned';
-import { TableIndex, FullTextTableIndex, VectorTableIndex, generateUniqueIndexes, multiUniqueIndexes } from './tableIndex';
+import { TableIndex, FullTextTableIndex, VectorTableIndex, attachToUniqueIndexes, generateUniqueIndexes, multiUniqueIndexes } from './tableIndex';
 import { FieldRoute, accessedRoutes } from '../../data/fieldRoute';
 import { StringLengthValidator } from '../../data/validators';
 import { getIndexWhere } from './indexWhere';
@@ -706,6 +706,16 @@ export class SchemaBuilder {
                     + ` Rename one: only an ABSTRACT entity may share a clean name with a row model.`);
         }
 
+        // After every include, because a fluent `withUniqueIndex` is attached to as well (Signum computes
+        // the whole list lazily, in Table.GeneratAllIndexes).
+        for (const table of this.schema.tables.values()) {
+            const attached = [table.fields, ...Object.values(table.mixins).map(m => m.fields)]
+                .flatMap(fields => Object.values(fields))
+                .filter(ef => ef.fieldInfo.attachToUniqueIndexes)
+                .flatMap(ef => ef.field.columns());
+            table.indexes = attachToUniqueIndexes(table.indexes, attached);
+        }
+
         // Signum's `Schema.SchemaCompleted` — every table is now included, so a module that needs the WHOLE
         // schema (altea-cache: which tables a cached one depends on) can finish wiring. Still NO database
         // access here; that belongs in `initializing`.
@@ -860,8 +870,10 @@ export class SchemaBuilder {
         if (cfg == null)
             return;
         // Default history table name: snake `<table>_history` on Postgres, `<Table>History` on
-        // SQL Server — each unquoted-clean in its dialect (overridable via the decorator).
-        const defaultHistory = table.name.name + (this.settings.isPostgres ? '_history' : 'History');
+        // SQL Server — each unquoted-clean in its dialect (overridable via the decorator). LEGACY MODE
+        // takes Signum's `Name + "_" + Idiomatic("History")` on SQL Server too (`<Table>_History`), or the
+        // sync re-points every versioned table at a new, empty history table (see port/LegacyMode.md).
+        const defaultHistory = table.name.name + (this.settings.isPostgres ? '_history' : this.settings.legacyMode ? '_History' : 'History');
         const historyName = new ObjectName(cfg.historyTableName ?? defaultHistory, table.name.schema);
         const sv = this.settings.isPostgres
             ? SystemVersionedInfo.postgres(historyName, cfg.sysPeriodColumnName ?? this.idiomatic('SysPeriod'))
@@ -902,7 +914,7 @@ export class SchemaBuilder {
             if (fi.uniqueIndex)
                 // Filtered to the rows that actually fill the field, so an OPTIONAL @unique field
                 // may be left empty by many rows — Signum's Field.GenerateUniqueIndex.
-                table.indexes.push(...generateUniqueIndexes(table, field, columns));
+                table.indexes.push(...generateUniqueIndexes(table, field, columns, fi.avoidAttachToUniqueIndexes));
             else if (fi.index)
                 table.indexes.push(new TableIndex(table, columns));
             else if (!(field instanceof FieldImplementedByAll) && !(field instanceof FieldImplementedBy))
@@ -1041,7 +1053,7 @@ export class SchemaBuilder {
             const legacyParent = fi.isBackReference && this.legacyMListColumnBase(table, fi, undefined) != null;
             const implTypes = fi.implementations.types();
             if (legacyParent && implTypes.length !== 1)
-                throw new Error(`@backReference '${fi.name}' on ${rawTypeName(table.type)}: a collection row's back reference must resolve to exactly ONE implementation (found ${implTypes.length}) — it is the row's single owner. ${implTypes.length === 0 ? "Widen it from the application with overrideImplementedBy(...)." : ""}`);
+                throw new Error(`@backReference '${fi.name}' on ${rawTypeName(table.type)}: a collection row's back reference must resolve to exactly ONE implementation (found ${implTypes.length}) — it is the row's single owner. ${implTypes.length === 0 ? "Widen it from the application with decorateField(…, implementedBy(…))." : ""}`);
             // NULLABILITY, Signum's GenerateFieldImplementedBy exactly: a field with SEVERAL
             // implementations owns several columns of which one is filled, so a non-nullable one is
             // FORCED nullable in the database while staying required in the model; with a SINGLE
@@ -1217,7 +1229,7 @@ export class SchemaBuilder {
             : false;
         if (!points) {
             const found = cf instanceof FieldImplementedBy
-                ? ` It resolves to ${cf.implementationColumns.length === 0 ? "no implementation — widen it from the application with overrideImplementedBy(...)" : cf.implementationColumns.map(c => rawTypeName(c.referenceTable!.type)).join(" / ")}.`
+                ? ` It resolves to ${cf.implementationColumns.length === 0 ? "no implementation — widen it from the application with decorateField(…, implementedBy(…))" : cf.implementationColumns.map(c => rawTypeName(c.referenceTable!.type)).join(" / ")}.`
                 : "";
             throw new Error(`@backReference '${route}' on ${rawTypeName(parentTable.type)}: child property '${field.childFkProperty}' must be a reference back to ${rawTypeName(parentTable.type)}` + (route.includes(".") ? " — a collection inside an embedded belongs to the entity that holds the embedded, so the @backReference must name that entity." : ".") + found);
         }

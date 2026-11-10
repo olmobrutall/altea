@@ -1,3 +1,4 @@
+import { toAbsoluteUrl } from "@altea/altea/client/AppContext";
 import * as React from "react";
 import { useLocation, useParams } from "react-router";
 import { Navigator } from "@altea/altea/client/Navigator";
@@ -52,7 +53,7 @@ export default function PredictPage(): React.JSX.Element {
         <div className="container mt-3">
             <h2 className="h4">{PredictorMessage.Predict.niceToString()}</h2>
             {data.entity && <p className="text-muted">
-                <a href={Navigator.navigateRoute(data.entity)} target="_blank" rel="noreferrer">
+                <a href={toAbsoluteUrl(Navigator.navigateRoute(data.entity))} target="_blank" rel="noreferrer">
                     {data.entity.toString()}
                 </a>
             </p>}

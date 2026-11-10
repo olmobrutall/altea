@@ -5,7 +5,7 @@ import { tryGetParentEntity } from "@altea/altea/data/parentEntity";
 import {
     column, entity, part, primaryKey, backReference, rowOrder, implementedBy, format, unit, quoted, legacyTableName, bindParent,
     legacyClassName,
-    legacyColumnName,
+    legacyColumnName, translatable,
 } from "@altea/altea/data/decorators";
 import { stringLengthValidator, validate, noRepeatValidator, countIsValidator, ComparisonType, numberIsValidator, ValidationMessage } from "@altea/altea/data/validators";
 import { type int, type uuid, toInt } from "@altea/altea/data/basics";
@@ -98,6 +98,7 @@ export class DashboardEntity_Part extends Entity implements IGridEntity {
     @validate<DashboardEntity_Part>(p => !p.title && p.content?.requiresTitle()
         ? DashboardMessage.DashboardDN_TitleMustBeSpecifiedFor0.niceToString(p.content.toString()) : null)
     @stringLengthValidator({ min: 3, max: 100 })
+    @translatable
     title: string | null;
 
     hideTitle: boolean = false;
@@ -107,6 +108,7 @@ export class DashboardEntity_Part extends Entity implements IGridEntity {
     // multi-line text box; the stored value is still rendered as HTML by DashboardTooltipIcon.
     @column({ size: MAX_SIZE })
     @stringLengthValidator({ multiLine: true })
+    @translatable
     tooltip: string | null;
 
     @stringLengthValidator({ min: 3, max: 100 })
@@ -154,7 +156,7 @@ export class DashboardEntity_Part extends Entity implements IGridEntity {
 
     // Signum's [BindParent, ImplementedBy(…the base parts…)] IPartEntity Content. The app WIDENS this list
     // to the parts of every registered module (Signum did the same from Southwind's Starter) — see
-    // eastwind/app/entityOverrides.data.ts's `overrideImplementedBy(DashboardEntity_Part, d => d.content, …)`.
+    // eastwind/app/entityOverrides.data.ts's `DashboardEntity_Part.decorateField(d => d.content, implementedBy(…))`.
     // Signum's [BindParent] on the same member: a part's content is a CONTINUATION of the dashboard,
     // and a rule on the content that has to know the dashboard (BigValuePartEntity's three, in
     // @altea/altea-user-queries) walks up through here. Nothing else changes — the parent lives in a
@@ -264,6 +266,7 @@ export class DashboardEntity extends Entity implements IUserAssetEntity, IHasEnt
     @numberIsValidator(ComparisonType.GreaterThanOrEqualTo, 10)
     autoRefreshPeriod: int | null;
 
+    @translatable
     @stringLengthValidator({ min: 2, max: 200 })
     displayName: string;
 

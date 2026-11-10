@@ -6,7 +6,7 @@ import { Clock } from "@altea/altea/data/utils/clock";
 import { Entity } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
 import { classes } from "@altea/altea/data/globals";
-import "@altea/altea/client/AppContext"; // installs String.prototype.formatHtml
+import { toAbsoluteUrl } from "@altea/altea/client/AppContext"; // also installs String.prototype.formatHtml
 import { Navigator } from "@altea/altea/client/Navigator";
 import { useAPI, useForceUpdate, useVersion } from "@altea/altea/client/Hooks";
 import { useWebSocketCallback, useWebSocketConnection, useWebSocketGroup } from "@altea/altea/client/useWebSocket";
@@ -95,7 +95,7 @@ export default function ConcurrentUser(p: { entity: Entity; isExecuting: boolean
                                 </p>
                                 <p>
                                     {ConcurrentUserMessage.ConsiderOpening0InANewTabAndApplyYourChangesManually.niceToString()
-                                        .formatHtml(<a href={Navigator.navigateRoute(p.entity)} target="_blank" rel="noreferrer">{p.entity.toString()}</a>)}
+                                        .formatHtml(<a href={toAbsoluteUrl(Navigator.navigateRoute(p.entity))} target="_blank" rel="noreferrer">{p.entity.toString()}</a>)}
                                 </p>
                             </>
                         }
@@ -144,7 +144,7 @@ export default function ConcurrentUser(p: { entity: Entity; isExecuting: boolean
                                         {ConcurrentUserMessage.YouHaveLocalChangesBut0HasAlreadyBeenSavedInTheDatabaseYouWillNotBeAbleToSaveChanges
                                             .niceToString().formatHtml(<strong>{p.entity.toString()}</strong>)}
                                         {ConcurrentUserMessage.ConsiderOpening0InANewTabAndApplyYourChangesManually
-                                            .niceToString().formatHtml(<a href={Navigator.navigateRoute(p.entity)} target="_blank" rel="noreferrer">{p.entity.toString()}</a>)}
+                                            .niceToString().formatHtml(<a href={toAbsoluteUrl(Navigator.navigateRoute(p.entity))} target="_blank" rel="noreferrer">{p.entity.toString()}</a>)}
                                     </small>
                                 </div>
                                 : otherUsers.some(u => u.isModified)

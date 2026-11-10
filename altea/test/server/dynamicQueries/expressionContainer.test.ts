@@ -52,6 +52,10 @@ rootContainer.register(Entity, (e: Entity) => table(NoteWithDateEntity).filter(n
     { key: "rootNotes", niceName: () => "Root Notes" });
 rootContainer.register(ArtistEntity, (a: ArtistEntity) => table(NoteWithDateEntity).filter(n => n.target.is(a)),
     { key: "perTypeNotes", niceName: () => "Per Type Notes" });
+// Signum's ForceIsAllowed: the answer replaces the one derived from the columns the body reads.
+let forcedReason: string | null = "Forced";
+rootContainer.register(ArtistEntity, (a: ArtistEntity) => a.name,
+    { key: "forcedName", niceName: () => "Forced Name", forceIsAllowed: () => forcedReason });
 // withExpressionFrom keys on the lambda's PARAMETER type: configured off the BandEntity include but
 // with an ArtistEntity-param lambda, so `friendsCovariant` (an entity collection) registers on ARTIST.
 sb.include(BandEntity)
@@ -143,6 +147,19 @@ describe("extension token inherits metadata from its expression (MetadataVisitor
             assert.equal(entityToken().subToken("albumCount", O)!.isAllowed(), null);
         } finally {
             PropertyRoute.isAllowedCallback = undefined;
+        }
+    });
+
+    test("forceIsAllowed replaces the source route's answer, read each time", () => {
+        const forced = rootContainer.getExtensionsTokens(new RootToken(ArtistEntity)).single(t => t.key === "forcedName");
+        try {
+            assert.equal(forced.isAllowed(), "Forced");
+            forcedReason = null;
+            PropertyRoute.isAllowedCallback = r => /\(Artist\)\.name/.test(r.toString()) ? "Denied" : null;
+            assert.equal(forced.isAllowed(), null, "the route is denied, but the forced answer wins");
+        } finally {
+            PropertyRoute.isAllowedCallback = undefined;
+            forcedReason = "Forced";
         }
     });
 });

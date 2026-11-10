@@ -7,6 +7,7 @@
 
 import { BaseEntity } from '../data/entity';
 import { resolveField } from '../data/reflection';
+import { ServerReadOnly } from '../data/serverReadOnly';
 import { setParentEntity } from '../data/parentEntity';
 import { getLambdaMembers, getFieldMembers } from '../data/lambdaMembers';
 import type { LambdaMember, MemberType } from '../data/lambdaMembers';
@@ -119,17 +120,19 @@ export class Binding<T> implements IBinding<T> {
   }
 
   // Signum's `Binding.getIsReadonly`, which reads the `propsMeta` array the server computed for this
-  // instance. altea resolves it LOCALLY through `FieldInfo.isReadOnlyFor` (@isReadOnly on the field, then
-  // the class-level ones): those all live in the isomorphic data layer, so the same rules run
-  // on both tiers — so the answer is re-evaluated on every RENDER and follows the entity in hand, where
-  // Signum's array is fixed at serialization, and it holds for an entity the client just constructed,
-  // which never had a propsMeta at all. The server applies the same resolver as a write gate
-  // (data/serializer), so nothing rests on the client honouring it.
+  // instance. altea resolves the isomorphic rules LOCALLY through `FieldInfo.isReadOnlyFor` (@isReadOnly on
+  // the field, then the class-level ones), so that answer follows the entity in hand on every render and
+  // holds for an entity the client just constructed. What only the server can answer (a server-only rule,
+  // property authorization) arrives in `propsMeta` and is fixed at serialization, as in Signum. The server
+  // applies the same answers as a write gate (data/serializer), so nothing rests on the client honouring them.
   //
   // A numeric member is a collection INDEX, which no rule names.
   getIsReadonly(): boolean {
     if (typeof this.member !== "string" || !(this.parentObject instanceof BaseEntity))
       return false;
+
+    if (ServerReadOnly.received(this.parentObject)?.has(this.member))
+      return true;
 
     // A member with no FieldInfo is not a reflected field: there is nothing for a field-level rule to
     // hang off and nothing for a class-level rule to be asked ABOUT, since both are keyed by FieldInfo.

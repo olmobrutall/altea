@@ -47,7 +47,7 @@ import { RemoteEmailsServer } from "./RemoteEmailsServer";
 export namespace RemoteEmailsLogic {
 
     /** An app that manages its own category list overrides the Graph one. */
-    export let hardCodedCategories: (() => string[]) | null = null;
+    export let hardCodedCategories: ((mailboxId: string) => string[]) | null = null;
 
     /** Which Entra registration a mailbox is read with. */
     export let getGraphConfig: (mailboxId: string) => Promise<AzureADConfigurationEmbedded> =

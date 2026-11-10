@@ -7,17 +7,17 @@ import type { TableIndex } from "../schema/tableIndex";
 import { FullTextTableIndex, VectorTableIndex } from "../schema/tableIndex";
 import { AbstractDbType } from "../schema/dbType";
 import { guidKeyDefault } from "../schema/schemaBuilder";
-import { DiffColumn, DiffTable, DiffIndex, DiffIndexColumn, SysTableTemporalType } from "./diffModels";
+import { DiffColumn, DiffSchema, DiffTable, DiffIndex, DiffIndexColumn, SysTableTemporalType } from "./diffModels";
 import { SqlBuilder, DefaultConstraint } from "./sqlBuilder";
 import { SqlPreCommand, SqlPreCommandSimple, SqlPreCommandWithHistory, Spacing } from "./sqlPreCommand";
 import { Synchronizer, Replacements } from "./synchronizer";
 import { PrimaryKeyUpdater, type PreRenameMap } from "./primaryKeyUpdater";
 import { getDatabaseDescription as getSqlServerDescription } from "./sqlServer/sysTablesSchema";
-import { getDatabaseDescription as getPostgresDescription } from "./postgres/postgresCatalogSchema";
+import { getDatabaseDescription as getPostgresDescription, getSchemaNames as getPostgresSchemaNames } from "./postgres/postgresCatalogSchema";
 import "../../data/globals"; // Array.prototype.toMap
 import type { EnumEntity } from "../../data/enumEntity";
 import { getBoundEnum, enumEntityMembers } from "../../data/enumEntity";
-import { insertSqlSync, updateSqlSync, deleteSqlSync, copyRowFields } from "../save";
+import { insertManySqlSync, updateSqlSync, deleteSqlSync, copyRowFields } from "../save";
 import { newInstance } from "../../data/entity";
 import type { PrimaryKey, Type } from "../../data/entity";
 import { existsTable, commentedError } from "./syncTableRead";
@@ -307,6 +307,9 @@ export async function synchronizeTablesScript(replacements: Replacements): Promi
             const rename = moveSchema != null || bareRename != null
                 ? SqlPreCommand.combine(Spacing.Simple, moveSchema, bareRename) : undefined;
 
+            const changeOwner = isPostgres && schema.executeAs != null && dif.owner != null && schema.executeAs !== dif.owner
+                ? sqlBuilder.alterTableChangeOwner(tab.name, schema.executeAs) : undefined;
+
             // ---- SQL Server versioning transitions (Signum's disable/enable/period machinery) ----
             // A "strong" change (making a column NOT NULL, or an incompatible type) can't be applied
             // while SYSTEM_VERSIONING is ON, so it must be bracketed by disable → change both tables
@@ -431,7 +434,7 @@ export async function synchronizeTablesScript(replacements: Replacements): Promi
             const createPK = pkMigrated ? sqlBuilder.alterTableAddPrimaryKey(tab) : undefined;
 
             return SqlPreCommand.combine(Spacing.Simple,
-                rename, disableSystemVersioning, dropPeriod, dropPK, combinedAddPeriod, columns, createPK, addSystemVersioning);
+                rename, changeOwner, disableSystemVersioning, dropPeriod, dropPK, combinedAddPeriod, columns, createPK, addSystemVersioning);
         },
     );
 
@@ -743,34 +746,42 @@ function applyColumnReplacements(columns: { [name: string]: DiffColumn }, replac
 // ---- schema (CREATE / DROP SCHEMA) sync -------------------------------------
 
 // Port of the schema half of Signum's SynchronizeTablesScript (createSchemas). Creates any
-// named (non-default) schema the model needs that the database lacks. The music model uses
-// only the default schema, so this is a no-op there. (DROP SCHEMA of a removed named schema
-// is deferred — it needs the late-ordering Signum gives it within the one combined script.)
+// named (non-default) schema the model needs that the database lacks, and on Postgres hands an
+// existing one to Schema.executeAs. Signum's Postgres model keeps the default schema (only SQL
+// Server's dbo is a system schema), so with executeAs set `public` is handed over too. (DROP
+// SCHEMA of a removed named schema is deferred — it needs the late-ordering Signum gives it within
+// the one combined script.)
 export async function synchronizeSchemasScript(_replacements: Replacements): Promise<SqlPreCommand | undefined> {
     const connector = Connector.current();
     const sqlBuilder = connector.sqlBuilder;
+    const executeAs = connector.isPostgres ? connector.schema.executeAs : undefined;
 
     const modelSchemas = new Set<string>();
     for (const t of connector.schema.tables.values())
-        if (t.name.schema.name !== "")
+        if (t.name.schema.name !== "" || executeAs != null)
             modelSchemas.add(t.name.schema.name);
 
     if (modelSchemas.size === 0)
         return undefined; // only the default schema — nothing to create
 
-    const existing = await readSchemaNames(connector);
-    const creates = [...modelSchemas]
-        .filter(s => !existing.has(s))
-        .map(s => sqlBuilder.createSchema(new SchemaName(s, new DatabaseName(""))));
-    return SqlPreCommand.combine(Spacing.Double, ...creates);
+    const existing = await readSchemas(connector);
+    const commands = [...modelSchemas].map(s => {
+        const diff = existing.get(s);
+        if (diff == null)
+            return s === "" ? undefined : sqlBuilder.createSchema(new SchemaName(s, new DatabaseName("")));
+
+        return executeAs != null && diff.owner != null && executeAs !== diff.owner
+            ? sqlBuilder.alterSchemaChangeOwner(diff.name, executeAs) : undefined;
+    });
+    return SqlPreCommand.combine(Spacing.Double, ...commands);
 }
 
-async function readSchemaNames(connector: Connector): Promise<Set<string>> {
-    const sql = connector.isPostgres
-        ? "SELECT nspname AS name FROM pg_catalog.pg_namespace"
-        : "SELECT name FROM sys.schemas";
-    const rows = await connector.executeQuery(sql) as { name: string }[];
-    return new Set(rows.map(r => r.name));
+async function readSchemas(connector: Connector): Promise<Map<string, DiffSchema>> {
+    if (connector.isPostgres)
+        return getPostgresSchemaNames();
+
+    const rows = await connector.executeQuery("SELECT name FROM sys.schemas") as { name: string }[];
+    return rows.map(r => DiffSchema.create({ schemaName: r.name })).toMap(s => s.name.toString());
 }
 
 // ---- enum-row sync (SynchronizeEnumsScript) ---------------------------------
@@ -892,8 +903,14 @@ async function syncEnums(schema: Schema, sqlBuilder: SqlBuilder, table: Table,
     current: Map<string, EnumEntity>, should: Map<string, EnumEntity>): Promise<SqlPreCommand | undefined> {
 
     const deletes: (SqlPreCommand | undefined)[] = [];
-    const moves: (SqlPreCommand | undefined)[] = [];
-    const creates: (SqlPreCommand | undefined)[] = [];
+    const updates: (SqlPreCommand | undefined)[] = [];
+    // A move (same name, new id) is INSERT new row → move every reference → DELETE old row. The three
+    // phases are batched across members — one multi-row INSERT for all the new rows, then the
+    // reference moves, then the deletes — which keeps each member's insert-before-delete order.
+    const moveInserts: EnumEntity[] = [];
+    const moveReferencesCmds: (SqlPreCommand | undefined)[] = [];
+    const moveDeletes: (SqlPreCommand | undefined)[] = [];
+    const creates: EnumEntity[] = [];
 
     for (const [name, cur] of current)
         if (!should.has(name))
@@ -902,7 +919,7 @@ async function syncEnums(schema: Schema, sqlBuilder: SqlBuilder, table: Table,
     for (const [name, s] of should) {
         const cur = current.get(name);
         if (cur == null) {
-            creates.push(insertSqlSync(table, s));
+            creates.push(s);
         } else if (s.id === cur.id) {
             // Copy the expected values onto the RETRIEVED row and let its own change tracking decide —
             // updateSqlSync returns undefined for a row that did not drift. (Signum updates the
@@ -910,15 +927,17 @@ async function syncEnums(schema: Schema, sqlBuilder: SqlBuilder, table: Table,
             // its id; altea's name is a plain column, so the copy is what makes an accepted rename
             // actually script.)
             copyRowFields(cur, s);
-            moves.push(updateSqlSync(table, cur));
+            updates.push(updateSqlSync(table, cur));
         } else {
-            moves.push(insertSqlSync(table, s));
-            moves.push(moveReferences(schema, sqlBuilder, table, cur.id, s.id));
-            moves.push(await deleteSqlSync(table, cur));
+            moveInserts.push(s);
+            moveReferencesCmds.push(moveReferences(schema, sqlBuilder, table, cur.id, s.id));
+            moveDeletes.push(await deleteSqlSync(table, cur));
         }
     }
 
-    return SqlPreCommand.combine(Spacing.Double, ...deletes, ...moves, ...creates);
+    return SqlPreCommand.combine(Spacing.Double, ...deletes, ...updates,
+        insertManySqlSync(table, moveInserts), ...moveReferencesCmds, ...moveDeletes,
+        insertManySqlSync(table, creates));
 }
 
 // UPDATE every incoming reference to an enum row from oldId to newId (Signum's re-index move).

@@ -264,7 +264,7 @@ export class ScheduledTaskEntity extends Entity {
     @implementedBy(() => [ScheduleRuleMinutelyEntity, ScheduleRuleWeekDaysEntity, ScheduleRuleMonthsEntity])
     rule: IScheduleRuleEntity;
 
-    // The app OVERRIDES this with its own task types (EntityOverrides.overrideImplementedBy) — the same
+    // The app OVERRIDES this with its own task types (EntityOverrides, `decorateField(…, implementedBy(…))`) — the same
     // channel altea uses elsewhere so a framework entity needn't reference the app's.
     @implementedBy(() => [SimpleTaskSymbol])
     task: ITaskEntity;

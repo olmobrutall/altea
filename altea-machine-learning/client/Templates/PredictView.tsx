@@ -1,3 +1,4 @@
+import { toAbsoluteUrl } from "@altea/altea/client/AppContext";
 import * as React from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { StyleContext, TypeContext } from "@altea/altea/client/TypeContext";
@@ -86,7 +87,7 @@ export function PredictView(p: PredictViewProps): React.JSX.Element {
                 {predict.predictor.toString()}{" "}
                 <small className="text-muted">
                     {PredictorEntity.niceName()} {predict.predictor.id}{" "}
-                    (<a href={Navigator.navigateRoute(predict.predictor)} target="_blank" rel="noreferrer">
+                    (<a href={toAbsoluteUrl(Navigator.navigateRoute(predict.predictor))} target="_blank" rel="noreferrer">
                         {PredictorMessage.Predict.niceToString()}
                     </a>)
                 </small>

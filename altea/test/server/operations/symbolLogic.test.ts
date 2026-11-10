@@ -102,20 +102,22 @@ describe("SymbolLogic", () => {
         assert.throws(() => cache2.toSymbol("ArtistOperation.Nope"), /not registered/);
     });
 
-    test("generation seeds one INSERT per declared symbol", () => {
+    test("generation seeds every declared symbol in one multi-row INSERT, in key order", () => {
         const cmd = withFake([], () => sb.schema.generationScript())!;
-        // Seeded through the sync saver (parameterized), so the keys ride in each INSERT's
-        // parameters — assert one INSERT per symbol and that the keys are the seeded values.
+        // Seeded through insertManySqlSyncGenerated (parameterized), so the keys ride in the INSERT's
+        // parameters — assert ONE statement holding every symbol, keys ascending: that order is what
+        // makes the DB-assigned identity ids reproducible.
         // Match on the table the SCHEMA assigned, not a spelling written here: cleanTypeName strips the
         // "Symbol" suffix, so OperationSymbol's table is `operation` — a hardcoded name goes stale the
         // next time the naming convention moves, and silently, since it just matches nothing.
         const symbolTable = new RegExp(sb.schema.table(OperationSymbol).name.name, "i");
         const inserts = cmd.leaves().filter(l => /INSERT INTO/i.test(l.sql) && symbolTable.test(l.sql));
-        assert.ok(inserts.length >= 3, `expected an INSERT per symbol, got ${inserts.length}`);
-        const seeded = inserts.flatMap(l => l.paramValues() ?? []);
+        assert.equal(inserts.length, 1, `expected one multi-row INSERT, got ${inserts.length}`);
+        const seeded = (inserts[0].paramValues() ?? []).filter((v): v is string => typeof v === "string" && /^\w+Operation\./.test(v));
         assert.ok(seeded.includes("ArtistOperation.Save"));
         assert.ok(seeded.includes("ArtistOperation.Create"));
         assert.ok(seeded.includes("ArtistOperation.Delete"));
+        assert.deepEqual(seeded, [...seeded].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), "keys in ascending order");
     });
 
     test("sync against an empty DB inserts every symbol", async () => {

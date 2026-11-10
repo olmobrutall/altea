@@ -1,7 +1,6 @@
 // Schema-management operations (Signum's `Administrator`). These act on the database
 // schema rather than on data — creating temporary tables/views, resetting sequences, etc.
 
-import * as path from "node:path";
 import { Connector } from "./connection/connector";
 import { Entity, type Type, type View, type ViewType } from "../data/entity";
 import { ExecutionMode } from "./executionMode";
@@ -152,14 +151,19 @@ export const Administrator = {
             }
 
             // A snapshot names a file per data file of the source; the ROWS file (type 0) is the one
-            // Signum uses, written beside the process's working directory.
+            // Signum uses. Signum writes it beside the process's working directory, which only exists
+            // when SQL Server runs on the same machine; here it goes beside the database's own data
+            // file, a directory the server can always write — local, remote or in a container.
             const files = await connector.executeQuery(
-                "SELECT name FROM sys.database_files WHERE type = 0") as { name: string }[];
+                "SELECT name, physical_name FROM sys.database_files WHERE type = 0") as { name: string, physical_name: string }[];
             const logical = files[0]?.name;
             if (logical == null)
                 throw new Error(`Cannot snapshot '${dbName}': it reports no data file.`);
 
-            const file = path.join(process.cwd(), snapshotName + ".ss").replace(/'/g, "''");
+            const dataFile = files[0].physical_name;
+            const separator = dataFile.includes("/") && !dataFile.includes("\\") ? "/" : "\\";
+            const directory = dataFile.slice(0, dataFile.lastIndexOf(separator));
+            const file = (directory + separator + snapshotName + ".ss").replace(/'/g, "''");
             await connector.executeNonQuery(
                 `CREATE DATABASE ${sqlServerName(snapshotName)} ON (NAME=${sqlServerName(logical)}, FILENAME='${file}')`
                 + ` AS SNAPSHOT OF ${sqlServerName(dbName)}`);
@@ -212,6 +216,51 @@ export const Administrator = {
                 `SELECT pg_terminate_backend(pid) FROM pg_stat_activity`
                 + ` WHERE datname = $1 AND pid <> pg_backend_pid();`, [dbName]);
         },
+    },
+
+    /**
+     * Signum's `Administrator.ExecuteGenerationScript` — run the schema's generation script. With
+     * `Schema.executeAs` set it runs in one transaction, as that role (see {@link withExecuteAs}).
+     */
+    async executeGenerationScript(): Promise<void> {
+        const connector = Connector.current();
+        const script = connector.schema.generationScript();
+        if (script == null)
+            return;
+
+        if (connector.schema.executeAs == null) {
+            await script.executeNonQuery();
+            return;
+        }
+
+        await Transaction.create(() => Administrator.withExecuteAs(() => script.executeNonQuery()));
+    },
+
+    /**
+     * Signum's `Schema.ExecuteExecuteAs` — run `fn` as `Schema.executeAs`, if set. Must be called inside a
+     * transaction. Signum's `SET ROLE` / `EXECUTE AS` outlive the script on a pooled connection; here they
+     * end with it: `SET LOCAL ROLE` dies with the transaction, and SQL Server `REVERT`s.
+     */
+    async withExecuteAs<T>(fn: () => Promise<T>): Promise<T> {
+        const connector = Connector.current();
+        const role = connector.schema.executeAs;
+        if (role == null)
+            return fn();
+
+        if (!Transaction.hasTransaction(connector))
+            throw new Error("withExecuteAs must run inside a transaction");
+
+        if (connector.isPostgres) {
+            await connector.executeNonQuery(`SET LOCAL ROLE ${connector.sqlBuilder.sqlEscape(role)};`);
+            return fn();
+        }
+
+        await connector.executeNonQuery(`EXECUTE AS LOGIN = '${role.replace(/'/g, "''")}';`);
+        try {
+            return await fn();
+        } finally {
+            await connector.executeNonQuery("REVERT;");
+        }
     },
 
     async createTemporaryTable<V extends View>(viewType: ViewType<V>): Promise<void> {

@@ -6,7 +6,7 @@ import {
     ValidationMessage, RegexValidator,
     urlValidator, UrlValidator, telephoneValidator, TelephoneValidator, multipleTelephoneValidator,
     emailValidator, alphanumericOnlyValidator, numericTextValidator, ipValidator,
-    fileNameValidator, removeInvalidFileNameChars, identifierValidator, IdentifierType, IdentifierValidator,
+    fileNameValidator, removeInvalidFileNameChars, replaceInvalidFileNameChars, identifierValidator, IdentifierType, IdentifierValidator,
 } from "@altea/altea/data/validators";
 import { getTypeInfo } from "@altea/altea/data/reflection";
 import { Entity } from "@altea/altea/data/entity";
@@ -171,14 +171,24 @@ describe("RegexValidator", () => {
         assert.equal(e.fileName, "in/valid?.txt");
 
         assert.equal(removeInvalidFileNameChars("in/valid?.txt"), "invalid.txt");
+        assert.equal(replaceInvalidFileNameChars("in/valid?.txt"), "in_valid_.txt");
+        assert.equal(replaceInvalidFileNameChars("a:b", "-"), "a-b");
     });
 
-    test("FileName with allowPaths takes the separators, and nothing else that was invalid", () => {
+    test("FileName with allowPaths: a folder, path or template; only invalid path characters are refused", () => {
+        accepts("filePath",
+            ["folder/report.pdf", "C:\\exports\\{Name}.xlsx", "Report <Date>?.pdf", 'quote".txt'],
+            ["pipe|name.txt", "bell\u0007.txt", "nul\u0000"]);
+    });
+
+    // Merge note: ScriptTS's own allowPaths set also refused <>:"?*; signumCompat's (Signum's
+    // GetInvalidPathChars: control characters and '|') is the one kept, so the refused sample is a pipe.
+    test("FileName with allowPaths takes the separators, and still refuses an invalid path character", () => {
         const e = new RegexSample();
         e.filePath = "reports/2026\\report.xlsx";
         assert.equal(errorsOf(e)["filePath"], undefined);
 
-        e.filePath = "reports/re?port.xlsx";
+        e.filePath = "reports/re|port.xlsx";
         assert.notEqual(errorsOf(e)["filePath"], undefined);
     });
 

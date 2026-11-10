@@ -30,7 +30,7 @@ import { CultureInfoEntity } from "@altea/altea/data/cultureInfoEntity";
 //    EmailLogic.registerEmailOwner) or a plain email STRING. Same templates, one extra registration.
 //  - `IEmailOwnerEntity` is a TS interface over the `Entity` CLASS (altea has no IEntity), and the
 //    `emailOwner` FK is `@implementedBy([UserEntity])` — the app widens it with
-//    `overrideImplementedBy` for its own owner types (the channel ScheduledTaskEntity.task uses).
+//    `decorateField(…, implementedBy(…))` for its own owner types (the channel ScheduledTaskEntity.task uses).
 //  - MLists of embeddeds become per-owner `@part` ROWS. Recipients appear on two owners (a message and a
 //    sender configuration), so their members live on the shared abstract `EmailRecipientBaseEntity` and
 //    each owner subclasses it adding only its `@backReference` (the shape @altea/altea-user-assets'

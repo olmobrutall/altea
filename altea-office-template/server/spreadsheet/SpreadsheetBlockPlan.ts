@@ -111,6 +111,12 @@ export class SpreadsheetBlockPlan {
         return mapRowCore(this.plans, originalRow);
     }
 
+    /** Like mapRow, but for the LAST row of a range: an interior body row maps to the last data row. */
+    mapRowEnd(originalRow: number): number {
+        const b = this.plans.find(p => p.rf < originalRow && originalRow < p.re);
+        return b != null ? b.l : mapRowCore(this.plans, originalRow);
+    }
+
     /** True for a `@foreach` / `@endforeach` marker row — those rows no longer exist. */
     isMarkerRow(row: number): boolean {
         return this.plans.some(p => p.rf === row || p.re === row);

@@ -1,7 +1,8 @@
 import "@altea/altea/server/dynamicQuery/fluentIncludeQuery";
 import type { SchemaBuilder } from "@altea/altea/server/schema";
 import type { Entity } from "@altea/altea/data/entity";
-import { addImplementedBy } from "@altea/altea/data/decorators";
+import { implementedBy } from "@altea/altea/data/decorators";
+import { getTypeInfo } from "@altea/altea/data/reflection";
 import { CultureInfo } from "@altea/altea/data/utils/cultureInfo";
 import { TextTemplateParser } from "@altea/altea-templating/server/TextTemplateParser";
 import { TextTemplateParameters, type BlockNode } from "@altea/altea-templating/server/TextTemplateParser.Nodes";
@@ -20,7 +21,8 @@ import { PlainExcelLogic } from "./PlainExcelLogic";
 // Port of Signum.Excel's ExcelAttachmentLogic.cs — see port/OfficeTemplate.md.
 //
 // altea divergences:
-//  - the template attachment field is WIDENED here (`addImplementedBy`), the way
+//  - the template attachment field is WIDENED here (`decorateField(…, implementedBy(…))`, ADDING to the types
+//    it already has, so the order against OfficeAttachmentLogic's widening does not matter), the way
 //    OfficeAttachmentLogic does for its own attachment; in Signum the application lists the type.
 //  - the XML pair Signum puts on the entity is registered with altea-email's attachment XML instead.
 //  - the parsed fileName / title templates are memoised in WeakMaps, where Signum caches them in
@@ -38,7 +40,10 @@ export namespace ExcelAttachmentLogic {
 
         sb.include(ExcelAttachmentEntity).withQuery();
 
-        addImplementedBy(EmailTemplateEntity_Attachment, e => e.attachment, () => [ExcelAttachmentEntity]);
+        const declared = getTypeInfo(EmailTemplateEntity_Attachment)?.fields["attachment"]?.implementations;
+        const before = declared?.kind === "implementedBy" ? declared.types : () => [];
+        EmailTemplateEntity_Attachment.decorateField(e => e.attachment,
+            implementedBy(() => [...new Set([...before(), ExcelAttachmentEntity])]));
 
         EmailTemplateLogic.registerFillAttachmentTokens<ExcelAttachmentEntity>(ExcelAttachmentEntity, (a, ctx) => {
             if (a.fileName != null)

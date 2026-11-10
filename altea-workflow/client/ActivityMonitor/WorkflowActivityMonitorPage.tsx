@@ -1,3 +1,4 @@
+import { toAbsoluteUrl } from "@altea/altea/client/AppContext";
 import * as React from "react";
 import { useParams } from "react-router";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -73,7 +74,7 @@ export default function WorkflowActivityMonitorPage(): React.JSX.Element {
             <h3 className="modal-title">
                 {!config ? JavascriptMessage.loading.niceToString() : config.workflow.toString()}
                 {config && Navigator.isViewable(WorkflowEntity) &&
-                    <small>&nbsp;<a href={Navigator.navigateRoute(config.workflow)} target="blank">
+                    <small>&nbsp;<a href={toAbsoluteUrl(Navigator.navigateRoute(config.workflow))} target="blank">
                         <FontAwesomeIcon icon="pencil"
                             title={WorkflowActivityMonitorMessage.OpenWorkflow.niceToString()} />
                     </a></small>}

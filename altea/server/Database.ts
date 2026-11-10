@@ -10,6 +10,10 @@ import { getCacheController } from "./cache";
 import { EntityNotFoundException } from "./exceptions";
 import { retrieveEntitiesByIds, retrieveEntitiesFromCache, table } from "./table";
 import { HeavyProfiler } from "./profiler/heavyProfiler";
+import type { PartialRec, Query } from "./query";
+import { ClassType } from "./runtimeTypes";
+import { Color, SafeConsole } from "./safeConsole";
+import type { Quoted } from "quote-transformer/quoted";
 import "../data/globals"; // Array.prototype.contains (SQL-mappable in the delete filter)
 
 // Chunk id lists to stay well under the database's max-parameters-per-statement (Signum's
@@ -209,4 +213,40 @@ export async function deleteRowsByIds<T extends Entity>(type: Type<T>, ids: Prim
         const chunk = ids.slice(i, i + MAX_IN_PARAMETERS);
         await table(type).filter(e => chunk.includes(e.id)).executeDelete();
     }
+}
+
+/**
+ * Signum's Database.Merge: make `current` hold exactly the rows `should` lists, matched by `getKey`, with two
+ * set-based statements. The `current` rows whose key is not in `should` are deleted, then the `should` rows
+ * whose key is not in `current` are inserted.
+ *
+ * `should` is the `{ field: value }` projection an insert takes (Signum's `new E { … }`), and `getKey` reads
+ * the key off BOTH sides, so it may only name fields `should` sets. A non-null `title` is printed with the
+ * row counts, as Signum's "auto" message does. Signum's `toUpdate` (copying columns onto the matched rows)
+ * is not ported.
+ */
+export async function merge<E extends Entity, S extends PartialRec<E>, A>(
+    title: string | null,
+    should: Query<S>,
+    current: Query<E>,
+    getKey: Quoted<(row: E | S) => A>,
+): Promise<void> {
+    const elementType = current.elementType;
+    if (!(elementType instanceof ClassType))
+        throw new Error("merge: `current` must be a query of entities");
+    const type = retype<new () => E>(elementType.constructorFunction);
+
+    if (title != null)
+        SafeConsole.writeLineColor(Color.magenta, title);
+
+    const deleted = await current.filter(c => !should.some(s => getKey(c) == getKey(s)).$v).executeDelete();
+
+    const inserted = await should.filter(s => !current.some(c => getKey(c) == getKey(s)).$v).executeInsert(type, s => s);
+
+    if (title != null)
+        SafeConsole.writeLine(`  ${type.name}: ${deleted} deleted, ${inserted} inserted`);
+}
+
+function retype<T>(value: unknown): T {
+    return value as T;
 }

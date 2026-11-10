@@ -24,6 +24,7 @@ import type {
 } from './types';
 import { TEMPORAL_TYPE_NAMES, isTemporal } from './temporalHelpers';
 import { PropertyRoute, isOwnedPart, usingLegacyPropertyPaths } from '../propertyRoute';
+import { ServerReadOnly } from '../serverReadOnly';
 
 // ---- Property-authorization hook (Signum's AuthServer serialization filters) -------------------
 //
@@ -61,7 +62,7 @@ export function setSerializationAuth(auth: SerializationAuth | undefined): void 
  * each field's PropertyRoute at that point. Read-only: the reader ignores `_translated` keys, since they
  * are not in any serializer PLAN — the translation is edited on its own pages, never through the entity.
  */
-export type TranslatedFieldProvider = (entity: Entity, route: PropertyRoute) => string | null | undefined;
+export type TranslatedFieldProvider = (entity: Entity, route: PropertyRoute, rowId?: string) => string | null | undefined;
 let _translatedField: TranslatedFieldProvider | undefined;
 export function setTranslatedFieldProvider(fn: TranslatedFieldProvider | undefined): void { _translatedField = fn; }
 
@@ -272,18 +273,22 @@ abstract class ModifiableSerializer implements JsonSerializer {
         // The translated-field hook needs each field's route too, even with no auth installed.
         const needRoute = gate || (_translatedField != null && ownerRoute != null);
         const propsMeta: string[] = [];
+        const serverReadOnly = ServerReadOnly.evaluated(m);
         for (const entry of this.plan) {
             if (parented && (entry.isBackReference || entry.isRowOrder)) continue;   // recoverable
             let fieldRoute: PropertyRoute | undefined;
+            let readOnly = false;
             if (needRoute) {
                 fieldRoute = fieldRouteOf(ownerRoute, entry.name);
                 if (gate && fieldRoute != null) {
                     const acc = _serAuth!.access(fieldRoute, sc.authMeta, sc.authContext);
                     // Signum's propsMeta: "!name" ⇒ hidden (also omit the value), "name" ⇒ read-only.
                     if (acc === 'hidden') { propsMeta.push("!" + entry.name); continue; }
-                    if (acc === 'readonly') propsMeta.push(entry.name);
+                    readOnly = acc === 'readonly';
                 }
             }
+            if (readOnly || serverReadOnly?.has(entry.name))
+                propsMeta.push(entry.name);
             const v = (m as unknown as Record<string, unknown>)[entry.name];
             const prevRoute = sc.route;
             sc.route = fieldRoute;   // so an embedded child knows its own route
@@ -293,7 +298,7 @@ abstract class ModifiableSerializer implements JsonSerializer {
             // route is needed, so this can only fire where one was computed — which is the case whenever
             // the field belongs to an entity or one of its embeddeds.
             if (_translatedField != null && !sc.avoidTranslations && sc.translationOwner != null && fieldRoute != null) {
-                const translated = _translatedField(sc.translationOwner, fieldRoute);
+                const translated = _translatedField(sc.translationOwner, fieldRoute, sc.translationRowId);
                 if (translated != null)
                     o[entry.name + "_translated"] = translated;
             }
@@ -308,6 +313,7 @@ abstract class ModifiableSerializer implements JsonSerializer {
         // that holds it (an embedded is flattened onto that entity's row, so a collection declared inside
         // one belongs to the entity, not to the embedded — which has no id and no toLite()).
         const owner = m instanceof Entity ? m : entityOwner;
+        ServerReadOnly.setReceived(m, json.propsMeta);
         // Write gate active only when auth is installed AND we know this container's route (the entity
         // OVERLAY path onto a resolved original — see EntitySerializer.fromJson). New entities / the
         // client-receive path pass no ownerRoute, so nothing is gated there.
@@ -330,7 +336,7 @@ abstract class ModifiableSerializer implements JsonSerializer {
             // the server is the writer, is untouched. Signum THROWS here; this keeps the codec's existing
             // silent-keep, which cannot falsely reject a save: a line the client rendered read-only echoes
             // the value it was given.
-            if (ownerRoute != null && entry.fieldInfo.isReadOnlyFor(m))
+            if (ownerRoute != null && (entry.fieldInfo.isReadOnlyFor(m) || ServerReadOnly.evaluated(m)?.has(entry.name)))
                 continue;
             const jv = json[entry.name];
             const prevRoute = dc.route;
@@ -416,10 +422,19 @@ class EntitySerializer extends ModifiableSerializer {
                 : isPart ? continueRoute(sc.route, entity.getType())
                     : PropertyRoute.root(entity.getType());
             if (_serAuth != null && !isPart) sc.authMeta = _serAuth.getMetadata(entity);
+            // A part's translations belong to its OWNER, keyed by the part's row (Signum's TranslatedMList:
+            // `Parts/Title` of the dashboard, RowId = the part's id), so a part keeps the owner and adds its id.
             const prevOwner = sc.translationOwner;
-            sc.translationOwner = entity;
+            const prevRowId = sc.translationRowId;
+            if (isPart && prevOwner != null)
+                sc.translationRowId = entity.id == null ? undefined : String(entity.id);
+            else {
+                sc.translationOwner = entity;
+                sc.translationRowId = undefined;
+            }
             this.serializeFields(entity, sc, o, parented, ownerRoute);
             sc.translationOwner = prevOwner;
+            sc.translationRowId = prevRowId;
             sc.authMeta = prevMeta;
             return o;
         } finally {

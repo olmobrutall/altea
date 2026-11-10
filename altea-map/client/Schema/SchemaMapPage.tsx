@@ -189,7 +189,7 @@ export default function SchemaMapPage(): React.JSX.Element | null {
             {!(schemaInfo && providers && tables) ?
                 <span>{JavascriptMessage.loading.niceToString()}</span> :
                 <div ref={setContainer} style={{ display: "flex", flexGrow: 1, minHeight: MAP_MIN_HEIGHT }}>
-                    {size?.height && size?.width &&
+                    {size && size.height > 0 && size.width > 0 &&
                         <SchemaMapRenderer
                             schemaMapInfo={schemaInfo}
                             tables={tables}

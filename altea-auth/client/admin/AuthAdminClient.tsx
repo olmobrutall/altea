@@ -6,17 +6,19 @@ import { Navigator } from "@altea/altea/client/Navigator";
 import { QuickLinkAction } from "@altea/altea/client/QuickLinkClient";
 import { tryGetTypeMetadata, tryGetTypeInfo } from "@altea/altea/client/Reflection";
 import { Metadata } from "@altea/altea/data/metadata";
+import { isEntityPack } from "@altea/altea/data/entityPack";
 import { PropertyRoute, PropertyRouteType } from "@altea/altea/data/propertyRoute";
 import { Entity } from "@altea/altea/data/entity";
 import type { TypeContext, StyleContext } from "@altea/altea/client/TypeContext";
 import { tasks, type LineBaseController, type LineBaseProps } from "@altea/altea/client/Lines/LineBase";
 import type { Lite } from "@altea/altea/data/lite";
-import { UserEntity } from "../../data/User";
+import { UserEntity, UserLite, UserOperation } from "../../data/User";
+import { SmallProfilePhoto } from "../public/ProfilePhoto";
 import { UserTicketEntity } from "../../data/UserTicket";
 import { SessionLogEntity } from "../../data/SessionLog";
 import { RoleEntity } from "../../data/Role";
-import { TypeRulePack, PermissionRulePack, OperationRulePack, QueryRulePack, PropertyRulePack, TypeAllowedBasic, PropertyAllowed } from "../../data/Rules";
-import { AuthAdminMessage } from "../../data/AuthMessages";
+import { TypeRulePack, PermissionRulePack, OperationRulePack, QueryRulePack, PropertyRulePack, TypeAllowedBasic, PropertyAllowed, typeAllowedExtensionKey } from "../../data/Rules";
+import { AuthAdminMessage, AuthMessage } from "../../data/AuthMessages";
 import { BasicPermission } from "@altea/altea/data/permissionSymbol";
 import { AuthClient } from "../AuthClient";
 import { registerSpecialAction } from "@altea/altea/client/OmniboxSpecialAction";
@@ -31,6 +33,8 @@ import { CollectionMessage } from "@altea/altea/data/dynamicQueries";
 import { SearchMessage } from "@altea/altea/data/uiMessages";
 import { TypeConditionSymbol } from "../../data/Rules";
 import type { Type, BaseEntity } from "@altea/altea/data/entity";
+import { ErrorModalOptions } from "@altea/altea/client/Modals/ErrorModal";
+import { ExceptionEntity } from "@altea/altea/data/exception";
 
 // Port of Signum.Authorization's AuthAdminClient.tsx — see port/Auth.md.
 //
@@ -50,6 +54,11 @@ export namespace AuthAdminClient {
         { types: false, properties: false, operations: false, queries: false, permissions: false };
 
     export function start(cb: ClientBuilder, options?: Partial<typeof Options>): void {
+        // Signum's AuthAdminClient: once the admin bundle (and the type metadata) is loaded, the stack
+        // trace link also needs the ExceptionEntity to be viewable — AuthClient.startPublic only sets
+        // the permission half, because the public bundle has no Navigator.
+        ErrorModalOptions.isExceptionViewable = () => AuthClient.isPermissionAuthorized(BasicPermission.ViewErrorDetails) && Navigator.isViewable(ExceptionEntity);
+
         Options.types = options?.types ?? false;
         Options.properties = options?.properties ?? false;
         Options.operations = options?.operations ?? false;
@@ -57,7 +66,18 @@ export namespace AuthAdminClient {
         Options.permissions = options?.permissions ?? false;
 
         cb.configure(UserEntity)
-            .withView(() => import("./User"))
+            .withView(() => import("./User"), {
+                // Signum's: a user reads with their photo (or initials) wherever a lite is shown, tables
+                // included. The name follows as text, so the photo is decorative.
+                renderLite: (lite, hl) => lite instanceof UserLite
+                    ? <span className="d-inline-flex align-items-center"><SmallProfilePhoto user={lite} className="me-1" decorative /><span>{hl.highlight(lite.toString())}</span></span>
+                    : hl.highlight(lite.toString()),
+            })
+            // Signum's: AutoDeactivate is the directory sync's, never a button; Deactivate / Reactivate show
+            // only when they can run.
+            .withEntityOperation(UserOperation.AutoDeactivate, { hideOnCanExecute: true, isVisible: () => false })
+            .withEntityOperation(UserOperation.Deactivate, { hideOnCanExecute: true })
+            .withEntityOperation(UserOperation.Reactivate, { hideOnCanExecute: true })
             .withQuerySettings(token => ({
                 defaultColumns: [
                     token(a => a.id),
@@ -65,6 +85,7 @@ export namespace AuthAdminClient {
                     token(a => a.email),
                     token(a => a.role),
                     token(a => a.state),
+                    token(a => a.cultureInfo),
                 ],
             }));
 
@@ -104,6 +125,22 @@ export namespace AuthAdminClient {
                     token(a => a.id),
                     token(a => a.name),
                     token(a => a.description),
+                ],
+                // Signum's: a search box, and the merged roles the AD sync creates hidden unless asked for.
+                defaultFilters: [
+                    {
+                        groupOperation: "Or",
+                        pinned: { label: SearchMessage.Search.niceToString(), splitValue: true, active: "WhenHasValue" },
+                        filters: [
+                            { token: token(a => a.id), operation: "EqualTo" },
+                            { token: token("ToString"), operation: "Contains" },
+                        ],
+                    },
+                    {
+                        token: token(a => a.isTrivialMerge),
+                        value: false,
+                        pinned: { active: "NotCheckbox_Unchecked", label: () => AuthMessage.IncludeTrivialMerges.niceToString(), column: 1 },
+                    },
                 ],
                 // A "Download AuthRules" button on the Role
                 // search control (exports every dimension's rules to AuthRules.xml), gated on the AdminRules
@@ -163,9 +200,16 @@ export namespace AuthAdminClient {
                     : TypeAllowedBasic.Write;
             };
 
-            Navigator.isViewableEvent().push(typeName => typeAllowance(typeName) !== TypeAllowedBasic.None);
+            // A pack carries the server's answer for ITS row (conditions, a per-record freeze), which beats
+            // the type's coarse best case.
+            const packAllowance = (pack: unknown): TypeAllowedBasic | undefined => {
+                const ta = isEntityPack(pack) ? pack.extension?.[typeAllowedExtensionKey] : undefined;
+                return typeof ta === "number" ? ta as TypeAllowedBasic : undefined;
+            };
+
+            Navigator.isViewableEvent().push((typeName, pack) => (packAllowance(pack) ?? typeAllowance(typeName)) !== TypeAllowedBasic.None);
             Navigator.isCreableEvent().push(typeName => typeAllowance(typeName) === TypeAllowedBasic.Write);
-            Navigator.isReadonlyEvent().push(typeName => typeAllowance(typeName) < TypeAllowedBasic.Write);
+            Navigator.isReadonlyEvent().push((typeName, pack) => (packAllowance(pack) ?? typeAllowance(typeName)) < TypeAllowedBasic.Write);
 
             // "No results found" is a lie when a QUERY-AUDITOR type condition is what emptied the table:
             // the rows are there, the role simply may not SEE them until it says which ones it wants.

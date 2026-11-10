@@ -104,7 +104,7 @@ function collectionRoute(ownerInfo: TypeInfo, type: Type<Entity>, seen: Set<unkn
  * The entity a `@backReference` points at — normally the field's own declared type.
  *
  * A back reference may instead be declared `@implementedBy(() => [])` and widened by the application
- * (`overrideImplementedBy`), which is what a row type in a FRAMEWORK package needs when its owner is an
+ * (`decorateField(…, implementedBy(…))`), which is what a row type in a FRAMEWORK package needs when its owner is an
  * APP entity it must not name — the accommodation `ChangeLogViewLogEntity.user` already uses. It then
  * resolves to the single implementation: a `@part` row is one TABLE keyed by ONE back reference, so two
  * owners is not a shape it can have (and zero means the app forgot to widen it). Either way

@@ -1,11 +1,11 @@
 
-import { getOrCreateTypeInfo, getOrCreateFieldInfo, getOwnFieldInfo, registerType, FieldInfo, ctorOf, setDefaultTypeDescription, setDefaultMemberDescription } from './reflection';
+import { getOrCreateTypeInfo, getOrCreateFieldInfo, registerType, FieldInfo, ctorOf, setDefaultTypeDescription, setDefaultMemberDescription } from './reflection';
 import type { Gender } from './utils/naturalLanguage';
 import type { PrimaryKeyType, ColumnOptions, TranslatableRouteType, FieldInfoOf, ReadOnlyRule } from './reflection';
-import type { Type, Entity, View, ViewType } from "./entity";
+import type { Type, Entity, View, Decoratable, DecoratableType, FieldDecorator, TypeDecorator, FieldOrTypeDecorator } from "./entity";
 import type { CustomLiteClass } from './lite';
 import type { ExLambda, Quoted } from 'quote-transformer/quoted';
-import { accessedFields, memberPath } from './accessedFields';
+import { accessedFields } from './accessedFields';
 import { declareLegacyCleanName, declareLegacyClassName, declareLegacyOnlyField, declareLegacyAbsentField, setDescriptionOptions, type DescriptionOptionsOverride } from './registration';
 import type { BaseEntity } from "./entity";
 
@@ -170,14 +170,14 @@ export function isAllowUnauthenticated(target: object): boolean {
 // retrieving the owner does NOT eager-expand this reference (it stays a lazy stub instead
 // of joining the target). It's a per-reference concern (one FK, not the whole entity), so
 // it belongs on the field, like Signum.
-export function avoidExpandOnRetrieving(target: object, propertyKey: string | symbol): void {
+export function avoidExpandOnRetrieving(target: Decoratable, propertyKey: string | symbol): void {
     getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).avoidExpandOnRetrieving = true;
 }
 
 // The shared body of @entity and @part. Like @reflect it creates reflection metadata and registers the
 // type (so the quote-transformer auto-injects @field on its properties); additionally it records the
 // EntityKind / EntityData / lowPopulation.
-function defineEntity(kind: EntityKind, data: EntityData | undefined, options: EntityOptions | undefined): (target: Type<Entity>) => void {
+function defineEntity(kind: EntityKind, data: EntityData | undefined, options: EntityOptions | undefined): TypeDecorator<Entity> {
     return function (target: Type<Entity>): void {
         (target as any)[entityInfoKey] = { kind, data, lowPopulation: options?.lowPopulation, identity: options?.identity } satisfies EntityInfo;
         const ti = getOrCreateTypeInfo(target);
@@ -192,7 +192,7 @@ function defineEntity(kind: EntityKind, data: EntityData | undefined, options: E
 // Marks a class as a persistent entity. `kind` and `data` are both MANDATORY — the abstract base Entity
 // uses @reflect (not @entity), so there is no no-arg form. "Part" is not one of the kinds it takes: a part
 // is declared `@part`, which is the only way to say it (see below).
-export function entity(kind: Exclude<EntityKind, "Part">, data: EntityData, options?: EntityOptions): (target: Type<Entity>) => void {
+export function entity(kind: Exclude<EntityKind, "Part">, data: EntityData, options?: EntityOptions): TypeDecorator<Entity> {
     return defineEntity(kind, data, options);
 }
 
@@ -222,7 +222,7 @@ export function part(target: Type<Entity>): void {
 // Sets the runtime type of the entity's primary key (Signum's
 // [PrimaryKey(typeof(...))]). Recorded on the implicit `id` field's
 // columnOptions and consumed by SchemaBuilder. Absent → schema default (int).
-export function primaryKey(type: PrimaryKeyType) {
+export function primaryKey(type: PrimaryKeyType): TypeDecorator<Entity> {
     return function (target: Type<Entity>): void {
         const typeInfo = getOrCreateTypeInfo(target);
         // The base Entity's `id` FieldInfo is shallow-copied (by reference) into
@@ -240,8 +240,8 @@ export function primaryKey(type: PrimaryKeyType) {
 // Sets an explicit database table/view name for the type (Signum's [TableName]),
 // overriding the name derived from the class. Used e.g. for temporary views
 // (`@tableName("#MyTempView")`); consumed by SchemaBuilder / Administrator.
-export function tableName(name: string) {
-    return function (target: Type<Entity> | ViewType<View>): void {
+export function tableName(name: string): TypeDecorator<Entity | View> {
+    return function (target: DecoratableType<Entity | View>): void {
         getOrCreateTypeInfo(target).tableName = name;
     };
 }
@@ -266,7 +266,7 @@ export function tableName(name: string) {
 // It is INHERITED, unlike every other class-level flag here (see getOrCreateTypeInfo): it says what KIND
 // of table this is, which is true of every subclass — one declaration on SemiSymbol reaches every note
 // type, alert type and agent, exactly as Signum's inherited attribute does.
-export function rowVersionColumn(enabled: boolean) {
+export function rowVersionColumn(enabled: boolean): TypeDecorator<Entity> {
     return function (target: Type<Entity>): void {
         getOrCreateTypeInfo(target).rowVersionColumn = enabled;
     };
@@ -334,7 +334,7 @@ export type LegacyTableOptions = {
  * A DECORATOR rather than a call an app makes at startup, and the same on both tiers: what Signum calls
  * a type is the MODULE's knowledge, where the database came from is the app's.
  */
-export function legacyClassName(className: string) {
+export function legacyClassName(className: string): TypeDecorator<BaseEntity> {
     return function (target: Type<BaseEntity>): void {
         declareLegacyClassName(target, className);
     };
@@ -349,17 +349,17 @@ export function legacyClassName(className: string) {
  * able to state outright. With a `@legacyClassName` present and the ordinary rule landing on the right
  * answer, do not write this.
  */
-export function legacyCleanName(cleanName: string) {
+export function legacyCleanName(cleanName: string): TypeDecorator<BaseEntity> {
     return function (target: Type<BaseEntity>): void {
         declareLegacyCleanName(target, cleanName);
     };
 }
 
-export function legacyTableName(name: string): (target: Type<Entity> | ViewType<View>) => void;
-export function legacyTableName(options: LegacyTableOptions): (target: Type<Entity> | ViewType<View>) => void;
+export function legacyTableName(name: string): TypeDecorator<Entity | View>;
+export function legacyTableName(options: LegacyTableOptions): TypeDecorator<Entity | View>;
 export function legacyTableName(arg: string | LegacyTableOptions) {
     const options: LegacyTableOptions = typeof arg === 'string' ? { name: arg } : arg;
-    return function (target: Type<Entity> | ViewType<View>): void {
+    return function (target: DecoratableType<Entity | View>): void {
         const ti = getOrCreateTypeInfo(target);
         if (options.name != null) ti.legacyTableName = options.name;
         if (options.wasVirtualMList) ti.legacyWasVirtualMList = true;
@@ -385,8 +385,8 @@ export function legacyTableName(arg: string | LegacyTableOptions) {
  * Only for a field owning exactly ONE column — a value, a reference or an enum. An embedded's name is a
  * PREFIX, and a polymorphic reference owns one column per implementation.
  */
-export function legacyColumnName(name: string) {
-    return function (target: object, propertyKey: string | symbol): void {
+export function legacyColumnName(name: string): FieldDecorator {
+    return function (target: Decoratable, propertyKey: string | symbol): void {
         getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).legacyColumnName = name;
     };
 }
@@ -423,15 +423,15 @@ const legacyRouteMembers = new Map<Function, Map<string, string | undefined>>();
  * VERBATIM, for the cases where altea deliberately renamed the member and only the database still cares
  * what Signum called it. Applicable to any method, `@quoted` or not — what it records is the C# original.
  */
-export function legacyPropertyRoute(target: object, propertyKey: string | symbol, descriptor?: PropertyDescriptor): void;
-export function legacyPropertyRoute(signumName: string): (target: object, propertyKey: string | symbol, descriptor?: PropertyDescriptor) => void;
+export function legacyPropertyRoute(target: Decoratable, propertyKey: string | symbol, descriptor?: PropertyDescriptor): void;
+export function legacyPropertyRoute(signumName: string): FieldDecorator;
 export function legacyPropertyRoute(arg1: unknown, arg2?: unknown): unknown {
     if (arg2 !== undefined) {  // bare: applied straight as a decorator
         addLegacyRouteMember(arg1 as object, String(arg2), undefined);
         return;
     }
     const signumName = arg1 as string;
-    return function (target: object, propertyKey: string | symbol): void {
+    return function (target: Decoratable, propertyKey: string | symbol): void {
         addLegacyRouteMember(target, String(propertyKey), signumName);
     };
 }
@@ -466,7 +466,7 @@ export function legacyPropertyRoutesOf(ctor: Type<BaseEntity>): Map<string, stri
 // SYSTEM_VERSIONING / PG versioning trigger).
 type SystemVersionedOptions = { startColumnName?: string; endColumnName?: string; sysPeriodColumnName?: string; historyTableName?: string };
 export function systemVersioned(target: Type<Entity>): void;
-export function systemVersioned(options: SystemVersionedOptions): (target: Type<Entity>) => void;
+export function systemVersioned(options: SystemVersionedOptions): TypeDecorator<Entity>;
 export function systemVersioned(arg?: unknown): unknown {
     if (typeof arg === 'function') {
         getOrCreateTypeInfo(arg).systemVersioned = {};
@@ -483,7 +483,7 @@ export function systemVersioned(arg?: unknown): unknown {
 // declared with `@reflect` (the reflection/@field trigger, standing in for Signum's
 // `: IView`) + `@tableName("schema.view")` (Signum's [TableName]); ViewBuilder reads
 // those to build the view table.
-export function viewPrimaryKey(target: object, propertyKey: string | symbol): void {
+export function viewPrimaryKey(target: View, propertyKey: string | symbol): void {
     getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).viewPrimaryKey = true;
 }
 
@@ -492,8 +492,8 @@ export function viewPrimaryKey(target: object, propertyKey: string | symbol): vo
 //   • class:  `@index(e => [e.a, e.b], e => e.active)`             — composite non-unique, optionally filtered
 // The class form (Signum's AddIndex(fields, where?, includeFields?)) stores the raw selector
 // lambdas; the SchemaBuilder resolves fields/includeFields to columns and renders `where`.
-export function index(target: object, propertyKey: string | symbol): void;
-export function index<T>(fields: Quoted<(element: T) => unknown>, where?: Quoted<(element: T) => boolean>, includeFields?: Quoted<(element: T) => unknown>): (target: Type<Entity>) => void;
+export function index(target: BaseEntity, propertyKey: string | symbol): void;
+export function index<T extends Entity>(fields: Quoted<(element: T) => unknown>, where?: Quoted<(element: T) => boolean>, includeFields?: Quoted<(element: T) => unknown>): TypeDecorator<T>;
 export function index(arg1: unknown, arg2?: unknown, arg3?: unknown): unknown {
     return indexDecorator(false, arg1, arg2, arg3);
 }
@@ -501,10 +501,24 @@ export function index(arg1: unknown, arg2?: unknown, arg3?: unknown): unknown {
 // @uniqueIndex — Signum's [UniqueIndex] (field) plus a class-level composite form:
 //   • field:  `@uniqueIndex code!: string;`                        — a unique index on that column
 //   • class:  `@uniqueIndex(e => [e.name, e.country], e => e.active)` — composite unique, optionally filtered
-export function uniqueIndex(target: object, propertyKey: string | symbol): void;
-export function uniqueIndex<T>(fields: Quoted<(element: T) => unknown>, where?: Quoted<(element: T) => boolean>, includeFields?: Quoted<(element: T) => unknown>): (target: Type<Entity>) => void;
+export function uniqueIndex(target: BaseEntity, propertyKey: string | symbol): void;
+export function uniqueIndex<T extends Entity>(fields: Quoted<(element: T) => unknown>, where?: Quoted<(element: T) => boolean>, includeFields?: Quoted<(element: T) => unknown>): TypeDecorator<T>;
 export function uniqueIndex(arg1: unknown, arg2?: unknown, arg3?: unknown): unknown {
     return indexDecorator(true, arg1, arg2, arg3);
+}
+
+// @attachToUniqueIndexes — Signum's [AttachToUniqueIndexes]: the field's columns are appended to EVERY
+// unique index of the table (field-level, class-level and fluent alike), each keeping its own filter.
+// `@uniqueIndex code` beside `@attachToUniqueIndexes version` and `@attachToUniqueIndexes customer` is a
+// code unique per version and customer, with no filter on the nullable customer.
+export function attachToUniqueIndexes(target: BaseEntity, propertyKey: string | symbol): void {
+    getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).attachToUniqueIndexes = true;
+}
+
+// Signum's `[UniqueIndex(AvoidAttachToUniqueIndexes = true)]`, written beside the field-level
+// `@uniqueIndex`: that index stays as declared.
+export function avoidAttachToUniqueIndexes(target: BaseEntity, propertyKey: string | symbol): void {
+    getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).avoidAttachToUniqueIndexes = true;
 }
 
 function indexDecorator(unique: boolean, arg1: unknown, arg2: unknown, arg3: unknown): unknown {
@@ -536,13 +550,13 @@ function indexDecorator(unique: boolean, arg1: unknown, arg2: unknown, arg3: unk
 // The field selector is stored raw (the SchemaBuilder runs it against a recording proxy to resolve
 // the covered fields → columns). On SQL Server it becomes a CREATE FULLTEXT INDEX over those columns
 // bound to a catalog; on Postgres a persisted generated tsvector column + a GIN index.
-export function fullTextIndex<T>(
+export function fullTextIndex<T extends Entity>(
     fields: Quoted<(element: T) => unknown>,
     options?: {
         sqlServer?: { catalogName?: string; changeTracking?: 'Manual' | 'Auto' | 'Off' | 'Off_NoPopulation'; stoplistName?: string; propertyListName?: string };
         postgres?: { tsVectorColumnName?: string; configuration?: string; weights?: Record<string, 'A' | 'B' | 'C' | 'D'> };
     },
-): (target: Type<Entity>) => void {
+): TypeDecorator<T> {
     return function (target: Type<Entity>): void {
         const ti = getOrCreateTypeInfo(target);
         const quotedFields = fields as Quoted<(element: any) => unknown>;
@@ -564,13 +578,13 @@ export function fullTextIndex<T>(
 //
 // On SQL Server it becomes a CREATE VECTOR INDEX; on Postgres a pgvector hnsw/ivfflat index. The
 // single-field @quoted selector is stored; the SchemaBuilder resolves it to its column.
-export function vectorIndex<T>(
+export function vectorIndex<T extends Entity>(
     field: Quoted<(element: T) => unknown>,
     options?: {
         sqlServer?: { metric?: 'Cosine' | 'Euclidean' | 'DotProduct'; indexType?: 'DiskANN'; maxDegreeOfParallelism?: number };
         postgres?: { indexType?: 'HNSW' | 'IVFFlat'; metric?: 'Cosine' | 'L2' | 'InnerProduct' | 'L1' | 'Hamming' | 'Jaccard'; lists?: number };
     },
-): (target: Type<Entity>) => void {
+): TypeDecorator<T> {
     return function (target: Type<Entity>): void {
         const ti = getOrCreateTypeInfo(target);
         const quotedField = field as Quoted<(element: any) => unknown>;
@@ -601,21 +615,21 @@ export function allowUnauthenticated(target: Type<Entity>): void {
 // This is only the no-translation default: a loaded translation for the current UI culture still wins
 // (see DescriptionManager). Keyed by the constructor name — the same key translations use — via ctorOf
 // (which maps a class-decorator target (the ctor) and a field-decorator target (the prototype) alike).
-export function niceName(text: string): ClassDecorator & PropertyDecorator {
+export function niceName(text: string): FieldOrTypeDecorator {
     return ((target: object, propertyKey?: string | symbol): void => {
         if (propertyKey == null)
             setDefaultTypeDescription(ctorOf(target).name, { description: text });
         else
             setDefaultMemberDescription(ctorOf(target).name, String(propertyKey), text);
-    }) as ClassDecorator & PropertyDecorator;
+    }) as FieldOrTypeDecorator;
 }
 
 // Class decorator: the type's DEFAULT-language plural name (Signum's PluralDescription). Without it
 // the plural is derived by the culture pluralizer from the (nice) singular; a loaded translation wins.
-export function nicePluralName(text: string): ClassDecorator {
+export function nicePluralName(text: string): TypeDecorator {
     return ((target: Function): void => {
         setDefaultTypeDescription(target.name, { pluralDescription: text });
-    }) as ClassDecorator;
+    }) as TypeDecorator;
 }
 
 // Class decorator: Signum's `[DescriptionOptions]` — WHICH of the four labels this type has, where the
@@ -631,20 +645,20 @@ export function nicePluralName(text: string): ClassDecorator {
 // resolves through its translation and then the humanised identifier. So turning one OFF does not blank
 // it — it stops a translator being asked for a word nothing reads (see `@niceName` / `@gender` for what
 // the labels SAY).
-export function descriptionOptions(options: DescriptionOptionsOverride): ClassDecorator {
+export function descriptionOptions(options: DescriptionOptionsOverride): TypeDecorator {
     return ((target: Function): void => {
         setDescriptionOptions(target.name, options);
-    }) as ClassDecorator;
+    }) as TypeDecorator;
 }
 
 // Class decorator: the type's grammatical gender ("m" | "f" | "n"), e.g. `@gender("m") class PerroEntity`.
 // Without it the gender is auto-detected from the (nice) name for the current UI culture — English has
 // none, German/Spanish guess from the word ending — so this pins it where the guess would be wrong. A
 // loaded translation's Gender still wins (see Localization.typeGender / Localization.gender).
-export function gender(value: Gender): ClassDecorator {
+export function gender(value: Gender): TypeDecorator {
     return ((target: Function): void => {
         setDefaultTypeDescription(target.name, { gender: value });
-    }) as ClassDecorator;
+    }) as TypeDecorator;
 }
 
 // Controls whether a field is serialized to JSON (entities/serializer). `@serialize(false)` is
@@ -652,9 +666,9 @@ export function gender(value: Gender): ClassDecorator {
 // that must never leave the server. Fields are serialized by default (even @column(false)
 // ones, which are absent from the DB but still on the wire), so `@serialize(true)` / bare
 // `@serialize()` is only ever needed to override an inherited `@serialize(false)`.
-export function serialize(value: boolean = true) {
+export function serialize(value: boolean = true): FieldDecorator {
     // `_descriptor`: also usable on an `accessor` (Blob) field — see column().
-    return function (target: object, propertyKey: string | symbol, _descriptor?: PropertyDescriptor): void {
+    return function (target: Decoratable, propertyKey: string | symbol, _descriptor?: PropertyDescriptor): void {
         getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).noSerialize = !value;
     };
 }
@@ -668,8 +682,8 @@ export function serialize(value: boolean = true) {
 // the decorator writes the value straight onto FieldInfo.
 
 // @format("0.0000") / @format("p") — the .NET-style format string the UI uses to render the value.
-export function format(formatString: string) {
-    return function (target: object, propertyKey: string | symbol): void {
+export function format(formatString: string): FieldDecorator {
+    return function (target: Decoratable, propertyKey: string | symbol): void {
         getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).format = formatString;
     };
 }
@@ -680,8 +694,8 @@ export function format(formatString: string) {
 export { decimalsValidator } from './validators';
 
 // @unit("€") / @unit("Kg") — the unit symbol shown read-only beside the value.
-export function unit(unitName: string) {
-    return function (target: object, propertyKey: string | symbol): void {
+export function unit(unitName: string): FieldDecorator {
+    return function (target: Decoratable, propertyKey: string | symbol): void {
         getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).unit = unitName;
     };
 }
@@ -716,7 +730,7 @@ export function unit(unitName: string) {
  * read-only) and to the serializer's write gate. It is not authorization: property AUTH is per ROLE and
  * lives in altea-auth.
  */
-export function isReadOnly<T>(value: boolean | ((entity: T, fi: FieldInfoOf<T>) => boolean | undefined)) {
+export function isReadOnly<T extends BaseEntity>(value: boolean | ((entity: T, fi: FieldInfoOf<T>) => boolean | undefined)): FieldOrTypeDecorator<T> {
     return function (target: object, propertyKey?: string | symbol): void {
         const rule = value as boolean | ReadOnlyRule;
 
@@ -740,15 +754,15 @@ export function isReadOnly<T>(value: boolean | ((entity: T, fi: FieldInfoOf<T>) 
 //
 // The marker lives on the compile-time FieldInfo (both tiers), so the client Lines layer can render the
 // translate button without any per-request metadata — see FieldInfo.translatable.
-export function translatable(target: object, propertyKey: string | symbol): void;
-export function translatable(routeType: TranslatableRouteType | false): (target: object, propertyKey: string | symbol) => void;
+export function translatable(target: BaseEntity, propertyKey: string | symbol): void;
+export function translatable(routeType: TranslatableRouteType | false): FieldDecorator<BaseEntity>;
 export function translatable(arg1: unknown, arg2?: string | symbol): unknown {
     if (arg2 !== undefined) {
         getOrCreateFieldInfo(getOrCreateTypeInfo(arg1 as object), String(arg2)).translatable = "Text";
         return;
     }
     const routeType = arg1 as TranslatableRouteType | false;
-    return function (target: object, propertyKey: string | symbol): void {
+    return function (target: BaseEntity, propertyKey: string | symbol): void {
         getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).translatable = routeType;
     };
 }
@@ -760,10 +774,10 @@ export function translatable(arg1: unknown, arg2?: string | symbol): unknown {
 // type metadata (the transformer still auto-injects @field, so client-side UI controls and JSON
 // see the type) and is still serialized to JSON unless also marked `@serialize(false)`. Lives in
 // entities/ (the entity model owns its column annotations); the schema layer re-exports it.
-export function column(options: ColumnOptions | false = {}) {
+export function column(options: ColumnOptions | false = {}): FieldDecorator {
     // `_descriptor`: also usable on an `accessor` field (a Blob field is one — see field()), which the
     // runtime decorates with three arguments.
-    return function (target: object, propertyKey: string | symbol, _descriptor?: PropertyDescriptor) {
+    return function (target: Decoratable, propertyKey: string | symbol, _descriptor?: PropertyDescriptor): void {
         const key = String(propertyKey);
         const typeInfo = getOrCreateTypeInfo(target);
         const existing = getOrCreateFieldInfo(typeInfo, key);
@@ -801,7 +815,7 @@ export function column(options: ColumnOptions | false = {}) {
 // Also `avoidTranslation`: the row index is machinery the save cascade writes, never a label anyone
 // reads, so the translation sync must not raise a stub for it in every culture of every package that
 // owns a `@part` row. See FieldInfo.avoidTranslation.
-export function rowOrder(target: object, propertyKey: string | symbol): void {
+export function rowOrder(target: BaseEntity, propertyKey: string | symbol): void {
     const fi = getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey));
     fi.isRowOrder = true;
     fi.avoidTranslation = true;
@@ -810,14 +824,14 @@ export function rowOrder(target: object, propertyKey: string | symbol): void {
 // Signum's [ForceNullable]: the column is generated NULL even though the field's type is
 // non-null. The object model still treats the field as required (queries navigate it without a
 // null guard); only the physical column accepts NULL (e.g. a set-based UPDATE to null).
-export function forceNullable(target: object, propertyKey: string | symbol): void {
+export function forceNullable(target: Decoratable, propertyKey: string | symbol): void {
     getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).forceNullable = true;
 }
 
 // @forceNullable in LEGACY MODE only: the column is NULL where the Signum database declares it so, and
 // NOT NULL everywhere else. For a column altea always fills but a Signum application declares nullable
 // and leaves empty — asking the legacy database to tighten it would be a divergence, not a sync.
-export function legacyForceNullable(target: object, propertyKey: string | symbol): void {
+export function legacyForceNullable(target: Decoratable, propertyKey: string | symbol): void {
     getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).legacyForceNullable = true;
 }
 
@@ -852,7 +866,7 @@ export function legacyAbsent(target: object, propertyKey: string | symbol): void
 //
 // A field that is nullable in BOTH is just nullable, and one non-null in both just non-null; these two
 // decorators exist only for the cases where the model and the column disagree on purpose.
-export function forceNotNullable(target: object, propertyKey: string | symbol): void {
+export function forceNotNullable(target: Decoratable, propertyKey: string | symbol): void {
     getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).forceNotNullable = true;
 }
 
@@ -871,48 +885,25 @@ export function forceNotNullable(target: object, propertyKey: string | symbol): 
 // column is named from the element TYPE for a reference/enum, and an embedded's members are inlined with
 // NO prefix at all — `file_name`, not altea's `element_file_name`. The embedded case used to be excluded
 // here while legacyMListColumnBase already handled it, so that branch was unreachable.
-export function valueField(target: object, propertyKey: string | symbol): void {
+export function valueField(target: BaseEntity, propertyKey: string | symbol): void {
     getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).isValueField = true;
 }
 
-export function implementedBy(types: () => Type<Entity>[]) {
-    return function (target: object, propertyKey: string | symbol): void {
+export function implementedBy(types: () => Type<Entity>[]): FieldDecorator {
+    return function (target: Decoratable, propertyKey: string | symbol): void {
         getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).implementations = { kind: 'implementedBy', types };
     };
 }
 
-export function implementedByAll(target: object, propertyKey: string | symbol): void {
+export function implementedByAll(target: Decoratable, propertyKey: string | symbol): void {
     getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).implementations = { kind: 'implementedByAll' };
 }
 
-// Runtime override of a reference field's @implementedBy (Signum's OverrideAttributes / [ImplementedBy]
-// override). Re-points a field's implementations from another module — e.g. a core entity declares
-// `@implementedBy(() => [])` (no concrete types, so it needn't reference the app), and the app overrides
-// it here. MUST run in an EntityOverrides.start() (on BOTH tiers) before any (de)serialization or schema
-// build.
-//
-// The field is named by a SELECTOR, as Signum names it with an `Expression<Func<T, X>>`: it is checked by
-// the compiler, it follows a rename, and it reads like the model rather than like a string key. The lambda
-// must be written INLINE at the call (that is where the transformer stamps its AST) and read exactly one
-// member of the parameter — an @implementedBy field is a column on THIS type, so there is no path to walk.
-export function overrideImplementedBy<T extends Entity>(type: Type<T>, selector: Quoted<(entity: T) => unknown>, types: () => Type<Entity>[]): void {
-    const field = memberPath(selector);
-    if (field.includes("."))
-        throw new Error(`overrideImplementedBy(${(type as { name?: string }).name}, ...): the selector must read a member of the type itself, not a path through it (got "${field}").`);
-    getOwnFieldInfo(getOrCreateTypeInfo(type), field).implementations = { kind: 'implementedBy', types };
-}
-
-/** Like `overrideImplementedBy`, but ADDS to the field's implementations — what a module that brings its own
- *  implementation of another module's interface uses, so two such modules do not overwrite each other. */
-export function addImplementedBy<T extends Entity>(type: Type<T>, selector: Quoted<(entity: T) => unknown>, types: () => Type<Entity>[]): void {
-    const field = memberPath(selector);
-    const fi = getOwnFieldInfo(getOrCreateTypeInfo(type), field);
-    const current = fi.implementations;
-    if (current?.kind !== 'implementedBy')
-        throw new Error(`addImplementedBy(${(type as { name?: string }).name}, ...): "${field}" is not an @implementedBy field.`);
-    const before = current.types;
-    fi.implementations = { kind: 'implementedBy', types: () => [...new Set([...before(), ...types()])] };
-}
+// An application WIDENS a framework field's implementations from outside the class (Signum's
+// OverrideAttributes / [ImplementedBy] override) with `decorateField`: a core entity declares
+// `@implementedBy(() => [])` so it needn't reference the app, and the app's EntityOverrides.start() (on BOTH
+// tiers, before any (de)serialization or schema build) says
+// `ExceptionEntity.decorateField(e => e.user, implementedBy(() => [UserEntity]))`.
 
 // Overrides the custom lite used for a `Lite<T>` field (Signum's [LiteModel(type, ForEntityType)]):
 // for this field, a value of `forEntityType` builds/rebuilds as `liteClass` instead of the type's
@@ -920,8 +911,8 @@ export function addImplementedBy<T extends Entity>(type: Type<T>, selector: Quot
 // applied more than once on one field — one per concrete type of a polymorphic (@implementedBy)
 // lite, each pushing an entry — e.g. `@customLite(() => BandLite, () => BandEntity)` on an
 // `author: Lite<IAuthorEntity>`.
-export function customLite(liteClass: () => CustomLiteClass, forEntityType: () => Type<Entity>) {
-    return function (target: object, propertyKey: string | symbol): void {
+export function customLite(liteClass: () => CustomLiteClass, forEntityType: () => Type<Entity>): FieldDecorator {
+    return function (target: Decoratable, propertyKey: string | symbol): void {
         const fi = getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey));
         (fi.customLite ??= []).push({ liteClass, forEntityType });
     };
@@ -933,7 +924,7 @@ export function customLite(liteClass: () => CustomLiteClass, forEntityType: () =
 // `AlbumEntity_Song[]` field (the transformer's `type` thunk supplies the child ctor);
 // the SchemaBuilder finds this marked field as the back-pointing FK, so the relationship
 // is described from both sides without repeating the property name.
-export function backReference(target: object, propertyKey: string | symbol): void {
+export function backReference(target: BaseEntity, propertyKey: string | symbol): void {
     getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).isBackReference = true;
 }
 
@@ -951,6 +942,6 @@ export function backReference(target: object, propertyKey: string | symbol): voi
  * EXPLICIT, as in Signum. Binding every reachable modifiable would work, but the marker is also the
  * documentation — "this member's value is mine" — and it keeps the walk to the fields that meant it.
  */
-export function bindParent(target: object, propertyKey: string | symbol): void {
+export function bindParent(target: BaseEntity, propertyKey: string | symbol): void {
     getOrCreateFieldInfo(getOrCreateTypeInfo(target), String(propertyKey)).bindParent = true;
 }

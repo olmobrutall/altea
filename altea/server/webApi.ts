@@ -24,6 +24,8 @@ import { useUserScope } from "./filters/userScope";
 import { useInitializeGate } from "./filters/initializeGate";
 import { authorizationFilter, serializationAuthFilter } from "./filters/authorizationFilter";
 import { cancellationFilter } from "./filters/cancellationFilter";
+import { versionFilter } from "./filters/versionFilter";
+import { ServerReadOnlyLogic } from "./serverReadOnlyLogic";
 import { cultureFilter } from "./filters/cultureFilter";
 import { heavyProfilerFilter, timeTrackerFilter } from "./filters/profilerFilter";
 
@@ -130,7 +132,13 @@ export type RequestDeserializer = (body: string, authContext?: unknown) => unkno
 let _requestDeserializer: RequestDeserializer = body => Serializer.parse(body);
 export function setRequestDeserializer(fn: RequestDeserializer): void { _requestDeserializer = fn; }
 
-const rawBody = express.text({ type: "*/*", limit: "16mb" });
+/** A request body size: bytes, or a string `bytes` parses ("16mb"); null is unlimited (Kestrel's `MaxRequestBodySize = null`). */
+export type RequestBodySize = number | string | null;
+
+export interface WebBuilderOptions {
+    /** The largest request body a route reads — Kestrel / IIS `MaxRequestBodySize`. Default "16mb". */
+    maxRequestBodySize?: RequestBodySize;
+}
 
 /**
  * The filters every WebBuilder starts with, outermost first — the pipeline that used to be inlined in
@@ -144,6 +152,7 @@ const rawBody = express.text({ type: "*/*", limit: "16mb" });
  */
 export const defaultFilters: readonly RequestFilter[] = [
     cancellationFilter,
+    versionFilter,
     heavyProfilerFilter,
     timeTrackerFilter,
     authorizationFilter,
@@ -152,7 +161,11 @@ export const defaultFilters: readonly RequestFilter[] = [
 ];
 
 export class WebBuilder {
-    constructor(public readonly app: Express) {
+    /** See `WebBuilderOptions.maxRequestBodySize`; read per request, so a change at start-up applies to every route. */
+    maxRequestBodySize: RequestBodySize;
+
+    constructor(public readonly app: Express, options: WebBuilderOptions = {}) {
+        this.maxRequestBodySize = options.maxRequestBodySize !== undefined ? options.maxRequestBodySize : "16mb";
         // The database initialization gate (Signum's SignumInitializeFilterAttribute), outside even the user
         // scope, because authenticating a request already reads the database — see filters/initializeGate.
         useInitializeGate(app);
@@ -195,6 +208,15 @@ export class WebBuilder {
         attachHubs(server, this.hubs);
     }
 
+    private rawBodyParser: { size: RequestBodySize; parser: RequestHandler } | undefined;
+
+    private rawBody(): RequestHandler {
+        const size = this.maxRequestBodySize;
+        if (this.rawBodyParser?.size !== size)
+            this.rawBodyParser = { size, parser: express.text({ type: "*/*", limit: size ?? Infinity }) };
+        return this.rawBodyParser.parser;
+    }
+
     get<D extends RouteDef>(path: string, def: D, handler: Handler<D>): void { this.route("get", path, def, handler); }
     post<D extends RouteDef>(path: string, def: D, handler: Handler<D>): void { this.route("post", path, def, handler); }
     put<D extends RouteDef>(path: string, def: D, handler: Handler<D>): void { this.route("put", path, def, handler); }
@@ -212,6 +234,8 @@ export class WebBuilder {
             // cancellation keeps the signature it already has.
             (ctx.req as { cancellation?: AbortSignal }).cancellation = ctx.signal;
             await (handler as (r: Request, s: Response) => unknown)(ctx.req, ctx.res);
+            if (ctx.pendingResponse != null)
+                await ctx.pendingResponse;
         });
 
         const wrapped: RequestHandler & { httpMeta?: HttpMeta } = (req, res, next) => {
@@ -223,7 +247,13 @@ export class WebBuilder {
                 const body = (req as { body?: string }).body;
                 return body ? Promise.resolve(_requestDeserializer(body, ctx.authContext)) : Promise.resolve(undefined);
             };
-            (res as any).jsonTyped = (obj: unknown) => res.type("application/json").send(Serializer.stringify(obj, { authContext: ctx.authContext }));
+            const send = (obj: unknown) => res.type("application/json").send(Serializer.stringify(obj, { authContext: ctx.authContext }));
+            // Server-only read-only rules may read the database, so they are asked before the (sync) codec runs.
+            (res as any).jsonTyped = (obj: unknown) => {
+                if (!ServerReadOnlyLogic.hasRules())
+                    return send(obj);
+                ctx.pendingResponse = ServerReadOnlyLogic.evaluate(obj).then(() => { send(obj); });
+            };
             // Flat ModelState body (field → message), NO `exceptionType` — the exact shape the client's
             // ThrowErrorFilter turns into a ValidationError. Same shape the exceptionFilter emits for a
             // Saver IntegrityCheckException, so every validation failure reaches the client identically.
@@ -253,7 +283,7 @@ export class WebBuilder {
         };
         wrapped.httpMeta = { verb, path, allowAnonymous: (def as RouteDef).allowAnonymous, paramsType: paramsRef?.runtimeType, reqType: reqRef?.runtimeType, resType: resRef?.runtimeType };
 
-        const mws: RequestHandler[] = reqRef != null ? [rawBody] : [];
+        const mws: RequestHandler[] = reqRef != null ? [(req, res, next) => this.rawBody()(req, res, next)] : [];
         (this.app as any)[verb](path, ...mws, wrapped);
     }
 
@@ -277,7 +307,7 @@ export function attachmentDisposition(fileName: string): string {
     return `attachment; filename="${fileName.replace(/["\\]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
-export function createWebServer(): WebBuilder {
-    return new WebBuilder(express());
+export function createWebServer(options?: WebBuilderOptions): WebBuilder {
+    return new WebBuilder(express(), options);
 }
 

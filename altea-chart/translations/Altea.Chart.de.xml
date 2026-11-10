@@ -155,6 +155,7 @@
     <Member Name="LabelMargin" Description="Etikettenrand" />
     <Member Name="Labels" Description="Etiketten" />
     <Member Name="LabelsMargin" Description="Etikettenrand" />
+    <Member Name="Legend" Description="Legende" />
     <Member Name="LocationAttribute" Description="Standort-Attribut" />
     <Member Name="LocationMatch" Description="Standort-match" />
     <Member Name="LocationSelector" Description="Standort-Wähler" />

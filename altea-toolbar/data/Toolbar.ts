@@ -3,7 +3,7 @@ import { Entity } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
 import {
     entity, part, primaryKey, backReference, rowOrder, implementedBy, uniqueIndex, format, unit, quoted,
-    legacyColumnName,
+    legacyColumnName, translatable,
 } from "@altea/altea/data/decorators";
 import { stringLengthValidator, validate, noRepeatValidator, StateValidator } from "@altea/altea/data/validators";
 import { type int, type uuid, toInt } from "@altea/altea/data/basics";
@@ -57,12 +57,14 @@ export enum ToolbarElementType {
     ExtraIcon = 5,
 }
 
-// Whether the element's result count badge is always shown, or only when
-// it is greater than zero.
+// Whether the element's result count badge is always shown, only when it is greater than zero, or (Indicator)
+// as a dot without the number when it is greater than zero.
 export enum ShowCount {
     MoreThan0 = 1,
     Always = 2,
+    Indicator = 3,
 }
+Enum.setNiceName(ShowCount, "Indicator", "Indicator only");
 
 // The string-union twins of the three enums above: the member NAMES are what travels on the wire, so the
 // ToolbarResponse DTOs and the client comparisons use these (`res.type == "Divider"`).
@@ -94,6 +96,7 @@ export abstract class ToolbarElementBaseEntity extends Entity {
                 ToolbarMessage.Label.niceToString(), ToolbarMessage.Content.niceToString())
             : null)
     @stringLengthValidator({ min: 1, max: 100 })
+    @translatable
     label: string | null;
 
     @stringLengthValidator({ min: 3, max: 100 })
@@ -108,11 +111,11 @@ export abstract class ToolbarElementBaseEntity extends Entity {
     // An EMPTY list that each module widened from its
     // own Logic.Start (`AssertImplementedBy(…)`). altea declares the toolbar module's OWN five here and the
     // APP widens the list with the assets of every registered module (Southwind did the same from
-    // Starter.cs) — see eastwind/app/entityOverrides.data.ts's `overrideImplementedBy`. The list decides both
+    // Starter.cs) — see eastwind/app/entityOverrides.data.ts's `decorateField(…, implementedBy(…))`. The list decides both
     // what the editor offers and which FK columns the element tables get.
     //
     // NOTE: the two concrete row types below INHERIT this one FieldInfo (altea's reflection seeds a
-    // subclass's fields with the base's field objects), so ONE `overrideImplementedBy` on this base covers
+    // subclass's fields with the base's field objects), so ONE `decorateField` on this base covers
     // both tables.
     @implementedBy(() => [QueryEntity, PermissionSymbol, ToolbarEntity, ToolbarMenuEntity, ToolbarSwitcherEntity])
     content: Lite<Entity> | null;
@@ -184,6 +187,7 @@ export class ToolbarEntity extends Entity implements IUserAssetEntity, IToolbarE
     owner: Lite<Entity> | null;
 
     @stringLengthValidator({ max: 100 })
+    @translatable
     name: string;
 
     location: ToolbarLocation = ToolbarLocation.Side;
@@ -216,6 +220,7 @@ export class ToolbarMenuEntity extends Entity implements IUserAssetEntity, IHasE
     owner: Lite<Entity> | null;
 
     @stringLengthValidator({ max: 100 })
+    @translatable
     name: string;
 
     @validate<ToolbarMenuEntity>(t => validateElements(t.elements))
@@ -244,6 +249,7 @@ export class ToolbarSwitcherEntity extends Entity implements IUserAssetEntity, I
     // UNIQUE here only — Toolbar and ToolbarMenu names are not, in either framework.
     @uniqueIndex
     @stringLengthValidator({ max: 100 })
+    @translatable
     name: string;
 
     @implementedBy(() => [UserEntity, RoleEntity])
@@ -378,6 +384,7 @@ export const ToolbarMessage = {
     If0Selected: msg("If {0} selected"),
     No0Selected: msg("No {0} selected"),
     ShowTogether: msg("Show together"),
+    HasEntries: msg("Has entries"),
     // altea-only:
     _0IsMandatoryWhen1IsNotSet: msg("{0} is mandatory when {1} is not set"),
     AutoRefreshPeriodMustBeGreaterThanOrEqualTo10Seconds: msg("Auto refresh period must be greater than or equal to 10 seconds"),

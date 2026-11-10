@@ -4,6 +4,11 @@ import type { Schema } from '../schema/schema';
 import { FullTextTableIndex, VectorTableIndex } from '../schema/tableIndex';
 import { SqlPreCommand, SqlPreCommandSimple, Spacing } from './sqlPreCommand';
 import { getBoundEnum, enumEntityMembers } from '../../data/enumEntity';
+import type { EnumEntity } from '../../data/enumEntity';
+import { newInstance } from '../../data/entity';
+import type { Type } from '../../data/entity';
+import { insertManySqlSync } from '../save';
+import { simplifyDiffEnums } from './schemaSynchronizer';
 
 // Builds the database-creation script from an in-memory Schema. Mirrors Signum's
 // SchemaGenerator, scoped to what the current schema model supports: named
@@ -125,11 +130,27 @@ export function createIndicesScript(schema: Schema): SqlPreCommand | undefined {
 
 // INSERT one row per member into each EnumEntity<T> table. Runs after the tables
 // (and FKs) exist; enum tables have no incoming FK so order among them is free.
+//
+// Every table gets full rows: Signum's EnumLogic generates through InsertSqlSync, the same insert its
+// sync uses, so a mixin's columns (filled by the app, e.g. a NOT NULL nice-name column) and whatever a
+// `simplifyDiffEnums` hook adjusts are written at generation too — as multi-row INSERTs per table
+// (insertManySqlSync), with or without mixins.
 export function createEnumValuesScript(schema: Schema): SqlPreCommand | undefined {
-    const sqlBuilder = Connector.current().sqlBuilder;
     const cmds = [...schema.tables.values()].map(t => {
         const enumObject = getBoundEnum(t.type);
-        return enumObject == null ? undefined : sqlBuilder.insertEnumValues(t, enumEntityMembers(enumObject));
+        if (enumObject == null)
+            return undefined;
+        const members = enumEntityMembers(enumObject);
+        const enumCtor = t.type as Type<EnumEntity>;
+        const should = members.map(m => {
+            const e = newInstance(enumCtor);
+            e.id = m.id;
+            e.name = m.name;
+            return e;
+        }).toMap(e => e.name);
+        for (const simplify of simplifyDiffEnums)
+            simplify(t, should, new Map());
+        return insertManySqlSync(t, [...should.values()]);
     });
     return SqlPreCommand.combine(Spacing.Double, ...cmds);
 }

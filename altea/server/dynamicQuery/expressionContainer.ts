@@ -6,7 +6,7 @@ import { TypeReference } from "../../data/reflection";
 import { Expression, ParameterExpression } from "../linq/expressions";
 import { ExpressionVisitor } from "../linq/visitors/ExpressionVisitor";
 import { QueryToken, entityCtorOf, expressionSourceKeyOf } from "../../data/dynamicQuery/tokens";
-import { extractEntity } from "./tokenExpressions";
+import { extractEntity, buildLite } from "./tokenExpressions";
 import { ExtensionToken, IndexerContainerToken, type ExtensionInfo, type IndexerInfo, type IndexerKey } from "../../data/dynamicQuery/tokens";
 import { ConstantExpression } from "../linq/expressions";
 import { Meta, CleanMeta } from "./meta";
@@ -31,6 +31,7 @@ interface RegisteredExpression {
     readonly forceFormat?: string;
     readonly lambda: unknown;       // Quoted<(source) => result>
     readonly meta: Meta;
+    readonly forceIsAllowed?: () => string | null;
 }
 
 // Port of Signum's `ExpressionContainer` (DynamicQuery/ExpressionContainer.cs): registers a
@@ -89,6 +90,7 @@ export class ExpressionContainer {
         const reg: RegisteredExpression = {
             sourceType, key, resultType: body.type, isProjection, implementations,
             niceName: opts?.niceName ?? defaultNiceName, forceUnit: opts?.forceUnit, forceFormat: opts?.forceFormat, lambda, meta,
+            forceIsAllowed: opts?.forceIsAllowed,
         };
         let map = this.registered.get(sourceType);
         if (map == undefined) { map = new Map(); this.registered.set(sourceType, map); }
@@ -263,7 +265,7 @@ export class ExpressionContainer {
             forceFormat: reg.forceFormat,
             implementations: reg.implementations,
             propertyRoute,
-            allowedReason: () => reg.meta.isAllowed(),
+            allowedReason: reg.forceIsAllowed ?? (() => reg.meta.isAllowed()),
             serverInfo: reg,
         };
     }
@@ -276,7 +278,10 @@ export class ExpressionContainer {
         const param = bound.parameters[0];
         // Adapt the parent to the lambda's entity parameter (a lite parent → its entity).
         const pe = parentExpression.type instanceof LiteType ? extractEntity(parentExpression, false) : parentExpression;
-        return new ParameterReplacer(param, pe).visit(bound.body);
+        // An expression returning an ENTITY projects as its lite, as Signum's BuildExtension does
+        // (BuildLiteNullifyUnwrapPrimaryKey): a column is a reference, not the whole graph, and a sub-token
+        // unwraps it again through extractEntity.
+        return buildLite(new ParameterReplacer(param, pe).visit(bound.body));
     }
 }
 
@@ -315,6 +320,11 @@ export interface ExpressionOptions {
     /** Signum's `ExtensionInfo.ForceFormat`: the format the token shows (`"N2"`), over the one its result
      *  type implies. */
     forceFormat?: string;
+    /**
+     * Signum's `ForceIsAllowed`: why the token is NOT allowed (null when it is), replacing the answer
+     * derived from the columns the body reads — for a body whose sources say nothing useful about who may see it.
+     */
+    forceIsAllowed?: () => string | null;
 }
 
 /** The message overload, normalised — a `LocalizableMessage` becomes the `niceName` thunk it stands for. */

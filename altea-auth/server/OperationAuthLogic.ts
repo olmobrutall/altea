@@ -23,7 +23,7 @@ import { TypeAuthLogic } from "./TypeAuthLogic";
 import { section, groupByRole, attrs, conditionsXml, parseEnum, sectionRows, syncRulesScript, conditionedRules, isLegacyPartRule, conditionSymbols, typeReplacementKey, type AuthImportCtx } from "./AuthRulesXml";
 import type { SqlPreCommand } from "@altea/altea/server/sync/sqlPreCommand";
 import type { AuthExportCtx } from "./AuthLogic";
-import { WithConditions, ConditionRule, evaluateConditions, sliceValue, adjustShape, maxBound } from "./WithConditions";
+import { WithConditions, ConditionRule, evaluateConditions, sliceValue, adjustShape, maxBound, assertHasConditions } from "./WithConditions";
 import { PermissionAuthLogic } from "./PermissionAuthLogic";
 import { BasicPermission } from "@altea/altea/data/permissionSymbol";
 import { OperationType, type IConstructorFromOperation, type IExecuteOperation } from "@altea/altea/server/operation";
@@ -210,12 +210,54 @@ export namespace OperationAuthLogic {
         // The execute / button-state authorization gate, now
         // condition-aware — the allowance is evaluated against the operated entity (fallback when absent).
         OperationLogic.onAllowOperation(async (symbol, entityType, inUserInterface, entity) => {
+            if (writesUnderGlobalReadOnly(symbol, entityType))
+                return false;
+            if (entity != null && writesToReadOnlyEntity(symbol, entity))
+                return false;
             const wc = (await rulesLazy.value()).getAllowed(symbol.id, (await TypeLogic.caches()).typeToId(entityType));
+            // An entity that came from the client (an operation's argument) was not read through the ORM, so
+            // its DB-only conditions are not cached yet; a no-op for one that was.
+            if (entity != null && !entity.isNew && wc.conditionRules.length > 0)
+                await TypeConditionLogic.fillTypeConditions([entity]);
             const oa = entity != null
                 ? evaluateConditions(wc, tc => TypeConditionLogic.inTypeCondition(entity, tc))
                 : wc.fallback;
             return toBoolean(oa, inUserInterface);
         });
+    }
+
+    /**
+     * Operation rules are independent of type rules, so TypeAuthLogic.isGloballyReadOnly would leave every
+     * write operation offered and failing only once it saves. Hide the ones that write to a frozen type.
+     */
+    function writesUnderGlobalReadOnly(symbol: OperationSymbol, entityType: Type<Entity>): boolean {
+        if (TypeAuthLogic.isGloballyReadOnly == null)
+            return false;
+        const op = OperationLogic.tryFindOperation(symbol);
+        if (op == null)
+            return false;
+        const frozen = (t: Type<Entity>): boolean => TypeAuthLogic.isFrozenForCurrentUser(t);
+        const returnType = (op as { returnType?: Type<Entity> }).returnType;
+        const returnsFrozen = returnType != null && frozen(returnType);
+        switch (op.operationType) {
+            case OperationType.Constructor: return frozen(entityType);
+            case OperationType.Execute: return !(op as IExecuteOperation).forReadonlyEntity && frozen(entityType);
+            case OperationType.Delete: return frozen(entityType);
+            case OperationType.ConstructorFrom: return returnsFrozen || (op as IConstructorFromOperation).sourceEntityIsModified && frozen(entityType);
+            case OperationType.ConstructorFromMany: return returnsFrozen;
+            default: return false;
+        }
+    }
+
+    // Anything but a read-only execute counts as writing here, constructors from the record included: what
+    // is built from a read-only record usually belongs to the same part of the data.
+    function writesToReadOnlyEntity(symbol: OperationSymbol, entity: Entity): boolean {
+        if (TypeAuthLogic.isEntityReadOnly == null)
+            return false;
+        const op = OperationLogic.tryFindOperation(symbol);
+        if (op == null || op.operationType === OperationType.Execute && (op as IExecuteOperation).forReadonlyEntity)
+            return false;
+        return TypeAuthLogic.isEntityReadOnlyForCurrentUser(entity);
     }
 
     /**
@@ -299,7 +341,7 @@ export namespace OperationAuthLogic {
         const conditionRules = [...row.conditionRules]
             .orderBy(a => a.rowOrder)
             .map(cr => new ConditionRule<OperationAllowed>(
-                cr.conditions.map(c => {
+                assertHasConditions(cr.conditions, `RuleOperationConditionEntity ${String(cr.id)} of '${row.operation.toString()} on ${row.type.toString()} for ${row.role.toString()}'`).map(c => {
                     const s = symbolById.get(String(c.symbol.id));
                     if (s == null) throw new Error(`TypeConditionSymbol id ${String(c.symbol.id)} is not registered`);
                     return s;

@@ -32,7 +32,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { LineBaseController, type LineBaseProps, defaultTasks } from './LineBase'
 import { getTypeInfo, getTypeName } from '../Reflection'
 import { PropertyRoute, PropertyRouteType } from '../../data/propertyRoute'
-import { type FieldInfo } from '../../data/reflection'
+import { type FieldInfo, type TypeReference } from '../../data/reflection'
 import { cleanTypeName } from '../../data/registration'
 import { toAbsoluteUrl } from '../AppContext'
 import { KeyNames } from '../Components'
@@ -100,17 +100,27 @@ export abstract class EntityListBaseController<P extends EntityListBaseProps<R>,
     [this.dropBorderIndex, this.setDropBorderIndex] = React.useState<IndexWithOffset | undefined>(undefined);
   }
 
+  override overrideProps(p: P, overridenProps: P): void {
+    super.overrideProps(p, overridenProps);
+    if (p.ctx.memberType)
+      EntityBaseController.applyCreateVeto(p, this.elementType(p.ctx.memberType));
+  }
+
+  // Defaults key off the ELEMENT type: the @valueField's type when the line consumes a value
+  // (needsValue), else the row (collection) type.
+  private elementType(memberType: TypeReference): TypeReference {
+    if (this.needsValue && !this.isDirectValueArray(memberType)) {
+      const vf = memberType.typeInfo().valueField;
+      if (vf == null)
+        throw new Error(`${this.constructor.name}: row type '${memberType.getTypeName()}' must declare a @valueField`);
+      return vf;
+    }
+    return memberType;
+  }
+
   override getDefaultProps(state: P): void {
     if (state.ctx.memberType) {
-      // Defaults key off the ELEMENT type: the @valueField's type when the line consumes a value
-      // (needsValue), else the row (collection) type.
-      let targetFi = state.ctx.memberType;
-      if (this.needsValue && !this.isDirectValueArray(state.ctx.memberType)) {
-        const vf = state.ctx.memberType.typeInfo().valueField;
-        if (vf == null)
-          throw new Error(`${this.constructor.name}: row type '${state.ctx.memberType.getTypeName()}' must declare a @valueField`);
-        targetFi = vf;
-      }
+      const targetFi = this.elementType(state.ctx.memberType);
 
       state.create = EntityBaseController.defaultIsCreable(targetFi, false);
       state.view = EntityBaseController.defaultIsViewable(targetFi, false);
@@ -308,7 +318,23 @@ export abstract class EntityListBaseController<P extends EntityListBaseProps<R>,
     if (created == null)
       return undefined;
 
+    if (vf == null)
+      await this.constructEmbeddedValue(created as unknown as Entity, pr);
+
     return vf ? await this.valueToRow(created) : (created as R);
+  }
+
+  // A row-editing line (EntityTable, EntityRepeater) constructs the ROW; when that row wraps an EMBEDDED
+  // @valueField — altea's form of Signum's MList<SomeEmbedded> — the value is constructed with it, as
+  // Signum constructs the embedded element. Without it the row's columns read through a null value.
+  private async constructEmbeddedValue(row: Entity, pr: PropertyRoute): Promise<void> {
+    const rowVf = this.props.ctx.memberType?.typeInfo().valueField;
+    const typeName = rowVf?.getTypeName();
+    if (rowVf == null || typeName == null || !rowVf.is(EmbeddedEntity) || (row as unknown as Record<string, unknown>)[rowVf.name] != null)
+      return;
+    const value = await Constructor.construct(typeName, {}, pr.add(rowVf.name));
+    if (value != null)
+      (row as unknown as Record<string, unknown>)[rowVf.name] = value;
   }
 
   defaultFindMany(): Promise<R[] | undefined> {

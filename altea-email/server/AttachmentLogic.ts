@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { SubTokensOptionsAll } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
 import { CultureInfo } from "@altea/altea/data/utils/cultureInfo";
+import { replaceInvalidFileNameChars } from "@altea/altea/data/validators";
 import { Entity } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
 import type { Type } from "@altea/altea/data/entity";
@@ -126,7 +127,9 @@ function templateString(attachment: object, text: string, ctx: GenerateAttachmen
 
     const p = new TextTemplateParameters(ctx.entity, ctx.culture, ctx.queryContext);
     p.model = ctx.model ?? undefined;
-    return block.print(p);
+    // The printed name carries ENTITY DATA ("A/B", "..\x"), so it is sanitized like Signum's
+    // FileNameValidatorAttribute.ReplaceInvalidChars: every character a file name may not hold becomes "_".
+    return replaceInvalidFileNameChars(block.print(p));
 }
 
 /** The bytes behind whatever a file token yielded: a FileEmbedded / FilePathEmbedded value, or a Lite to an

@@ -10,7 +10,7 @@ import { Decimal, Temporal } from './basics';
 // TYPE-only: the enum's runtime object lives in a module that installs the Temporal prototype
 // augmentations, and reflection.ts is imported by everything — the member NAMES are all it needs.
 import type { DateTimePrecisionKeys } from './globals/dateTimeExtensions';
-import type { BaseEntity, View, ViewType } from "./entity";
+import type { BaseEntity, View, ViewType, Decoratable, FieldDecorator } from "./entity";
 
 // The runtime type of a primary key. `int`/`long` are identity-style integers;
 // `uuid`/`uuid7` are GUID columns (uuid7 is time-ordered). Maps to an
@@ -377,6 +377,12 @@ export class FieldInfo extends TypeReference {
     // column (non-)unique index on this field's column. Consumed by SchemaBuilder.
     index?: boolean;
     uniqueIndex?: boolean;
+    // Set by @avoidAttachToUniqueIndexes (Signum's [UniqueIndex(AvoidAttachToUniqueIndexes = true)]):
+    // this field's unique index does not take the table's @attachToUniqueIndexes columns.
+    avoidAttachToUniqueIndexes?: boolean;
+    // Set by @attachToUniqueIndexes (Signum's [AttachToUniqueIndexes]): this field's columns are
+    // appended to every other unique index of the table.
+    attachToUniqueIndexes?: boolean;
     // Set when this field's column is covered by a class-level @fullTextIndex (Signum's
     // Schema.HasFullTextIndex(route), shipped on the member as MemberInfo.HasFullTextIndex).
     // Drives the client's full-text filter operations and the Rank sub-token. Computed by the
@@ -674,6 +680,18 @@ export class FieldInfo extends TypeReference {
             this.#needsImplicitNotNull = this.computeNeedsImplicitNotNull();
         if (!this.#needsImplicitNotNull) return undefined;
         return this.#implicitNotNull ??= implicitNotNullValidatorFactory?.();
+    }
+
+    /**
+     * Signum's `MemberInfo.Required` — what puts the `*` on a label and makes a line mandatory: a
+     * collection when it must have a row (`CountIsValidator.IsGreaterThanZero`), anything else when it
+     * cannot be null or carries a NotNullValidator (a `Date | null` field with @notNullValidator is
+     * required, as Signum's `[NotNullValidator] DateOnly?` is).
+     */
+    get isRequired(): boolean {
+        if (this.array)
+            return this.validators.some(v => v.isGreaterThanZero);
+        return !this.isNullable || this.validators.some(v => v.isNotNull);
     }
 
     private computeNeedsImplicitNotNull(): boolean {
@@ -983,7 +1001,7 @@ export type { FileInfo } from './registration';
 /**
  * The type's OWN FieldInfo for `key`. A subclass's TypeInfo starts as a SHALLOW copy of its base's, so an
  * inherited field is the very object the base and every sibling hold; a change meant for one subclass only
- * (`overrideImplementedBy(ToolbarMenuEntity_Element, e => e.content, …)`) copies it first.
+ * (`ToolbarMenuEntity_Element.decorateField(e => e.content, implementedBy(…))`) copies it first.
  */
 export function getOwnFieldInfo(typeInfo: TypeInfo, key: string): FieldInfo {
     const fi = getOrCreateFieldInfo(typeInfo, key);
@@ -1125,8 +1143,8 @@ const dateTimePrecisionFormat: Record<DateTimePrecisionKeys, string> = {
 // Bare @field: exists so source type-checks (tsc checks the original AST). The
 // quote-transformer rewrites it to @field({ typeName: ... }) before emit, so
 // reaching this overload at runtime means the transform never ran.
-export function field(target: object, propertyKey: string | symbol): void;
-export function field(options: FieldOptions | false): (target: object, propertyKey: string | symbol, descriptor?: PropertyDescriptor) => void;
+export function field(target: Decoratable, propertyKey: string | symbol): void;
+export function field(options: FieldOptions | false): FieldDecorator;
 export function field(arg1: unknown, arg2?: unknown): unknown {
     // Bare @field reached runtime (called directly as a property decorator).
     if (typeof arg2 === 'string' || typeof arg2 === 'symbol')

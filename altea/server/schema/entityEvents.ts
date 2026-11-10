@@ -8,12 +8,14 @@ import type { FilterQueryArgs } from './filterQueryArgs';
 // Signum's EntityEvents<T>, reached via `schema.entityEvents(ctor)`. Register by pushing onto an array.
 // "Pre*" handlers run in reverse registration order, the rest in order. Every handler may be async.
 
-// Signum's FilterQuery: a WHERE the binder adds to every query of T. Synchronous; undefined = no filter.
-export type QueryFilterHandler = (ctx: {
+// What the binder hands a queryFilter handler. `elementType` is always `new ClassType(ctor)` — redundant,
+// but every handler needs it to type its lambda parameter, and the binder makes it once for all of them.
+// `ctor` is what a handler shared across types (TypeAuthLogic's) uses to tell which type it is filtering.
+export interface QueryFilterOptions {
     ctor: Type<Entity>;
     elementType: RuntimeType;
     args: FilterQueryArgs | undefined;
-}) => LambdaExpression | undefined;
+}
 
 // Signum's RegisterBinding: a value folded into the retrieval SELECT of T and set on each instance.
 // `valueLambda` runs once per query, so the value is the running request's (current user, role, claims);
@@ -37,12 +39,14 @@ export class EntityEvents<T extends Entity> {
     readonly preUnsafeUpdate: ((query: Query<T>) => void | Promise<void>)[] = [];
     // May return a replacement constructor lambda (e.g. altea-isolation stamps the isolation).
     readonly preUnsafeInsert: ((query: Query<T>, constructor: LambdaExpression) => LambdaExpression | void | Promise<LambdaExpression | void>)[] = [];
-    readonly preBulkInsert: (() => void | Promise<void>)[] = [];
+    // With the rows being inserted (for a @part table, the part rows: altea has no MList element to stand in for).
+    readonly preBulkInsert: ((entities: readonly T[]) => void | Promise<void>)[] = [];
     // Rows of T are being written — by a save, or by a set-based DELETE / UPDATE / INSERT (a bulk insert
     // counts as an insert). For whoever only needs to know THAT T changed (a cache), not what or how;
     // runs after the matching specific event.
     readonly changed: ((method: EntityChangeMethod) => void | Promise<void>)[] = [];
-    readonly queryFilter: QueryFilterHandler[] = [];
+    // Signum's FilterQuery: a WHERE the binder adds to every query of T. Synchronous; undefined = no filter.
+    readonly queryFilter: ((options: QueryFilterOptions) => LambdaExpression | undefined)[] = [];
     readonly additionalBindings: AdditionalBindingSpec<T>[] = [];
 
     async onPreDeleteSqlSync(entity: T): Promise<SqlPreCommand | undefined> {
@@ -101,9 +105,9 @@ export class EntityEvents<T extends Entity> {
         return current;
     }
 
-    async onPreBulkInsert(): Promise<void> {
+    async onPreBulkInsert(entities: readonly T[]): Promise<void> {
         for (const h of [...this.preBulkInsert].reverse())
-            await h();
+            await h(entities);
         await this.onChanged("executeInsert");
     }
 }

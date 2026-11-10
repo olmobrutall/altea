@@ -4,7 +4,7 @@ import { Lite } from "@altea/altea/data/lite";
 import {
     entity, part, implementedBy, uniqueIndex, backReference, format, quoted, column,
 } from "@altea/altea/data/decorators";
-import { stringLengthValidator, validate, noRepeatValidator, StateValidator } from "@altea/altea/data/validators";
+import { stringLengthValidator, validate, noRepeatValidator, StateValidator, fileNameValidator } from "@altea/altea/data/validators";
 import { type int, toInt } from "@altea/altea/data/basics";
 import { msg } from "@altea/altea/data/utils/localization";
 import type { ExecuteSymbol, ConstructSymbol, From } from "@altea/altea/data/operations";
@@ -20,7 +20,7 @@ import { EmailFromEmbedded, EmailRecipientBaseEntity } from "./Email";
 //    keep Signum's names so a stored value round-trips.
 //  - Only the SMTP service is ported (Signum also ships Exchange WS / Microsoft Graph / POP3 senders in
 //    their own packages). `EmailServiceEntity` stays abstract + `@implementedBy([SmtpEmailServiceEntity])`
-//    so an app can widen it with `overrideImplementedBy`.
+//    so an app can widen it with `decorateField(…, implementedBy(…))`.
 //  - `AdditionalRecipients` (an MList of the shared recipient embedded) becomes this owner's `@part` row.
 //  - `ClientCertificationFiles` likewise.
 
@@ -117,6 +117,7 @@ export class SmtpEmailServiceEntity extends EmailServiceEntity {
     network: SmtpNetworkDeliveryEmbedded | null;
 
     @stringLengthValidator({ min: 3, max: 300 })
+    @fileNameValidator({ allowPaths: true }) // a folder (Signum: FileNameValidator(allowPaths: true))
     pickupDirectoryLocation: string | null;
 
     override clone(): EmailServiceEntity {

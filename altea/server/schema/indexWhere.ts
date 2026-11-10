@@ -234,12 +234,16 @@ class IndexWhereVisitor {
     // Signum-generated database reaches this path (a filtered index's `== null` test is rare, and
     // the null filters that DO appear come from multiUniqueIndexes / generateUniqueIndex, which
     // match Signum exactly). Revisit if a real predicate ever needs the two to agree.
+    //
+    // SQL Server refuses OR in a filtered index's WHERE, so there an `== null` test on a string column is
+    // the bare `IS NULL` (as Signum rendered it before it added the companion). The NOT NULL / `<> ''`
+    // form uses AND and stays.
     private isNull(col: IColumn, equals: boolean): string {
         const name = sqlEscape(col.name, this.isPostgres);
         if (col.nullable === "No")
             return equals ? "(1 = 0)" : "(1 = 1)";
         const core = `${name} IS ${equals ? "" : "NOT "}NULL`;
-        if (!col.dbType.isString())
+        if (!col.dbType.isString() || (equals && !this.isPostgres))
             return core;
         return `(${core} ${equals ? "OR" : "AND"} ${name} ${equals ? "=" : "<>"} '')`;
     }

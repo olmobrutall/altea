@@ -1,8 +1,9 @@
 import "@altea/altea/server/dynamicQuery/fluentIncludeQuery";
 import type { SchemaBuilder } from "@altea/altea/server/schema";
 import { Entity } from "@altea/altea/data/entity";
-import { overrideImplementedBy } from "@altea/altea/data/decorators";
+import { implementedBy } from "@altea/altea/data/decorators";
 import { CultureInfo } from "@altea/altea/data/utils/cultureInfo";
+import { replaceInvalidFileNameChars } from "@altea/altea/data/validators";
 import type { Type } from "@altea/altea/data/entity";
 import { TextTemplateParser } from "@altea/altea-templating/server/TextTemplateParser";
 import { TextTemplateParameters, type BlockNode } from "@altea/altea-templating/server/TextTemplateParser.Nodes";
@@ -25,7 +26,7 @@ import { OfficeTemplateLogic } from "./OfficeTemplateLogic";
 // altea divergences, documented inline:
 //  - altea-email cannot list OfficeAttachmentEntity in `EmailTemplateEntity_Attachment.attachment`'s
 //    `@implementedBy` (it would have to depend on this package, which already depends on IT), so the field
-//    is WIDENED here with `overrideImplementedBy` — the extension point altea-email's own comment on
+//    is WIDENED here with `decorateField(…, implementedBy(…))` — the extension point altea-email's own comment on
 //    IAttachmentGeneratorEntity points at.
 //  - the produced file goes through altea-email's own attachment shape, where Signum uses
 //    `FilePathEmbedded(EmailFileType.Attachment, …)`; the
@@ -53,8 +54,7 @@ export namespace OfficeAttachmentLogic {
         sb.include(OfficeAttachmentEntity).withQuery();
 
         // Widen the polymorphic attachment field so a template can hold one of these.
-        overrideImplementedBy(EmailTemplateEntity_Attachment, e => e.attachment,
-            () => [ImageAttachmentEntity, FileTokenAttachmentEntity, OfficeAttachmentEntity]);
+        EmailTemplateEntity_Attachment.decorateField(e => e.attachment, implementedBy(() => [ImageAttachmentEntity, FileTokenAttachmentEntity, OfficeAttachmentEntity]));
 
         // The fileName is a text template, so its tokens must join the message's single query.
         EmailTemplateLogic.registerFillAttachmentTokens<OfficeAttachmentEntity>(OfficeAttachmentEntity, (a, ctx) => {
@@ -105,5 +105,7 @@ function templateString(attachment: object, text: string, ctx: GenerateAttachmen
 
     const p = new TextTemplateParameters(ctx.entity, ctx.culture, ctx.queryContext);
     p.model = ctx.model ?? undefined;
-    return block.print(p);
+    // The printed name carries ENTITY DATA ("A/B", "..\x"), so it is sanitized like Signum's
+    // FileNameValidatorAttribute.ReplaceInvalidChars: every character a file name may not hold becomes "_".
+    return replaceInvalidFileNameChars(block.print(p));
 }

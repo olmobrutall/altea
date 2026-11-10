@@ -13,19 +13,18 @@ import { LoginAuthMessage } from "@altea/altea-auth/data/AuthMessages";
 import { WindowsADMessage } from "../data/WindowsAD";
 import { DirectoryServiceContext, WindowsADAuthorizer } from "./WindowsADAuthorizer";
 import { WindowsADLogic } from "./WindowsADLogic";
-import { WindowsDirectory, localNameOf } from "./WindowsDirectory";
+import { localNameOf } from "./WindowsDirectory";
 
 // The two routes: integrated Windows sign-in, and the AD thumbnail photo.
 //
 // ══ THE ONE THING THAT DOES NOT PORT ═══════════════════════════════════════════════════════════════════
 // Reading the caller's Windows identity needs a completed SPNEGO / Kerberos handshake, which IIS does for
-// an ASP.NET host. Node has no SSPI: there is no supported, portable way to complete that handshake
-// in-process, and the native modules that can (node-expose-sspi) are Windows-only node-gyp builds that
-// break every non-Windows install of this package.
+// an ASP.NET host. Node has no SSPI and no portable way to complete that handshake in-process.
 //
 // So `negotiateProvider` is a SEAM, null by default: with none installed the endpoint answers a clear error
-// instead of pretending. A Windows host that wants real SSO installs one — for example a reverse proxy that
-// terminates Negotiate and forwards the resolved account, or an SSPI binding it depends on itself:
+// instead of pretending. This package ships two, each behind an optional dependency: KerberosNegotiate (a
+// Linux host with a keytab — production) and SspiNegotiate (a Windows workstation, where Windows checks the
+// token — local development). A host may also install its own, e.g. one reading a trusted proxy's header:
 //
 //     WindowsADServer.negotiateProvider = async req => {
 //         const account = await mySspi.authenticate(req);        // or read a trusted proxy header
@@ -47,6 +46,28 @@ export interface NegotiatedIdentity {
     userName: string;
     /** The canonical SID string, or null to have it looked up in the directory. */
     sid: string | null;
+    /** The server's final SPNEGO token, sent back for mutual authentication (`WWW-Authenticate: Negotiate …`). */
+    responseToken?: string | null;
+}
+
+/**
+ * A handshake that needs another round trip (NTLM inside Negotiate: the browser's NEGOTIATE message is answered
+ * with a CHALLENGE, and only its AUTHENTICATE message names the user). The endpoint answers
+ * `401 WWW-Authenticate: Negotiate <continueToken>`, and the browser sends its next token on the same connection.
+ * A Kerberos ticket completes in one step and never yields this.
+ */
+export interface NegotiateContinue {
+    continueToken: string;
+}
+
+export type NegotiateProvider = (req: unknown) => Promise<NegotiatedIdentity | NegotiateContinue | null>;
+
+/** The base64 SPNEGO token of an `Authorization: Negotiate …` header, or null when the browser sent none. */
+export function negotiateToken(req: unknown): string | null {
+    const header = (req as { headers?: Record<string, string | string[] | undefined> }).headers?.["authorization"];
+    const value = Array.isArray(header) ? header[0] : header;
+    const match = value == null ? null : /^Negotiate\s+(\S+)/i.exec(value);
+    return match?.[1] ?? null;
 }
 
 
@@ -59,7 +80,7 @@ interface ResLike {
 export namespace WindowsADServer {
 
     /** See the header. Null by default: this host cannot do integrated Windows authentication. */
-    export let negotiateProvider: ((req: unknown) => Promise<NegotiatedIdentity | null>) | null = null;
+    export let negotiateProvider: NegotiateProvider | null = null;
 
     /** 7 hours. */
     export let pictureMaxAgeSeconds = 7 * 60 * 60;
@@ -73,7 +94,24 @@ export namespace WindowsADServer {
                 const query = req.query;
                 const throwErrors = (query["throwError"] ?? "false") === "true";
 
-                const user = await loginWindowsAuthentication(req, throwErrors);
+                // A browser sends its Windows ticket only when asked (IIS asks for an ASP.NET host): answer the
+                // first, ticketless request with the Negotiate challenge, and the browser retries with one.
+                if (negotiateProvider != null && negotiateToken(req) == null) {
+                    res.setHeader("WWW-Authenticate", "Negotiate");
+                    res.status(401).end();
+                    return;
+                }
+
+                let continueToken: string | undefined;
+                const user = await loginWindowsAuthentication(req, throwErrors, identity => {
+                    if (identity.responseToken)
+                        res.setHeader("WWW-Authenticate", `Negotiate ${identity.responseToken}`);
+                }, token => { continueToken = token; });
+                if (continueToken != null) {
+                    res.setHeader("WWW-Authenticate", `Negotiate ${continueToken}`);
+                    res.status(401).end();
+                    return;
+                }
                 if (user == null) {
                     res.jsonTyped(null);
                     return;
@@ -105,8 +143,14 @@ export namespace WindowsADServer {
             });
     }
 
-    /** Integrated sign-in: resolve the caller's Windows identity, then find or create the local user. */
-    export async function loginWindowsAuthentication(req: unknown, throwErrors: boolean): Promise<UserEntity | null> {
+    /**
+     * Integrated sign-in: resolve the caller's Windows identity, then find or create the local user.
+     * `onContinue` receives the token of a handshake that needs another round trip (see NegotiateContinue);
+     * the result is then null and the caller answers the 401 with it.
+     */
+    export async function loginWindowsAuthentication(req: unknown, throwErrors: boolean,
+        onNegotiated?: (identity: NegotiatedIdentity) => void,
+        onContinue?: (continueToken: string) => void): Promise<UserEntity | null> {
         return await AuthLogic.withDisabled(async () => {
             try {
                 const authorizer = AuthLogic.authorizer;
@@ -123,23 +167,42 @@ export namespace WindowsADServer {
                 if (negotiateProvider == null)
                     return fail(throwErrors, WindowsADMessage.WindowsIntegratedAuthenticationIsNotConfiguredOnThisHost.niceToString());
 
-                const identity = await negotiateProvider(req);
+                const negotiated = await negotiateProvider(req);
+                if (negotiated != null && "continueToken" in negotiated) {
+                    if (onContinue == null)
+                        return fail(throwErrors, "The Negotiate handshake needs another round trip, which this caller cannot answer");
+                    onContinue(negotiated.continueToken);
+                    return null;
+                }
+                const identity = negotiated;
                 if (identity == null)
                     return fail(throwErrors, "The Negotiate provider did not resolve a Windows identity");
+
+                onNegotiated?.(identity);
 
                 const userName = identity.userName;
                 const localName = localNameOf(userName);
 
-                // The SID is the stable identity. When the provider does not know it, ask the directory.
-                const directoryUser = await WindowsDirectory.findByIdentity(config, userName);
-                const sid = identity.sid ?? directoryUser?.sid ?? null;
+                const ctx = new DirectoryServiceContext(config, localName, userName);
 
-                const ctx = new DirectoryServiceContext(config, localName, userName, directoryUser);
+                // As Signum: the local user first — by the SID the handshake gave, then by name — and the
+                // directory only when a user has to be created or updated. A sign-in of a known user then
+                // needs no LDAP round trip (and works when the directory is slow or out of reach).
+                const findUser = (sid: string | null): Promise<UserEntity | null> =>
+                    authorizer.tryFindUser(sid, userName, config.allowMatchUsersBySimpleUserName)
+                        // The LOCAL name is matched too, which the UPN
+                        // match above does not cover when the two differ.
+                        .then(u => u ?? authorizer.tryFindUser(null, localName, config.allowMatchUsersBySimpleUserName));
 
-                let user = await authorizer.tryFindUser(sid, userName, config.allowMatchUsersBySimpleUserName)
-                    // The LOCAL name is matched too, which the UPN
-                    // match above does not cover when the two differ.
-                    ?? await authorizer.tryFindUser(null, localName, config.allowMatchUsersBySimpleUserName);
+                let user = await findUser(identity.sid);
+
+                if (user == null) {
+                    // A Kerberos ticket names the account but carries no SID: the directory's SID still finds
+                    // a user whose account was renamed.
+                    const directoryUser = await ctx.getDirectoryUser();
+                    if (identity.sid == null && directoryUser.sid != null)
+                        user = await findUser(directoryUser.sid);
+                }
 
                 if (user == null) {
                     if (!config.autoCreateUsers)
@@ -150,8 +213,10 @@ export namespace WindowsADServer {
                     if (user.state === UserState.Deactivated)
                         return fail(throwErrors, LoginAuthMessage.User0IsDeactivated.niceToString(user.userName));
 
-                    if (config.autoUpdateUsers)
+                    if (config.autoUpdateUsers) {
+                        await ctx.getDirectoryUser();
                         await authorizer.updateUser(user, ctx);
+                    }
                 }
 
                 if (user.state === UserState.Deactivated)
