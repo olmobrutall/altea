@@ -16,8 +16,10 @@ export type QueryFilterHandler = (ctx: {
 }) => LambdaExpression | undefined;
 
 // Signum's RegisterBinding: a value folded into the retrieval SELECT of T and set on each instance.
+// `valueLambda` runs once per query, so the value is the running request's (current user, role, claims);
+// undefined leaves this query without the binding (Signum's ShouldSet).
 export interface AdditionalBindingSpec<T extends Entity> {
-    readonly valueLambda: LambdaExpression;
+    readonly valueLambda: () => LambdaExpression | undefined;
     readonly set: (entity: T, value: unknown) => void;
 }
 

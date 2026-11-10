@@ -5,7 +5,7 @@ import { table } from "@altea/altea/server/table";
 import { toInt } from "@altea/altea/data/basics";
 import { TypeConditionLogic } from "@altea/altea-auth/server/TypeConditionLogic";
 import { SampleEntity, SampleTypeCondition } from "../data/sample";
-import { start, hasDb } from "./setup";
+import { start, hasDb, asRole, role, Roles } from "./setup";
 
 // Phase 4: DB-eval type conditions. SampleTypeCondition.HighValue is registered WITHOUT an in-memory
 // predicate, so `inTypeCondition` can only answer after `fillTypeConditions` evaluates its `@quoted`
@@ -43,8 +43,9 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
 
             // Fresh retrieve → a new Retriever/identity map, so these are freshly-materialised instances the
             // additional binding stamped during projection (NOT the saved ones, whose cache the no-role save
-            // path never fills).
-            const rows = await table(SampleEntity).filter(s => s.name == "retr-hi" || s.name == "retr-lo").toArray() as SampleEntity[];
+            // path never fills). Read as a role: the binding exists only where authorization applies.
+            const rows = await asRole(await role(Roles.Super), () =>
+                table(SampleEntity).filter(s => s.name == "retr-hi" || s.name == "retr-lo").toArray()) as SampleEntity[];
             const hi = rows.find(r => r.name === "retr-hi")!;
             const lo = rows.find(r => r.name === "retr-lo")!;
 

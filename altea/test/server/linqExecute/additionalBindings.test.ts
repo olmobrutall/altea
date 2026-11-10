@@ -27,7 +27,7 @@ describe.skipIf(!hasDb)("Additional bindings", () => {
     test("on the root table, navigating two references", async () => {
         const seen = new Map<unknown, unknown>();
         const spec: AdditionalBindingSpec<AlbumEntity> = {
-            valueLambda: Expression.fromQuotedLambda((a: AlbumEntity) => a.label.country.name, [new ClassType(AlbumEntity)]),
+            valueLambda: () => Expression.fromQuotedLambda((a: AlbumEntity) => a.label.country.name, [new ClassType(AlbumEntity)]),
             set: (album, value) => seen.set(album.id, value),
         };
 
@@ -42,7 +42,7 @@ describe.skipIf(!hasDb)("Additional bindings", () => {
     test("on an entity completed through a reference", async () => {
         const seen = new Map<unknown, unknown>();
         const spec: AdditionalBindingSpec<LabelEntity> = {
-            valueLambda: Expression.fromQuotedLambda((l: LabelEntity) => l.country.name, [new ClassType(LabelEntity)]),
+            valueLambda: () => Expression.fromQuotedLambda((l: LabelEntity) => l.country.name, [new ClassType(LabelEntity)]),
             set: (label, value) => seen.set(label.id, value),
         };
 

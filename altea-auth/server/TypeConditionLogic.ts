@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { SchemaBuilder } from "@altea/altea/server/schema/schemaBuilder";
 import type { Type, Entity, BaseEntity, PrimaryKey } from "@altea/altea/data/entity";
 import type { Quoted } from "quote-transformer/quoted";
@@ -349,7 +350,7 @@ export namespace TypeConditionLogic {
                     `\`async\` — then it is filled and cached like a DB-only condition.`);
             return answer;
         }
-        const cached = conditionCache.get(entity);
+        const cached = cacheOf().get(entity);
         if (cached == null || !cached.has(typeCondition))
             throw new Error(
                 `TypeCondition ${typeCondition.key} has no synchronous in-memory predicate for ${entity.constructor.name} ` +
@@ -361,9 +362,25 @@ export namespace TypeConditionLogic {
     // pollute the reflected entity shape. Undefined until `fillTypeConditions` runs.
     const conditionCache = new WeakMap<Entity, Map<TypeConditionSymbol, boolean>>();
 
+    // Signum's TypeAuthLogic.InSave scope (exposed there). Its store is the cache used while it is open: a
+    // condition may answer differently in a save, and that answer must not outlive the save on the entity.
+    const saveScope = new AsyncLocalStorage<WeakMap<Entity, Map<TypeConditionSymbol, boolean>>>();
+
+    function cacheOf(): WeakMap<Entity, Map<TypeConditionSymbol, boolean>> {
+        return saveScope.getStore() ?? conditionCache;
+    }
+
+    export function isInSave(): boolean {
+        return saveScope.getStore() != null;
+    }
+
+    export function inSaveScope<R>(fn: () => Promise<R>): Promise<R> {
+        return isInSave() ? fn() : saveScope.run(new WeakMap(), fn);
+    }
+
     /** The cached DB-eval results for an entity, or undefined. */
     export function typeConditionsOf(entity: Entity): ReadonlyMap<TypeConditionSymbol, boolean> | undefined {
-        return conditionCache.get(entity);
+        return cacheOf().get(entity);
     }
 
     /** Cache one DB-eval boolean for an entity. The
@@ -371,8 +388,9 @@ export namespace TypeConditionLogic {
      *  the SELECT and the projector calls this per row); `fillTypeConditions` writes the same cache for the
      *  save path / entities not read through the ORM. Read back synchronously by `inTypeCondition`. */
     export function setCached(entity: Entity, typeCondition: TypeConditionSymbol, value: boolean): void {
-        let m = conditionCache.get(entity);
-        if (m == null) { m = new Map(); conditionCache.set(entity, m); }
+        const cache = cacheOf();
+        let m = cache.get(entity);
+        if (m == null) { m = new Map(); cache.set(entity, m); }
         m.set(typeCondition, value);
     }
 
@@ -393,7 +411,8 @@ export namespace TypeConditionLogic {
             return;
         // IDEMPOTENT: an entity is filled for ALL its DB-only conditions at once, so a
         // cached entity is skipped — lets the retrieve/save integration fill once and later callers reuse.
-        const need = entities.filter(e => conditionCache.get(e) == null);
+        const cache = cacheOf();
+        const need = entities.filter(e => cache.get(e) == null);
         if (need.length === 0)
             return;
         const ids = need.map(e => e.id!);
@@ -401,8 +420,8 @@ export namespace TypeConditionLogic {
         // security on the fill query itself, and — since it runs ungated + projects ids only (no entity
         // materialisation) — the retrieve batch-hook can't recurse into it.
         const setCachedValue = (e: T, tc: TypeConditionSymbol, value: boolean): void => {
-            let m = conditionCache.get(e);
-            if (m == null) { m = new Map(); conditionCache.set(e, m); }
+            let m = cache.get(e);
+            if (m == null) { m = new Map(); cache.set(e, m); }
             m.set(tc, value);
         };
 

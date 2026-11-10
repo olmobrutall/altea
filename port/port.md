@@ -2736,6 +2736,62 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   Tests corrected beside them: sqlSyncWhere's `CleanName` assertion is dialect-aware, and the
   versioning round trip drops the (Id, start, end) period index before the period columns, as SQL
   Server requires. SQL Server suite: 1521 passed, 27 skipped, 0 failed.
+- **A row filter is not filtered again** (server/linq/visitors/QueryBinder.ts): Signum's QueryFilterer cleans the
+  raw filter with `DbQueryProvider.Clean(rawFilter, filter: false)`, so a table read INSIDE a FilterQuery is not
+  filtered. altea re-visited the spliced `source.filter(pred)` with filters on, so a condition reaching its own
+  type (directly, or through an expression member such as `ca.case.caseActivities()`) recursed until the stack
+  overflowed, and one reaching another conditioned type read it filtered. `applyQueryFilters` remembers the
+  predicates it splices and `bindWhere` binds those with row filters suspended; additional-binding values are
+  bound the same way, and an entity INSIDE a suspended predicate gets no additional binding (nothing there is
+  materialised — Signum binds them lazily, only for projected entities). Test:
+  test/server/linqExecute/rowFilterNesting.test.ts.
+- **A row filter is simplified like a query** (QueryBinder.applyQueryFilters): the other half of Signum's
+  `Clean` — the combined filter goes through the OverloadingSimplifier, so a method expander in it runs and a
+  condition written with `inCondition` (Dashboard part conditions among them) expands instead of failing with
+  "The method 'inCondition' cannot be translated to SQL". Test: rowFilterNesting.test.ts; DB-backed:
+  altea-auth test/server/conditionsPerQuery.test.ts.
+- **An additional binding's value is built per query** (server/schema/entityEvents.ts `AdditionalBindingSpec`):
+  `valueLambda` is a THUNK, Signum's `Func<Expression<…>> ValueExpression` and `ShouldSet` in one — called once
+  per bind (memoised by the binder), `undefined` leaving that query without the binding. fromQuoted folds
+  parameter-free calls when it converts a lambda, so TypeAuthLogic's condition values, built once at schema
+  initialisation, were those of "no user" for every request. TypeAuthLogic binds a DB-only condition only when
+  authorization applies (auth enabled, not global, a role), as Signum's TypeConditionsForBinding; a retrieval
+  with no role no longer caches condition values (`inTypeCondition` asks for `fillTypeConditions`). Signum
+  binds only the conditions the role's rules use; altea still binds every DB-only condition of the type.
+  Migration: a registration passes `valueLambda: () => …`. Tests: rowFilterNesting.test.ts,
+  linqExecute/additionalBindings.test.ts, altea-auth conditionsPerQuery.test.ts.
+- **`TypeAuthLogic.inSave()`** (altea-auth/server/TypeAuthLogic.ts): Signum's `TypeAuthLogic.InSave`, true while
+  the save gate evaluates the conditions of the entities being saved (fill + isAllowedFor). A condition writes
+  `TypeAuthLogic.inSave() || …`; fromQuoted folds the call to a constant, as Signum's partial evaluator does the
+  static property. The scope (TypeConditionLogic.inSaveScope, an AsyncLocalStorage) carries its own condition
+  cache, so a value computed in the save is not left on the entity — Signum's pre-commit check queries instead
+  of caching. The gate now runs at pre-commit, as Signum's does (see "The type-authorization
+  Write check runs at PRE-COMMIT" below), so a NEW row's DB-only condition answers there too. Test: altea-auth
+  saveCheckAtPreCommit.test.ts.
+- **`CaseActivityLogic.setIsForMe(cn => …)`** (altea-workflow/server/CaseActivityLogic.ts): Signum's settable
+  `CaseActivityLogic.IsForMe` expression. `CaseNotificationEntity.isForMe()`, which every workflow query uses,
+  expands to the expression set (`getIsForMe` reads it). CaseQueries.isForMe, an unused in-memory twin that an
+  override would contradict, is gone. Test: altea-workflow test/isForMe.test.ts.
+- **The type-authorization Write check runs at PRE-COMMIT** (altea-auth/server/TypeAuthLogic.ts): Signum's
+  TypeAuthLogic.Schema_Saving + Schema_Saving_Instance / Transaction_PreRealCommit (TypeAuthLogic.cs,
+  TypeAuthLogic.Conditions.cs). The Saving seam (`preSaveGates`) now only COLLECTS the conditioned entities a role
+  saves — created and modified apart, in the transaction's user data, with the role that saved them — and registers
+  one `Transaction.preRealCommit` handler. Just before the real COMMIT, after every write, inside `inSaveScope`
+  (`TypeAuthLogic.inSave()` true), it checks Write against the database as it is then: a modified row BEFORE (as
+  committed, retrieved on a `Transaction.forceNew`) and AFTER, a created row after only; a missing row is
+  EntityNotFoundException; a refusal is the same UnauthorizedAccessException as before and rolls the transaction
+  back. A NEW row whose DB-only condition joins to other rows (BPMPortal's CurrentUser on CaseNotification /
+  CaseActivity / Case) is no longer refused because it did not exist yet. Nested transactions share the real one's
+  check, a savepoint hands its own to the parent when released (not when rolled back), a forceNew is checked at its
+  own commit; disabled authorization, global mode, no role and saves made during the check are not collected.
+  `TypeAuthLogic.removePreRealCommitChecking` is Signum's RemovePreRealCommitChecking. Kept as before: a type the
+  role cannot write at all (max < Write) is not refused here (Signum refuses it in Schema_Saving). Differences from
+  Signum: the role checked is the one that saved (Signum reads RoleEntity.Current at commit); the created list of a
+  savepoint is read from the savepoint's own user data (Signum reads it from the current transaction's, and so
+  misses it); the conditions of a created entity are not left on it after the commit (Signum fills
+  `_TypeConditions`); the handler keeps its first position among the pre-commit handlers instead of moving to the
+  end on every save. The "before" read needs snapshot isolation on SQL Server (altea generates it, as Signum does);
+  without it, it waits on the transaction's own locks.
 - **`Transaction.preRealCommitOnly()`** (server/connection/transaction.ts): Signum's `PreRealCommitOnly()` — run the
   surrounding real transaction's pre-commit handlers without committing, for a test inside `noCommit`. Pre-commit
   handlers now run ONCE each, removed as they run (Signum's OnPreRealCommit loop), so a later commit does not run
@@ -2743,7 +2799,3 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   `await Transaction.preRealCommitOnly()` instead (the check of a MODIFIED row reads its committed state, so it
   needs committed data). Tests: test/server/connection/preRealCommit.test.ts; altea-auth
   test/server/saveCheckAtPreCommit.test.ts.
-- **`CaseActivityLogic.setIsForMe(cn => …)`** (altea-workflow/server/CaseActivityLogic.ts): Signum's settable
-  `CaseActivityLogic.IsForMe` expression. `CaseNotificationEntity.isForMe()`, which every workflow query uses,
-  expands to the expression set (`getIsForMe` reads it). CaseQueries.isForMe, an unused in-memory twin that an
-  override would contradict, is gone. Test: altea-workflow test/isForMe.test.ts.

@@ -54,6 +54,7 @@ function expandLiteHintOf(v: ExpandLite): ExpandLiteHint {
 import type { Schema } from "../../schema/schema";
 import { FilterQueryArgs } from "../../schema/filterQueryArgs";
 import type { Table } from "../../schema/table";
+import type { AdditionalBindingSpec } from "../../schema/entityEvents";
 import type { EntityField } from "../../schema/field";
 import {
     FieldPrimaryKey, FieldValue, FieldReference, FieldEnum, FieldEmbedded, FieldEntityArray,
@@ -499,6 +500,14 @@ export class QueryBinder extends ExpressionVisitor {
     // Table-source calls whose EntityEvents.queryFilter WHERE has already been spliced (row-level
     // security), so the synthesized `.filter(...)` re-visiting the same source doesn't re-wrap forever.
     private readonly queryFilterApplied = new Set<CallExpression>();
+    // The predicates applyQueryFilters spliced, and the depth of the predicates being bound. Signum cleans a
+    // filter with `filter: false`: a table read INSIDE a row filter (or an additional binding) is not
+    // filtered again — otherwise a condition reaching its own type recurses forever.
+    private readonly rowFilterPredicates = new Set<LambdaExpression>();
+    private rowFiltersSuspended = 0;
+    // Each additional binding's value lambda, built once per query (Signum's per-query ValueExpression);
+    // null when its spec declines this query (Signum's ShouldSet).
+    private readonly additionalLambdas = new Map<AdditionalBindingSpec<Entity>, LambdaExpression | null>();
 
     // Re-entrancy guard for withAdditionalBindings: while binding an additional-binding value lambda
     // we must not attach further additional bindings to entities materialised in the process
@@ -1526,7 +1535,10 @@ export class QueryBinder extends ExpressionVisitor {
     }
 
     private bindWhere(projection: ProjectionExpression, predicate: LambdaExpression): ProjectionExpression {
-        const where = this.fullNominate(this.mapVisitExpand(predicate, projection));
+        const bound = this.rowFilterPredicates.has(predicate)
+            ? this.withoutRowFilters(() => this.mapVisitExpand(predicate, projection))
+            : this.mapVisitExpand(predicate, projection);
+        const where = this.fullNominate(bound);
         const alias = this.aliasGenerator.nextSelectAlias();
         const pc = this.projectColumns(projection.projector, alias);
         return new ProjectionExpression(
@@ -3091,7 +3103,7 @@ export class QueryBinder extends ExpressionVisitor {
     // queryFilter handlers (undefined when none contribute). Multiple handlers AND together. The predicate
     // is bound by the normal filter path (re-visiting `source`, now guarded).
     private applyQueryFilters(source: CallExpression, ctor: new () => object): CallExpression | undefined {
-        if (!this.rowFilters)
+        if (!this.rowFilters || this.rowFiltersSuspended > 0)
             return undefined;
         const hooks = this.schema.entityEvents(ctor as Type<Entity>).queryFilter;
         if (hooks.length === 0)
@@ -3103,7 +3115,11 @@ export class QueryBinder extends ExpressionVisitor {
         const lambdas = hooks.map(h => h({ ctor: ctor as Type<Entity>, elementType, args })).filter((l): l is LambdaExpression => l != null);
         if (lambdas.length === 0)
             return undefined;
-        return new CallExpression(new PropertyExpression(source, "filter"), [combineFilterLambdas(lambdas, elementType)], source.type);
+        // Signum's `Clean(rawFilter, filter: false)`: simplified like a query (an `inCondition` in it
+        // expands), and bound by bindWhere without row filters.
+        const predicate = OverloadingSimplifier.simplify(combineFilterLambdas(lambdas, elementType)) as LambdaExpression;
+        this.rowFilterPredicates.add(predicate);
+        return new CallExpression(new PropertyExpression(source, "filter"), [predicate], source.type);
     }
 
     // A query-only SQL function (Signum's [SqlMethod]). The result type tells scalar from
@@ -3668,22 +3684,45 @@ export class QueryBinder extends ExpressionVisitor {
         // `bindings` into the rebuilt expression.
         ee = this.withEmbeddedRoutePositions(ee);
 
-        if (this.buildingAdditional || ee.bindings == null || ee.tableAlias == null)
+        // Inside a row filter nothing is materialised, so an entity there needs no additional binding.
+        if (this.buildingAdditional || this.rowFiltersSuspended > 0 || ee.bindings == null || ee.tableAlias == null)
             return ee;
         const specs = this.schema.entityEvents(ee.table.type as Type<Entity>).additionalBindings;
         if (specs.length === 0)
             return ee;
         this.buildingAdditional = true;
         try {
-            // The value lambda arrives unsimplified (it never went through the query's pre-binding pass), so
-            // run its @methodExpander calls here — a DB condition written with `inCondition` expands then.
-            const additional = specs.map(s => new AdditionalBinding(
-                this.bindWithParam(OverloadingSimplifier.simplify(s.valueLambda) as LambdaExpression, ee), s.set));
+            const additional: AdditionalBinding[] = [];
+            for (const s of specs) {
+                const lambda = this.additionalLambda(s as AdditionalBindingSpec<Entity>);
+                if (lambda != null)
+                    additional.push(new AdditionalBinding(this.withoutRowFilters(() => this.bindWithParam(lambda, ee)), s.set));
+            }
+            if (additional.length === 0)
+                return ee;
             return new EntityExpression(ee.type, ee.table, ee.externalId, ee.tableAlias, ee.bindings,
                 ee.mixins, ee.avoidExpandOnRetrieving, additional);
         } finally {
             this.buildingAdditional = false;
         }
+    }
+
+    // The value lambda arrives unsimplified (it never went through the query's pre-binding pass), so its
+    // @methodExpander calls run here — a DB condition written with `inCondition` expands then.
+    private additionalLambda(spec: AdditionalBindingSpec<Entity>): LambdaExpression | null {
+        let lambda = this.additionalLambdas.get(spec);
+        if (lambda === undefined) {
+            const raw = spec.valueLambda();
+            lambda = raw == null ? null : OverloadingSimplifier.simplify(raw) as LambdaExpression;
+            this.additionalLambdas.set(spec, lambda);
+        }
+        return lambda;
+    }
+
+    private withoutRowFilters<T>(fn: () => T): T {
+        this.rowFiltersSuspended++;
+        try { return fn(); }
+        finally { this.rowFiltersSuspended--; }
     }
 
     // Signum's RegisterBinding at a property route INSIDE the entity (FilePathEmbeddedLogic.AddBinding): for

@@ -13,8 +13,9 @@ import { markStable, stableValue, type StablePromise } from "@altea/altea/server
 import { OperationLogic } from "@altea/altea/server/operationLogic";
 import { preSaveGates } from "@altea/altea/server/saver";
 import { postRetrieveGates } from "@altea/altea/server/linq/Retriever";
-import { readTypeGates } from "@altea/altea/server/Database";
-import { UnauthorizedAccessException } from "@altea/altea/server/exceptions";
+import { readTypeGates, retrieveList } from "@altea/altea/server/Database";
+import { Transaction, type TransactionUserData } from "@altea/altea/server/connection/transaction";
+import { EntityNotFoundException, UnauthorizedAccessException } from "@altea/altea/server/exceptions";
 import { TypeEntity } from "@altea/altea/data/typeEntity";
 import { cleanTypeName, getLocation } from "@altea/altea/data/registration";
 import type { Lite } from "@altea/altea/data/lite";
@@ -210,9 +211,9 @@ export namespace TypeAuthLogic {
             // the condition's boolean straight into the retrieval SELECT (0 extra queries) and the projector
             // caches it per row — letting a later SYNCHRONOUS inTypeCondition (the property serializer, an
             // in-memory row check) read it. In-memory (registerCompile) conditions evaluate live and need no
-            // binding, so the common all-registerCompile case registers nothing. The value is computed
-            // unconditionally — it is the raw predicate result, independent of role / auth
-            // state — so there's no gating here (and, being inline in the SELECT, no fill query to recurse).
+            // binding, so the common all-registerCompile case registers nothing. The lambda is built per
+            // query, for the running request's user, and only when authorization applies to it (Signum's
+            // TypeConditionsForBinding: auth enabled, not global, a role).
             for (const ctor of TypeConditionLogic.types()) {
                 const elementType = new ClassType(ctor);
                 const specs = sb.schema.entityEvents(ctor as Type<Entity>).additionalBindings;
@@ -225,7 +226,9 @@ export namespace TypeAuthLogic {
                     if (TypeConditionLogic.isQueryAuditor(ctor, tc))
                         continue;
                     specs.push({
-                        valueLambda: conditionValueLambda(ctor, elementType, tc),
+                        valueLambda: () => AuthLogic.isEnabled() && AuthLogic.currentRoleKey() != null
+                            ? conditionValueLambda(ctor, elementType, tc)
+                            : undefined,
                         set: (e, v) => TypeConditionLogic.setCached(e as Entity, tc, v === true || v === 1),
                     });
                 }
@@ -361,29 +364,46 @@ export namespace TypeAuthLogic {
         };
     }
 
-    // Write gate, per instance: block saving a row that a type CONDITION
-    // denies writing. Scoped to conditioned types where the role CAN write some rows (max DB >= Write) — a
-    // type the role can't write at all is an operation-auth concern (not ported), so we don't block those
-    // here (that would break legitimate self-service saves on Read-only types). No current role → no gate.
+    // ---- The Write check, at PRE-COMMIT ------------------------------------------------------------------
+    //
+    // Signum's TypeAuthLogic.Schema_Saving (TypeAuthLogic.cs) + Schema_Saving_Instance / Transaction_
+    // PreRealCommit (TypeAuthLogic.Conditions.cs). The Saving seam only COLLECTS the conditioned entities a
+    // role saves — created ones and modified ones apart, in the transaction's user data — and registers ONE
+    // pre-commit handler; the check itself runs just before the real COMMIT, after every write of the
+    // transaction, inside `inSaveScope` (Signum's `OnInSave()`), against the database as it is then. That is
+    // what lets a DB-only condition that joins to other rows — or to the row itself — answer for a NEW row:
+    // the row exists by then. A refusal throws from the pre-commit handler, so the whole transaction rolls
+    // back.
+    //
+    // A modified entity is checked twice, as in Signum: BEFORE (the row as committed, read on a transaction
+    // of its own — `Transaction.ForceNew`, which a snapshot-isolated database answers without waiting on
+    // this transaction's locks) and AFTER (in this transaction, with its writes). The first stops a role
+    // from taking over a row it could not write by changing it INTO its conditions; the second from moving a
+    // row OUT of them. A created entity is checked after only.
+    //
+    // Scoped, as altea's gate has always been, to conditioned types where the role CAN write some rows (max
+    // DB >= Write): a type the role cannot write at all is an operation-auth concern here (Signum refuses it
+    // in Schema_Saving), so a self-service save on a Read-only type is not blocked. A type the role writes
+    // unconditionally (min DB >= Write) is not collected (Signum: `requested <= min`). No current role,
+    // authorization disabled or global mode → nothing is collected; a save made while the check runs
+    // (inSave) is not collected either (Signum's `!inSave.Value`).
+
+    const CreatedKey = "TypeAuthLogic.Created";
+    const ModifiedKey = "TypeAuthLogic.Modified";
+    const RegisteredKey = "TypeAuthLogic.PreRealCommitRegistered";
+
+    /** One entity to check at pre-commit, with the role that saved it. */
+    interface PendingWriteCheck {
+        readonly entity: Entity;
+        readonly roleKey: string;
+    }
+
     async function authSaveGate(entities: Entity[]): Promise<void> {
+        if (TypeConditionLogic.isInSave())
+            return;
         const rk = AuthLogic.currentRoleKey();
         if (rk == null || !AuthLogic.isEnabled())
             return;
-        // Batch-fill the DB-only conditions of the conditioned entities being saved up front — one query
-        // per type — so the per-instance isAllowedFor below
-        // reads cached values. (A brand-new row isn't in the DB yet, so its DB-only conditions resolve
-        // false — the same limitation as any pre-write gate; in-memory conditions evaluate live regardless.)
-        const byCtor = new Map<Type<Entity>, Entity[]>();
-        for (const e of entities) {
-            const ctor = e.getType();
-            if (!TypeConditionLogic.hasDbOnlyConditions(ctor)) continue;
-            let g = byCtor.get(ctor);
-            if (g == null) { g = []; byCtor.set(ctor, g); }
-            g.push(e);
-        }
-        for (const group of byCtor.values())
-            await TypeConditionLogic.fillTypeConditions(group);
-
         const caches = await TypeLogic.caches();
         const rules = await rulesLazy.value();
         for (const e of entities) {
@@ -393,8 +413,115 @@ export namespace TypeAuthLogic {
             const wc = rules.getAllowed(caches.typeToId(ctor), caches, rk);
             if (maxBound(wc, false) < TypeAllowedBasic.Write)
                 continue;
-            if (!(await isAllowedFor(e, TypeAllowedBasic.Write, false, rk)))
-                throw new UnauthorizedAccessException(`Not authorized to save ${ctor.name} '${String(e.id)}' — denied by a type condition`);
+            if (minBound(wc, false) >= TypeAllowedBasic.Write)
+                continue;
+            collectForPreRealCommit(e, rk);
+        }
+    }
+
+    const pendingOf = (userData: TransactionUserData, key: string): PendingWriteCheck[] | undefined =>
+        userData[key] as PendingWriteCheck[] | undefined;
+
+    const isCreatedOrModified = (userData: TransactionUserData, e: Entity): boolean =>
+        (pendingOf(userData, ModifiedKey)?.some(c => c.entity === e) ?? false) ||
+        (pendingOf(userData, CreatedKey)?.some(c => c.entity === e) ?? false);
+
+    // Signum's Schema_Saving_Instance. The role is the one that SAVED the entity — Signum reads
+    // RoleEntity.Current again at commit, which is the same one within a request; a commit that ran outside
+    // the saver's user scope would otherwise check nothing (no role → allowed).
+    function collectForPreRealCommit(e: Entity, roleKey: string): void {
+        const userData = Transaction.userData();
+        if (e.isNew) {
+            const created = (userData[CreatedKey] ??= []) as PendingWriteCheck[];
+            if (created.some(c => c.entity === e))
+                return;
+            created.push({ entity: e, roleKey });
+        } else {
+            if (isCreatedOrModified(Transaction.topParentUserData(), e) || isCreatedOrModified(userData, e))
+                return;
+            ((userData[ModifiedKey] ??= []) as PendingWriteCheck[]).push({ entity: e, roleKey });
+        }
+        // Signum's `PreRealCommit -= …; PreRealCommit += …`: one handler per transaction. It forgets the
+        // registration when it runs, so an entity saved by a LATER pre-commit handler registers it again.
+        if (userData[RegisteredKey] !== true) {
+            userData[RegisteredKey] = true;
+            Transaction.preRealCommit(checkAtPreRealCommit);
+        }
+    }
+
+    /** Signum's `TypeAuthLogic.RemovePreRealCommitChecking`: drop an entity from the pending Write check of
+     *  the current transaction (e.g. one created and deleted again in it). */
+    export function removePreRealCommitChecking(entity: Entity): void {
+        const userData = Transaction.userData();
+        for (const key of [CreatedKey, ModifiedKey]) {
+            const list = pendingOf(userData, key);
+            const i = list?.findIndex(c => c.entity === entity) ?? -1;
+            if (i >= 0)
+                list!.splice(i, 1);
+        }
+    }
+
+    // Signum's Transaction_PreRealCommit. `dic` is the user data of the transaction that collected (a
+    // savepoint's own, handed to the parent with its handler when the savepoint is released).
+    async function checkAtPreRealCommit(dic: TransactionUserData): Promise<void> {
+        delete dic[RegisteredKey];
+        await TypeConditionLogic.inSaveScope(async () => {
+            const modified = pendingOf(dic, ModifiedKey);
+            if (modified != null && modified.length > 0) {
+                await Transaction.forceNew(() => assertWritable(modified, true));
+                await assertWritable(modified, false);
+            }
+            const created = pendingOf(dic, CreatedKey);
+            if (created != null && created.length > 0)
+                await assertWritable(created, false);
+        });
+    }
+
+    /**
+     * Signum's `TypeAuthLogic.InSave`: true while the pre-commit Write check evaluates the conditions of the
+     * entities saved in the transaction. A condition reads it as a plain call — `TypeAuthLogic.inSave() || …`
+     * — which the query converter folds to a constant, as Signum's partial evaluator does with the static
+     * property.
+     */
+    export function inSave(): boolean {
+        return TypeConditionLogic.isInSave();
+    }
+
+    // Signum's AssertAllowed(ids, Write), per (type, role). `before`: the rows as committed, retrieved
+    // ungated; otherwise the saved instances, once their rows are known to exist. A missing row is Signum's
+    // EntityNotFoundException. The DB-only conditions are filled in one query per type, so the per-instance
+    // isAllowedFor reads cached values (inSaveScope's cache: nothing is left on the entity).
+    async function assertWritable(checks: readonly PendingWriteCheck[], before: boolean): Promise<void> {
+        const groups = new Map<Type<Entity>, Map<string, Entity[]>>();
+        for (const { entity, roleKey } of checks) {
+            const ctor = entity.getType();
+            const byRole = groups.get(ctor) ?? new Map<string, Entity[]>();
+            groups.set(ctor, byRole);
+            const list = byRole.get(roleKey) ?? [];
+            byRole.set(roleKey, list);
+            list.push(entity);
+        }
+        for (const [ctor, byRole] of groups) {
+            for (const [rk, saved] of byRole) {
+                const ids = saved.map(e => e.id!);
+                let subjects: Entity[];
+                if (before)
+                    subjects = await ExecutionMode.global(() => retrieveList(ctor, ids));
+                else {
+                    const found = await ExecutionMode.global(() =>
+                        table(ctor).filter(e => ids.includes(e.id)).map(e => e.id).toArray()) as PrimaryKey[];
+                    const foundIds = new Set(found.map(String));
+                    const missing = ids.filter(id => !foundIds.has(String(id)));
+                    if (missing.length > 0)
+                        throw new EntityNotFoundException(ctor, missing);
+                    subjects = saved;
+                }
+                if (TypeConditionLogic.hasDbOnlyConditions(ctor))
+                    await TypeConditionLogic.fillTypeConditions(subjects);
+                for (const e of subjects)
+                    if (!(await isAllowedFor(e, TypeAllowedBasic.Write, false, rk)))
+                        throw new UnauthorizedAccessException(`Not authorized to save ${ctor.name} '${String(e.id)}' — denied by a type condition`);
+            }
         }
     }
 
