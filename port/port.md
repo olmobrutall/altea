@@ -2743,3 +2743,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   `await Transaction.preRealCommitOnly()` instead (the check of a MODIFIED row reads its committed state, so it
   needs committed data). Tests: test/server/connection/preRealCommit.test.ts; altea-auth
   test/server/saveCheckAtPreCommit.test.ts.
+- **`CaseActivityLogic.setIsForMe(cn => …)`** (altea-workflow/server/CaseActivityLogic.ts): Signum's settable
+  `CaseActivityLogic.IsForMe` expression. `CaseNotificationEntity.isForMe()`, which every workflow query uses,
+  expands to the expression set (`getIsForMe` reads it). CaseQueries.isForMe, an unused in-memory twin that an
+  override would contradict, is gone. Test: altea-workflow test/isForMe.test.ts.

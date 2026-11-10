@@ -2,8 +2,6 @@ import "@altea/altea/server";
 import { table } from "@altea/altea/server/table";
 import type { IQuery } from "@altea/altea/data/iquery";
 import { Lite } from "@altea/altea/data/lite";
-import { UserHolder } from "@altea/altea/server/userHolder";
-import type { UserEntity } from "@altea/altea-auth/data/User";
 import { WorkflowEntity } from "../data/Workflow";
 import {
     WorkflowActivityEntity, WorkflowConnectionEntity, WorkflowEventEntity, WorkflowGatewayEntity,
@@ -36,13 +34,6 @@ import { ScheduledTaskEntity } from "@altea/altea-scheduler/data/Scheduler";
  * declared (they are what the query tokens are built from); the ENGINE calls these.
  */
 export namespace CaseQueries {
-
-    // ---- CaseNotification --------------------------------------------------------------------------------
-
-    /** `CaseNotificationEntity.isForMe` — is this notification the current user's? */
-    export function isForMe(cn: CaseNotificationEntity): boolean {
-        return cn.user.is(UserHolder.currentUserLite() as Lite<UserEntity>);
-    }
 
     // ---- CaseActivity ------------------------------------------------------------------------------------
 

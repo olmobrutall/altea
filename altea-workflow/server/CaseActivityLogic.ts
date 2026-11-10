@@ -16,6 +16,7 @@ import { Transaction } from "@altea/altea/server/connection/transaction";
 import { retrieve } from "@altea/altea/server/Database";
 import { init } from "@altea/altea/data/reflection";
 import { withQuoted } from "@altea/altea/data/decorators";
+import type { Quoted } from "quote-transformer/quoted";
 import { Enum } from "@altea/altea/data/enum";
 import { Lite } from "@altea/altea/data/lite";
 import { Entity, ModelEntity, type Type } from "@altea/altea/data/entity";
@@ -125,8 +126,12 @@ declare module "../data/WorkflowNodes" {
     }
 }
 
+// Signum's settable `CaseActivityLogic.IsForMe` (deputy scenarios) — see CaseActivityLogic.setIsForMe.
+let isForMeExpression: Quoted<(n: CaseNotificationEntity) => boolean> = withQuoted((n: CaseNotificationEntity): boolean =>
+    n.user.is(UserHolder.currentUserLite() as Lite<UserEntity>));
+
 CaseNotificationEntity.prototype.isForMe = withQuoted(function (this: CaseNotificationEntity): boolean {
-    return this.user.is(UserHolder.currentUserLite() as Lite<UserEntity>);
+    return isForMeExpression(this);
 });
 
 CaseActivityEntity.prototype.notifications = withQuoted(function (this: CaseActivityEntity): IQuery<CaseNotificationEntity> {
@@ -212,6 +217,20 @@ export namespace CaseActivityLogic {
 
     /** Keyed by the clean type name. */
     export const options = new Map<string, WorkflowOptions>();
+
+    /**
+     * Signum's `CaseActivityLogic.IsForMe = …`: replaces what "this notification is the current user's" means
+     * in every workflow query (`CaseNotificationEntity.isForMe()`), e.g. to let a deputy act for someone.
+     */
+    export function setIsForMe(expression: Quoted<(n: CaseNotificationEntity) => boolean>): void {
+        if (expression.__quoted == null)
+            throw new Error("CaseActivityLogic.setIsForMe needs a quoted lambda");
+        isForMeExpression = expression;
+    }
+
+    export function getIsForMe(): Quoted<(n: CaseNotificationEntity) => boolean> {
+        return isForMeExpression;
+    }
 
     // ---- start -------------------------------------------------------------------------------------
 
