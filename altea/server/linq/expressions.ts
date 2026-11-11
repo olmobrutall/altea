@@ -600,6 +600,12 @@ function wellKnownResultType(obj: Expression | undefined, propertyName: string):
     return t == null ? undefined : () => t;
 }
 
+function calleeName(fun: Expression): string {
+    return fun instanceof PropertyExpression ? fun.propertyName
+        : fun instanceof ConstantExpression && typeof fun.value === "function" ? fun.value.name || "<anonymous>"
+            : fun.toString();
+}
+
 // A native string method we can lower to SQL — used to pick String.prototype as
 // the method-dispatch target when the receiver's type is unknown (null).
 function isKnownStringMethod(propertyName: string): boolean {
@@ -893,12 +899,19 @@ export abstract class Expression {
                                 throw new Error("Unexpected non-lambda");
 
                             // A method's quoted body takes the receiver as its first parameter
-                            // (`this`), followed by the declared arguments; a free function's
-                            // (`withQuoted((x) => …)`) parameters map straight to the call args.
-                            if (obj != null)
-                                lambda[1].forEach((p, i) => bindings.set(p, i == 0 ? obj! : argsExp[i - 1]));
-                            else
-                                lambda[1].forEach((p, i) => bindings.set(p, argsExp[i]));
+                            // (`_this`), followed by the declared arguments; a free function's
+                            // (`withQuoted((x) => …)`, a static method) parameters map straight to the
+                            // call args — also when it is reached through a namespace or class
+                            // (`Ns.fn(x)`), whose object is then no receiver at all.
+                            const takesThis = lambda[1].length > 0 && lambda[1][0][1] === "_this";
+                            const params = takesThis ? lambda[1].slice(1) : lambda[1];
+                            if (takesThis && obj == null)
+                                throw new Error(`Unable to expand '${calleeName(fun)}': its expression takes a receiver (this), and the call has none`);
+                            if (argsExp.length > params.length)
+                                throw new Error(`Unable to expand '${calleeName(fun)}': its expression takes ${params.length} argument(s), the call passes ${argsExp.length}`);
+                            if (takesThis)
+                                bindings.set(lambda[1][0], obj!);
+                            params.forEach((p, i) => bindings.set(p, argsExp[i] ?? new ConstantExpression(undefined)));
                             var body = fromQuoted(lambda[2]);
                             lambda[1].forEach((p) => bindings.delete(p));
                             return body;
