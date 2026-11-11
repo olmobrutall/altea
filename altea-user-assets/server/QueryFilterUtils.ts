@@ -133,7 +133,7 @@ export namespace QueryFilterUtils {
             return null;
 
         if (op === FilterOperationKeys.IsIn || op === FilterOperationKeys.IsNotIn)
-            return valueString.split("|").map(v => parseFilterValue(v.trim(), t.filterType, t.type.typeName));
+            return deserializeFilterValue(t, op, valueString.split("|").map(v => parseFilterValue(v.trim(), t.filterType, t.type.typeName)));
 
         // …then coerced to what the COLUMN holds. `parseFilterValue` is isomorphic and answers what the
         // CLIENT works with — for an enum that is the member NAME, because the wire value is the name — but

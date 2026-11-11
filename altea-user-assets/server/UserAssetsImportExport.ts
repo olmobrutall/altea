@@ -500,7 +500,8 @@ function getTypeByCleanName(cleanName: string, orThrow: boolean): Lite<TypeEntit
             throw new Error(`UserAssets import: type '${cleanName}' does not exist in this database`);
         return undefined;
     }
-    return t.toLite() as Lite<TypeEntity>;
+    // Fat: a reader that stores the TypeEntity itself (a workflow evaluator's mainEntityType) reads `.entity`.
+    return t.toLite(true) as Lite<TypeEntity>;
 }
 
 /**
