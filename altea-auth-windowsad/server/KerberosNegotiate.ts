@@ -12,7 +12,9 @@ import { negotiateToken, type NegotiatedIdentity } from "./WindowsADServer";
 // It does not run on a Windows workstation: the package's server side is GSSAPI, and a workstation has no
 // keytab for the production SPN anyway.
 //
-// `kerberos` is an OPTIONAL dependency, loaded on first use, so an install without the Kerberos libraries
+// `kerberos` is an OPTIONAL PEER dependency: an application that uses this provider adds it to its own
+// package.json (and allows its native build); every other application never installs it. Loaded on first use,
+// so an install without the Kerberos libraries
 // (any host that never configures this provider) is unaffected.
 
 /** The part of the `kerberos` package this provider uses. */

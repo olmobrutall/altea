@@ -33,8 +33,15 @@
     "ldapts": "^7.4.0",
     "quote-transformer": "workspace:*"
   },
+  "peerDependencies": {
+    "kerberos": "^7.0.0"
+  },
+  "peerDependenciesMeta": {
+    "kerberos": {
+      "optional": true
+    }
+  },
   "optionalDependencies": {
-    "kerberos": "^7.0.0",
     "node-expose-sspi": "0.1.60"
   }
 }

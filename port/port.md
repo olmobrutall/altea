@@ -941,7 +941,9 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     `objectSid` byte layout is formatted to the exact `S-1-5-…` string `externalId` stores.
   - Windows INTEGRATED authentication (SPNEGO/Kerberos) does NOT port: Node has no SSPI. It is an injected
     seam (`WindowsADServer.negotiateProvider`, null by default → a clear error); everything else in that
-    module works without it.
+    module works without it. Three providers ship: behind IIS (IIS signs in and forwards the account in a
+    header trusted from loopback only), Kerberos on Linux (`kerberos`, an optional PEER the app installs), and
+    SSPI for a Windows workstation. See AuthDirectory.md.
   - The two Microsoft Graph search pages are `ManualDynamicQueryCore`s named by their ROW MODEL
     (`ActiveDirectoryUserModel` / `…GroupModel`), not by an enum member, and their column captions are the
     fields' own `@niceName` — altea has no QueryDescription to hang `ColumnDisplayName` on. They also

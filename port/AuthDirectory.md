@@ -103,6 +103,73 @@ the silent attempt.
 The silent path must return **null, not raise**, where Signum's `throwErrors ? throw … : false` decides per
 call.
 
+Three providers ship with the module:
+
+| Provider | Host | Needs |
+|---|---|---|
+| `iisForwardedIdentityProvider()` (IisForwardedIdentity) | node behind IIS on the same Windows machine | nothing in node; IIS with Windows Authentication, URL Rewrite, ARR |
+| `kerberosNegotiateProvider({ service })` (KerberosNegotiate) | Linux | `kerberos`, an **optional peer** dependency the app adds itself; keytab, krb5.conf, SPN |
+| `sspiNegotiateProvider()` (SspiNegotiate) | a Windows workstation, development | `node-expose-sspi` (optional, Windows-only) |
+
+`kerberos` is a peer, not an optional dependency, because pnpm installs an optional dependency in EVERY app
+that uses the package (and then asks whether to run its native build); as a peer only an app that declares
+it gets it.
+
+### Integrated authentication behind IIS
+
+The Signum application runs IN IIS (`AddAuthentication(IISDefaults.AuthenticationScheme)`), and IIS does the
+Negotiate handshake. Node keeps that: IIS signs the browser in and proxies to node, adding the account
+(`{LOGON_USER}`, `DOMAIN\user`) as a request header. `iisForwardedIdentityProvider` reads it, without a SID
+(the directory supplies it when needed), and the endpoint sends no Negotiate challenge of its own
+(`challengesBrowser = false`).
+
+The header is a claim only IIS may make:
+
+- the rewrite rule SETS it on every request, so a value a browser sent under the same name is overwritten;
+- node believes it only from a LOOPBACK peer (the socket's address — never `X-Forwarded-For`), and refuses
+  it, with a logged error, from any other;
+- node listens on loopback only (`HOST=127.0.0.1` for bpmportal), so nothing but IIS reaches it.
+
+IIS setup (server roles: Windows Authentication, WebSocket Protocol; modules: URL Rewrite, Application
+Request Routing with *Enable proxy* on at server level):
+
+1. Site authentication: **Windows Authentication on, Anonymous off** — as the Signum site. The SPN
+   `HTTP/<host name>` stays where it is for the Signum application (machine account, or the app pool
+   identity with kernel-mode authentication off).
+2. Allow the server variable `HTTP_X_WINDOWS_USER` (URL Rewrite → View Server Variables → Add, or
+   `<allowedServerVariables>` in applicationHost.config).
+3. The site's web.config proxies everything to node:
+
+   ```xml
+   <configuration>
+     <system.webServer>
+       <rewrite>
+         <rules>
+           <rule name="node" stopProcessing="true">
+             <match url="(.*)" />
+             <serverVariables>
+               <set name="HTTP_X_WINDOWS_USER" value="{LOGON_USER}" />
+             </serverVariables>
+             <action type="Rewrite" url="http://127.0.0.1:3001/{R:1}" />
+           </rule>
+         </rules>
+       </rewrite>
+       <security>
+         <requestFiltering>
+           <requestLimits maxAllowedContentLength="2147483648" />
+         </requestFiltering>
+       </security>
+     </system.webServer>
+   </configuration>
+   ```
+
+   (`maxAllowedContentLength` is the Signum site's 2 GB.)
+4. Node runs as a Windows service on the same machine with `HOST=127.0.0.1` and `PORT=3001`.
+
+Not verified here: the setup above has not been run against a real IIS. HttpPlatformHandler (IIS starting
+node itself) is an alternative to the service; its own `forwardWindowsAuthToken` passes a Windows TOKEN
+HANDLE, which needs native code to read, so the header rule above is still the way the account reaches node.
+
 ## Azure AD (Entra ID)
 
 `Microsoft.Graph` + `Azure.Identity` become plain REST plus the client-credentials token POST, in

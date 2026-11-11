@@ -22,9 +22,14 @@ import { localNameOf } from "./WindowsDirectory";
 // an ASP.NET host. Node has no SSPI and no portable way to complete that handshake in-process.
 //
 // So `negotiateProvider` is a SEAM, null by default: with none installed the endpoint answers a clear error
-// instead of pretending. This package ships two, each behind an optional dependency: KerberosNegotiate (a
-// Linux host with a keytab — production) and SspiNegotiate (a Windows workstation, where Windows checks the
-// token — local development). A host may also install its own, e.g. one reading a trusted proxy's header:
+// instead of pretending. This package ships three:
+//   - IisForwardedIdentity: node behind IIS on the same machine; IIS signs the user in and passes the account
+//     name in a header node accepts from loopback only. No dependency.
+//   - KerberosNegotiate: a Linux host with a keytab. Needs the `kerberos` package, an OPTIONAL PEER dependency
+//     the application installs itself.
+//   - SspiNegotiate: a Windows workstation, where Windows checks the token — local development. Needs the
+//     optional, Windows-only `node-expose-sspi`.
+// A host may also install its own:
 //
 //     WindowsADServer.negotiateProvider = async req => {
 //         const account = await mySspi.authenticate(req);        // or read a trusted proxy header
@@ -60,7 +65,14 @@ export interface NegotiateContinue {
     continueToken: string;
 }
 
-export type NegotiateProvider = (req: unknown) => Promise<NegotiatedIdentity | NegotiateContinue | null>;
+export type NegotiateProvider = ((req: unknown) => Promise<NegotiatedIdentity | NegotiateContinue | null>) & {
+    /**
+     * Whether the endpoint answers a ticketless request with `401 WWW-Authenticate: Negotiate` (so the browser
+     * sends its ticket). True unless set to false — by a provider whose identity a front server (IIS) already
+     * established, where node sees no ticket and must not ask for one.
+     */
+    challengesBrowser?: boolean;
+};
 
 /** The base64 SPNEGO token of an `Authorization: Negotiate …` header, or null when the browser sent none. */
 export function negotiateToken(req: unknown): string | null {
@@ -96,7 +108,7 @@ export namespace WindowsADServer {
 
                 // A browser sends its Windows ticket only when asked (IIS asks for an ASP.NET host): answer the
                 // first, ticketless request with the Negotiate challenge, and the browser retries with one.
-                if (negotiateProvider != null && negotiateToken(req) == null) {
+                if (negotiateProvider != null && negotiateProvider.challengesBrowser !== false && negotiateToken(req) == null) {
                     res.setHeader("WWW-Authenticate", "Negotiate");
                     res.status(401).end();
                     return;
