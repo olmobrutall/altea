@@ -46,7 +46,7 @@ import {
 } from "../data/CaseActivity";
 import {
     CaseEntity, CaseOperation, CaseTagEntity, CaseTagTypeEntity, CaseTagTypeOperation, CaseTagsModel,
-    type ICaseMainEntity,
+    ICaseMainEntity,
 } from "../data/Case";
 import {
     CaseNotificationEntity, CaseNotificationOperation, CaseNotificationState, InboxMessage,
@@ -100,6 +100,14 @@ declare module "../data/CaseActivity" {
 }
 
 declare module "../data/Case" {
+    /** Signum's extension methods on ICaseMainEntity (CaseActivityLogic.cs). */
+    interface ICaseMainEntity {
+        caseActivities(): IQuery<CaseActivityEntity>;
+        cases(): IQuery<CaseEntity>;
+        lastCaseActivity(): Promise<CaseActivityEntity | null>;
+        /** Does the CURRENT user have a notification on any of them? (the "in my inbox" column) */
+        currentUserHasNotification(): Promise<boolean>;
+    }
     interface CaseEntity {
         caseActivities(): IQuery<CaseActivityEntity>;
         tags(): IQuery<CaseTagEntity>;
@@ -129,6 +137,22 @@ declare module "../data/WorkflowNodes" {
 // Signum's settable `CaseActivityLogic.IsForMe` (deputy scenarios) — see CaseActivityLogic.setIsForMe.
 let isForMeExpression: Quoted<(n: CaseNotificationEntity) => boolean> = withQuoted((n: CaseNotificationEntity): boolean =>
     n.user.is(UserHolder.currentUserLite() as Lite<UserEntity>));
+
+ICaseMainEntity.prototype.caseActivities = withQuoted(function (this: ICaseMainEntity): IQuery<CaseActivityEntity> {
+    return table(CaseActivityEntity).filter(a => a.case.mainEntity.is(this));
+});
+
+ICaseMainEntity.prototype.cases = withQuoted(function (this: ICaseMainEntity): IQuery<CaseEntity> {
+    return table(CaseEntity).filter(a => a.mainEntity.is(this));
+});
+
+ICaseMainEntity.prototype.lastCaseActivity = withQuoted(function (this: ICaseMainEntity): Promise<CaseActivityEntity | null> {
+    return table(CaseActivityEntity).filter(a => a.case.mainEntity.is(this)).orderByDescending(a => a.startDate).firstOrNull();
+});
+
+ICaseMainEntity.prototype.currentUserHasNotification = withQuoted(function (this: ICaseMainEntity): Promise<boolean> {
+    return table(CaseNotificationEntity).some(cn => cn.caseActivity.entity.case.mainEntity.is(this) && cn.isForMe());
+});
 
 CaseNotificationEntity.prototype.isForMe = withQuoted(function (this: CaseNotificationEntity): boolean {
     return isForMeExpression(this);
@@ -275,6 +299,16 @@ export namespace CaseActivityLogic {
             WorkflowActivityMessage.AverageDuration);
         QueryLogic.expressions.register(CaseEntity, (c: CaseEntity) => c.decompositionSurrogateActivity());
 
+        // Registered on the abstract base, so `Case.MainEntity` and every main-entity type offer them.
+        QueryLogic.expressions.register(ICaseMainEntity, (e: ICaseMainEntity) => e.caseActivities(),
+            { niceName: () => CaseActivityEntity.nicePluralName() });
+        QueryLogic.expressions.register(ICaseMainEntity, (e: ICaseMainEntity) => e.cases(),
+            { niceName: () => CaseEntity.nicePluralName() });
+        QueryLogic.expressions.register(ICaseMainEntity, (e: ICaseMainEntity) => e.lastCaseActivity(),
+            CaseActivityMessage.LastCaseActivity);
+        QueryLogic.expressions.register(ICaseMainEntity, (e: ICaseMainEntity) => e.currentUserHasNotification(),
+            CaseActivityMessage.CurrentUserHasNotification);
+
         // A script activity's row is what the runner picks up, so a fresh one must wake it (Signum hooks the
         // same `Saved` event).
         sb.schema.entityEvents(CaseActivityEntity).saved.push((e, args) => {
@@ -318,9 +352,7 @@ export namespace CaseActivityLogic {
 
     // ---- withWorkflow / withCaseActivityMixin -------------------------------------------------------
 
-    /** Plus the per-type expressions Signum registers on ICaseMainEntity (
-     *  cannot key an extension token on an interface, so they are registered per concrete type here). */
-    export function registerMainEntity<T extends Entity & ICaseMainEntity>(fi: FluentInclude<T>, opts: WorkflowOptions<T>): void {
+    export function registerMainEntity<T extends ICaseMainEntity>(fi: FluentInclude<T>, opts: WorkflowOptions<T>): void {
         const type = fi.type;
         const cleanName = (type as unknown as { cleanName: string }).cleanName ?? type.name.replace(/Entity$/, "");
 
@@ -332,38 +364,6 @@ export namespace CaseActivityLogic {
         });
 
         options.set(cleanName, opts as unknown as WorkflowOptions);
-
-        // The four expressions Signum registers ONCE on ICaseMainEntity. An extension token cannot be keyed
-        // on an interface (the token walk follows the concrete prototype chain), so both the implementation
-        // and the registration are per main-entity type — the accommodation MusicLogic makes for
-        // IAuthorEntity.Albums.
-        // `ICaseMainEntity` is a CONTRACT (the client frames take one), so the four members stay declared
-        // there rather than on Entity; naming the prototype as it is what makes these writes checked.
-        const proto = type.prototype as ICaseMainEntity;
-
-        proto.caseActivities = withQuoted(function (this: Entity): IQuery<CaseActivityEntity> {
-            return table(CaseActivityEntity).filter(a => a.case.mainEntity.is(this));
-        });
-        proto.cases = withQuoted(function (this: Entity): IQuery<CaseEntity> {
-            return table(CaseEntity).filter(a => a.mainEntity.is(this));
-        });
-        proto.lastCaseActivity = withQuoted(function (this: Entity): Promise<CaseActivityEntity | null> {
-            return table(CaseActivityEntity).filter(a => a.case.mainEntity.is(this))
-                .orderByDescending(a => a.startDate).firstOrNull();
-        });
-        proto.currentUserHasNotification = withQuoted(function (this: Entity): Promise<boolean> {
-            return table(CaseNotificationEntity)
-                .some(cn => cn.caseActivity.entity.case.mainEntity.is(this) && cn.isForMe());
-        });
-
-        QueryLogic.expressions.register(type, (e: T) => e.caseActivities!(),
-            { niceName: () => CaseActivityEntity.nicePluralName() });
-        QueryLogic.expressions.register(type, (e: T) => e.cases!(),
-            { niceName: () => CaseEntity.nicePluralName() });
-        QueryLogic.expressions.register(type, (e: T) => e.lastCaseActivity!(),
-            CaseActivityMessage.LastCaseActivity);
-        QueryLogic.expressions.register(type, (e: T) => e.currentUserHasNotification!(),
-            CaseActivityMessage.CurrentUserHasNotification);
     }
 
     let avoidNotifyInProgress = false;
@@ -604,7 +604,8 @@ export namespace CaseActivityLogic {
         return "CanceledCase";
     }
 
-    function cancelledActivities(c: CaseEntity): IQuery<CaseActivityEntity> {
+    /** Signum's `CaseActivityLogic.CancelledCases`: the activities of a case its Cancel closed. */
+    export function cancelledCases(c: CaseEntity): IQuery<CaseActivityEntity> {
         const marker = canceledCaseMarker();
         const nice = CaseActivityMessage.CanceledCase.niceToString();
         return CaseQueries.caseActivities(c).filter(a => a.doneBy != null && a.doneType === DoneType.Jump
@@ -1425,17 +1426,13 @@ export namespace CaseActivityLogic {
         });
 
         op.withExecute(CaseOperation.Reactivate, {
-            canExecute: c => c.finishDate != null ? null : CaseActivityMessage.NotCanceled.niceToString(),
+            canExecute: async c => c.finishDate != null && await cancelledCases(c).some() ? null : CaseActivityMessage.NotCanceled.niceToString(),
             execute: async c => {
-                const cancelled = await cancelledActivities(c).toArray();
-                if (cancelled.length === 0)
-                    throw new Error(CaseActivityMessage.NotCanceled.niceToString());
-
                 await reactivateEntity(c.mainEntity, c);
 
-                const rejected = await table(CaseActivityEntity)
-                    .filter(a => a.case.is(c) && a.doneBy != null
-                        && (a.doneType === DoneType.Next || a.doneType === DoneType.Recompose))
+                const cancelled = await cancelledCases(c).toArray();
+                const rejected = await CaseQueries.caseActivities(c)
+                    .filter(a => a.doneBy != null && (a.doneType === DoneType.Next || a.doneType === DoneType.Recompose))
                     .orderByDescending(a => a.doneDate).top(1).toArray();
 
                 for (const ca of [...cancelled, ...rejected]) {

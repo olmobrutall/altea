@@ -187,5 +187,17 @@ describe("extension tokens resolved from the metadata blob", () => {
         assert.deepEqual((await getSubTokens(friends, O)).filter(t => t.key === "operationLogs"), []);
     });
 
+    // Signum's `Inherit = false`: offered on the type it is registered on, not on its subclasses.
+    test("an expression that does not inherit stays on its own type", async () => {
+        applyExtensions({
+            Entity: [ext("inherited", "Inherited"), { ...ext("baseOnly", "Base only"), inherit: false } as ServerTokenJson],
+            ArtistEntity: [{ ...ext("artistOnly", "Artist only"), inherit: false } as ServerTokenJson],
+        });
+        const onArtist = (await getSubTokens(new RootToken(ArtistEntity), O)).map(t => t.key);
+        assert.ok(onArtist.includes("inherited"), onArtist.join(", "));
+        assert.ok(onArtist.includes("artistOnly"), onArtist.join(", "));
+        assert.ok(!onArtist.includes("baseOnly"), onArtist.join(", "));
+    });
+
     afterAll(() => setServerTokensProvider(undefined));
 });

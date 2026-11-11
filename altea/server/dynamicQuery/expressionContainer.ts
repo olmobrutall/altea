@@ -22,6 +22,7 @@ import { Enum } from "../../data/enum";
 // serializable entities ExtensionInfo, stashing `this` as the token's opaque `serverInfo`.
 interface RegisteredExpression {
     readonly sourceType: Type<BaseEntity>;
+    readonly inherit: boolean;
     readonly key: string;
     readonly resultType: RuntimeType;
     readonly isProjection: boolean;
@@ -88,7 +89,7 @@ export class ExpressionContainer {
         // inherits IsAllowed from them. Computed once here off the inlined body + source parameter.
         const meta = MetadataVisitor.gatherMeta(body, bound.parameters[0], sourceType);
         const reg: RegisteredExpression = {
-            sourceType, key, resultType: body.type, isProjection, implementations,
+            sourceType, inherit: opts?.inherit ?? true, key, resultType: body.type, isProjection, implementations,
             niceName: opts?.niceName ?? defaultNiceName, forceUnit: opts?.forceUnit, forceFormat: opts?.forceFormat, lambda, meta,
             forceIsAllowed: opts?.forceIsAllowed,
         };
@@ -234,7 +235,8 @@ export class ExpressionContainer {
             const map = this.registered.get(c);
             if (map != undefined)
                 for (const reg of map.values())
-                    out.push(new ExtensionToken(parent, this.toExtensionInfo(reg)));
+                    if (c === key || reg.inherit)
+                        out.push(new ExtensionToken(parent, this.toExtensionInfo(reg)));
             // …and the [Prefix] containers of the expressions with a parameter, walked the same way.
             for (const reg of this.indexers.get(c)?.values() ?? [])
                 out.push(new IndexerContainerToken(parent, this.toIndexerInfo(reg)));
@@ -266,6 +268,7 @@ export class ExpressionContainer {
             implementations: reg.implementations,
             propertyRoute,
             allowedReason: reg.forceIsAllowed ?? (() => reg.meta.isAllowed()),
+            inherit: reg.inherit,
             serverInfo: reg,
         };
     }
@@ -325,6 +328,9 @@ export interface ExpressionOptions {
      * derived from the columns the body reads — for a body whose sources say nothing useful about who may see it.
      */
     forceIsAllowed?: () => string | null;
+    /** Signum's `ExtensionInfo.Inherit` (default true): false offers the expression only on tokens of exactly
+     *  the type it is registered on, not on its subclasses. */
+    inherit?: boolean;
 }
 
 /** The message overload, normalised — a `LocalizableMessage` becomes the `niceName` thunk it stands for. */

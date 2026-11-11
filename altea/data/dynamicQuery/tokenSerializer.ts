@@ -90,6 +90,8 @@ export interface ExtensionTokenJson {
     implementations?: string;
     propertyRoute?: string;
     allowedReason?: string | null;
+    /** Present only when false (Signum's `Inherit = false`). */
+    inherit?: false;
 }
 
 /** A registration with a parameter, as the blob ships it: the `[Prefix]` container, without its keys. */
@@ -153,6 +155,7 @@ export function serializeExtensionInfo(i: ExtensionInfo): ExtensionTokenJson {
         implementations: serializeImplementations(i.implementations),
         propertyRoute: i.propertyRoute?.toString(),
         allowedReason: i.allowedReason?.() ?? null,
+        ...(i.inherit === false ? { inherit: false as const } : {}),
     };
 }
 
@@ -172,6 +175,7 @@ export function deserializeServerToken(json: ServerTokenJson, parent: QueryToken
                 implementations: deserializeImplementations(json.implementations),
                 propertyRoute: json.propertyRoute != undefined ? PropertyRoute.parseFull(json.propertyRoute) : undefined,
                 allowedReason: () => json.allowedReason ?? null,
+                inherit: json.inherit,
             };
             return new ExtensionToken(parent, info);
         }

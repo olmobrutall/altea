@@ -28,6 +28,9 @@ export interface ExtensionInfo {
     // Auth reason from the expression's source columns (Signum's Meta.IsAllowed) — a THUNK so it
     // re-reads the live auth context each call; null ⇒ allowed. Combined with the parent in isAllowed().
     readonly allowedReason?: () => string | null;
+    /** Signum's `ExtensionInfo.Inherit`: false offers it only on tokens of the type it is registered on, not
+     *  on its subclasses. Absent means true. */
+    readonly inherit?: boolean;
     // OPAQUE server handle ({ lambda, meta, sourceType }) needed only to BUILD the SQL expression
     // server-side; installed by ExpressionContainer.getExtensionsTokens. NOT part of the JSON form
     // (a client-reconstructed token leaves it undefined and never builds an expression).

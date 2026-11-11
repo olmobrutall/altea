@@ -34,7 +34,7 @@ import { QueryJoinExpander, type TableRequest, type ExpansionRequest, type Uniqu
 import { AliasReplacer, DeclaredAliasGatherer, UniqueRequestKey, UsedAliasGatherer } from "./AliasReplacer";
 import { EntityCompleter } from "./EntityCompleter";
 import { GroupEntityCleaner } from "./GroupEntityCleaner";
-import { SmartEqualizer } from "../smartEqualizer";
+import { SmartEqualizer, isReferenceConditional } from "../smartEqualizer";
 import { requireTypeId, type TypeCaches } from "../../typeLogic";
 import { ExpandLite, ExpandEntity, Query } from "../../query";
 import type { ExpandLiteHint } from "../expressions.sql";
@@ -1473,7 +1473,7 @@ export class QueryBinder extends ExpressionVisitor {
                 const eq = this.smart.typeEqual(left, right);
                 return negate ? this.smart.not(eq) : eq;
             }
-            if (isReferenceish(left) || isReferenceish(right)
+            if (isReferenceish(left) || isReferenceish(right) || isReferenceConditional(left) || isReferenceConditional(right)
                 || left instanceof EmbeddedEntityExpression || right instanceof EmbeddedEntityExpression) {
                 const eq = this.smart.polymorphicEqual(left, right);
                 return negate ? this.smart.not(eq) : eq;

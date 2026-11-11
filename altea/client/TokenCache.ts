@@ -27,14 +27,16 @@ import { deserializeServerToken, type ServerTokenJson } from "../data/dynamicQue
  *
  * `extensionSourceTypeNames` is the shared rule — the chain of declaring types, nearest first, and empty
  * for a raw collection navigation — so this walks exactly what the server's `getExtensionsTokens` walks.
- * Nearest wins on a key collision, as it does there.
+ * Nearest wins on a key collision, as it does there, and one registered with `inherit: false` applies only
+ * to the token's own type.
  */
 function extensionsFromMetadata(metadata: typeof Metadata, token: QueryToken): { json: ServerTokenJson; declaringType: Function | object }[] {
     const out: { json: ServerTokenJson; declaringType: Function | object }[] = [];
     const seen = new Set<string>();
-    for (const { typeName, source } of declaringSources(token))
+    declaringSources(token).forEach(({ typeName, source }, i) => {
         for (const [key, ext] of Object.entries(metadata.tryType(typeName)?.extensions ?? {}))
-            if (!seen.has(key)) { seen.add(key); out.push({ json: { ...ext, key }, declaringType: source }); }
+            if (!seen.has(key) && (i === 0 || !("inherit" in ext && ext.inherit === false))) { seen.add(key); out.push({ json: { ...ext, key }, declaringType: source }); }
+    });
     return out;
 }
 

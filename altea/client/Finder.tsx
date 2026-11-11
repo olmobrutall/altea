@@ -178,10 +178,12 @@ type ColumnParsed = any;
 // The registry is the reflected type list narrowed by the metadata blob's `kind`, which is "Entity" exactly
 // for a persisted type — so a model, an embedded, an enum and a symbol container are all excluded, as they
 // are from the server's table list. A type the role cannot read has no entry at all, so it drops out here
-// too: the picker offers what the user could actually open.
+// too: the picker offers what the user could actually open. An abstract base ships as "Entity" as well, so
+// only an `@entity` (one with an entityKind) counts.
 setImplementedByAllTypesProvider(cleanTypeCtor =>
   getRegisteredTypes().filter(isEntityType).filter(ctor =>
     (ctor === cleanTypeCtor || ctor.prototype instanceof cleanTypeCtor)
+    && tryGetTypeInfo(ctor)?.entityKind != undefined
     && Metadata.tryType(ctor.name)?.kind === "Entity"));
 
 export namespace Finder {

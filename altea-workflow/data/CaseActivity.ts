@@ -1,7 +1,7 @@
 import { reflect, init } from "@altea/altea/data/reflection";
 import { Entity, EmbeddedEntity, MixinEntity, ModelEntity, type Type } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
-import { entity, implementedBy, unit, quoted, index, legacyPropertyRoute } from "@altea/altea/data/decorators";
+import { entity, implementedBy, implementedByAll, unit, quoted, index, legacyPropertyRoute } from "@altea/altea/data/decorators";
 import { stringLengthValidator } from "@altea/altea/data/validators";
 import { Temporal, type int, type uuid } from "@altea/altea/data/basics";
 import { Clock } from "@altea/altea/data/utils/clock";
@@ -13,7 +13,7 @@ import { ProcessAlgorithmSymbol } from "@altea/altea-processes/data/Processes";
 import { UserEntity } from "@altea/altea-auth/data/User";
 import { WorkflowEntity, type IWorkflowNodeEntity } from "./Workflow";
 import { WorkflowActivityEntity, WorkflowEventEntity } from "./WorkflowNodes";
-import { CaseEntity, CaseTagTypeEntity, type ICaseMainEntity } from "./Case";
+import { CaseEntity, CaseTagTypeEntity, ICaseMainEntity } from "./Case";
 // A value import, and a real ESM cycle (CaseNotification.ts needs CaseActivityEntity back): the transformer
 // needs the runtime binding to emit `() => CaseNotificationEntity` for the field type, so `import type` is
 // NOT an option. Safe because nothing dereferences it at module-evaluation time.
@@ -252,6 +252,7 @@ export class InboxRowModel extends ModelEntity {
     startDate: Temporal.PlainDateTime;
     workflow: Lite<WorkflowEntity>;
     activity: ActivityWithRemarks;
+    @implementedByAll
     mainEntity: Lite<ICaseMainEntity>;
     sender: Lite<UserEntity> | null;
     senderNote: string | null;

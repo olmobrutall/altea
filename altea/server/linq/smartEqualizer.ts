@@ -1,11 +1,11 @@
-import { Expression, BinaryExpression, ConstantExpression, UnaryExpression } from "./expressions";
+import { Expression, BinaryExpression, ConstantExpression, UnaryExpression, ConditionalExpression } from "./expressions";
 import {
     EntityExpression, ImplementedByExpression, ImplementedByAllExpression,
     LiteReferenceExpression, type LiteReferenceTarget, PrimaryKeyExpression,
     IsNullExpression, EmbeddedEntityExpression,
     TypeEntityExpression, TypeImplementedByExpression, TypeImplementedByAllExpression,
 } from "./expressions.sql";
-import { ClassType } from "../runtimeTypes";
+import { ClassType, LiteType } from "../runtimeTypes";
 import { Entity } from "../../data/entity";
 import { Lite } from "../../data/lite";
 import { getTypeInfo } from "../../data/reflection";
@@ -54,6 +54,12 @@ export class SmartEqualizer {
     // may be a bound EntityExpression/IB/IBA/Lite, a captured constant Entity/Lite,
     // or a null literal.
     polymorphicEqual(e1: Expression, e2: Expression): Expression {
+        // Signum's ConditionalEquals: a conditional REFERENCE (`c ? x.a : y.b`) is compared branch by branch.
+        if (isReferenceConditional(e1))
+            return this.dispatchConditional(e1, e2);
+        if (isReferenceConditional(e2))
+            return this.dispatchConditional(e2, e1);
+
         const c1 = constRef(e1);
         const c2 = constRef(e2);
 
@@ -80,6 +86,13 @@ export class SmartEqualizer {
 
         // Neither is an entity reference — a plain value comparison.
         return this.equalNullable(e1, e2);
+    }
+
+    // Signum's DispachConditional: (test && whenTrue == e) || (!test && whenFalse == e).
+    private dispatchConditional(ce: ConditionalExpression, e: Expression): Expression {
+        return this.or(
+            this.and(ce.condition, this.polymorphicEqual(ce.whenTrue, e)),
+            this.and(this.not(ce.condition), this.polymorphicEqual(ce.whenFalse, e)));
     }
 
     // `capturedList.includes(reference)` — Signum's EntityIn. A reference can't be
@@ -361,6 +374,12 @@ export class SmartEqualizer {
 }
 
 // ---- helpers --------------------------------------------------------------
+
+// A conditional whose value is an entity reference or a lite — not a database value.
+export function isReferenceConditional(e: Expression): e is ConditionalExpression {
+    return e instanceof ConditionalExpression
+        && (e.type instanceof LiteType || (e.type instanceof ClassType && (e.type.constructorFunction === Entity || e.type.constructorFunction.prototype instanceof Entity)));
+}
 
 function isReferenceNode(e: Expression): e is LiteReferenceTarget {
     return e instanceof EntityExpression || e instanceof ImplementedByExpression || e instanceof ImplementedByAllExpression;

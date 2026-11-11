@@ -10,9 +10,7 @@ import { registerEnum } from "@altea/altea/data/registration";
 import type { ExecuteSymbol, DeleteSymbol } from "@altea/altea/data/operations";
 import type { IUserEntity } from "@altea/altea/data/security";
 import { UserEntity } from "@altea/altea-auth/data/User";
-import type { IQuery } from "@altea/altea/data/iquery";
 import { WorkflowEntity } from "./Workflow";
-import type { CaseActivityEntity } from "./CaseActivity";
 
 // Port of Signum.Workflow's Case.cs — see port/Workflow.md.
 //
@@ -21,26 +19,15 @@ import type { CaseActivityEntity } from "./CaseActivity";
 // the history, the tags and the parent link that decompositions need.
 
 /**
- * The marker an app entity implements to be workflow-able. Registered with
+ * The base an app entity EXTENDS to be workflow-able (Signum's ICaseMainEntity interface). Registered with
  * `sb.include(X).withWorkflow(…)`, which is what supplies the constructor and the save.
  *
- * altea has no IEntity, so this extends the `Entity` CLASS (the shape data/security.ts uses for IUserEntity).
- *
- * The four members are EXTENSION METHODS on ICaseMainEntity there. An extension token cannot be keyed
- * an extension token on an interface, so `withWorkflow` attaches them to each concrete main-entity type's
- * prototype and registers them there — which is exactly why they are declared OPTIONAL here: they exist only
- * once the type has been registered, and a required member would force four stub methods onto every app entity
- * that writes `implements ICaseMainEntity`.
+ * An abstract CLASS, not an interface, so the expressions Signum registers on the interface (its extension
+ * methods, implemented in server/CaseActivityLogic.ts) are registered once here and reach every main entity
+ * through the class chain. Never included: no table, no type row.
  */
-export interface ICaseMainEntity extends Entity {
-    /** The case activities this entity has been through, newest last. */
-    caseActivities?(): IQuery<CaseActivityEntity>;
-    /** The cases (usually one) this entity is the subject of. */
-    cases?(): IQuery<CaseEntity>;
-    /** The most recent case activity, or null. */
-    lastCaseActivity?(): Promise<CaseActivityEntity | null>;
-    /** Does the CURRENT user have a notification on any of them? (the "in my inbox" column) */
-    currentUserHasNotification?(): Promise<boolean>;
+@reflect
+export abstract class ICaseMainEntity extends Entity {
 }
 
 @entity("System", "Transactional")

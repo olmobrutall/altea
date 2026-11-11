@@ -596,9 +596,9 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     `T extends TreeEntity<T>` to close the loop), and `this` is what core's own `Entity.inDB(): IQuery<this>`
     already uses.
   - **An INTERFACE instead of `Entity` only when it is a real CONTRACT** an app opts a type into and other
-    code takes as a parameter — `ICaseMainEntity` (altea-workflow's client frames are typed by it),
-    `ISMSOwnerEntity`. Those keep their own declaration in `data/`, and the stamp names it:
-    `const proto = type.prototype as ICaseMainEntity`.
+    code takes as a parameter — `ISMSOwnerEntity`. Those keep their own declaration in `data/`, and the stamp
+    names it: `const proto = type.prototype as ISMSOwnerEntity`. A contract whose expressions every implementor
+    shares is an ABSTRACT BASE CLASS instead (`ICaseMainEntity`): stamped and registered ONCE on it.
   - **Registering on `Entity` itself WORKS, and is how an expression every entity offers is written** —
     `QueryLogic.expressions.register(Entity, (e: Entity) => e.operationLogs!(), …)`, Signum's own shape,
     ONE call rather than a loop over `schema.tables`. The lookup always walked the base chain
@@ -2805,3 +2805,35 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   `await Transaction.preRealCommitOnly()` instead (the check of a MODIFIED row reads its committed state, so it
   needs committed data). Tests: test/server/connection/preRealCommit.test.ts; altea-auth
   test/server/saveCheckAtPreCommit.test.ts.
+- **`ICaseMainEntity` is an ABSTRACT CLASS, and an expression may be registered with `inherit: false`**
+  (altea-workflow/data/Case.ts, server/dynamicQuery/expressionContainer.ts, client/TokenCache.ts): Signum's
+  `ICaseMainEntity` is an interface its main entities implement, with four extension methods (CaseActivities, Cases,
+  LastCaseActivity, CurrentUserHasNotification) registered ONCE on it by `QueryLogic.Expressions.Register`. TypeScript
+  erases interfaces, so altea makes it `@reflect abstract class ICaseMainEntity extends Entity` (same name, no
+  `@entity`: never included, so no table, no type row, no sync effect). The four members are stamped once on its
+  prototype and registered on the class, so every main entity reaches them through its class chain, and
+  `Case.MainEntity` / `InboxRowModel.mainEntity` (`@implementedByAll`, typed by the class) offer them with the casts
+  to every mapped subclass. `ExpressionOptions.inherit` is Signum's `ExtensionInfo.Inherit` (default true): false
+  offers the expression only on tokens of exactly the registered type, not on its subclasses — server walk and the
+  blob (`inherit: false` in the JSON) alike. The client's ImplementedByAll cast list now skips abstract bases (no
+  entityKind). Migration: an app entity that `implements ICaseMainEntity` now `extends ICaseMainEntity` (instead of
+  `Entity`); `withWorkflow` no longer stamps the four members per type. Tests: test/server/dynamicQueries/
+  expressionInherit.test.ts, tokenCache.test.ts.
+- **A conditional REFERENCE is compared branch by branch** (server/linq/smartEqualizer.ts): Signum's
+  `SmartEqualizer.ConditionalEquals` / `DispachConditional`. `(c ? x.a : y.b) == lite` compared the CASE against the lite
+  as a raw parameter (its toStr), which is what a filter on such an expression (`MainEntity.Applicant = x`) did. Test:
+  test/server/linq/conditionalEquals.test.ts.
+- **A quoted free function expands the same called as a namespace / class member** (server/linq/expressions.ts):
+  `Ns.fn(x)` bound the namespace as the body's first parameter (as a method's receiver) and shifted the arguments, so
+  `x instanceof …` folded against the namespace and the expression became NULL. The receiver is bound only when the
+  quoted body takes one (`_this`); a call with more arguments than the body takes, or a method body called with no
+  receiver, now throws instead of folding. Test: test/server/linq/quotedFunctionCall.test.ts.
+- **Reactivate executes as Signum's** (altea-workflow/server/CaseActivityLogic.ts): canExecute is
+  `finishDate != null && CancelledCases(c).Any()` and the execute no longer refuses a case with nothing cancelled — it
+  reopens the cancelled activities and the last one done by Next / Recompose (a rejected case). Signum's public
+  `CancelledCases` is exported as `CaseActivityLogic.cancelledCases`. Test: altea-workflow test/cancelledCases.test.ts.
+- **A user-asset list filter on an enum carries ordinals** (altea-user-assets/server/QueryFilterUtils.ts): `IsIn` /
+  `IsNotIn` values went to the query as member names ("Fehler beim Konvertieren … in den int-Datentyp"); they now get the
+  same `deserializeFilterValue` coercion as a single value. Test: altea-user-assets test/filterListEnum.test.ts.
+- **The user-asset importer's `getType` answers a fat lite** (altea-user-assets/server/UserAssetsImportExport.ts): the
+  workflow evaluators read `.entity` of it and failed on a thin one.
