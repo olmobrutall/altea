@@ -20,7 +20,10 @@ import { type IUserAssetEntity } from "@altea/altea-user-assets/data/UserAssets"
 import {
     WorkflowActivityEntity, WorkflowActivityModel, WorkflowConnectionModel, WorkflowEventEntity,
     WorkflowEventModel, WorkflowGatewayModel, WorkflowLaneModel, WorkflowPoolModel, type WorkflowLaneEntity,
+    type WorkflowPoolEntity, type WorkflowGatewayEntity, type WorkflowConnectionEntity,
 } from "./WorkflowNodes";
+import type { IQuery } from "@altea/altea/data/iquery";
+import type { CaseEntity } from "./Case";
 import { mixin } from "@altea/altea/data/mixinDeclarations";
 import { CodeSyncMixin } from "@altea/altea-user-assets/data/AssetSync";
 
@@ -130,6 +133,20 @@ export class WorkflowEntity extends Entity implements IUserAssetEntity {
     toString(): string {
         return this.name;
     }
+}
+
+/** Implemented in server/WorkflowLogic.ts (`cases` in server/CaseActivityLogic.ts). */
+export interface WorkflowEntity {
+    hasExpired(): boolean;
+    workflowPools(): IQuery<WorkflowPoolEntity>;
+    workflowActivities(): IQuery<WorkflowActivityEntity>;
+    workflowEvents(): IQuery<WorkflowEventEntity>;
+    workflowGateways(): IQuery<WorkflowGatewayEntity>;
+    workflowStartEvent(): Promise<WorkflowEventEntity | null>;
+    workflowConnections(): IQuery<WorkflowConnectionEntity>;
+    /** The connections that CROSS two pools. */
+    workflowMessageConnections(): IQuery<WorkflowConnectionEntity>;
+    cases(): IQuery<CaseEntity>;
 }
 
 export namespace WorkflowOperation {

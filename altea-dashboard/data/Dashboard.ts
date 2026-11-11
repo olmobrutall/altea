@@ -21,6 +21,8 @@ import { type IUserAssetEntity, type IHasEntityType } from "@altea/altea-user-as
 import { TextPartEntity, ImagePartEntity, SeparatorPartEntity, HealthCheckPartEntity, CustomPartEntity, ToolbarMenuPartEntity } from "./Parts";
 import { mixin } from "@altea/altea/data/mixinDeclarations";
 import { CodeSyncMixin } from "@altea/altea-user-assets/data/AssetSync";
+import type { IQuery } from "@altea/altea/data/iquery";
+import type { CachedQueryEntity } from "./CachedQuery";
 
 // Port of Signum's Signum.Dashboard/DashboardEntity.cs + PanelPart.cs. A Dashboard is a user-authored,
 // XML-portable grid of PARTS (a saved query in a SearchControl, a chart, a big value, free text, …) laid out
@@ -320,6 +322,11 @@ export class DashboardEntity extends Entity implements IUserAssetEntity, IHasEnt
     toString(): string {
         return this.displayName;
     }
+}
+
+/** Signum's `DashboardLogic.CachedQueries(this DashboardEntity db)`, implemented in server/CachedQueryLogic.ts. */
+export interface DashboardEntity {
+    cachedQueries?(): IQuery<CachedQueryEntity>;
 }
 
 /**

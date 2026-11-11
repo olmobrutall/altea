@@ -13,13 +13,14 @@ import { ProcessAlgorithmSymbol } from "@altea/altea-processes/data/Processes";
 import { UserEntity } from "@altea/altea-auth/data/User";
 import { WorkflowEntity, type IWorkflowNodeEntity } from "./Workflow";
 import { WorkflowActivityEntity, WorkflowEventEntity } from "./WorkflowNodes";
-import { CaseEntity, CaseTagTypeEntity, ICaseMainEntity } from "./Case";
+import { CaseEntity, CaseTagTypeEntity, CaseMainEntity } from "./Case";
 // A value import, and a real ESM cycle (CaseNotification.ts needs CaseActivityEntity back): the transformer
 // needs the runtime binding to emit `() => CaseNotificationEntity` for the field type, so `import type` is
 // NOT an option. Safe because nothing dereferences it at module-evaluation time.
 import { CaseNotificationEntity, CaseNotificationState } from "./CaseNotification";
 import type { WorkflowEventTaskEntity } from "./WorkflowEventTask";
 import { Enum } from "@altea/altea/data/enum";
+import type { IQuery } from "@altea/altea/data/iquery";
 
 // Port of Signum.Workflow's CaseActivity.cs + CaseActivityMixin.cs — see port/Workflow.md.
 //
@@ -152,6 +153,15 @@ export class CaseActivityEntity extends Entity {
     }
 }
 
+/** Implemented in server/CaseActivityLogic.ts. */
+export interface CaseActivityEntity {
+    notifications(): IQuery<CaseNotificationEntity>;
+    executedTimers(): IQuery<CaseActivityExecutedTimerEntity>;
+    lastExecutedTimer(we: Lite<WorkflowEventEntity>): Promise<CaseActivityExecutedTimerEntity | null>;
+    nextActivities(): IQuery<CaseActivityEntity>;
+    workflow(): WorkflowEntity;
+}
+
 export namespace CaseActivityOperation {
     export const CreateCaseActivityFromWorkflow: ConstructSymbol<CaseActivityEntity, From<WorkflowEntity>> = init();
     export const CreateCaseFromWorkflowEventTask: ConstructSymbol<CaseEntity, From<WorkflowEventTaskEntity>> = init();
@@ -253,7 +263,7 @@ export class InboxRowModel extends ModelEntity {
     workflow: Lite<WorkflowEntity>;
     activity: ActivityWithRemarks;
     @implementedByAll
-    mainEntity: Lite<ICaseMainEntity>;
+    mainEntity: Lite<CaseMainEntity>;
     sender: Lite<UserEntity> | null;
     senderNote: string | null;
     state: CaseNotificationState;

@@ -14,8 +14,6 @@ import { EmailReceptionMixin, type EmailReceptionEntity } from "../../data/Email
 //  - Signum's token is `token(a => a.entity).mixin(EmailReceptionMixin).append(a => a.receptionInfo!.reception)`;
 //    altea's tokens are ROOTLESS and its mixins are FLATTENED onto the owner, so the mixin step is navigated
 //    inside ONE lambda (`a.mixin(…).receptionInfo!.reception`) — see TypeContext.subCtx's note.
-//  - The exception count reaches its rows through the registered `pop3Reception` expression by NAME (the
-//    string overload of the token function), Signum's `.expression("Pop3Reception")`.
 export default function EmailReception(p: { ctx: TypeContext<EmailReceptionEntity> }): React.JSX.Element {
     const sc = p.ctx;
 
@@ -38,7 +36,7 @@ export default function EmailReception(p: { ctx: TypeContext<EmailReceptionEntit
                     }],
                 }))} />
                 <SearchValueLine ctx={sc} findOptions={ExceptionEntity.findOptions(token => ({
-                    filterOptions: [{ token: token("pop3Reception"), value: sc.value }],
+                    filterOptions: [{ token: token(e => e.pop3Reception()), value: sc.value }],
                 }))} />
             </>}
         </div>

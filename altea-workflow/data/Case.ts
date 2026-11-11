@@ -10,12 +10,14 @@ import { registerEnum } from "@altea/altea/data/registration";
 import type { ExecuteSymbol, DeleteSymbol } from "@altea/altea/data/operations";
 import type { IUserEntity } from "@altea/altea/data/security";
 import { UserEntity } from "@altea/altea-auth/data/User";
+import type { IQuery } from "@altea/altea/data/iquery";
 import { WorkflowEntity } from "./Workflow";
+import type { CaseActivityEntity } from "./CaseActivity";
 
 // Port of Signum.Workflow's Case.cs — see port/Workflow.md.
 //
 // A CASE is one RUN of a workflow over one MAIN ENTITY. The main entity
-// is the app's own business object (an order, a request), reached through `ICaseMainEntity`; the case adds
+// is the app's own business object (an order, a request), reached through `CaseMainEntity`; the case adds
 // the history, the tags and the parent link that decompositions need.
 
 /**
@@ -27,7 +29,16 @@ import { WorkflowEntity } from "./Workflow";
  * through the class chain. Never included: no table, no type row.
  */
 @reflect
-export abstract class ICaseMainEntity extends Entity {
+export abstract class CaseMainEntity extends Entity {
+}
+
+/** Signum's extension methods on ICaseMainEntity (CaseActivityLogic.cs), implemented in server/CaseActivityLogic.ts. */
+export interface CaseMainEntity {
+    caseActivities(): IQuery<CaseActivityEntity>;
+    cases(): IQuery<CaseEntity>;
+    lastCaseActivity(): Promise<CaseActivityEntity | null>;
+    /** Does the CURRENT user have a notification on any of them? (the "in my inbox" column) */
+    currentUserHasNotification(): Promise<boolean>;
 }
 
 @entity("System", "Transactional")
@@ -43,7 +54,7 @@ export class CaseEntity extends Entity {
 
     /** Any app entity may be the subject of a case, so this is genuinely open. */
     @implementedByAll
-    mainEntity: ICaseMainEntity;
+    mainEntity: CaseMainEntity;
 
     startDate: Temporal.PlainDateTime = Clock.now;
 
@@ -55,6 +66,15 @@ export class CaseEntity extends Entity {
     toString(): string {
         return this.description;
     }
+}
+
+/** Implemented in server/CaseActivityLogic.ts. */
+export interface CaseEntity {
+    caseActivities(): IQuery<CaseActivityEntity>;
+    tags(): IQuery<CaseTagEntity>;
+    subCases(): IQuery<CaseEntity>;
+    /** The activity of the PARENT case that spawned this one. */
+    decompositionSurrogateActivity(): Promise<CaseActivityEntity>;
 }
 
 export namespace CaseOperation {

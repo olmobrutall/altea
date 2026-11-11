@@ -28,7 +28,7 @@ import {
     WorkflowEventTaskOperation,
 } from "../data/WorkflowEventTask";
 import { CaseActivityOperation, CaseActivityEntity } from "../data/CaseActivity";
-import { CaseEntity, type ICaseMainEntity } from "../data/Case";
+import { CaseEntity, type CaseMainEntity } from "../data/Case";
 import { CaseQueries } from "./CaseQueries";
 import { WorkflowLogic } from "./WorkflowLogic";
 import { hasExpired } from "./WorkflowNodeGraph";
@@ -47,20 +47,6 @@ import {
 //    builder (setGetWorkflowEventTaskModel / setApplyWorkflowEventTaskModel), so the data layer stays free of
 //    server hooks.
 //  - the two evals become symbols, evaluated through WorkflowLogic (see data/WorkflowEval.ts).
-
-declare module "../data/WorkflowEventTask" {
-    interface WorkflowEventTaskEntity {
-        conditionResults(): IQuery<WorkflowEventTaskConditionResultEntity>;
-    }
-}
-
-declare module "../data/WorkflowNodes" {
-    interface WorkflowEventEntity {
-        /** The ScheduledTask that drives this Scheduled Start event, if any. */
-        scheduledTask(): Promise<ScheduledTaskEntity | null>;
-        workflowEventTask(): Promise<WorkflowEventTaskEntity | null>;
-    }
-}
 
 WorkflowEventTaskEntity.prototype.conditionResults = withQuoted(
     function (this: WorkflowEventTaskEntity): IQuery<WorkflowEventTaskConditionResultEntity> {
@@ -354,7 +340,7 @@ export namespace WorkflowEventTaskLogic {
                     throw new Error(WorkflowMessage.Workflow0HasExpiredOn1
                         .niceToString(workflow, workflow.expirationDate!.toString()));
 
-                const mainEntity = args[0] as ICaseMainEntity;
+                const mainEntity = args[0] as CaseMainEntity;
                 const caseEntity = CaseEntity.create({
                     workflow,
                     description: workflow.name,

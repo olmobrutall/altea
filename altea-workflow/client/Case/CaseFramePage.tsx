@@ -23,7 +23,7 @@ import type { Entity } from "@altea/altea/data/entity";
 import { Enum } from "@altea/altea/data/enum";
 import { WorkflowEntity, WorkflowMainEntityStrategy, WorkflowPermission } from "../../data/Workflow";
 import { CaseActivityEntity } from "../../data/CaseActivity";
-import type { ICaseMainEntity } from "../../data/Case";
+import type { CaseMainEntity } from "../../data/Case";
 import type { CaseEntityPack } from "../../data/WorkflowDtos";
 import { WorkflowClient } from "../WorkflowClient";
 import CaseButtonBar from "./CaseButtonBar";
@@ -47,7 +47,7 @@ import "./CaseAct.css";
 interface CaseFramePageState {
     pack: CaseEntityPack;
     lastActivity: string;
-    getComponent: (ctx: TypeContext<ICaseMainEntity>) => React.ReactElement;
+    getComponent: (ctx: TypeContext<CaseMainEntity>) => React.ReactElement;
     refreshCount: number;
     executing?: boolean;
 }
@@ -115,7 +115,7 @@ function CaseFramePage(): React.JSX.Element {
     }
 
     function setPack(pack: CaseEntityPack,
-        getComponent: (ctx: TypeContext<ICaseMainEntity>) => React.ReactElement,
+        getComponent: (ctx: TypeContext<CaseMainEntity>) => React.ReactElement,
         callback?: () => void): void {
         void setState({
             pack,
@@ -196,7 +196,7 @@ function CaseFramePage(): React.JSX.Element {
         pack: { entity: mainEntity, canExecute: pack.canExecuteMainEntity },
         onReload: (newPack, _reloadComponent, callback) => {
             if (newPack) {
-                pack.activity.case.mainEntity = newPack.entity as ICaseMainEntity;
+                pack.activity.case.mainEntity = newPack.entity as CaseMainEntity;
                 pack.canExecuteMainEntity = newPack.canExecute;
             }
             setPack(pack, s.getComponent, callback);
@@ -226,12 +226,12 @@ function CaseFramePage(): React.JSX.Element {
         frame: mainFrame,
     };
 
-    const ctx = new TypeContext<ICaseMainEntity>(undefined, styleOptions,
+    const ctx = new TypeContext<CaseMainEntity>(undefined, styleOptions,
         PropertyRoute.root(ti.ctor!), new ReadonlyBinding(mainEntity, "caseFrame"));
 
     const activityPack = { entity: pack.activity, canExecute: pack.canExecuteActivity };
     const settings = Navigator.getSettings(getTypeName(mainEntity));
-    const wc: WidgetContext<ICaseMainEntity> = { ctx, frame: mainFrame };
+    const wc: WidgetContext<CaseMainEntity> = { ctx, frame: mainFrame };
 
     return (
         <div className="normal-control">

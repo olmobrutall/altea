@@ -8,7 +8,7 @@ import type {
     ConnectionType, WorkflowActivityEntity, WorkflowActivityType, WorkflowConnectionEntity, WorkflowEventType,
 } from "./WorkflowNodes";
 import type { CaseActivityEntity, DoneType } from "./CaseActivity";
-import type { CaseEntity, ICaseMainEntity } from "./Case";
+import type { CaseEntity, CaseMainEntity } from "./Case";
 
 // The module's WIRE DTOs — the shapes that cross /api/workflow/* but are not entities: workflow issues, the
 // case-flow diagram, the activity monitor and the script runner's state.
@@ -119,7 +119,7 @@ export interface NextConnectionsRequest {
 
 export interface CaseActivityMainEntityPair {
     caseActivity: Lite<CaseActivityEntity>;
-    mainEntity: Lite<ICaseMainEntity>;
+    mainEntity: Lite<CaseMainEntity>;
 }
 
 /** What `/api/workflow/fetchForViewing` answers: the activity plus the two canExecute maps a case frame needs

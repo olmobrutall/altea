@@ -111,7 +111,7 @@ export function CaseActivityStatsComponent(p: { caseEntity: CaseEntity; stats: C
                     void Finder.find(CaseEntity.findOptions(token => ({
                         filterOptions: [
                             token(e => e.parentCase).filter("EqualTo", p.caseEntity, { frozen: true }),
-                            token(e => e).expression<CaseActivityEntity>("DecompositionSurrogateActivity")
+                            token(e => e.decompositionSurrogateActivity())
                                 .filter("EqualTo", stats.caseActivity),
                         ],
                     })), { autoSelectIfOne: true }).then(c => c && Navigator.view(c));

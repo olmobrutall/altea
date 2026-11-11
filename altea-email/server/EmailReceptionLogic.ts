@@ -229,31 +229,7 @@ export namespace EmailReceptionLogic {
 }
 
 // ---- Query navigations (Signum's QueryLogic.Expressions.Register) ---------------------------------------
-// Declared as interface members on the entities and implemented here, where `table(T)` lives — altea's
-// pattern for a cross-entity expression (see eastwind's ProductEntity.lines()).
-
-declare module "../data/EmailReception" {
-    interface EmailReceptionConfigurationEntity {
-        /** Every poll of this mailbox. */
-        receptions(): Query<EmailReceptionEntity>;
-    }
-    interface EmailReceptionEntity {
-        /** The messages this poll stored. */
-        emailMessages(): Query<EmailMessageEntity>;
-        /** The messages this poll could NOT store. */
-        exceptions(): Query<ExceptionEntity>;
-    }
-}
-
-declare module "@altea/altea/data/exception" {
-    interface ExceptionEntity {
-        /** The poll this exception came out of. Signum's name is `Pop3Reception`, kept as-is even though the
-         *  reception module is protocol-agnostic — it is the token name a stored filter would carry.
-         *  Returns a Promise, since altea's `singleOrNull` is async; the registered EXPRESSION still sees the
-         *  ELEMENT type, because `singleOrNull` is `@resultType`-decorated with it. */
-        pop3Reception(): Promise<EmailReceptionEntity | null>;
-    }
-}
+// Declared in data/EmailReception.ts and implemented here, where `table(T)` lives.
 
 EmailReceptionConfigurationEntity.prototype.receptions = withQuoted(function (this: EmailReceptionConfigurationEntity): Query<EmailReceptionEntity> {
     return table(EmailReceptionEntity).filter(r => r.emailReceptionConfiguration.id == this.id);

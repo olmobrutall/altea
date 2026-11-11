@@ -23,7 +23,7 @@ import {
     ConnectionType, WorkflowActivityEntity, WorkflowConnectionEntity, WorkflowEventEntity, WorkflowGatewayEntity,
 } from "../data/WorkflowNodes";
 import { CaseActivityEntity } from "../data/CaseActivity";
-import { CaseEntity, CaseTagEntity, CaseTagTypeEntity, type ICaseMainEntity } from "../data/Case";
+import { CaseEntity, CaseTagEntity, CaseTagTypeEntity, type CaseMainEntity } from "../data/Case";
 import type {
     CaseActivityMainEntityPair, CaseEntityPack, CaseFlow, CaseFlowEntityPack, EntityPackWithIssues,
     NextConnectionsRequest, WorkflowActivityMonitor, WorkflowActivityMonitorRequest, WorkflowFindNodeRequest,

@@ -12,6 +12,8 @@ import { RoleEntity } from "./Role";
 import { TypeConditionSymbol } from "./Rules";
 import { AuthAdminMessage, UserExternalIdMessage } from "./AuthMessages";
 import { Enum } from "@altea/altea/data/enum";
+import type { IQuery } from "@altea/altea/data/iquery";
+import type { UserTicketEntity } from "./UserTicket";
 
 // Port of Signum.Authorization's UserEntity.cs — see port/Auth.md.
 //
@@ -129,6 +131,12 @@ export class UserEntity extends Entity implements IUserEntity, IEmailOwnerEntity
     static currentExternalId(): string | null {
         return CurrentUser.claim<string>("ExternalId");
     }
+}
+
+/** Implemented in server/UserTicketLogic.ts. */
+export interface UserEntity {
+    /** This user's remembered devices. */
+    userTickets?(): IQuery<UserTicketEntity>;
 }
 
 /**

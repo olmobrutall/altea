@@ -46,7 +46,7 @@ import {
 } from "../data/CaseActivity";
 import {
     CaseEntity, CaseOperation, CaseTagEntity, CaseTagTypeEntity, CaseTagTypeOperation, CaseTagsModel,
-    ICaseMainEntity,
+    CaseMainEntity,
 } from "../data/Case";
 import {
     CaseNotificationEntity, CaseNotificationOperation, CaseNotificationState, InboxMessage,
@@ -80,77 +80,23 @@ import { WorkflowScriptRunner } from "./WorkflowScriptRunner";
 
 // ---- Extension expressions ------------------------------------------------------------------------------
 
-declare module "../data/CaseNotification" {
-    interface CaseNotificationEntity {
-        /** Is this notification the CURRENT user's? A `@quoted` member, not
-         *  a local predicate: the binder expands a quoted method inside a query lambda but cannot translate a
-         *  call to an ordinary local function (the gotcha the processes port documented). */
-        isForMe(): boolean;
-    }
-}
-
-declare module "../data/CaseActivity" {
-    interface CaseActivityEntity {
-        notifications(): IQuery<CaseNotificationEntity>;
-        executedTimers(): IQuery<CaseActivityExecutedTimerEntity>;
-        lastExecutedTimer(we: Lite<WorkflowEventEntity>): Promise<CaseActivityExecutedTimerEntity | null>;
-        nextActivities(): IQuery<CaseActivityEntity>;
-        workflow(): WorkflowEntity;
-    }
-}
-
-declare module "../data/Case" {
-    /** Signum's extension methods on ICaseMainEntity (CaseActivityLogic.cs). */
-    interface ICaseMainEntity {
-        caseActivities(): IQuery<CaseActivityEntity>;
-        cases(): IQuery<CaseEntity>;
-        lastCaseActivity(): Promise<CaseActivityEntity | null>;
-        /** Does the CURRENT user have a notification on any of them? (the "in my inbox" column) */
-        currentUserHasNotification(): Promise<boolean>;
-    }
-    interface CaseEntity {
-        caseActivities(): IQuery<CaseActivityEntity>;
-        tags(): IQuery<CaseTagEntity>;
-        subCases(): IQuery<CaseEntity>;
-        /** The activity of the PARENT case that spawned this one. */
-        decompositionSurrogateActivity(): Promise<CaseActivityEntity>;
-    }
-}
-
-declare module "../data/Workflow" {
-    interface WorkflowEntity {
-        cases(): IQuery<CaseEntity>;
-    }
-}
-
-declare module "../data/WorkflowNodes" {
-    interface WorkflowActivityEntity {
-        caseActivities(): IQuery<CaseActivityEntity>;
-        averageDuration(): Promise<number | null>;
-    }
-    interface WorkflowEventEntity {
-        caseActivities(): IQuery<CaseActivityEntity>;
-        averageDuration(): Promise<number | null>;
-    }
-}
-
 // Signum's settable `CaseActivityLogic.IsForMe` (deputy scenarios) — see CaseActivityLogic.setIsForMe.
 let isForMeExpression: Quoted<(n: CaseNotificationEntity) => boolean> = withQuoted((n: CaseNotificationEntity): boolean =>
     n.user.is(UserHolder.currentUserLite() as Lite<UserEntity>));
 
-ICaseMainEntity.prototype.caseActivities = withQuoted(function (this: ICaseMainEntity): IQuery<CaseActivityEntity> {
+CaseMainEntity.prototype.caseActivities = withQuoted(function (this: CaseMainEntity): IQuery<CaseActivityEntity> {
     return table(CaseActivityEntity).filter(a => a.case.mainEntity.is(this));
 });
 
-ICaseMainEntity.prototype.cases = withQuoted(function (this: ICaseMainEntity): IQuery<CaseEntity> {
+CaseMainEntity.prototype.cases = withQuoted(function (this: CaseMainEntity): IQuery<CaseEntity> {
     return table(CaseEntity).filter(a => a.mainEntity.is(this));
 });
 
-ICaseMainEntity.prototype.lastCaseActivity = withQuoted(function (this: ICaseMainEntity): Promise<CaseActivityEntity | null> {
+CaseMainEntity.prototype.lastCaseActivity = withQuoted(function (this: CaseMainEntity): Promise<CaseActivityEntity | null> {
     return table(CaseActivityEntity).filter(a => a.case.mainEntity.is(this)).orderByDescending(a => a.startDate).firstOrNull();
 });
 
-ICaseMainEntity.prototype.currentUserHasNotification = withQuoted(function (this: ICaseMainEntity): Promise<boolean> {
+CaseMainEntity.prototype.currentUserHasNotification = withQuoted(function (this: CaseMainEntity): Promise<boolean> {
     return table(CaseNotificationEntity).some(cn => cn.caseActivity.entity.case.mainEntity.is(this) && cn.isForMe());
 });
 
@@ -300,13 +246,13 @@ export namespace CaseActivityLogic {
         QueryLogic.expressions.register(CaseEntity, (c: CaseEntity) => c.decompositionSurrogateActivity());
 
         // Registered on the abstract base, so `Case.MainEntity` and every main-entity type offer them.
-        QueryLogic.expressions.register(ICaseMainEntity, (e: ICaseMainEntity) => e.caseActivities(),
+        QueryLogic.expressions.register(CaseMainEntity, (e: CaseMainEntity) => e.caseActivities(),
             { niceName: () => CaseActivityEntity.nicePluralName() });
-        QueryLogic.expressions.register(ICaseMainEntity, (e: ICaseMainEntity) => e.cases(),
+        QueryLogic.expressions.register(CaseMainEntity, (e: CaseMainEntity) => e.cases(),
             { niceName: () => CaseEntity.nicePluralName() });
-        QueryLogic.expressions.register(ICaseMainEntity, (e: ICaseMainEntity) => e.lastCaseActivity(),
+        QueryLogic.expressions.register(CaseMainEntity, (e: CaseMainEntity) => e.lastCaseActivity(),
             CaseActivityMessage.LastCaseActivity);
-        QueryLogic.expressions.register(ICaseMainEntity, (e: ICaseMainEntity) => e.currentUserHasNotification(),
+        QueryLogic.expressions.register(CaseMainEntity, (e: CaseMainEntity) => e.currentUserHasNotification(),
             CaseActivityMessage.CurrentUserHasNotification);
 
         // A script activity's row is what the runner picks up, so a fresh one must wake it (Signum hooks the
@@ -352,7 +298,7 @@ export namespace CaseActivityLogic {
 
     // ---- withWorkflow / withCaseActivityMixin -------------------------------------------------------
 
-    export function registerMainEntity<T extends ICaseMainEntity>(fi: FluentInclude<T>, opts: WorkflowOptions<T>): void {
+    export function registerMainEntity<T extends CaseMainEntity>(fi: FluentInclude<T>, opts: WorkflowOptions<T>): void {
         const type = fi.type;
         const cleanName = (type as unknown as { cleanName: string }).cleanName ?? type.name.replace(/Entity$/, "");
 
@@ -360,7 +306,7 @@ export namespace CaseActivityLogic {
         fi.schemaBuilder.schema.entityEvents(type).saved.push(entity => {
             if (avoidNotifyInProgress)
                 return;
-            void notifyInProgress(entity as ICaseMainEntity);
+            void notifyInProgress(entity as CaseMainEntity);
         });
 
         options.set(cleanName, opts as unknown as WorkflowOptions);
@@ -381,7 +327,7 @@ export namespace CaseActivityLogic {
 
     /** Opening / saving the main entity marks the current user's notification as
      *  InProgress, so colleagues see that somebody is on it. */
-    export async function notifyInProgress(mainEntity: ICaseMainEntity): Promise<number> {
+    export async function notifyInProgress(mainEntity: CaseMainEntity): Promise<number> {
         return await ExecutionMode.global(() => table(CaseNotificationEntity)
             .filter(n => n.caseActivity.entity.case.mainEntity.is(mainEntity) && n.caseActivity.entity.doneDate == null)
             .filter(n => n.isForMe() && (n.state === CaseNotificationState.New || n.state === CaseNotificationState.Opened))
@@ -555,24 +501,24 @@ export namespace CaseActivityLogic {
         return true;
     }
 
-    async function saveEntity(mainEntity: ICaseMainEntity): Promise<void> {
+    async function saveEntity(mainEntity: CaseMainEntity): Promise<void> {
         const opts = optionsOf(mainEntity);
         await withoutNotifyInProgress(() => opts.saveEntity(mainEntity as Entity));
     }
 
-    async function cancelEntity(mainEntity: ICaseMainEntity, caseEntity: CaseEntity): Promise<void> {
+    async function cancelEntity(mainEntity: CaseMainEntity, caseEntity: CaseEntity): Promise<void> {
         const opts = optionsOf(mainEntity);
         if (opts.cancel != null)
             await withoutNotifyInProgress(() => opts.cancel!(mainEntity as Entity, caseEntity));
     }
 
-    async function reactivateEntity(mainEntity: ICaseMainEntity, caseEntity: CaseEntity): Promise<void> {
+    async function reactivateEntity(mainEntity: CaseMainEntity, caseEntity: CaseEntity): Promise<void> {
         const opts = optionsOf(mainEntity);
         if (opts.reactivate != null)
             await withoutNotifyInProgress(() => opts.reactivate!(mainEntity as Entity, caseEntity));
     }
 
-    function optionsOf(mainEntity: ICaseMainEntity): WorkflowOptions {
+    function optionsOf(mainEntity: CaseMainEntity): WorkflowOptions {
         const cleanName = cleanNameOf(mainEntity.getType());
         const opts = options.get(cleanName);
         if (opts == null)
@@ -581,18 +527,18 @@ export namespace CaseActivityLogic {
         return opts;
     }
 
-    async function createMainEntity(typeCleanName: string): Promise<ICaseMainEntity> {
+    async function createMainEntity(typeCleanName: string): Promise<CaseMainEntity> {
         const opts = options.get(typeCleanName);
         if (opts == null)
             throw new Error(`'${typeCleanName}' is not registered as a case main entity`);
         if (opts.constructor == null)
             throw new Error(`The WorkflowOptions for ${typeCleanName} doesn't have a constructor. `
                 + `Consider adding one in sb.include(${typeCleanName}).withWorkflow(…)`);
-        return await opts.constructor() as ICaseMainEntity;
+        return await opts.constructor() as CaseMainEntity;
     }
 
     /** The app-facing "start a case" helper. */
-    export async function createCaseActivity(workflow: WorkflowEntity, mainEntity: ICaseMainEntity): Promise<CaseActivityEntity> {
+    export async function createCaseActivity(workflow: WorkflowEntity, mainEntity: CaseMainEntity): Promise<CaseActivityEntity> {
         const ca = await Operations.constructFrom(workflow, CaseActivityOperation.CreateCaseActivityFromWorkflow, mainEntity);
         return await Operations.execute(ca, CaseActivityOperation.Register);
     }
@@ -1497,7 +1443,7 @@ export namespace CaseActivityLogic {
                     throw new Error(WorkflowMessage
                         .YouAreNotMemberOfAnyLaneContainingAnStartEventInWorkflow0.niceToString(wfGraph.workflow));
 
-                const mainEntity = (args.firstOrNull(a => a instanceof Entity) as ICaseMainEntity | null)
+                const mainEntity = (args.firstOrNull(a => a instanceof Entity) as CaseMainEntity | null)
                     ?? await createMainEntity(w.mainEntityType.cleanName);
 
                 const caseEntity = CaseEntity.create({

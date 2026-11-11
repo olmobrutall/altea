@@ -182,12 +182,6 @@ function definitionsOfPart(part: DashboardEntity_Part): CachedQueryDefinition[] 
 
 // Signum's `DashboardLogic.CachedQueries(this DashboardEntity db)` — a `withQuoted` prototype member plus
 // the registration above, which is how altea spells an [AutoExpressionField] extension method.
-declare module "../data/Dashboard" {
-    interface DashboardEntity {
-        cachedQueries?(): IQuery<CachedQueryEntity>;
-    }
-}
-
 DashboardEntity.prototype.cachedQueries = withQuoted(function (this: DashboardEntity): IQuery<CachedQueryEntity> {
     return table(CachedQueryEntity).filter(cq => cq.dashboard.is(this));
 });

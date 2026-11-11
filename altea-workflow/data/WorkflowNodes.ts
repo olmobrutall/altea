@@ -32,7 +32,10 @@ import { WorkflowScriptEntity, WorkflowScriptRetryStrategyEntity } from "./Workf
 // dereferences the other module at evaluation time (the transformer emits a `() => WorkflowEventTaskModel`
 // thunk for the field type) — but `import type` is NOT an option: the transformer needs the runtime
 // binding.
-import { WorkflowEventTaskModel } from "./WorkflowEventTask";
+import { WorkflowEventTaskModel, type WorkflowEventTaskEntity } from "./WorkflowEventTask";
+import type { IQuery } from "@altea/altea/data/iquery";
+import type { ScheduledTaskEntity } from "@altea/altea-scheduler/data/Scheduler";
+import type { CaseActivityEntity } from "./CaseActivity";
 
 // Port of Signum.Workflow's WorkflowPool.cs + WorkflowLane.cs + WorkflowActivity.cs + WorkflowEvent.cs +
 // WorkflowGateway.cs + WorkflowConnection.cs — the BPMN graph itself, plus the MODEL each node round-trips
@@ -88,6 +91,12 @@ export class WorkflowPoolEntity extends Entity implements IWorkflowObjectEntity,
     toString(): string {
         return this.name ?? this.bpmnElementId;
     }
+}
+
+/** Implemented in server/WorkflowLogic.ts. */
+export interface WorkflowPoolEntity {
+    workflowLanes(): IQuery<WorkflowLaneEntity>;
+    workflowConnections(): IQuery<WorkflowConnectionEntity>;
 }
 
 export namespace WorkflowPoolOperation {
@@ -195,6 +204,13 @@ export class WorkflowLaneEntity extends Entity implements IWorkflowObjectEntity,
     toString(): string {
         return this.name ?? this.bpmnElementId;
     }
+}
+
+/** Implemented in server/WorkflowLogic.ts. */
+export interface WorkflowLaneEntity {
+    workflowActivities(): IQuery<WorkflowActivityEntity>;
+    workflowEvents(): IQuery<WorkflowEventEntity>;
+    workflowGateways(): IQuery<WorkflowGatewayEntity>;
 }
 
 /**
@@ -523,6 +539,14 @@ export class WorkflowActivityEntity extends Entity implements IWorkflowNodeEntit
     }
 }
 
+/** Implemented in server/WorkflowLogic.ts and server/CaseActivityLogic.ts. */
+export interface WorkflowActivityEntity {
+    nextConnections(): IQuery<WorkflowConnectionEntity>;
+    previousConnections(): IQuery<WorkflowConnectionEntity>;
+    caseActivities(): IQuery<CaseActivityEntity>;
+    averageDuration(): Promise<number | null>;
+}
+
 export namespace WorkflowActivityOperation {
     export const Save: ExecuteSymbol<WorkflowActivityEntity> = init();
     export const Delete: DeleteSymbol<WorkflowActivityEntity> = init();
@@ -762,6 +786,17 @@ export class WorkflowEventEntity extends Entity implements IWorkflowNodeEntity, 
     }
 }
 
+/** Implemented in server/WorkflowLogic.ts, server/CaseActivityLogic.ts and server/WorkflowEventTaskLogic.ts. */
+export interface WorkflowEventEntity {
+    nextConnections(): IQuery<WorkflowConnectionEntity>;
+    previousConnections(): IQuery<WorkflowConnectionEntity>;
+    caseActivities(): IQuery<CaseActivityEntity>;
+    averageDuration(): Promise<number | null>;
+    /** The ScheduledTask that drives this Scheduled Start event, if any. */
+    scheduledTask(): Promise<ScheduledTaskEntity | null>;
+    workflowEventTask(): Promise<WorkflowEventTaskEntity | null>;
+}
+
 export namespace WorkflowEventOperation {
     export const Save: ExecuteSymbol<WorkflowEventEntity> = init();
     export const Delete: DeleteSymbol<WorkflowEventEntity> = init();
@@ -846,6 +881,12 @@ export class WorkflowGatewayEntity extends Entity implements IWorkflowNodeEntity
     toString(): string {
         return this.name ?? this.bpmnElementId;
     }
+}
+
+/** Implemented in server/WorkflowLogic.ts. */
+export interface WorkflowGatewayEntity {
+    nextConnections(): IQuery<WorkflowConnectionEntity>;
+    previousConnections(): IQuery<WorkflowConnectionEntity>;
 }
 
 export namespace WorkflowGatewayOperation {

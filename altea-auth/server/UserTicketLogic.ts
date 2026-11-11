@@ -44,13 +44,6 @@ import { AuthLogic } from "./AuthLogic";
 // robustness: a response lost in flight would leave the browser holding a dead cookie and silently stop
 // remembering the device. Nothing here detects a replay, so there is no gain to weigh against that.
 
-declare module "../data/User" {
-    interface UserEntity {
-        /** This user's remembered devices. */
-        userTickets?(): Query<UserTicketEntity>;
-    }
-}
-
 export namespace UserTicketLogic {
     /** How long a remembered device stays remembered. */
     export let expirationInterval: Temporal.DurationLike = { days: 60 };

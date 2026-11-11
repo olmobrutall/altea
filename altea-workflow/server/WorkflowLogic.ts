@@ -46,7 +46,7 @@ import {
 import { WorkflowTransitionContext, WorkflowScriptContext } from "../data/WorkflowEval";
 import type { SubEntitiesEval, WorkflowLaneActorsEval } from "../data/WorkflowNodes";
 import type { WorkflowEventTaskActionEval, WorkflowEventTaskConditionEval } from "../data/WorkflowEventTask";
-import type { ICaseMainEntity } from "../data/Case";
+import type { CaseMainEntity } from "../data/Case";
 import { CaseActivityEntity, CaseActivityMessage } from "../data/CaseActivity";
 import type { WorkflowIssue } from "../data/WorkflowDtos";
 import { WorkflowNodeGraph, hasExpired, issueToString } from "./WorkflowNodeGraph";
@@ -69,44 +69,6 @@ import { PermissionLogic } from "@altea/altea/server/permissionLogic";
 // this module does not opt its routes into instance translation — see port/Workflow.md.
 
 // ---- Extension expressions ------------------------------------------------------------------------------
-
-declare module "../data/Workflow" {
-    interface WorkflowEntity {
-        hasExpired(): boolean;
-        workflowPools(): IQuery<WorkflowPoolEntity>;
-        workflowActivities(): IQuery<WorkflowActivityEntity>;
-        workflowEvents(): IQuery<WorkflowEventEntity>;
-        workflowGateways(): IQuery<WorkflowGatewayEntity>;
-        workflowStartEvent(): Promise<WorkflowEventEntity | null>;
-        workflowConnections(): IQuery<WorkflowConnectionEntity>;
-        /** The connections that CROSS two pools. */
-        workflowMessageConnections(): IQuery<WorkflowConnectionEntity>;
-    }
-}
-
-declare module "../data/WorkflowNodes" {
-    interface WorkflowPoolEntity {
-        workflowLanes(): IQuery<WorkflowLaneEntity>;
-        workflowConnections(): IQuery<WorkflowConnectionEntity>;
-    }
-    interface WorkflowLaneEntity {
-        workflowActivities(): IQuery<WorkflowActivityEntity>;
-        workflowEvents(): IQuery<WorkflowEventEntity>;
-        workflowGateways(): IQuery<WorkflowGatewayEntity>;
-    }
-    interface WorkflowActivityEntity {
-        nextConnections(): IQuery<WorkflowConnectionEntity>;
-        previousConnections(): IQuery<WorkflowConnectionEntity>;
-    }
-    interface WorkflowEventEntity {
-        nextConnections(): IQuery<WorkflowConnectionEntity>;
-        previousConnections(): IQuery<WorkflowConnectionEntity>;
-    }
-    interface WorkflowGatewayEntity {
-        nextConnections(): IQuery<WorkflowConnectionEntity>;
-        previousConnections(): IQuery<WorkflowConnectionEntity>;
-    }
-}
 
 WorkflowEntity.prototype.hasExpired = withQuoted(function (this: WorkflowEntity): boolean {
     return this.expirationDate != null && Temporal.PlainDateTime.compare(this.expirationDate, Clock.now) < 0;
@@ -189,7 +151,7 @@ export namespace WorkflowLogic {
 
     /** An app-wide hook run on
      *  every connection taken, before the connection's own action. */
-    export const onTransition: ((mainEntity: ICaseMainEntity, ctx: WorkflowTransitionContext) => void | Promise<void>)[] = [];
+    export const onTransition: ((mainEntity: CaseMainEntity, ctx: WorkflowTransitionContext) => void | Promise<void>)[] = [];
 
     export let workflows: ResetLazy<WorkflowEntity[]> = null!;
 
@@ -219,14 +181,14 @@ export namespace WorkflowLogic {
     // `algorithm` getter compiles on first use and throws with the diagnostics if the script does not build
     // (see @altea/altea-eval's data/Eval.ts).
 
-    export async function evaluateCondition(wc: Lite<WorkflowConditionEntity>, mainEntity: ICaseMainEntity,
+    export async function evaluateCondition(wc: Lite<WorkflowConditionEntity>, mainEntity: CaseMainEntity,
         ctx: WorkflowTransitionContext): Promise<boolean> {
         const entity = mapGet(await conditions.value(), wc.key(), "WorkflowCondition");
         using _prof = HeavyProfiler.log("WorkflowCondition", () => entity.name);
         return await entity.eval.invoke(mainEntity, ctx);
     }
 
-    export async function executeAction(wa: Lite<WorkflowActionEntity>, mainEntity: ICaseMainEntity,
+    export async function executeAction(wa: Lite<WorkflowActionEntity>, mainEntity: CaseMainEntity,
         ctx: WorkflowTransitionContext): Promise<void> {
         const entity = mapGet(await actions.value(), wa.key(), "WorkflowAction");
         using _prof = HeavyProfiler.log("WorkflowAction", () => entity.name);
@@ -241,7 +203,7 @@ export namespace WorkflowLogic {
         return await entity.eval.invoke(ca, ca.case.mainEntity, now);
     }
 
-    export async function executeScript(ws: Lite<WorkflowScriptEntity>, mainEntity: ICaseMainEntity,
+    export async function executeScript(ws: Lite<WorkflowScriptEntity>, mainEntity: CaseMainEntity,
         ctx: WorkflowScriptContext): Promise<void> {
         const entity = mapGet(await scripts.value(), ws.key(), "WorkflowScript");
         using _prof = HeavyProfiler.log("WorkflowScript", () => entity.name);
@@ -249,12 +211,12 @@ export namespace WorkflowLogic {
     }
 
     export async function evaluateLaneActors(actorsEval: WorkflowLaneActorsEval,
-        mainEntity: ICaseMainEntity | null, ctx: WorkflowTransitionContext): Promise<Lite<Entity>[]> {
+        mainEntity: CaseMainEntity | null, ctx: WorkflowTransitionContext): Promise<Lite<Entity>[]> {
         return await actorsEval.invoke(mainEntity, ctx);
     }
 
-    export async function evaluateSubEntities(subEntitiesEval: SubEntitiesEval, mainEntity: ICaseMainEntity,
-        ctx: WorkflowTransitionContext): Promise<ICaseMainEntity[]> {
+    export async function evaluateSubEntities(subEntitiesEval: SubEntitiesEval, mainEntity: CaseMainEntity,
+        ctx: WorkflowTransitionContext): Promise<CaseMainEntity[]> {
         return await subEntitiesEval.invoke(mainEntity, ctx);
     }
 
@@ -262,7 +224,7 @@ export namespace WorkflowLogic {
         return await condition.invoke();
     }
 
-    export async function evaluateEventTaskAction(action: WorkflowEventTaskActionEval): Promise<ICaseMainEntity[]> {
+    export async function evaluateEventTaskAction(action: WorkflowEventTaskActionEval): Promise<CaseMainEntity[]> {
         return await action.invoke();
     }
 

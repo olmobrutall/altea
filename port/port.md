@@ -598,7 +598,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   - **An INTERFACE instead of `Entity` only when it is a real CONTRACT** an app opts a type into and other
     code takes as a parameter — `ISMSOwnerEntity`. Those keep their own declaration in `data/`, and the stamp
     names it: `const proto = type.prototype as ISMSOwnerEntity`. A contract whose expressions every implementor
-    shares is an ABSTRACT BASE CLASS instead (`ICaseMainEntity`): stamped and registered ONCE on it.
+    shares is an ABSTRACT BASE CLASS instead (`CaseMainEntity`): stamped and registered ONCE on it.
   - **Registering on `Entity` itself WORKS, and is how an expression every entity offers is written** —
     `QueryLogic.expressions.register(Entity, (e: Entity) => e.operationLogs!(), …)`, Signum's own shape,
     ONE call rather than a loop over `schema.tables`. The lookup always walked the base chain
@@ -2805,20 +2805,27 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   `await Transaction.preRealCommitOnly()` instead (the check of a MODIFIED row reads its committed state, so it
   needs committed data). Tests: test/server/connection/preRealCommit.test.ts; altea-auth
   test/server/saveCheckAtPreCommit.test.ts.
-- **`ICaseMainEntity` is an ABSTRACT CLASS, and an expression may be registered with `inherit: false`**
+- **Signum's `ICaseMainEntity` is the ABSTRACT CLASS `CaseMainEntity`, and an expression may be registered with `inherit: false`**
   (altea-workflow/data/Case.ts, server/dynamicQuery/expressionContainer.ts, client/TokenCache.ts): Signum's
   `ICaseMainEntity` is an interface its main entities implement, with four extension methods (CaseActivities, Cases,
   LastCaseActivity, CurrentUserHasNotification) registered ONCE on it by `QueryLogic.Expressions.Register`. TypeScript
-  erases interfaces, so altea makes it `@reflect abstract class ICaseMainEntity extends Entity` (same name, no
-  `@entity`: never included, so no table, no type row, no sync effect). The four members are stamped once on its
+  erases interfaces, so altea makes it `@reflect abstract class CaseMainEntity extends Entity` (a class, so without the
+  `I`; no `@entity`: never included, so no table, no type row, no sync effect, and no stored name to migrate). The four members are stamped once on its
   prototype and registered on the class, so every main entity reaches them through its class chain, and
   `Case.MainEntity` / `InboxRowModel.mainEntity` (`@implementedByAll`, typed by the class) offer them with the casts
   to every mapped subclass. `ExpressionOptions.inherit` is Signum's `ExtensionInfo.Inherit` (default true): false
   offers the expression only on tokens of exactly the registered type, not on its subclasses — server walk and the
   blob (`inherit: false` in the JSON) alike. The client's ImplementedByAll cast list now skips abstract bases (no
-  entityKind). Migration: an app entity that `implements ICaseMainEntity` now `extends ICaseMainEntity` (instead of
+  entityKind). Migration: an app entity that `implements ICaseMainEntity` now `extends CaseMainEntity` (instead of
   `Entity`); `withWorkflow` no longer stamps the four members per type. Tests: test/server/dynamicQueries/
   expressionInherit.test.ts, tokenCache.test.ts.
+- **The expression members that were still DECLARED in server files are declared in `data/`** (the
+  registered-expression rule above): altea-workflow's (Case.ts, CaseActivity.ts, CaseNotification.ts,
+  Workflow.ts, WorkflowNodes.ts, WorkflowEventTask.ts), altea-auth's `UserEntity.userTickets`, altea-dashboard's
+  `DashboardEntity.cachedQueries`, altea-email's reception navigations and `ExceptionEntity.pop3Reception`. The
+  stamps stay in the server. A client token now names them typed (`token(e => e.decompositionSurrogateActivity())`,
+  `token(e => e.pop3Reception())`) instead of by string. Migration: none; an app that augmented these modules
+  itself drops its copy.
 - **A conditional REFERENCE is compared branch by branch** (server/linq/smartEqualizer.ts): Signum's
   `SmartEqualizer.ConditionalEquals` / `DispachConditional`. `(c ? x.a : y.b) == lite` compared the CASE against the lite
   as a raw parameter (its toStr), which is what a filter on such an expression (`MainEntity.Applicant = x`) did. Test:

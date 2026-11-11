@@ -7,6 +7,7 @@ import { Temporal } from "@altea/altea/data/basics";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { registerEnum } from "@altea/altea/data/registration";
 import type { ExecuteSymbol, DeleteSymbol } from "@altea/altea/data/operations";
+import type { IQuery } from "@altea/altea/data/iquery";
 import {
     ScheduleRuleMinutelyEntity, ScheduleRuleMonthsEntity, ScheduleRuleWeekDaysEntity,
     type ITaskEntity, type IScheduleRuleEntity,
@@ -71,6 +72,11 @@ export class WorkflowEventTaskEntity extends Entity implements ITaskEntity {
     }
 }
 
+/** Implemented in server/WorkflowEventTaskLogic.ts. */
+export interface WorkflowEventTaskEntity {
+    conditionResults(): IQuery<WorkflowEventTaskConditionResultEntity>;
+}
+
 export namespace WorkflowEventTaskOperation {
     export const Save: ExecuteSymbol<WorkflowEventTaskEntity> = init();
     export const Delete: DeleteSymbol<WorkflowEventTaskEntity> = init();
@@ -123,7 +129,7 @@ export class WorkflowEventTaskActionEval extends EvalEmbedded<IWorkflowEventTask
         // `Lite<WorkflowEntity>`, so neither tier can name the sub-workflow's main entity type here.
         return this.wrap({
             parameters: "",
-            returnType: "ICaseMainEntity[]",
+            returnType: "CaseMainEntity[]",
             isAsync: true,
         });
     }

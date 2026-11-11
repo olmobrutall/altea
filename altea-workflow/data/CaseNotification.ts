@@ -40,6 +40,14 @@ export class CaseNotificationEntity extends Entity {
     state: CaseNotificationState = CaseNotificationState.New;
 }
 
+/** Implemented in server/CaseActivityLogic.ts. */
+export interface CaseNotificationEntity {
+    /** Is this notification the CURRENT user's? A `@quoted` member, not
+     *  a local predicate: the binder expands a quoted method inside a query lambda but cannot translate a
+     *  call to an ordinary local function (the gotcha the processes port documented). */
+    isForMe(): boolean;
+}
+
 export namespace CaseNotificationOperation {
     export const SetRemarks: ExecuteSymbol<CaseNotificationEntity> = init();
     export const Delete: DeleteSymbol<CaseNotificationEntity> = init();

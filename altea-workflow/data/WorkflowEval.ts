@@ -1,7 +1,7 @@
 import { Entity } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
 import { Temporal, type int } from "@altea/altea/data/basics";
-import type { ICaseMainEntity, CaseEntity } from "./Case";
+import type { CaseMainEntity, CaseEntity } from "./Case";
 import type { CaseActivityEntity } from "./CaseActivity";
 import type { WorkflowConnectionEntity } from "./WorkflowNodes";
 
@@ -47,11 +47,11 @@ export class WorkflowScriptContext {
 
 /** "may this connection be taken?" */
 export type IWorkflowConditionEvaluator =
-    (mainEntity: ICaseMainEntity, ctx: WorkflowTransitionContext) => boolean | Promise<boolean>;
+    (mainEntity: CaseMainEntity, ctx: WorkflowTransitionContext) => boolean | Promise<boolean>;
 
 /** A side effect run while taking a connection. */
 export type IWorkflowActionExecutor =
-    (mainEntity: ICaseMainEntity, ctx: WorkflowTransitionContext) => void | Promise<void>;
+    (mainEntity: CaseMainEntity, ctx: WorkflowTransitionContext) => void | Promise<void>;
 
 /**
  * "has this timer fired?".
@@ -60,11 +60,11 @@ export type IWorkflowActionExecutor =
  * `ca.case_.mainEntity` for the script) and the clock.
  */
 export type IWorkflowTimerConditionEvaluator =
-    (ca: CaseActivityEntity, e: ICaseMainEntity, now: Temporal.PlainDateTime) => boolean | Promise<boolean>;
+    (ca: CaseActivityEntity, e: CaseMainEntity, now: Temporal.PlainDateTime) => boolean | Promise<boolean>;
 
 /** The body of a SCRIPT activity. */
 export type IWorkflowScriptExecutor =
-    (mainEntity: ICaseMainEntity, ctx: WorkflowScriptContext) => void | Promise<void>;
+    (mainEntity: CaseMainEntity, ctx: WorkflowScriptContext) => void | Promise<void>;
 
 /**
  * Who is notified for an activity in this lane, computed
@@ -72,12 +72,12 @@ export type IWorkflowScriptExecutor =
  * workflow (Signum passes `null!` there too).
  */
 export type IWorkflowLaneActorsEvaluator =
-    (mainEntity: ICaseMainEntity | null, ctx: WorkflowTransitionContext) => Lite<Entity>[] | Promise<Lite<Entity>[]>;
+    (mainEntity: CaseMainEntity | null, ctx: WorkflowTransitionContext) => Lite<Entity>[] | Promise<Lite<Entity>[]>;
 
 /** The entities a decomposition activity spawns a subcase
  *  for (one for CallWorkflow, many for DecompositionWorkflow). */
 export type ISubEntitiesEvaluator =
-    (mainEntity: ICaseMainEntity, ctx: WorkflowTransitionContext) => ICaseMainEntity[] | Promise<ICaseMainEntity[]>;
+    (mainEntity: CaseMainEntity, ctx: WorkflowTransitionContext) => CaseMainEntity[] | Promise<CaseMainEntity[]>;
 
 /** "should the scheduled start fire?". Takes
  *  nothing: there is no case yet. */
@@ -89,4 +89,4 @@ export type IWorkflowEventTaskConditionEvaluator = () => boolean | Promise<boole
  * Signum's generated wrapper gives the script a `CreateCase(entity)` method that pushes onto a list; a
  * TypeScript function just RETURNS the list, so the indirection is gone.
  */
-export type IWorkflowEventTaskActionEvaluator = () => ICaseMainEntity[] | Promise<ICaseMainEntity[]>;
+export type IWorkflowEventTaskActionEvaluator = () => CaseMainEntity[] | Promise<CaseMainEntity[]>;

@@ -29,7 +29,7 @@ import type { Entity } from "@altea/altea/data/entity";
 import type { Lite } from "@altea/altea/data/lite";
 import { WorkflowPermission } from "../../data/Workflow";
 import { CaseActivityEntity } from "../../data/CaseActivity";
-import type { ICaseMainEntity } from "../../data/Case";
+import type { CaseMainEntity } from "../../data/Case";
 import type { CaseEntityPack } from "../../data/WorkflowDtos";
 import { WorkflowClient } from "../WorkflowClient";
 import CaseButtonBar from "./CaseButtonBar";
@@ -54,7 +54,7 @@ interface CaseFrameModalProps extends IModalProps<CaseActivityEntity | undefined
 interface CaseFrameModalState {
     pack: CaseEntityPack;
     lastActivity: string;
-    getComponent: (ctx: TypeContext<ICaseMainEntity>) => React.ReactElement;
+    getComponent: (ctx: TypeContext<CaseMainEntity>) => React.ReactElement;
     refreshCount: number;
     executing?: boolean;
 }
@@ -87,7 +87,7 @@ export function CaseFrameModal(p: CaseFrameModalProps): React.JSX.Element {
     }, [p.entityOrPack]);
 
     function setPack(pack: CaseEntityPack,
-        getComponent: (ctx: TypeContext<ICaseMainEntity>) => React.ReactElement,
+        getComponent: (ctx: TypeContext<CaseMainEntity>) => React.ReactElement,
         callback?: () => void): void {
         void setState({
             pack,
@@ -97,7 +97,7 @@ export function CaseFrameModal(p: CaseFrameModalProps): React.JSX.Element {
         }).then(callback);
     }
 
-    function loadComponent(pack: CaseEntityPack): Promise<(ctx: TypeContext<ICaseMainEntity>) => React.ReactElement> {
+    function loadComponent(pack: CaseEntityPack): Promise<(ctx: TypeContext<CaseMainEntity>) => React.ReactElement> {
         return WorkflowClient.getViewPromiseComponent(pack.activity);
     }
 
@@ -200,7 +200,7 @@ export function CaseFrameModal(p: CaseFrameModalProps): React.JSX.Element {
         pack: { entity: mainEntity, canExecute: pack.canExecuteMainEntity },
         onReload: (newPack, _reloadComponent, callback) => {
             if (newPack) {
-                pack.activity.case.mainEntity = newPack.entity as ICaseMainEntity;
+                pack.activity.case.mainEntity = newPack.entity as CaseMainEntity;
                 pack.canExecuteMainEntity = newPack.canExecute;
             }
             void loadComponent(pack).then(getComponent => setPack(pack, getComponent, callback));
@@ -230,10 +230,10 @@ export function CaseFrameModal(p: CaseFrameModalProps): React.JSX.Element {
         frame: mainFrame,
     };
 
-    const ctx = new TypeContext<ICaseMainEntity>(undefined, styleOptions,
+    const ctx = new TypeContext<CaseMainEntity>(undefined, styleOptions,
         PropertyRoute.root(ti.ctor!), new ReadonlyBinding(mainEntity, prefix));
 
-    const wc: WidgetContext<ICaseMainEntity> = { ctx, frame: mainFrame };
+    const wc: WidgetContext<CaseMainEntity> = { ctx, frame: mainFrame };
     const activityPack = { entity: pack.activity, canExecute: pack.canExecuteActivity };
 
     function renderExpandLink(): React.ReactNode {

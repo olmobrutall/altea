@@ -11,6 +11,8 @@ import { ExceptionEntity } from "@altea/altea/data/exception";
 import type { ExecuteSymbol, ConstructSymbol, From } from "@altea/altea/data/operations";
 import type { ITaskEntity } from "@altea/altea-scheduler/data/Scheduler";
 import { SimpleTaskSymbol } from "@altea/altea-scheduler/data/Scheduler";
+import type { IQuery } from "@altea/altea/data/iquery";
+import type { EmailMessageEntity } from "./EmailMessage";
 
 // Port of Signum.Mailing/Reception's EmailReceptionConfigurationEntity.cs + EmailReceptionMixin.cs — the
 // INBOUND half of the mail module: which mailboxes are polled, what each poll produced, and the extra
@@ -78,6 +80,12 @@ export class EmailReceptionConfigurationEntity extends Entity implements ITaskEn
     }
 }
 
+/** Implemented in server/EmailReceptionLogic.ts. */
+export interface EmailReceptionConfigurationEntity {
+    /** Every poll of this mailbox. */
+    receptions(): IQuery<EmailReceptionEntity>;
+}
+
 export namespace EmailReceptionConfigurationOperation {
     export const Save: ExecuteSymbol<EmailReceptionConfigurationEntity> = init();
     /** Poll this mailbox NOW, in the caller's request (Signum's ConstructFrom). */
@@ -116,6 +124,25 @@ export class EmailReceptionEntity extends Entity {
     mailsFromDifferentAccounts: boolean;
 
     exception: Lite<ExceptionEntity> | null;
+}
+
+/** Implemented in server/EmailReceptionLogic.ts. */
+export interface EmailReceptionEntity {
+    /** The messages this poll stored. */
+    emailMessages(): IQuery<EmailMessageEntity>;
+    /** The messages this poll could NOT store. */
+    exceptions(): IQuery<ExceptionEntity>;
+}
+
+declare module "@altea/altea/data/exception" {
+    interface ExceptionEntity {
+        /** The poll this exception came out of. Signum's name is `Pop3Reception`, kept as-is even though the
+         *  reception module is protocol-agnostic — it is the token name a stored filter would carry.
+         *  Returns a Promise, since altea's `singleOrNull` is async; the registered EXPRESSION still sees the
+         *  ELEMENT type, because `singleOrNull` is `@resultType`-decorated with it. Implemented in
+         *  server/EmailReceptionLogic.ts. */
+        pop3Reception(): Promise<EmailReceptionEntity | null>;
+    }
 }
 
 // Signum's EmailReceptionExceptionEntity — one message that failed to be stored, so ONE bad message does not

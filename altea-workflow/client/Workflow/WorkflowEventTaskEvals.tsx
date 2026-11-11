@@ -31,6 +31,6 @@ export function EventTaskActionLine(p: { ctx: TypeContext<WorkflowEventTaskActio
         <EntityDetail ctx={p.ctx} remove={false}
             onCreate={() => Promise.resolve(WorkflowEventTaskActionEval.create({ scriptTS: "" }))}
             getComponent={ectx => <EvalLine ctx={ectx}
-                parameters="" returnType="ICaseMainEntity[]" isAsync />} />
+                parameters="" returnType="CaseMainEntity[]" isAsync />} />
     );
 }

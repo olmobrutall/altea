@@ -62,7 +62,7 @@ import { WorkflowTimerConditionEntity } from "../data/WorkflowTimerCondition";
 import { WorkflowScriptEntity, WorkflowScriptRetryStrategyEntity } from "../data/WorkflowScript";
 import { WorkflowEventTaskEntity } from "../data/WorkflowEventTask";
 import { EntityLine } from "@altea/altea/client/Lines/EntityLine";
-import { CaseEntity, CaseMessage, CaseOperation, CaseTagsModel, CaseTagTypeEntity, type ICaseMainEntity } from "../data/Case";
+import { CaseEntity, CaseMessage, CaseOperation, CaseTagsModel, CaseTagTypeEntity, type CaseMainEntity } from "../data/Case";
 import {
     CaseActivityEntity, CaseActivityMessage, CaseActivityMixin, CaseActivityOperation, InboxRowModel,
 } from "../data/CaseActivity";
@@ -358,7 +358,7 @@ export namespace WorkflowClient {
         es.isCreable = "Never";
     }
 
-    function askDeleteMainEntity(mainEntity?: ICaseMainEntity): Promise<boolean | undefined> {
+    function askDeleteMainEntity(mainEntity?: CaseMainEntity): Promise<boolean | undefined> {
         return MessageModal.show({
             title: CaseMessage.DeleteMainEntity.niceToString(),
             message: mainEntity == null
@@ -752,7 +752,7 @@ export namespace WorkflowClient {
      * global lookup, not a closure over the framework.
      */
     export function getViewPromiseComponent(ca: CaseActivityEntity):
-        Promise<(ctx: TypeContext<ICaseMainEntity>) => React.ReactElement> {
+        Promise<(ctx: TypeContext<CaseMainEntity>) => React.ReactElement> {
 
         const wa = ca.workflowActivity as WorkflowActivityEntity;
 
@@ -768,7 +768,7 @@ export namespace WorkflowClient {
             viewPromise = viewPromise.withProps(props);
         }
 
-        return viewPromise.promise as Promise<(ctx: TypeContext<ICaseMainEntity>) => React.ReactElement>;
+        return viewPromise.promise as Promise<(ctx: TypeContext<CaseMainEntity>) => React.ReactElement>;
     }
 
     // ---- Operation click plumbing -----------------------------------------------------------------------
@@ -779,7 +779,7 @@ export namespace WorkflowClient {
         }
     } = {};
 
-    export function registerOnClick<T extends ICaseMainEntity>(type: Type<T>,
+    export function registerOnClick<T extends CaseMainEntity>(type: Type<T>,
         operationKey: ExecuteSymbol<CaseActivityEntity>,
         action: (ctx: EntityOperationContext<CaseActivityEntity>) => Promise<void>): void {
         (customOnClicks[operationKey.key] ??= {})[cleanTypeName(type)] = action;
