@@ -113,7 +113,7 @@ function tokenEquivalenceGroupToXml(gr: DashboardEntity_TokenEquivalenceGroup): 
 function fromXml(db: DashboardEntity, xml: Record<string, unknown>, ctx: IFromXmlContext): void {
     db.displayName = str(xml[A + "DisplayName"]) ?? "";
     db.entityType = xml[A + "EntityType"] != null ? ctx.getType(str(xml[A + "EntityType"])!) : null;
-    db.owner = xml[A + "Owner"] != null ? (ctx.parseLite(str(xml[A + "Owner"])!) ?? null) : null;
+    db.owner = xml[A + "Owner"] != null ? (ctx.parseLite(str(xml[A + "Owner"])!, "(Dashboard).owner") ?? null) : null;
     db.hideDisplayName = bool(xml[A + "HideDisplayName"]);
     db.dashboardPriority = integer(xml[A + "DashboardPriority"]);
     const embeddedInEntity = str(xml[A + "EmbeddedInEntity"]);

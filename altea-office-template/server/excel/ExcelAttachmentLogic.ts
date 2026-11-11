@@ -88,7 +88,7 @@ export namespace ExcelAttachmentLogic {
                 a.title = str(x[A + "Title"]) ?? null;
                 a.userQuery = (ctx.getEntity(str(x[A + "UserQuery"])!) as UserQueryEntity).toLite();
                 const related = str(x[A + "Related"]);
-                a.related = related == null ? null : ctx.parseLite(related) ?? null;
+                a.related = related == null ? null : ctx.parseLite(related, "(ExcelAttachment).related") ?? null;
             },
         });
     }

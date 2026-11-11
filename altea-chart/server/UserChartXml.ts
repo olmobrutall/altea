@@ -113,7 +113,7 @@ function fromXml(uc: UserChartEntity, xml: Record<string, unknown>, ctx: IFromXm
     uc.query = ctx.getQuery(str(xml[A + "Query"])!);
     uc.entityType = xml[A + "EntityType"] != null ? ctx.getType(str(xml[A + "EntityType"])!) : null;
     uc.hideQuickLink = bool(xml[A + "HideQuickLink"]);
-    uc.owner = xml[A + "Owner"] != null ? (ctx.parseLite(str(xml[A + "Owner"])!) ?? null) : null;
+    uc.owner = xml[A + "Owner"] != null ? (ctx.parseLite(str(xml[A + "Owner"])!, "(UserChart).owner") ?? null) : null;
     uc.includeDefaultFilters = xml[A + "IncludeDefaultFilters"] != null ? bool(xml[A + "IncludeDefaultFilters"]) : null;
     uc.chartScript = resolveChartScript(str(xml[A + "ChartScript"])!);
     uc.maxRows = xml[A + "MaxRows"] != null ? (Number(xml[A + "MaxRows"]) as int) : null;

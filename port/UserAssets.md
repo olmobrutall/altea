@@ -23,13 +23,34 @@ its (de)serializer with `UserAssetsImporter.register` on the SERVER instead. XML
 fast-xml-parser (the library altea-auth's AuthRules XML already uses), attributes prefixed `@_` for the
 builder and read back as bare keys.
 
-Not ported: the advanced lite-conflict / custom-resolution machinery (`LiteConflicts`,
-`CustomResolution`) — the preview is New / Different / Identical. As in Signum's `PreviewContext`, the
+Not ported: `CustomResolution` — the preview is New / Different / Identical. As in Signum's `PreviewContext`, the
 preview applies `fromXml` to the loaded asset in memory and asks `isGraphModified` (Signum's
 `GraphExplorer ... Modified != Clean`): only Different lines default to override, and the import rewrites an
 existing asset only when its line is Different and ticked. Referenced queries and types are resolved
 by KEY at import rather than included; dependent user assets (a chart's CustomDrilldowns) ARE included
 recursively through `ctx.include`.
+
+## Lite conflicts
+
+A lite in the file (an `Owner`, an Excel attachment's `Related`, a lane's actors) may name a row this
+database does not have, or has under another name. Signum's `PreviewContext.ParseLite` reports each as a
+`LiteConflictEmbedded` (route, from, to) on its preview line, proposing what the database has under that id
+(`TryRetrieveLite`; a role by its name), or nothing; `ImporterContext.ParseLite` then writes the conflict's
+`to` in place of the file's lite, so a missing owner imports as NO owner instead of failing the foreign key.
+`ImportAll` (the non-interactive import) and `SolveAllConflicts` answer every conflict with the row of the
+same name instead (`WithSameToString`); the page lets the user pick one per conflict, offering the same
+answer for every conflict over the same lite.
+
+- A `fromXml` is synchronous, so the preview fills once RECORDING the lites it reads, looks them all up in
+  one go (`Database.toStrings`), and fills a conflicted asset again with the answers — which is what Signum's
+  entity holds after its one pass.
+- A conflict is keyed by (asset, from, route) as in Signum; the route is the string the serializer passes
+  (`(UserQuery).owner`).
+- A key written WITHOUT a name (`User;3`) is not compared by name: Signum compares a null ToString and so
+  reports every such lite.
+- A symbol is found by its key (altea already did; Signum compares it by id like any lite) and is a conflict
+  when that key is missing or has another id here, as a role is.
+- The database reads go through `UserAssetsImporter.database`, which is what the tests replace.
 
 ## A collection row is matched by its own id, never by position
 

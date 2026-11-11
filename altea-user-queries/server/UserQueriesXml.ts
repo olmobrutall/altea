@@ -124,7 +124,7 @@ function fromXml(uq: UserQueryEntity, xml: Record<string, unknown>, ctx: IFromXm
     uq.query = ctx.getQuery(str(xml[A + "Query"])!);
     uq.displayName = str(xml[A + "DisplayName"]) ?? "";
     uq.entityType = xml[A + "EntityType"] != null ? ctx.getType(str(xml[A + "EntityType"])!) : null;
-    uq.owner = xml[A + "Owner"] != null ? (ctx.parseLite(str(xml[A + "Owner"])!) ?? null) : null;
+    uq.owner = xml[A + "Owner"] != null ? (ctx.parseLite(str(xml[A + "Owner"])!, "(UserQuery).owner") ?? null) : null;
     uq.hideQuickLink = bool(xml[A + "HideQuickLink"]);
     uq.showTitleAsBreadcrumb = bool(xml[A + "ShowTitleAsBreadcrumb"]);
     uq.includeDefaultFilters = xml[A + "IncludeDefaultFilters"] != null ? bool(xml[A + "IncludeDefaultFilters"]) : null;

@@ -3,7 +3,7 @@ import { EmbeddedEntity, ModelEntity, Entity } from "@altea/altea/data/entity";
 import type { FieldDecorator } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
 import { type uuid } from "@altea/altea/data/basics";
-import { column } from "@altea/altea/data/decorators";
+import { column, implementedByAll } from "@altea/altea/data/decorators";
 import { msg } from "@altea/altea/data/utils/localization";
 import { PermissionSymbol } from "@altea/altea/data/permissionSymbol";
 import type { TypeEntity } from "@altea/altea/data/typeEntity";
@@ -91,6 +91,17 @@ export enum EntityAction {
     New,
 }
 
+/** A reference in the file whose entity this database does not have, or has under another id or name
+ *  (Signum's LiteConflictEmbedded). The import writes `to` in its place; null clears the reference. */
+@reflect
+export class LiteConflictEmbedded extends EmbeddedEntity {
+    propertyRoute: string;
+    @implementedByAll
+    from: Lite<Entity>;
+    @implementedByAll
+    to: Lite<Entity> | null;
+}
+
 // One row of the import preview: what the file
 // contains vs. what the DB has, and whether the admin chose to override it.
 @reflect
@@ -101,6 +112,7 @@ export class UserAssetPreviewLineEmbedded extends EmbeddedEntity {
     action: EntityAction = EntityAction.New;
     overrideEntity: boolean = false;
     guid: uuid = newGuid();
+    liteConflicts: LiteConflictEmbedded[];
 
     toString(): string {
         return this.text;

@@ -2844,6 +2844,14 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   same `deserializeFilterValue` coercion as a single value. Test: altea-user-assets test/filterListEnum.test.ts.
 - **The user-asset importer's `getType` answers a fat lite** (altea-user-assets/server/UserAssetsImportExport.ts): the
   workflow evaluators read `.entity` of it and failed on a thin one.
+- **User-asset import: lite conflicts** (altea-user-assets/server/UserAssetsImportExport.ts, data/UserAssets.ts,
+  client/ImportAssetsPage.tsx): Signum's `LiteConflictEmbedded` / `PreviewContext.ParseLite` /
+  `ImporterContext.ParseLite` / `ImportAll` / `SolveAllConflicts`. A lite in the file whose row is missing here (or
+  has another name) is reported on its preview line with what this database has under that id, or nothing; the
+  import writes that answer, so an `Owner="User;7"` for a user the target lacks imports as no owner instead of
+  failing the foreign key and the whole import. `IFromXmlContext.parseLite` takes the member's route as a second,
+  optional argument (`(UserQuery).owner`), which keys the conflict; `fromXmlContext`'s third argument is now an
+  options object. See port/UserAssets.md. Test: altea-user-assets test/liteConflicts.test.ts.
 - **A string aggregate over entities is bound as `map(e => e.toString()).join(sep)`** (server/linq/visitors/
   QueryBinder.ts `bindToString`): Signum's OverloadingSimplifier rewrite of `ToString(sep)` over a non-string
   sequence. The display string was expanded OUTSIDE the aggregate's sub-query, so a toString needing a join (a

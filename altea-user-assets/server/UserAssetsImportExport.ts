@@ -1,5 +1,6 @@
 import { XMLBuilder, XMLParser } from "fast-xml-parser";
 import { table } from "@altea/altea/server/table";
+import { toStrings } from "@altea/altea/server/Database";
 import type { BaseEntity, Entity, Type } from "@altea/altea/data/entity";
 import { MixinDeclarations } from "@altea/altea/data/mixinDeclarations";
 import { Lite, LiteImp } from "@altea/altea/data/lite";
@@ -13,7 +14,7 @@ import { TypeLogic, type TypeCaches } from "@altea/altea/server/typeLogic";
 import { SymbolLogic, type SymbolCaches } from "@altea/altea/server/symbolLogic";
 import { cleanTypeName, resolveCleanType } from "@altea/altea/data/registration";
 import {
-    UserAssetPreviewModel, UserAssetPreviewLineEmbedded, EntityAction, type IUserAssetEntity,
+    UserAssetPreviewModel, UserAssetPreviewLineEmbedded, LiteConflictEmbedded, EntityAction, type IUserAssetEntity,
 } from "../data/UserAssets";
 
 // Port of Signum.UserAssets' UserAssetsExporterImporter.cs — see port/UserAssets.md.
@@ -24,7 +25,7 @@ import {
 // keys by the parser.
 //
 // The preview is New / Different / Identical, decided like Signum's PreviewContext by applying the XML to
-// the loaded asset and asking isGraphModified (TODO: the lite-conflict / custom-resolution machinery).
+// the loaded asset and asking isGraphModified, plus the lite conflicts (TODO: custom resolution).
 // Referenced queries and types are resolved by KEY at import rather than included; dependent USER ASSETS
 // (a chart's CustomDrilldowns) ARE included recursively through ctx.include.
 
@@ -141,8 +142,9 @@ export interface IFromXmlContext {
     tryGetType(cleanName: string): Lite<TypeEntity> | undefined;
     /** The already-materialized asset for a guid referenced elsewhere in the same file. */
     getEntity(guid: string): IUserAssetEntity;
-    /** Parse a stored lite key back to a Lite — best-effort. */
-    parseLite(liteKey: string): Lite<Entity> | undefined;
+    /** Signum's ParseLite: the lite a stored key stands for in THIS database. `route` (the member it is read
+     *  into, `(UserQuery).owner`) keys its lite conflict; undefined when the conflict resolved to nothing. */
+    parseLite(liteKey: string, route?: string): Lite<Entity> | undefined;
 }
 
 // ---- Per-type registration ----------------------------------------------------------------------------
@@ -324,13 +326,39 @@ export namespace UserAssetsImporter {
             materialized.set(guid, entity);
         }
 
-        const ctx = await fromXmlContext(true, materialized);
-        for (const [guid, p] of parsedByGuid) {
+        // Signum's PreviewContext.ParseLite asks the database for each lite as it is read; a fromXml is
+        // synchronous here, so the lites are recorded on a first pass, looked up together, and an asset with a
+        // conflict is filled again with the conflicts' answers — which is what Signum's entity ends up holding.
+        let filling: string | undefined;
+        const read: ReadLite[] = [];
+        const ctx = await fromXmlContext(true, materialized, {
+            parseLite: (key, route, parse) => {
+                const parsed = parse(key);
+                if (filling != null)
+                    read.push({ guid: filling, route: route ?? "", key, parsed });
+                return parsed;
+            },
+        });
+        const fill = async (guid: string, ctx: IFromXmlContext): Promise<void> => {
             const entity = materialized.get(guid);
-            if (entity != null) {
-                await registry.get(p.elementName)!.fromXml(entity, p.obj, ctx);
-                fromXmlMixins(entity, p.obj, ctx);
-            }
+            if (entity == null)
+                return;
+            const p = parsedByGuid.get(guid)!;
+            filling = guid;
+            await registry.get(p.elementName)!.fromXml(entity, p.obj, ctx);
+            fromXmlMixins(entity, p.obj, ctx);
+            filling = undefined;
+        };
+        for (const guid of parsedByGuid.keys())
+            await fill(guid, ctx);
+
+        const conflicts = await findLiteConflicts(read);
+        if (conflicts.size > 0) {
+            const resolving = await fromXmlContext(true, materialized, {
+                parseLite: (key, route, parse) => resolveConflict(conflicts, filling, key, route, parse),
+            });
+            for (const guid of conflicts.keys())
+                await fill(guid, resolving);
         }
 
         for (const [guid, p] of parsedByGuid) {
@@ -345,11 +373,62 @@ export namespace UserAssetsImporter {
                 text: String(p.obj[ATTR + "DisplayName"] ?? p.obj[ATTR + "Name"] ?? guid),
                 action,
                 overrideEntity: action === EntityAction.Different,
+                liteConflicts: [...conflicts.get(guid)?.values() ?? []],
             }));
         }
 
         return model;
     }
+
+    /**
+     * Signum's ImportAll: give each conflict the entity of the same type and the same name in this database
+     * (FindAlternative), or none, print it, and import. Signum's non-interactive import of a whole file.
+     */
+    export async function importAll(content: string, log: (line: string) => void = console.log): Promise<UserAssetPreviewModel> {
+        const model = await preview(content);
+        for (const line of model.lines) {
+            log(`${EntityAction[line.action].toUpperCase()} ${line.type}: ${line.text}`);
+            for (const lc of line.liteConflicts) {
+                lc.to = await database.withSameToString(lc.from);
+                log(` LiteConflict: ${keyLong(lc.from)} -> ${lc.to == null ? "Not found" : keyLong(lc.to)}`);
+            }
+        }
+        await importAssets(content, model);
+        return model;
+    }
+
+    /** Signum's SolveAllConflicts: every conflict resolves to the entity with the same name, or to none. */
+    export async function solveAllConflicts(model: UserAssetPreviewModel): Promise<void> {
+        for (const line of model.lines)
+            for (const lc of line.liteConflicts ?? [])
+                lc.to = await database.withSameToString(lc.from);
+    }
+
+    /** What the importer reads from the database, in one place so a test can stand in for it. */
+    export interface ImportDatabase {
+        typeCaches(): Promise<TypeCaches>;
+        symbols(): Promise<SymbolCaches>;
+        /** By name. */
+        roles(): Promise<Map<string, Lite<RoleEntity>>>;
+        /** The name of each lite's row, null when there is none. */
+        toStrings(lites: Lite<Entity>[]): Promise<(string | null)[]>;
+        /** The one row of the lite's type with the lite's name (Signum's WithSameToString). */
+        withSameToString(lite: Lite<Entity>): Promise<Lite<Entity> | null>;
+    }
+
+    export const database: ImportDatabase = {
+        typeCaches: () => TypeLogic.caches(),
+        symbols: () => SymbolLogic.allCaches(),
+        roles: async () => new Map((await table(RoleEntity).toArray() as RoleEntity[]).map(r => [r.name, r.toLite() as Lite<RoleEntity>])),
+        toStrings: lites => toStrings(lites),
+        withSameToString: async lite => {
+            const name = lite.toString();
+            const found = await table(lite.entityType).filter(a => a.toString() == name).map(a => a.toLite()).toArray();
+            if (found.length > 1)
+                throw new Error(`${found.length} ${lite.entityType.name} rows are named '${name}'`);
+            return found[0] ?? null;
+        },
+    };
 
     // ---- Import --------------------------------------------------------------------------------------
 
@@ -358,9 +437,13 @@ export namespace UserAssetsImporter {
         // Signum's ImporterContext: an existing asset is rewritten only when its preview line is Different
         // AND ticked — an Identical one (or one missing from the model) is kept as it is.
         const overrideByGuid = new Map<string, boolean>();
-        for (const l of model.lines)
+        const conflicts: LiteConflicts = new Map();
+        for (const l of model.lines) {
             if (l.action === EntityAction.Different)
                 overrideByGuid.set(String(l.guid), l.overrideEntity);
+            for (const lc of l.liteConflicts ?? [])
+                getOrCreate(conflicts, String(l.guid)).set(conflictKey(lc.from, lc.propertyRoute), lc);
+        }
 
         // Materialize every asset first (so cross-references by guid resolve), then save.
         const materialized = new Map<string, IUserAssetEntity>();
@@ -388,9 +471,12 @@ export namespace UserAssetsImporter {
         await Transaction.create(async () => {
             const references = new Map<string, Set<string>>();
             let filling: string | undefined;
-            const ctx = await fromXmlContext(false, materialized, guid => {
-                if (filling != null && guid !== filling)
-                    references.get(filling)!.add(guid);
+            const ctx = await fromXmlContext(false, materialized, {
+                onReference: guid => {
+                    if (filling != null && guid !== filling)
+                        references.get(filling)!.add(guid);
+                },
+                parseLite: (key, route, parse) => resolveConflict(conflicts, filling, key, route, parse),
             });
 
             for (const [guid, p] of parsedByGuid) {
@@ -420,14 +506,24 @@ export namespace UserAssetsImporter {
         });
     }
 
+    export interface FromXmlContextOptions {
+        /** Every asset read through `getEntity`. */
+        onReference?: (guid: string) => void;
+        /** Stands between a fromXml and the parse of a lite key, which it is handed as `parse`. */
+        parseLite?: (liteKey: string, route: string | undefined,
+            parse: (liteKey: string) => Lite<Entity> | undefined) => Lite<Entity> | undefined;
+    }
+
     export async function fromXmlContext(isPreview: boolean, materialized: Map<string, IUserAssetEntity>,
-        onReference?: (guid: string) => void): Promise<IFromXmlContext> {
-        await warmRoleCache();
-        const symbols = await SymbolLogic.allCaches();
+        options: FromXmlContextOptions = {}): Promise<IFromXmlContext> {
+        const roles = await database.roles();
+        const symbols = await database.symbols();
+        const parse = (liteKey: string): Lite<Entity> | undefined => parseLiteKey(liteKey, roles, symbols);
+        const { onReference, parseLite } = options;
         return {
             isPreview,
             binary: inlineBinaryStore,
-            typeCaches: await TypeLogic.caches(),
+            typeCaches: await database.typeCaches(),
             symbols,
             getQuery: queryKey => getQueryByKey(queryKey),
             tryGetQuery: queryKey => tryGetQueryByKey(queryKey),
@@ -440,9 +536,91 @@ export namespace UserAssetsImporter {
                 onReference?.(guid);
                 return e;
             },
-            parseLite: liteKey => parseLiteKey(liteKey, symbols),
+            parseLite: (liteKey, route) => parseLite != null ? parseLite(liteKey, route, parse) : parse(liteKey),
         };
     }
+}
+
+// ---- lite conflicts ------------------------------------------------------------------------------------
+
+/** Per asset guid, its conflicts by {@link conflictKey}. */
+type LiteConflicts = Map<string, Map<string, LiteConflictEmbedded>>;
+
+export interface ReadLite {
+    guid: string;
+    route: string;
+    /** The key as the file wrote it. */
+    key: string;
+    /** What the key parsed to here: the file's lite, a role / symbol found by its name, or nothing. */
+    parsed: Lite<Entity> | undefined;
+}
+
+/** Signum keys a conflict by (from, route), `from` compared as a lite is: by type and id. */
+function conflictKey(from: Lite<Entity>, route: string): string {
+    return `${cleanTypeName(from.entityType)};${String(from.id)}|${route}`;
+}
+
+function keyLong(lite: Lite<Entity>): string {
+    return `${cleanTypeName(lite.entityType)};${String(lite.id)};${lite.toString()}`;
+}
+
+/**
+ * Signum's PreviewContext.ParseLite, for every lite the fill read at once: a lite is in conflict when this
+ * database has no row for it, or has it under another id or another name, and the conflict proposes what it
+ * has (TryRetrieveLite — a role or a symbol is found by its name, as AuthLogic.TryGetRole finds a role) or
+ * nothing. A key written without a name is not compared by name.
+ */
+export async function findLiteConflicts(read: readonly ReadLite[]): Promise<LiteConflicts> {
+    const result: LiteConflicts = new Map();
+    const byId = read.filter(r => !resolvedByName(r.key));
+    const names = await UserAssetsImporter.database.toStrings(byId.map(r => parseFileLite(r.key)));
+    const dbName = new Map(byId.map((r, i) => [r, names[i]]));
+
+    for (const r of read) {
+        const from = parseFileLite(r.key);
+        const fileName = keyToStr(r.key);
+        let to: Lite<Entity> | null;
+        if (resolvedByName(r.key))
+            to = r.parsed ?? null;
+        else {
+            const name = dbName.get(r)!;
+            to = name == null ? null : new LiteImp(from.id, from.entityType, name);
+        }
+
+        const conflict = to == null || String(to.id) !== String(from.id)
+            || (fileName !== "" && to.toString() !== fileName);
+        if (!conflict)
+            continue;
+
+        getOrCreate(result, r.guid).set(conflictKey(from, r.route), LiteConflictEmbedded.create({
+            propertyRoute: r.route,
+            from,
+            to,
+        }));
+    }
+    return result;
+}
+
+function resolvedByName(liteKey: string): boolean {
+    const t = parseFileLite(liteKey).entityType;
+    return keyToStr(liteKey) !== "" && (t === RoleEntity || t.prototype instanceof Symbol);
+}
+
+/** Signum's ImporterContext.ParseLite: the conflict's answer for this lite of this asset, if it has one. */
+function resolveConflict(conflicts: LiteConflicts, guid: string | undefined, liteKey: string, route: string | undefined,
+    parse: (liteKey: string) => Lite<Entity> | undefined): Lite<Entity> | undefined {
+    const conflict = guid == null ? undefined
+        : conflicts.get(guid)?.get(conflictKey(parseFileLite(liteKey), route ?? ""));
+    if (conflict != null)
+        return conflict.to ?? undefined;
+    return parse(liteKey);
+}
+
+function getOrCreate<K, V>(map: Map<K, Map<string, V>>, key: K): Map<string, V> {
+    let m = map.get(key);
+    if (m == null)
+        map.set(key, m = new Map());
+    return m;
 }
 
 // ---- helpers -------------------------------------------------------------------------------------------
@@ -522,18 +700,29 @@ function currentCleanName(name: string): string {
  * — since role ids differ between databases; a symbol by its key for the same reason; anything else
  * keeps the file's id.
  */
-function parseLiteKey(liteKey: string, symbols: SymbolCaches): Lite<Entity> | undefined {
-    const key = fixLegacyLiteKey(liteKey);
-    const second = key.indexOf(";", key.indexOf(";") + 1);
-    const typeAndId = second < 0 ? key : key.slice(0, second);
-    const toStr = second < 0 ? "" : key.slice(second + 1);
-    const parsed = Lite.parse(typeAndId);
+function parseLiteKey(liteKey: string, roles: Map<string, Lite<RoleEntity>>, symbols: SymbolCaches): Lite<Entity> | undefined {
+    const parsed = parseFileLite(liteKey);
+    const toStr = keyToStr(liteKey);
     if (parsed.entityType === RoleEntity && toStr !== "")
-        return roleCache.get(toStr);
+        return roles.get(toStr);
     // A SYMBOL's id is per database too; its toStr is its key, which Signum's symbols are found by.
     if (toStr !== "" && parsed.entityType.prototype instanceof Symbol)
         return symbols.of(parsed.entityType as unknown as Type<Symbol>).tryToSymbol(toStr)?.toLite();
-    return new LiteImp(parsed.id, parsed.entityType, toStr);
+    return parsed;
+}
+
+/** The lite exactly as the file wrote it (Signum's Lite.Parse). */
+function parseFileLite(liteKey: string): Lite<Entity> {
+    const key = fixLegacyLiteKey(liteKey);
+    const second = key.indexOf(";", key.indexOf(";") + 1);
+    const parsed = Lite.parse(second < 0 ? key : key.slice(0, second));
+    return new LiteImp(parsed.id, parsed.entityType, keyToStr(liteKey));
+}
+
+function keyToStr(liteKey: string): string {
+    const key = fixLegacyLiteKey(liteKey);
+    const second = key.indexOf(";", key.indexOf(";") + 1);
+    return second < 0 ? "" : key.slice(second + 1);
 }
 
 /** Signum's FixLegacyLiteKey: an old "CleanType|guid" key becomes "CleanType;guid". */
@@ -544,14 +733,6 @@ function fixLegacyLiteKey(liteKey: string): string {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
         ? liteKey.slice(0, liteKey.indexOf("|")) + ";" + id
         : liteKey;
-}
-
-const roleCache = new Map<string, Lite<RoleEntity>>();
-
-async function warmRoleCache(): Promise<void> {
-    roleCache.clear();
-    for (const r of await table(RoleEntity).toArray() as RoleEntity[])
-        roleCache.set(r.name, r.toLite() as Lite<RoleEntity>);
 }
 
 // Small caches warmed at import time (populated by warmCaches before an import/preview runs).

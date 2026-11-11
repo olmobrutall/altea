@@ -50,7 +50,7 @@ export function registerToolbarXml(): void {
         fromXml: (tb, xml, ctx) => {
             tb.name = str(xml[A + "Name"]) ?? "";
             tb.location = toEnum(ToolbarLocation, str(xml[A + "Location"]) ?? "Side");
-            tb.owner = parseOwner(xml, ctx);
+            tb.owner = parseOwner(xml, ctx, "(Toolbar).owner");
             tb.priority = xml[A + "Priority"] != null ? (Number(xml[A + "Priority"]) as int) : null;
             tb.elements = syncRows(tb.elements ?? [], arr(xml["Elements"], "ToolbarElement"),
                 () => new ToolbarEntity_Element(), (e, x) => { elementFromXml(e, x, ctx); });
@@ -75,7 +75,7 @@ export function registerToolbarXml(): void {
             tm.name = str(xml[A + "Name"]) ?? "";
             const entityType = str(xml[A + "EntityType"]);
             tm.entityType = entityType == null ? null : ctx.getType(entityType);
-            tm.owner = parseOwner(xml, ctx);
+            tm.owner = parseOwner(xml, ctx, "(ToolbarMenu).owner");
             tm.elements = syncRows(tm.elements ?? [], arr(xml["Elements"], "ToolbarElement"),
                 () => new ToolbarMenuEntity_Element(), (e, x) => { menuElementFromXml(e, x, ctx); });
         },
@@ -96,7 +96,7 @@ export function registerToolbarXml(): void {
         },
         fromXml: (ts, xml, ctx) => {
             ts.name = str(xml[A + "Name"]) ?? "";
-            ts.owner = parseOwner(xml, ctx);
+            ts.owner = parseOwner(xml, ctx, "(ToolbarSwitcher).owner");
             ts.options = arr(xml["Options"], "ToolbarSwitcherOption").map(x => optionFromXml(x, ctx));
         },
     });
@@ -202,9 +202,9 @@ function optionFromXml(x: Record<string, unknown>, ctx: IFromXmlContext): Toolba
 // ---- small helpers -------------------------------------------------------------------------------------
 
 /** The `Owner` attribute is a lite KEY ("User;3"), parsed back with `ctx.parseLite`. */
-function parseOwner(xml: Record<string, unknown>, ctx: IFromXmlContext): Lite<Entity> | null {
+function parseOwner(xml: Record<string, unknown>, ctx: IFromXmlContext, route: string): Lite<Entity> | null {
     const owner = str(xml[A + "Owner"]);
-    return owner == null ? null : (ctx.parseLite(owner) ?? null);
+    return owner == null ? null : (ctx.parseLite(owner, route) ?? null);
 }
 
 const guidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

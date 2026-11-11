@@ -537,7 +537,7 @@ export function setLane(l: WorkflowLaneEntity, x: Record<string, unknown>, pools
     l.pool = mapGet(pools, str(x[A + "Pool"])!, "Pool");
 
     const actorKeys = arr(x["Actors"], "Actor").map(a => str(a["#text"]) ?? "").filter(k => k !== "");
-    l.actors = actorKeys.map(k => ctx.parseLite(k)).notNull()
+    l.actors = actorKeys.map(k => ctx.parseLite(k, "(WorkflowLane).actors")).notNull()
         .map(lite => WorkflowLaneEntity_Actor.create({ actor: lite }));
 
     l.actorsEval = !hasScripts(x, "ActorsEval") ? null
