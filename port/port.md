@@ -2844,3 +2844,11 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   same `deserializeFilterValue` coercion as a single value. Test: altea-user-assets test/filterListEnum.test.ts.
 - **The user-asset importer's `getType` answers a fat lite** (altea-user-assets/server/UserAssetsImportExport.ts): the
   workflow evaluators read `.entity` of it and failed on a thin one.
+- **A string aggregate over entities is bound as `map(e => e.toString()).join(sep)`** (server/linq/visitors/
+  QueryBinder.ts `bindToString`): Signum's OverloadingSimplifier rewrite of `ToString(sep)` over a non-string
+  sequence. The display string was expanded OUTSIDE the aggregate's sub-query, so a toString needing a join (a
+  `@quoted` body reading the value's fields, a ToStr column of a referenced row) failed with "Impossible to get
+  current source for aliases …" — `Assets.SeparatedByComma` over part rows whose `@valueField` is an entity. An
+  @implementedByAll value is still refused. Signum's token yields an ARRAY (`Take(MaxToArrayValues).ToArray()`)
+  that the client joins; altea's is the joined string itself, with no 100-value cap. Test:
+  test/server/dynamicQueries/separatedByCommaPartRows.test.ts.

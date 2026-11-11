@@ -1950,17 +1950,16 @@ export class QueryBinder extends ExpressionVisitor {
         if (!(separator instanceof ConstantExpression) || typeof separator.value !== "string")
             throw new Error("The 'separator' of a string aggregate (join) must be a constant string");
 
-        // `query.join(sep)` over an entity/lite/IB aggregates its display string — the
-        // same as `query.map(e => e.toString()).join(sep)`. Re-project the ToString as
-        // a scalar column (like bindSelect) so the aggregate's FROM exposes it.
+        // `query.join(sep)` over an entity/lite/IB aggregates its display string: Signum's
+        // OverloadingSimplifier rewrites it to `query.map(e => e.toString()).join(sep)`, and so is it
+        // bound here — as a select, so a toString that needs a join (a reference's ToStr column, a
+        // @quoted body reading its fields) completes it against the projection's own source.
         let source = projection;
-        const refToStr = this.entityToStringOf(projection.projector);
-        if (refToStr != null) {
-            const projAlias = this.aliasGenerator.nextSelectAlias();
-            const pc = this.projectColumns(refToStr, projAlias);
-            source = new ProjectionExpression(
-                new SelectExpression(projAlias, false, undefined, pc.columns, projection.select, undefined, [], []),
-                pc.projector, undefined, new ArrayType(LiteralType.string));
+        const reference = projection.projector instanceof LiteReferenceExpression ? projection.projector.reference : projection.projector;
+        if (isReferenceish(reference) && !(reference instanceof ImplementedByAllExpression)) {
+            const e = new ParameterExpression("_e", projection.projector.type);
+            source = this.bindSelect(projection, new LambdaExpression([e],
+                new CallExpression(new PropertyExpression(e, "toString"), [], LiteralType.string)));
         }
 
         let nominated = this.fullNominate(source.projector);
