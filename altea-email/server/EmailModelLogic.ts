@@ -29,7 +29,7 @@ import { MultiEntityModel, QueryModel } from "@altea/altea-templating/data/Templ
 import { EmailModelEntity, type EmailOwnerRecipientData, type EmailOwnerData } from "../data/Email";
 import { EmailTemplateEntity, EmailTemplateOperation } from "../data/EmailTemplate";
 import { EmailMasterTemplateLogic } from "./EmailMasterTemplateLogic";
-import { modelClassName } from "@altea/altea-templating/server/ValueProviders";
+import { modelClassName, legacyClassName } from "@altea/altea-templating/server/ValueProviders";
 
 // Port of Signum.Mailing's EmailModelLogic.cs — the MODEL side: a code-declared object a template renders
 // against (instead of / alongside a query row), its registry table, and the default template it can generate.
@@ -213,8 +213,15 @@ export namespace EmailModelLogic {
     }
 
     /** Signum's `GetEmailModelEntity(className)`. */
+    /**
+     * `className` may also be a LEGACY full .NET name, as Signum accepts it (`x.Key.Name == className ||
+     * x.Key.FullName == className`): XMLs exported before email models were keyed by class name write
+     * `BPMPortal.Invest.InvestStatusChangedEmailModel`, or `…TeamChangeLogic+TaskTeamChangeEmailModel` for a
+     * nested class. Its last segment is the class name.
+     */
     export async function getEmailModelEntity(className: string): Promise<EmailModelEntity> {
-        const found = (await emailModelsLazy.value()).get(className);
+        const models = await emailModelsLazy.value();
+        const found = models.get(className) ?? models.get(legacyClassName(className));
         if (found == null)
             throw new Error(`The EmailModel '${className}' has no registry row — was it registered before EmailLogic.start, and has the database been synchronized?`);
         return found;

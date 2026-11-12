@@ -23,7 +23,7 @@ import { Entity, type BaseEntity, type Type } from "@altea/altea/data/entity";
 import { MultiEntityModel, QueryModel } from "@altea/altea-templating/data/Templating";
 import { parseFilter, parseOrder, parsePagination } from "@altea/altea-email/server/EmailModelLogic";
 import { OfficeModelEntity, OfficeTemplateEntity, OfficeTemplateOperation, OfficeTemplateMessage } from "../data/OfficeTemplate";
-import { modelClassName } from "@altea/altea-templating/server/ValueProviders";
+import { modelClassName, legacyClassName } from "@altea/altea-templating/server/ValueProviders";
 
 // Port of Signum.Word's WordModelLogic.cs — see port/OfficeTemplate.md.
 //
@@ -193,8 +193,10 @@ export namespace OfficeModelLogic {
         return await getOfficeModelEntity(modelClassName(modelType));
     }
 
+    /** `className` may also be a LEGACY full .NET name, as Signum's WordModelLogic accepts it (see legacyClassName). */
     export async function getOfficeModelEntity(className: string): Promise<OfficeModelEntity> {
-        const found = (await officeModelsLazy.value()).get(className);
+        const models = await officeModelsLazy.value();
+        const found = models.get(className) ?? models.get(legacyClassName(className));
         if (found == null)
             throw new Error(
                 `The OfficeModel '${className}' has no registry row — was it registered before ` +

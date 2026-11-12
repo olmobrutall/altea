@@ -57,6 +57,12 @@ export function modelClassName(modelType: ModelClass): string {
     return cleanTypeName(modelType as Type<BaseEntity>);
 }
 
+/** The class name in a LEGACY full .NET name of a model — `Ns.Sub.Model`, or `Ns.Outer+Model` for a nested class —
+ *  which Signum still accepts on import (EmailModelLogic / WordModelLogic `GetXModelEntity`). */
+export function legacyClassName(fullName: string): string {
+    return fullName.split(/[.+]/).pop()!;
+}
+
 /** What a value provider needs from the parse in progress. */
 export interface ITemplateParser {
     /** The MODEL type (a reflected entity/model ctor) this template is written against, if any. */

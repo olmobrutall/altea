@@ -122,6 +122,11 @@ the `@endforeach`.
 
 ## Smaller divergences
 
+- **A model is found by its class name OR a legacy full .NET name**, as Signum's `GetEmailModelEntity` /
+  `GetWordModelEntity` match `Name` or `FullName`: XMLs exported before models were keyed by class name write
+  `BPMPortal.Invest.InvestStatusChangedEmailModel` (`…Outer+Model` for a nested class), and their templates
+  imported without a model. `legacyClassName` (server/ValueProviders) takes the last segment, for
+  `EmailModelLogic.getEmailModelEntity` and `OfficeModelLogic.getOfficeModelEntity`.
 - **The converter registry is keyed by the symbol's KEY, not the symbol OBJECT**: a symbol read back from
   the database is a fresh instance, not the declared singleton. The same gotcha altea-scheduler,
   altea-processes and the core operation registry each hit.
