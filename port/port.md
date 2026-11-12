@@ -2854,6 +2854,10 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   failing the foreign key and the whole import. `IFromXmlContext.parseLite` takes the member's route as a second,
   optional argument (`(UserQuery).owner`), which keys the conflict; `fromXmlContext`'s third argument is now an
   options object. See port/UserAssets.md. Test: altea-user-assets test/liteConflicts.test.ts.
+- **`list.includes(x)` over an EMPTY captured list is the constant `false`** (server/linq/expressions.sql.ts
+  `InExpression.fromValues`), as Signum's `InExpression.FromValues`: `x IN ()` is not SQL, so a query over an
+  empty id list failed on SQL Server (a travel request without travelers, in `checkSupervisors`). Test:
+  test/server/linqExecute/contains.test.ts `ContainsEmptyListId`.
 - **A string aggregate over entities is bound as `map(e => e.toString()).join(sep)`** (server/linq/visitors/
   QueryBinder.ts `bindToString`): Signum's OverloadingSimplifier rewrite of `ToString(sep)` over a non-string
   sequence. The display string was expanded OUTSIDE the aggregate's sub-query, so a toString needing a join (a

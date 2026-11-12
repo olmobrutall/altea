@@ -148,4 +148,13 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
             .toArray();
         assert.ok(Array.isArray(artists));
     });
+
+    // Not in Signum.Test: its InExpression.FromValues turns an EMPTY list into the constant false, as here. `x IN ()`
+    // is not SQL: a travel request with no travelers queried its travelers by id and failed.
+    test("ContainsEmptyListId", async () => {
+        const ids: number[] = [];
+        assert.deepEqual(await table(ArtistEntity).filter(a => ids.includes(a.id as number)).toArray(), []);
+        assert.equal(await table(ArtistEntity).filter(a => !ids.includes(a.id as number)).count(),
+            await table(ArtistEntity).count());
+    });
 });

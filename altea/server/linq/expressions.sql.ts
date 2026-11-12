@@ -655,7 +655,10 @@ export class InExpression extends SubqueryExpression {
         super("In", LiteralType.boolean, select);
     }
 
-    static fromValues(expression: Expression, values: unknown[]): InExpression {
+    /** Signum's FromValues: `x IN ()` is not SQL, and nothing is in an empty list — so it is the constant `false`. */
+    static fromValues(expression: Expression, values: unknown[]): Expression {
+        if (values.length === 0)
+            return new ConstantExpression(false);
         return new InExpression(expression, undefined, values);
     }
 
