@@ -146,6 +146,14 @@ the Inbox rendered with none of its five cell formatters and no per-state row co
 - The XML of each workflow object carries its mixins (`UserAssetsImporter.registerMixin`), and the
   designer's models carry the mixins they share with their entity (`copyMixinsFrom`) — see port.md.
 - `ExceptionLogic.DeleteLogs` trims `WorkflowEventTaskConditionResult` (WorkflowEventTaskLogic).
+- The Workflow asset's import, against a Signum export:
+  - its PREVIEW reads every lane's actors through `parseLite`, as Signum's preview walks the lanes: that is
+    where an actor this database lacks becomes a lite conflict (resolved to none by default) instead of a
+    dangling id the import inserts and the foreign key rejects;
+  - it saves its nodes as it fills them, so before it writes them it asks `ctx.ensureSaved` for the assets
+    they point at (scripts, retry strategies, conditions, actions, timer conditions, sub-workflows — its
+    `referencedAssets`). altea-user-assets fills and saves those there and then: Signum's depth-first
+    `ImporterContext.GetEntity`, which the fill-everything-then-save-in-order importer otherwise replaces.
 
 ## Not ported
 

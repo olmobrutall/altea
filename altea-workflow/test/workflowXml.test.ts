@@ -24,7 +24,7 @@ import { WorkflowTimerConditionEntity } from "@altea/altea-workflow/data/Workflo
 import { WorkflowScriptEntity, WorkflowScriptRetryStrategyEntity } from "@altea/altea-workflow/data/WorkflowScript";
 import {
     setWorkflow, setPool, setLane, setActivity, setEvent, setGateway, setConnection,
-    buttonOptionXml, buttonOptionFromXml,
+    buttonOptionXml, buttonOptionFromXml, workflowFromXml, referencedAssets,
 } from "@altea/altea-workflow/server/WorkflowXml";
 
 // The readers of the Workflow asset over a Signum export: attributes come back under the parser's `@_`
@@ -301,5 +301,45 @@ describe("Mixins of the workflow objects", () => {
         model.mixin(DelegationProbeMixin).doNotDelegate = false;
         g.setModel(model);
         assert.equal(g.mixin(DelegationProbeMixin).doNotDelegate, false);
+    });
+});
+
+describe("Workflow asset preview", () => {
+
+    // Signum's preview walks the lanes, and its ParseLite of a lane actor is where an actor this database lacks
+    // becomes a lite conflict. Without it the import inserted the dangling id and failed on the foreign key.
+    test("reads every lane actor through parseLite, with the actors' route, and writes nothing", async () => {
+        const read: { key: string; route: string | undefined }[] = [];
+        const previewCtx = {
+            ...ctx,
+            isPreview: true,
+            parseLite: (key: string, route?: string) => {
+                read.push({ key, route });
+                return ({ key: () => key }) as unknown as Lite<Entity>;
+            },
+        } as unknown as IFromXmlContext;
+
+        const workflow = new WorkflowEntity();
+        await workflowFromXml(workflow, workflowXml, previewCtx);
+
+        assert.deepEqual(read.filter(r => r.route === "(WorkflowLane).actors"),
+            [{ key: "Role;7", route: "(WorkflowLane).actors" }]);
+        assert.equal(workflow.isNew, true, "a preview saves nothing");
+    });
+});
+
+describe("Workflow asset import order", () => {
+
+    // The workflow importer saves its nodes as it goes, so the assets they point at are saved first (Signum's
+    // depth-first GetEntity): a script activity inserted before its WorkflowScript failed on the foreign key.
+    test("the assets a workflow's nodes point at, without the workflow itself", () => {
+        const workflow = saved(new WorkflowEntity(), "1e10cb51-bf56-4494-ab95-5bf10243bf26");
+        assert.deepEqual(referencedAssets(workflow, workflowXml).sort(), [
+            "3e112b1f-6842-46e8-a84f-3cfe4865e11a", // a connection's action
+            "7d0f0c51-3c3e-4e43-9d3a-0f4f2b7f1a10", // a timer's condition
+            "a0c9a3e2-6a51-4c39-9a9c-5d1f2f1d2e01", // a script activity's script
+            "b5352eed-2621-41db-b1ae-33359518237e", // a connection's condition
+            "c4b7e2d1-9f0a-4b8e-8a7d-1e2f3a4b5c6d", // its retry strategy
+        ]);
     });
 });

@@ -145,6 +145,12 @@ export interface IFromXmlContext {
     /** Signum's ParseLite: the lite a stored key stands for in THIS database. `route` (the member it is read
      *  into, `(UserQuery).owner`) keys its lite conflict; undefined when the conflict resolved to nothing. */
     parseLite(liteKey: string, route?: string): Lite<Entity> | undefined;
+    /**
+     * Signum's depth-first GetEntity, for an importer that SAVES while it fills (the Workflow): the assets of this
+     * file with these guids are filled and saved now, before it points at them. Nothing in a preview. Optional, so a
+     * hand-made context (a test's) need not provide it.
+     */
+    ensureSaved?(guids: readonly string[]): Promise<void>;
 }
 
 // ---- Per-type registration ----------------------------------------------------------------------------
@@ -468,31 +474,50 @@ export namespace UserAssetsImporter {
         // Signum imports in ONE transaction, and its ImporterContext.GetEntity builds an asset depth-first, so
         // every asset it references is saved before it. Here: fill every asset, recording which other assets
         // it reads through ctx.getEntity, then save each one after the assets it references.
+        //
+        // An asset whose fromXml SAVES as it goes (the Workflow, which writes its pools, lanes and nodes) cannot wait
+        // for that: it asks `ensureSaved` for the assets it is about to point at, and they are filled and saved there
+        // and then — Signum's depth-first GetEntity, for the one importer that needs it.
         await Transaction.create(async () => {
             const references = new Map<string, Set<string>>();
             let filling: string | undefined;
+            const filled = new Set<string>();
+            const saved = new Set<string>();
+            const visiting = new Set<string>();
+
             const ctx = await fromXmlContext(false, materialized, {
                 onReference: guid => {
                     if (filling != null && guid !== filling)
                         references.get(filling)!.add(guid);
                 },
                 parseLite: (key, route, parse) => resolveConflict(conflicts, filling, key, route, parse),
+                ensureSaved: async guids => {
+                    for (const guid of guids) {
+                        await fill(guid);
+                        await saveAfterReferences(guid);
+                    }
+                },
             });
 
-            for (const [guid, p] of parsedByGuid) {
-                if (!toWrite.has(guid))
-                    continue;
+            // `filling` is restored afterwards: an ensureSaved fills another asset in the middle of this one.
+            async function fill(guid: string): Promise<void> {
+                if (!toWrite.has(guid) || filled.has(guid))
+                    return;
+                filled.add(guid);
                 references.set(guid, new Set());
+                const p = parsedByGuid.get(guid)!;
+                const outer = filling;
                 filling = guid;
-                const entity = materialized.get(guid)!;
-                await registry.get(p.elementName)!.fromXml(entity, p.obj, ctx);
-                fromXmlMixins(entity, p.obj, ctx);
+                try {
+                    const entity = materialized.get(guid)!;
+                    await registry.get(p.elementName)!.fromXml(entity, p.obj, ctx);
+                    fromXmlMixins(entity, p.obj, ctx);
+                } finally {
+                    filling = outer;
+                }
             }
-            filling = undefined;
 
-            const saved = new Set<string>();
-            const visiting = new Set<string>();
-            const saveAfterReferences = async (guid: string): Promise<void> => {
+            async function saveAfterReferences(guid: string): Promise<void> {
                 if (saved.has(guid) || visiting.has(guid) || !toWrite.has(guid))
                     return;
                 visiting.add(guid);
@@ -500,7 +525,11 @@ export namespace UserAssetsImporter {
                     await saveAfterReferences(referenced);
                 await registry.get(parsedByGuid.get(guid)!.elementName)!.save(materialized.get(guid)!);
                 saved.add(guid);
-            };
+            }
+
+            for (const guid of parsedByGuid.keys())
+                await fill(guid);
+
             for (const guid of toWrite)
                 await saveAfterReferences(guid);
         });
@@ -512,6 +541,8 @@ export namespace UserAssetsImporter {
         /** Stands between a fromXml and the parse of a lite key, which it is handed as `parse`. */
         parseLite?: (liteKey: string, route: string | undefined,
             parse: (liteKey: string) => Lite<Entity> | undefined) => Lite<Entity> | undefined;
+        /** See {@link IFromXmlContext.ensureSaved}. */
+        ensureSaved?: (guids: readonly string[]) => Promise<void>;
     }
 
     export async function fromXmlContext(isPreview: boolean, materialized: Map<string, IUserAssetEntity>,
@@ -519,7 +550,7 @@ export namespace UserAssetsImporter {
         const roles = await database.roles();
         const symbols = await database.symbols();
         const parse = (liteKey: string): Lite<Entity> | undefined => parseLiteKey(liteKey, roles, symbols);
-        const { onReference, parseLite } = options;
+        const { onReference, parseLite, ensureSaved } = options;
         return {
             isPreview,
             binary: inlineBinaryStore,
@@ -537,6 +568,10 @@ export namespace UserAssetsImporter {
                 return e;
             },
             parseLite: (liteKey, route) => parseLite != null ? parseLite(liteKey, route, parse) : parse(liteKey),
+            ensureSaved: async guids => {
+                if (!isPreview && ensureSaved != null)
+                    await ensureSaved(guids);
+            },
         };
     }
 }

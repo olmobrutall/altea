@@ -7,6 +7,7 @@ import { isGraphModified } from "@altea/altea/data/changes";
 import { Enum } from "@altea/altea/data/enum";
 import { Temporal, toInt, type int } from "@altea/altea/data/basics";
 import { Lite } from "@altea/altea/data/lite";
+import type { Entity } from "@altea/altea/data/entity";
 import { TypeEntity } from "@altea/altea/data/typeEntity";
 import { UserAssetsImporter } from "@altea/altea-user-assets/server/UserAssetsImportExport";
 import type { IFromXmlContext, IToXmlContext } from "@altea/altea-user-assets/server/UserAssetsImportExport";
@@ -350,11 +351,21 @@ function timeSpanXml(t: TimeSpanEmbedded): Record<string, unknown> {
 
 // ---- Import -------------------------------------------------------------------------------------------
 
-async function workflowFromXml(workflow: WorkflowEntity, xml: Record<string, unknown>, ctx: IFromXmlContext): Promise<void> {
+export async function workflowFromXml(workflow: WorkflowEntity, xml: Record<string, unknown>, ctx: IFromXmlContext): Promise<void> {
     setWorkflow(workflow, xml, ctx);
 
-    if (ctx.isPreview)
-        return; // a preview only reports whether the asset differs; nothing is written.
+    if (ctx.isPreview) {
+        // A preview only reports whether the asset differs; nothing is written. But Signum's preview walks the lanes
+        // too, and its ParseLite of each lane ACTOR is what turns an actor missing from this database into a lite
+        // conflict — which the import then resolves (to none, by default) instead of inserting a dangling id.
+        for (const laneXml of byBpmnId(xml["Lane"]).values())
+            parseLaneActors(laneXml, ctx);
+        return;
+    }
+
+    // This importer saves its nodes as it goes, so every asset they point at must be in the database first: Signum's
+    // ImporterContext.GetEntity fills and saves a referenced asset the moment it is asked for.
+    await ctx.ensureSaved?.(referencedAssets(workflow, xml));
 
     if (workflow.isNew)
         await workflow.save();
@@ -536,9 +547,7 @@ export function setLane(l: WorkflowLaneEntity, x: Record<string, unknown>, pools
     l.name = str(x[A + "Name"])!;
     l.pool = mapGet(pools, str(x[A + "Pool"])!, "Pool");
 
-    const actorKeys = arr(x["Actors"], "Actor").map(a => str(a["#text"]) ?? "").filter(k => k !== "");
-    l.actors = actorKeys.map(k => ctx.parseLite(k, "(WorkflowLane).actors")).notNull()
-        .map(lite => WorkflowLaneEntity_Actor.create({ actor: lite }));
+    l.actors = parseLaneActors(x, ctx).map(lite => WorkflowLaneEntity_Actor.create({ actor: lite }));
 
     l.actorsEval = !hasScripts(x, "ActorsEval") ? null
         : evalFromXml(x, "ActorsEval", l.actorsEval, () => WorkflowLaneActorsEval.create({}));
@@ -691,6 +700,38 @@ function setDiagramXmlAndMixins(entity: IWorkflowObjectEntity, x: Record<string,
  */
 
 // ---- fast-xml-parser helpers ---------------------------------------------------------------------------
+
+/** The guids of the other assets a workflow's nodes point at: what setActivity / setEvent / setConnection /
+ *  applyEventTaskModel read through `ctx.getEntity`. A sub-workflow that is the workflow itself is not one. */
+export function referencedAssets(workflow: WorkflowEntity, xml: Record<string, unknown>): string[] {
+    const guids = new Set<string>();
+    const add = (value: unknown): void => {
+        const guid = str(value);
+        if (guid != null && guid !== String(workflow.id))
+            guids.add(guid);
+    };
+    for (const a of list(xml["Activity"])) {
+        add(first(a["SubWorkflow"])?.[A + "Workflow"]);
+        const script = first(a["Script"]);
+        add(script?.[A + "Script"]);
+        add(script?.[A + "RetryStrategy"]);
+    }
+    for (const e of list(xml["Event"])) {
+        add(first(e["Timer"])?.[A + "Condition"]);
+        add(first(e["WorkflowEventTaskModel"])?.[A + "Rule"]);
+    }
+    for (const c of list(xml["Connection"])) {
+        add(c[A + "Condition"]);
+        add(c[A + "Action"]);
+    }
+    return [...guids];
+}
+
+/** A lane's `<Actors>`, through `parseLite` — the lite-conflict seam, keyed by the actors' route. */
+function parseLaneActors(laneXml: Record<string, unknown>, ctx: IFromXmlContext): Lite<Entity>[] {
+    const actorKeys = arr(laneXml["Actors"], "Actor").map(a => str(a["#text"]) ?? "").filter(k => k !== "");
+    return actorKeys.map(k => ctx.parseLite(k, "(WorkflowLane).actors")).notNull();
+}
 
 function byBpmnId(value: unknown): Map<string, Record<string, unknown>> {
     return new Map(list(value).map(x => [str(x[A + "BpmnElementId"])!, x]));
