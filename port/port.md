@@ -2854,6 +2854,11 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   failing the foreign key and the whole import. `IFromXmlContext.parseLite` takes the member's route as a second,
   optional argument (`(UserQuery).owner`), which keys the conflict; `fromXmlContext`'s third argument is now an
   options object. See port/UserAssets.md. Test: altea-user-assets test/liteConflicts.test.ts.
+- **SQL Server's `uniqueidentifier` values are read in LOWER case** (server/connection/sqlServerConnector.ts
+  `normalized`), with either driver. SQL Server writes them upper case; a uuid primary key is a string here and
+  `retrieve` keys the rows it read by id, so `retrieve(T, "02cb…")` of a row read back as "02CB…" threw
+  EntityNotFound — re-importing a workflow failed in DiffLog's re-read. Signum compares Guid values; the
+  canonical lower case is PostgreSQL's and `crypto.randomUUID()`'s too. Test: test/server/orm/uuidCase.test.ts.
 - **`list.includes(x)` over an EMPTY captured list is the constant `false`** (server/linq/expressions.sql.ts
   `InExpression.fromValues`), as Signum's `InExpression.FromValues`: `x IN ()` is not SQL, so a query over an
   empty id list failed on SQL Server (a travel request without travelers, in `checkSupervisors`). Test:

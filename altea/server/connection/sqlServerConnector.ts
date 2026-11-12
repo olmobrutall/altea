@@ -215,26 +215,37 @@ class SqlServerConnectionHandle implements ConnectionHandle {
      * is an int / smallint / tinyint, which become numbers; a bigint identity (19) stays a string, as tedious
      * returns every bigint.
      */
+    //
+    // And, with either driver: SQL Server writes a `uniqueidentifier` in UPPER case, where PostgreSQL (and a
+    // `crypto.randomUUID()` id) is lower case. A uuid primary key is compared as a string on this side —
+    // `retrieve` keys the rows it read by id — so `retrieve(T, "02cb…")` of a row read back as "02CB…" threw
+    // EntityNotFound. Signum compares Guid VALUES; the canonical lower-case form is the string equivalent.
     private normalized(recordset: unknown[] | undefined): unknown[] {
         if (recordset == null)
             return [];
-        if (!this.odbc)
-            return recordset;
 
         const columns = (recordset as { columns?: Record<string, { name: string; type?: unknown; length?: number }> }).columns;
         if (columns == null)
             return recordset;
 
-        const identities = Object.values(columns).filter(c => c.type == null && c.length != null && c.length <= 10).map(c => c.name);
-        if (identities.length === 0)
+        const guids = Object.values(columns).filter(c => c.type === mssql.UniqueIdentifier).map(c => c.name);
+        const identities = !this.odbc ? []
+            : Object.values(columns).filter(c => c.type == null && c.length != null && c.length <= 10).map(c => c.name);
+        if (identities.length === 0 && guids.length === 0)
             return recordset;
 
-        for (const row of recordset as Record<string, unknown>[])
+        for (const row of recordset as Record<string, unknown>[]) {
             for (const name of identities) {
                 const v = row[name];
                 if (typeof v === "string" && /^-?\d+$/.test(v))
                     row[name] = Number(v);
             }
+            for (const name of guids) {
+                const v = row[name];
+                if (typeof v === "string")
+                    row[name] = v.toLowerCase();
+            }
+        }
         return recordset;
     }
 
