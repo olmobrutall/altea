@@ -215,13 +215,16 @@ export namespace OperationAuthLogic {
             if (entity != null && writesToReadOnlyEntity(symbol, entity))
                 return false;
             const wc = (await rulesLazy.value()).getAllowed(symbol.id, (await TypeLogic.caches()).typeToId(entityType));
+            // Signum's `if (entity == null || entity.IsNew) return oa.Max()`: no entity, or one not saved yet (a
+            // case activity being registered), is not evaluated against the conditions — a DB-only condition has
+            // no row to ask about — and gets the most permissive value any of them grants.
+            if (entity == null || entity.isNew)
+                return toBoolean(maxAllowed(wc), inUserInterface);
             // An entity that came from the client (an operation's argument) was not read through the ORM, so
             // its DB-only conditions are not cached yet; a no-op for one that was.
-            if (entity != null && !entity.isNew && wc.conditionRules.length > 0)
+            if (wc.conditionRules.length > 0)
                 await TypeConditionLogic.fillTypeConditions([entity]);
-            const oa = entity != null
-                ? evaluateConditions(wc, tc => TypeConditionLogic.inTypeCondition(entity, tc))
-                : wc.fallback;
+            const oa = evaluateConditions(wc, tc => TypeConditionLogic.inTypeCondition(entity, tc));
             return toBoolean(oa, inUserInterface);
         });
     }
@@ -315,6 +318,11 @@ export namespace OperationAuthLogic {
     /** Explicit reset for setOperationRulePack (whose deletes don't fire `saved`). Saves auto-invalidate. */
     export function invalidate(): void {
         rulesLazy?.reset();
+    }
+
+    /** Signum's `WithConditions<OperationAllowed>.Max()`: the most permissive of the fallback and every rule. */
+    function maxAllowed(wc: WithConditions<OperationAllowed>): OperationAllowed {
+        return wc.conditionRules.reduce((max, cr) => cr.allowed > max ? cr.allowed : max, wc.fallback);
     }
 
     // UI shows the button only for Allow; server code may run DBOnly+.

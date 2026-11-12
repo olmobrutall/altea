@@ -233,8 +233,11 @@ concern. The no-rule default is the automatic upgrade above.
 
 **Operation.** Rules are keyed by a composite `${operationId}/${typeId}`, Signum's (OperationSymbol, Type)
 resource flattened. Enforcement is the core `OperationLogic.onAllow` hook: `assertOperationAllowed` throws
-at execute time and `getEntityPack` omits UI-denied operations. A Construct — no entity to test conditions
-against — evaluates the fallback.
+at execute time and `getEntityPack` omits UI-denied operations. As Signum's `if (entity == null ||
+entity.IsNew) return oa.Max()`, an operation with no entity (a Construct) or on a NEW one gets the most
+permissive value of its fallback and every condition rule: the conditions are not evaluated against an entity
+that is not saved yet, where a DB-only condition has no row to ask about (registering a new case activity
+under a role whose operation rules carry `CurrentUser` threw). This used to evaluate the fallback alone.
 
 ### Permission: DECLARED is not REGISTERED
 
