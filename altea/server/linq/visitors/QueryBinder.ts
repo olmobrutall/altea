@@ -416,6 +416,18 @@ function isPlainObject(v: unknown): boolean {
     return proto === Object.prototype || proto === null;
 }
 
+// One value of a setter the simplifier folded whole into a constant. A nested plain object is a PARTIAL embedded
+// update (`{ headData: { projectManager: null } }`, Signum's `.Set(p => p.HeadData.ProjectManager, null)`), so it
+// becomes the ObjectExpression `assign` pairs sub-field by sub-field — as it is when the literal is not all
+// constants. As a constant, the adapter widened it into a WHOLE embedded with every other member null: it nulled
+// the other columns, and an embedded holding a collection failed ("Cannot assign FieldEntityArray … from null").
+function constantSetterValue(v: unknown): Expression {
+    if (isPlainObject(v))
+        return new ObjectExpression(Object.fromEntries(Object.entries(v as Record<string, unknown>)
+            .map(([k, x]) => [k, constantSetterValue(x)])));
+    return new ConstantExpression(v);
+}
+
 // Signum's GroupByInfo: recorded per group's element-subquery alias. When an
 // aggregate is bound over that subquery (`g.elements.sum()`), the aggregate is
 // computed over `projector` (the element expression) against `source` (the source
@@ -863,7 +875,7 @@ export class QueryBinder extends ExpressionVisitor {
             else if (body instanceof ObjectExpression)
                 entries = Object.entries(body.properties).map(([k, v]) => [k, this.visit(v)]);
             else if (body instanceof ConstantExpression && isPlainObject(body.value))
-                entries = Object.entries(body.value as Record<string, unknown>).map(([k, v]) => [k, new ConstantExpression(v)]);
+                entries = Object.entries(body.value as Record<string, unknown>).map(([k, v]) => [k, constantSetterValue(v)]);
             else
                 throw new Error("Bulk-DML setter must be an object literal (or the identity parameter)");
 

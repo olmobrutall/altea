@@ -350,6 +350,23 @@ describe.skipIf(!hasDb)("UnsafeUpdateTest", () => {
         assert.ok(await table(AlbumEntity).every(a => a.bonusTrack == null || a.bonusTrack!.index == 2));
     });
 
+    // Not in Signum.Test. An all-CONSTANT setter is folded into one constant object, and its nested `{ index: 2 }` was
+    // then taken for a WHOLE embedded with every other member null — the name was wiped (and an embedded holding a
+    // collection failed to bind). It is a partial update, as when the literal is not all constants.
+    txTest("UnsafeUpdateNullableEmbeddedConstantKeepsOtherFields", async () => {
+        const before = await table(AlbumEntity).filter(a => a.bonusTrack != null).map(a => ({ id: a.id, name: a.bonusTrack!.name })).toArray();
+        assert.ok(before.length > 0);
+
+        await table(AlbumEntity).executeUpdate(a => ({ bonusTrack: { index: toInt(3) } }));
+
+        const after = new Map((await table(AlbumEntity).filter(a => a.bonusTrack != null)
+            .map(a => ({ id: a.id, name: a.bonusTrack!.name, index: a.bonusTrack!.index })).toArray()).map(r => [String(r.id), r]));
+        for (const b of before) {
+            assert.equal(after.get(String(b.id))?.name, b.name);
+            assert.equal(after.get(String(b.id))?.index, 3);
+        }
+    });
+
     // using (tr) { CreateTemporaryTable<MyTempView>(); Query<ArtistEntity>().UnsafeInsertView(a => new MyTempView { MyId = (int)a.Id, Used = false });
     //   Database.View<MyTempView>().Where(a => a.MyId > 1).UnsafeUpdateView().Set(a => a.Used, a => true).Execute(); tr.Commit(); }
     // altea: executeUpdate over the view is UnsafeUpdateView (the target is the temp table); the
