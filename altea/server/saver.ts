@@ -203,6 +203,14 @@ export namespace Saver {
             for (const e of saveSet)
                 await schema.entityEvents(e.getType()).onSaved(e, { wasNew: wasNew.get(e) ?? false, wasModified: true });
 
+            // The back references were the owner ENTITY while it was written (its id is read at INSERT time); now it
+            // has one, a `Lite<Owner>` back reference becomes the thin lite it is declared as — what Signum's
+            // virtual MList holds (`BackReference = owner.ToLite()`) and what a retrieved row has. Left as the
+            // entity, a row saved on its own later (`position.save()`) dragged its whole owner into the save set:
+            // a stale copy of it, which failed with a concurrency error once the database had moved on.
+            for (const owner of saveSet)
+                relinkOwnedChildrenAsLites(owner);
+
             // Commit-time re-baseline: every saved row now matches the database.
             for (const e of saveSet)
                 cleanModified(e);
@@ -273,6 +281,29 @@ async function deleteCollectionOrphans(owner: Entity): Promise<void> {
 // owner and the field flagged @rowOrder to the element's index. The back-reference
 // is set to the owner *entity* (not a snapshot lite) so its live id is read at
 // INSERT time, after the owner has been written. Shared with the bulk inserter.
+/** After the save: each owned row's `Lite<Owner>` back reference becomes `owner.toLite()` (see the saver). */
+function relinkOwnedChildrenAsLites(owner: Entity): void {
+    if (owner.id == null)
+        return;
+    const visit = (m: Entity | EmbeddedEntity): void => forEachField(m, (fi, value) => {
+        if (value instanceof EmbeddedEntity) {
+            visit(value);
+            return;
+        }
+        if (!fi.array || !Array.isArray(value)) return;
+
+        for (const child of value) {
+            if (!(child instanceof Entity)) continue;
+            const ti = getTypeInfo(child.constructor);
+            if (ti == null) continue;
+            for (const cfi of Object.values(ti.fields))
+                if (cfi.isBackReference && cfi.lite && (child as unknown as Record<string, unknown>)[cfi.name] === owner)
+                    (child as unknown as Record<string, unknown>)[cfi.name] = owner.toLite();
+        }
+    });
+    visit(owner);
+}
+
 export function wireOwnedChildren(owner: Entity): void {
     // Recurses through embeddeds (which are flattened onto this row) but never through a child
     // ENTITY — a child's own collections are wired when the saver reaches it in the save set.

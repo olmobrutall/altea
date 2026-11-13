@@ -2854,6 +2854,11 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   failing the foreign key and the whole import. `IFromXmlContext.parseLite` takes the member's route as a second,
   optional argument (`(UserQuery).owner`), which keys the conflict; `fromXmlContext`'s third argument is now an
   options object. See port/UserAssets.md. Test: altea-user-assets test/liteConflicts.test.ts.
+- **After a save, a part's `Lite<Owner>` back reference is the thin lite it is declared as** (server/saver.ts
+  `relinkOwnedChildrenAsLites`), as Signum's virtual MList sets `BackReference = owner.ToLite()`. The saver points it at
+  the owner ENTITY while writing (the id is read at INSERT time) and left it there, so a row saved on its own
+  later (`rightPosition.save()`) dragged its stale owner into the save set and failed with a concurrency error.
+  Test: test/server/orm/saver.test.ts `SaveLeavesPartBackReferenceALite`.
 - **`Serializer.dump` writes a cycle as a reference** (data/serializer, `SerializeOptions.referenceCycles`): an entity
   reached again while it is being written becomes `{ $type, id, $already: true }`, as Signum's ObjectDumper prints
   `[ALREADY]`. DiffLog's dump of an invest position whose request lite is fat (the request lists the position

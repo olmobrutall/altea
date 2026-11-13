@@ -8,6 +8,8 @@ import { retrieve } from "@altea/altea/server/Database";
 import { Connector } from "@altea/altea/server/connection/connector";
 import { hasDb, start, txTest } from "../setup";
 import { CountryEntity, LabelEntity, BandEntity, BandEntity_Member, ArtistEntity } from "../../data/music";
+import { AlbumEntity } from "../../data/album";
+import { LiteImp } from "@altea/altea/data/lite";
 
 // Exercises the graph Saver's cycle handling (Signum's DirectedGraph.FeedbackEdgeSet +
 // Forbidden deferred-FK). LabelEntity.owner is a NULLABLE self-reference, so two new
@@ -199,5 +201,19 @@ describe.skipIf(!hasDb)("SaverTest", () => {
         assert.equal(rowsPerStatement(false, 1), 1000, "SQL Server: at most 1000 VALUES rows");
         assert.equal(rowsPerStatement(false, 5000), 1, "a row wider than the budget still goes alone");
         assert.equal(rowsPerStatement(true, 3), 21845, "Postgres: 65535 parameters / 3 columns");
+    });
+    // Signum's virtual MList sets each row's back reference to `owner.ToLite()`. The saver points it at the owner
+    // ENTITY while writing (the id is read at INSERT time) and turns it back into the declared thin lite afterwards —
+    // left as the entity, a row saved on its own later dragged its stale owner into the save (a concurrency error).
+    txTest("SaveLeavesPartBackReferenceALite", async () => {
+        const album = await table(AlbumEntity).filter(a => a.songs.length > 0).first() as AlbumEntity;
+        album.name = album.name + "*";
+        await album.save();
+
+        for (const row of album.songs) {
+            assert.ok(row.album instanceof LiteImp, "the back reference is a lite");
+            assert.ok(!((row.album as unknown) instanceof AlbumEntity), "not the owner entity");
+            assert.equal(String(row.album.id), String(album.id));
+        }
     });
 });
