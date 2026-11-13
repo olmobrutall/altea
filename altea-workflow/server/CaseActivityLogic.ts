@@ -385,7 +385,11 @@ export namespace CaseActivityLogic {
     }
 
     /** The users an actor stands for. */
-    async function usersOfActor(actor: Lite<Entity>): Promise<Lite<UserEntity>[]> {
+    async function usersOfActor(actor: Lite<Entity> | null): Promise<Lite<UserEntity>[]> {
+        // A null actor is no user (Signum: OfType<Lite<UserEntity>> drops it, and no user is a null actor).
+        if (actor == null)
+            return [];
+
         if (actor.entityType === UserEntity)
             return [actor as Lite<UserEntity>];
 
@@ -1857,6 +1861,8 @@ function cleanNameOf(ctor: Type<Entity>): string {
     return ctor.name.replace(/Entity$/, "");
 }
 
+/** Signum's `Distinct()` over actors: an actor script may return a null actor (a lane eval reading a field that is
+ *  empty), which Distinct keeps once and every consumer then ignores — it is no user and no role. */
 function distinctLites<T extends Lite<Entity>>(lites: T[]): T[] {
-    return lites.distinctBy(a => a.key());
+    return lites.distinctBy(a => a == null ? "null" : a.key());
 }

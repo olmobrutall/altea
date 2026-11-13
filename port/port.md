@@ -2854,6 +2854,22 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   failing the foreign key and the whole import. `IFromXmlContext.parseLite` takes the member's route as a second,
   optional argument (`(UserQuery).owner`), which keys the conflict; `fromXmlContext`'s third argument is now an
   options object. See port/UserAssets.md. Test: altea-user-assets test/liteConflicts.test.ts.
+- **A `@quoted` / `withQuoted` member runs IN MEMORY too** (quote-transformer `transformerFactory.ts`): its body was
+  emitted as visited in the quoted context, where query lambdas stay plain (the whole body becomes one expression
+  tree), so calling `caseEntity.subCases()` outside a query threw "The following lambda has not been quoted".
+  The quoted form is still built from that visit; the method that RUNS is the body visited like any other code.
+  Signum compiles the expression of a member called outside a query. Test: quote-transformer-test's
+  codeExamples (the transformed snapshot).
+- **A mixin's METHODS reach its owner** (data/mixinDeclarations.ts): `entity.mixin(M)` returns the entity itself, so a
+  method declared on the mixin class (BPMPortal's `UserMixin.lastNameFirstName()`) was "not a function" in
+  memory. `getMixins` copies the mixin's methods and getters onto the owner's prototype, except names the owner
+  already has. Test: test/server/orm/mixin.test.ts "Mixin methods (in memory)".
+- **An all-constant bulk-DML setter keeps a nested object PARTIAL** (server/linq/visitors/QueryBinder.ts
+  `constantSetterValue`): `executeUpdate(p => ({ headData: { projectManager: null } }))` is folded into one
+  constant, whose nested `{ … }` was taken for a whole embedded — every other member nulled, and an embedded
+  holding a collection failed to bind. Test: unsafeUpdate.test.ts `UnsafeUpdateNullableEmbeddedConstantKeepsOtherFields`.
+- **altea-workflow: a null lane actor is ignored**, as Signum's `Distinct` / `OfType<Lite<UserEntity>>` do: a lane
+  script may return one (an empty field), and `distinctLites` / `usersOfActor` / `isCurrentUserActor` failed on it.
 - **SQL Server's `uniqueidentifier` values are read in LOWER case** (server/connection/sqlServerConnector.ts
   `normalized`), with either driver. SQL Server writes them upper case; a uuid primary key is a string here and
   `retrieve` keys the rows it read by id, so `retrieve(T, "02cb…")` of a row read back as "02CB…" threw

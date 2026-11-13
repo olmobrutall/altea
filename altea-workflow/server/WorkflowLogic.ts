@@ -287,6 +287,9 @@ export namespace WorkflowLogic {
      * role expansion is. OVERRIDABLE — a deputy scenario replaces it.
      */
     export let isCurrentUserActor: (actor: Lite<Entity>) => Promise<boolean> = async actor => {
+        if (actor == null)  // a null actor from a lane script — see CaseActivityLogic's distinctLites
+            return false;
+
         const current = UserHolder.currentUserLite();
         if (current != null && actor.is(current))
             return true;
