@@ -2854,6 +2854,10 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   failing the foreign key and the whole import. `IFromXmlContext.parseLite` takes the member's route as a second,
   optional argument (`(UserQuery).owner`), which keys the conflict; `fromXmlContext`'s third argument is now an
   options object. See port/UserAssets.md. Test: altea-user-assets test/liteConflicts.test.ts.
+- **`Serializer.dump` writes a cycle as a reference** (data/serializer, `SerializeOptions.referenceCycles`): an entity
+  reached again while it is being written becomes `{ $type, id, $already: true }`, as Signum's ObjectDumper prints
+  `[ALREADY]`. DiffLog's dump of an invest position whose request lite is fat (the request lists the position
+  again) threw "Cycle detected". `stringify` (the wire) keeps the error. Test: test/data/serialization/json.test.ts.
 - **A `@quoted` / `withQuoted` member runs IN MEMORY too** (quote-transformer `transformerFactory.ts`): its body was
   emitted as visited in the quoted context, where query lambdas stay plain (the whole body becomes one expression
   tree), so calling `caseEntity.subCases()` outside a query threw "The following lambda has not been quoted".

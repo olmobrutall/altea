@@ -399,6 +399,8 @@ class EntitySerializer extends ModifiableSerializer {
 
     toJson(value: unknown, sc: SerializationContext, writeType: boolean, parented = false): unknown {
         const entity = value as Entity;
+        if (sc.path.has(entity) && sc.referenceCycles)
+            return { $type: cleanTypeName(entity.getType()), id: entity.id ?? null, $already: true };
         if (sc.path.has(entity))
             throw new Error(`Cycle detected serializing ${entity.constructor.name} (id=${String(entity.id)}); break entity reference cycles with a Lite<T>.`);
         sc.path.add(entity);
@@ -719,7 +721,7 @@ export const Serializer = {
     stringify(obj: unknown, options?: SerializeOptions): string {
         const sc: SerializationContext = {
             writeTypes: options?.writeTypes ?? 'Auto', path: new Set(), authContext: options?.authContext,
-            avoidTranslations: options?.avoidTranslations,
+            avoidTranslations: options?.avoidTranslations, referenceCycles: options?.referenceCycles,
         };
         const json = options?.detachedPart && obj instanceof Entity && isOwnedPart(obj.constructor)
             ? factory.forEntity(obj.getType()).toJson(obj, sc, true, /* parented */ true)
@@ -733,7 +735,7 @@ export const Serializer = {
      * translations and of property auth (no `authContext`), so it depends only on the entity.
      */
     dump(obj: unknown): string {
-        return Serializer.stringify(obj, { indent: 2, avoidTranslations: true });
+        return Serializer.stringify(obj, { indent: 2, avoidTranslations: true, referenceCycles: true });
     },
 
     /**

@@ -20,6 +20,10 @@ export interface SerializeOptions {
     authContext?: unknown;
     /** Pretty-print with this many spaces (JSON.stringify's `space`) — for a dump a person reads or diffs. */
     indent?: number;
+    /** An entity reached again while it is still being written (a fat lite back to an owner whose collection holds
+     *  the entity again) is written as a REFERENCE — `{ $type, id, $already: true }` — instead of throwing. For a dump
+     *  a person reads, as Signum's ObjectDumper prints `[ALREADY]`; the wire keeps the error, where a cycle is a bug. */
+    referenceCycles?: boolean;
     /** Leave out the `<field>_translated` values (see setTranslatedFieldProvider), which depend on the
      *  current UI culture — for a dump that must not change with who produced it. */
     avoidTranslations?: boolean;
@@ -48,6 +52,7 @@ export interface DeserializeOptions {
 export interface SerializationContext {
     writeTypes: WriteTypes;
     path: Set<BaseEntity>;   // cycle guard for full-entity references
+    referenceCycles?: boolean;   // SerializeOptions.referenceCycles
     // Property-authorization (set only when a SerializationAuth is installed): `route` is the current
     // container's PropertyRoute (managed per-field in serializeFields so an embedded child knows its
     // route); `authMeta` is the current root entity's opaque auth metadata. Undefined = no auth ⇒ the

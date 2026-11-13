@@ -386,3 +386,22 @@ describe("EntityJson", () => {
         assert.equal(shared.a, shared.b);
     });
 });
+
+// Signum's ObjectDumper prints an object it has already printed as `[ALREADY]`; the dump the diff log stores did the
+// same with nothing — it threw on the cycle a fat lite back to its owner makes (an invest position whose request lite
+// is fat and lists the position again). The wire keeps the error.
+describe("dump: a cycle is a reference", () => {
+    test("a fat lite back to the entity being dumped is written as $already; stringify still throws", () => {
+        const label = LabelEntity.create({ name: "Self", country: CountryEntity.create({ name: "USA" }), owner: null });
+        label.id = toInt(7) as PrimaryKey;
+        label.isNew = false;
+        label.owner = label.toLite(true);
+
+        const dump = Serializer.dump(label);
+        const parsed = JSON.parse(dump) as { owner: { entity: { $already?: boolean; id: unknown } } };
+        assert.equal(parsed.owner.entity.$already, true);
+        assert.equal(parsed.owner.entity.id, 7);
+
+        assert.throws(() => Serializer.stringify(label), /Cycle detected serializing LabelEntity/);
+    });
+});
