@@ -88,9 +88,11 @@ class Person {
     hasSameBirthYearAs(ol: {
         year: number;
     }): boolean {
-        return asQuoted((x: {
+        return asQuoted(Object.assign((x: {
             year: number;
-        }) => x.year == this.dateOfBirth.getFullYear())(ol);
+        }) => x.year == this.dateOfBirth.getFullYear(), {
+            __quoted: () => ((x: ExParam) => ["=>", [x], ["==", [".", x, "year"], ["()", [".", [".", ["c", this], "dateOfBirth"], "getFullYear"], []]]])(["p", "x"])
+        }))(ol);
     }
     @quoted(() => ((y: ExParam) => ["=>", [y], ["&&", ["<=", ["c", 1981], y], ["<=", y, ["c", 1996]]]])(["p", "y"]))
     static isMillenialYear(y: number): boolean {

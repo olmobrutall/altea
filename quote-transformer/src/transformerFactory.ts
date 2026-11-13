@@ -1367,8 +1367,14 @@ export default function transformerFactory(program: ts.Program, pluginConfig: Pl
         if (ts.isCallExpression(node)) {
           let visited: ts.CallExpression;
 
+          // The runtime function of a `withQuoted(fn)`: fn visited like any other code, so the query lambdas in
+          // its body are quoted and `entity.member()` runs in memory (Signum compiles the expression of a member
+          // called outside a query). The QUOTED form is built from fn visited in the quoted context instead,
+          // where those lambdas stay plain because the whole body becomes one expression tree.
+          let runtimeFirst: ts.Expression | undefined;
           if (isWithQuotedCall(node) && node.arguments.length > 0) {
             const expression = ts.visitNode(node.expression, visit) as ts.LeftHandSideExpression;
+            runtimeFirst = ts.visitNode(node.arguments[0], visit) as ts.Expression;
             const updatedArguments = node.arguments.map((arg, index) =>
               index == 0
                 ? visitWithQuotedContext(arg)
@@ -1385,7 +1391,10 @@ export default function transformerFactory(program: ts.Program, pluginConfig: Pl
             visited = ts.visitEachChild(node, visit, ctx) as ts.CallExpression;
           }
 
-          const afterQuote = transformWithQuotedCall(visited, sourceFile);
+          let afterQuote: ts.Expression = transformWithQuotedCall(visited, sourceFile);
+          if (runtimeFirst != undefined && ts.isCallExpression(afterQuote) && isWithQuotedCall(afterQuote) && afterQuote.arguments.length > 0)
+            afterQuote = ts.factory.updateCallExpression(afterQuote, afterQuote.expression, afterQuote.typeArguments,
+              [runtimeFirst, ...afterQuote.arguments.slice(1)]);
 
           if (ts.isCallExpression(afterQuote) && isMsgCall(afterQuote) && msgModuleName != null && msgMemberName != null) {
             // A msg() container const: remember it so it gets registerObject'd.
@@ -1419,11 +1428,15 @@ export default function transformerFactory(program: ts.Program, pluginConfig: Pl
         }
 
         if (ts.isMethodDeclaration(node)) {
-          const visited = node.modifiers?.some(isQuotedDecoratorNoArgs)
-            ? visitWithQuotedContext(node)
-            : ts.visitEachChild(node, visit, ctx) as ts.MethodDeclaration;
+          if (!(node.modifiers?.some(isQuotedDecoratorNoArgs) ?? false))
+            return transformQuotedMethod(ts.visitEachChild(node, visit, ctx) as ts.MethodDeclaration, sourceFile);
 
-          return transformQuotedMethod(visited, sourceFile);
+          // A bare `@quoted` method: the expression is quoted from the body visited in the quoted context, and
+          // the method that RUNS keeps the body visited like any other code (see the withQuoted case above).
+          const quoted = transformQuotedMethod(visitWithQuotedContext(node), sourceFile);
+          const runtime = ts.visitEachChild(node, visit, ctx) as ts.MethodDeclaration;
+          return ts.factory.updateMethodDeclaration(quoted, quoted.modifiers, quoted.asteriskToken, quoted.name,
+            quoted.questionToken, quoted.typeParameters, runtime.parameters, quoted.type, runtime.body);
         }
 
         if (ts.isArrowFunction(node)) {
