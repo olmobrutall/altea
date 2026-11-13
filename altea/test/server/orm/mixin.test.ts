@@ -1,7 +1,8 @@
 import { test, describe, beforeAll } from "vitest";
 import assert from "node:assert/strict";
 import { table } from "@altea/altea/server/table";
-import { MixinEntity } from "@altea/altea/data/entity";
+import { Entity, MixinEntity } from "@altea/altea/data/entity";
+import { MixinDeclarations } from "@altea/altea/data/mixinDeclarations";
 import { cleanModified, isModifiedSelf, isGraphModified } from "@altea/altea/data/changes";
 import { Temporal } from "@altea/altea/data/basics";
 import { CorruptMixin } from "@altea/altea/data/corruptMixin";
@@ -119,5 +120,35 @@ describe.skipIf(!hasDb)("Mixin (in queries)", () => {
         await assert.rejects(
             async () => table(NoteWithDateEntity).map(a => a.mixin(CorruptMixin)).toArray(),
             /without their main entity/);
+    });
+});
+
+// A mixin's METHODS reach the owner: `mixin()` returns the entity itself, so a method declared on the mixin class
+// (BPMPortal's `UserMixin.lastNameFirstName()`, Signum's `user.Mixin<UserMixin>().LastNameFirstName`) was "not a
+// function" in memory. A name the owner already has stays the owner's.
+@reflect
+class GreetingMixin extends MixinEntity {
+    salutation: string = "Hello";
+
+    greet(this: GreetingMixin & { name: string }): string { return `${this.salutation}, ${this.name}`; }
+
+    override toString(): string { return "the mixin's toString"; }
+}
+
+@reflect
+class GreetedEntity extends Entity {
+    name: string;
+
+    override toString(): string { return this.name; }
+}
+
+describe("Mixin methods (in memory)", () => {
+    test("a mixin's method runs on the owner; the owner's own members win", () => {
+        MixinDeclarations.register(GreetedEntity, GreetingMixin);
+        assert.ok(MixinDeclarations.isDeclared(GreetedEntity, GreetingMixin));
+
+        const e = GreetedEntity.create({ name: "Ada" });
+        assert.equal((e.mixin(GreetingMixin) as unknown as GreetingMixin & { name: string }).greet(), "Hello, Ada");
+        assert.equal(e.toString(), "Ada");
     });
 });

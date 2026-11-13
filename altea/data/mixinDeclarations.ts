@@ -63,12 +63,45 @@ export namespace MixinDeclarations {
         const mixins = thunks?.flatMap(t => t()) ?? [];
         const without = excluded.get(target);
         const kept = without == null ? mixins : mixins.filter(m => !without.has(m));
-        return isLegacyMode() ? kept.filter(m => !absentInLegacy.has(m)) : kept;
+        const result = isLegacyMode() ? kept.filter(m => !absentInLegacy.has(m)) : kept;
+        if (target != null)
+            installMixinMethods(target, result);
+        return result;
     }
 
     /** Whether `mixin` is declared on `target` — what a module's `start` asserts before relying on it. */
     export function isDeclared(target: Type<BaseEntity>, mixin: Type<BaseEntity>): boolean {
         return getMixins(target).includes(mixin);
+    }
+}
+
+// A mixin's METHODS (and getters), onto its owner's prototype. `entity.mixin(M)` returns the entity itself — the
+// mixin's fields live flat on it — so a method declared on the mixin class (`UserMixin.lastNameFirstName()`,
+// Signum's `user.Mixin<UserMixin>().LastNameFirstName`) was missing in memory: queries expand it, but code calling
+// it on a retrieved entity got "is not a function". A name the owner already has — its own members and
+// everything it inherits, `toString` included — is left to the owner.
+const methodsInstalled = new WeakMap<object, Set<object>>();
+
+function installMixinMethods(target: Type<BaseEntity>, mixins: readonly Type<BaseEntity>[]): void {
+    const ownerProto = (target as { prototype?: object }).prototype;
+    if (ownerProto == null)
+        return;
+    let done = methodsInstalled.get(target);
+    if (done == null)
+        methodsInstalled.set(target, done = new Set());
+    for (const m of mixins) {
+        if (done.has(m))
+            continue;
+        done.add(m);
+        for (let proto = (m as { prototype?: object }).prototype; proto != null && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+            for (const name of Object.getOwnPropertyNames(proto)) {
+                if (name === "constructor" || name in ownerProto)
+                    continue;
+                const descriptor = Object.getOwnPropertyDescriptor(proto, name)!;
+                if (typeof descriptor.value === "function" || descriptor.get != null)
+                    Object.defineProperty(ownerProto, name, descriptor);
+            }
+        }
     }
 }
 
