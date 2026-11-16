@@ -204,12 +204,7 @@ export namespace DashboardLogic {
     /** The tail of Signum's `RegisterTypeCondition`: the token equivalence groups and this module's five parts. */
     function registerPartsTypeCondition(typeCondition: TypeConditionSymbol): void {
         if (!isOwnedPart(DashboardEntity_TokenEquivalenceGroup))
-            TypeConditionLogic.register<DashboardEntity_TokenEquivalenceGroup>(typeCondition, DashboardEntity_TokenEquivalenceGroup,
-                teg => teg.dashboard.entity.inCondition(typeCondition),
-                async teg => {
-                    const dashboard = teg.dashboard;
-                    return await table(DashboardEntity).some(d => d.is(dashboard) && d.inCondition(typeCondition));
-                });
+            declarePartCondition(typeCondition, DashboardEntity_TokenEquivalenceGroup);
 
         registerTypeConditionForPart(typeCondition, TextPartEntity);
         registerTypeConditionForPart(typeCondition, ToolbarMenuPartEntity);
@@ -219,22 +214,29 @@ export namespace DashboardLogic {
     }
 
     /**
-     * Signum's `DashboardLogic.RegisterTypeConditionForPart<T>(typeCondition)`: a part's content is in the
-     * condition when a dashboard holding it is. The user-query and chart modules call it for their own parts.
+     * Signum's `DashboardLogic.RegisterTypeConditionForPart<T>(typeCondition)`. The user-query and chart
+     * modules call it for their own parts.
      *
      * LEGACY MODE only. Outside it a part content is OWNED and governed by its dashboard's rules, so it has no
      * conditions of its own (isOwnedPart); under it, it is a Signum Part entity with its own rules, which name
-     * the owner conditions (BPMPortal's AuthRules.xml: `RoleEntities` on CombinedUserChartPart).
+     * the owner conditions (BPMPortal's AuthRules.xml: `RoleEntities` on CombinedUserChartPart). See
+     * {@link declarePartCondition} for how those are honoured.
      */
     export function registerTypeConditionForPart<T extends Entity & IPartEntity>(typeCondition: TypeConditionSymbol, partType: Type<T>): void {
         if (isOwnedPart(partType))
             return;
-        TypeConditionLogic.register<T>(typeCondition, partType,
-            p => table(DashboardEntity).some(d => d.inCondition(typeCondition) && d.parts.some(pp => pp.content.is(p))).$v,
-            async p => {
-                const part = p.toLite();
-                return await table(DashboardEntity).some(d => d.inCondition(typeCondition) && d.parts.some(pp => pp.content.is(part)));
-            });
+        declarePartCondition(typeCondition, partType);
+    }
+
+    /**
+     * DECLARED, never deciding. A part content (and a dashboard's token-equivalence group) cannot be
+     * retrieved alone — it is reached through its dashboard, whose own condition already decided — so the
+     * condition is registered only so the rules that name it (AuthRules.xml) import and round-trip, and it
+     * holds for every row: true in SQL and in memory, no binding, no fill. Signum evaluates it ("a dashboard
+     * holding this part is in the condition"); altea does not repeat on the part what the dashboard settled.
+     */
+    function declarePartCondition<T extends Entity>(typeCondition: TypeConditionSymbol, partType: Type<T>): void {
+        TypeConditionLogic.registerCompile<T>(typeCondition, partType, _ => true);
     }
 
     // ---- Lookups (Signum's GetHomePageDashboard / GetDashboards / GetEmbeddedDashboards) --------------
