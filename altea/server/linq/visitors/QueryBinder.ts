@@ -54,7 +54,7 @@ function expandLiteHintOf(v: ExpandLite): ExpandLiteHint {
 import type { Schema } from "../../schema/schema";
 import { FilterQueryArgs } from "../../schema/filterQueryArgs";
 import type { Table } from "../../schema/table";
-import type { AdditionalBindingSpec } from "../../schema/entityEvents";
+import { QueryFilterResult, type AdditionalBindingSpec } from "../../schema/entityEvents";
 import type { EntityField } from "../../schema/field";
 import {
     FieldPrimaryKey, FieldValue, FieldReference, FieldEnum, FieldEmbedded, FieldEntityArray,
@@ -3180,7 +3180,9 @@ export class QueryBinder extends ExpressionVisitor {
         // Signum's `new FilterQueryArgs(this.rootExpression, (ConstantExpression)query.Expression)`: the
         // whole query being translated, plus THIS table source — the node the WHERE is about to wrap.
         const args = this.root == null ? undefined : new FilterQueryArgs(this.root, source);
-        const lambdas = hooks.map(h => h({ ctor: ctor as Type<Entity>, elementType, args })).filter((l): l is LambdaExpression => l != null);
+        const lambdas = hooks.map(h => h({ ctor: ctor as Type<Entity>, elementType, args }))
+            .map(r => r instanceof QueryFilterResult ? r.inDatabase : r)
+            .filter((l): l is LambdaExpression => l != null);
         if (lambdas.length === 0)
             return undefined;
         // Signum's `Clean(rawFilter, filter: false)`: simplified like a query (its @methodExpander calls such

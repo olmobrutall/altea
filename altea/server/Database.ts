@@ -7,6 +7,9 @@
 import { Entity, type PrimaryKey, type Type } from "../data/entity";
 import { Lite, LiteImp } from "../data/lite";
 import { getCacheController } from "./cache";
+import { Connector } from "./connection/connector";
+import { withPromisesLoaded } from "./promiseResolution";
+import { QueryFilterResult } from "./schema/entityEvents";
 import { EntityNotFoundException } from "./exceptions";
 import { retrieveEntitiesByIds, retrieveEntitiesFromCache, table } from "./table";
 import { HeavyProfiler } from "./profiler/heavyProfiler";
@@ -35,11 +38,21 @@ export async function retrieveList<T extends Entity>(type: Type<T>, ids: Primary
     const byId = new Map<PrimaryKey, T>();
 
     const cc = await getCacheController(type);
-    if (cc != null) {
+    const inMemory = cc != null ? await inMemoryFilters(type) : null;
+    if (cc != null && inMemory != null) {
         // Served from memory (Signum's Database.Retrieve under a cache controller). The materialisation
         // itself lives in table.ts — see retrieveEntitiesFromCache for what it guarantees and why it is there.
-        for (const e of await retrieveEntitiesFromCache(type, distinct, cc))
-            byId.set(e.id, e);
+        // The row filters, applied to what the cache served (Signum's InMemoryFunction): a row the current
+        // user may not read is NOT FOUND, exactly as the filtered query would have left it out.
+        for (const e of await retrieveEntitiesFromCache(type, distinct, cc)) {
+            let allowed = true;
+            for (const filter of inMemory) {
+                const r = filter(e);
+                if (!(r instanceof Promise ? await r : r)) { allowed = false; break; }
+            }
+            if (allowed)
+                byId.set(e.id, e);
+        }
     } else {
         for (let i = 0; i < distinct.length; i += MAX_IN_PARAMETERS) {
             const chunk = distinct.slice(i, i + MAX_IN_PARAMETERS);
@@ -54,6 +67,27 @@ export async function retrieveList<T extends Entity>(type: Type<T>, ids: Primary
             throw new EntityNotFoundException(type as Type<Entity>, [id]);
         return e;
     });
+}
+
+// The row filters a CACHED retrieve of `type` must apply in memory — Signum's GetFilterQuery<T> as
+// Database.Retrieve reads it. [] = no filter applies; null = some filter has no in-memory form, so the
+// retrieve goes to the database, where the WHERE does it (Signum's `filter.InMemoryFunction == null`).
+// The hooks are synchronous and may read a cold cache (`stableValue`), hence the loading region.
+async function inMemoryFilters<T extends Entity>(type: Type<T>): Promise<((entity: T) => boolean | Promise<boolean>)[] | null> {
+    const hooks = Connector.current().schema.entityEvents(type).queryFilter;
+    if (hooks.length === 0)
+        return [];
+    const elementType = new ClassType(type);
+    const results = await withPromisesLoaded(() => hooks.map(h => h({ ctor: type as Type<Entity>, elementType, args: undefined })));
+    const filters: ((entity: T) => boolean | Promise<boolean>)[] = [];
+    for (const r of results) {
+        if (r == null)
+            continue;
+        if (!(r instanceof QueryFilterResult) || r.inMemory == null)
+            return null;
+        filters.push(r.inMemory as (entity: T) => boolean | Promise<boolean>);
+    }
+    return filters;
 }
 
 // Signum's Database.Retrieve<T>(id): the single entity of `type` with `id` (from the cache

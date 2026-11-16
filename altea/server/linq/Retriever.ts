@@ -35,6 +35,8 @@ export class Retriever {
 
     private readonly cache = new Map<string, Entity>();
     private readonly populated = new Set<Entity>();
+    // The entities a CACHE controller completed (see `entityFromCache`), for EntityEvents.retrievedFromCache.
+    private readonly fromCache = new Set<Entity>();
     private readonly requests = new Map<string, { ctor: Type<Entity>, ids: Map<string, Entity> }>();
     // Nameless `@implementedByAll` lites awaiting their display string, grouped by type — see
     // `liteImplementedByAll` / `completeLiteToStrings`.
@@ -79,6 +81,15 @@ export class Retriever {
     // Build-or-reuse an entity and populate it (its columns + nested references). Also
     // completes a previously-stubbed instance: the batch retrieve in `completeAll` reaches
     // its rows here and fills the same object.
+    /** `entity`, populated by a cache controller — remembered so `postRetrieved` can raise
+     *  EntityEvents.retrievedFromCache for it. */
+    entityFromCache(ctor: Type<Entity>, id: PrimaryKey, controller: { complete(e: Entity, retriever: Retriever): void }): Entity | null {
+        return this.entity(ctor, id, e => {
+            controller.complete(e, this);
+            this.fromCache.add(e);
+        });
+    }
+
     entity(ctor: Type<Entity>, id: PrimaryKey | null, populate: (e: any) => void): Entity | null {
         if (id == null) return null;
         const e = this.getOrCreate(ctor, id);
@@ -145,6 +156,19 @@ export class Retriever {
         // part row. `populated` is the whole materialised set, so one level per instance covers the graph.
         for (const e of this.populated)
             bindParentsOwn(e);
+        // Cache-served rows, per type, BEFORE the Retrieved handlers: what the SQL path's additional
+        // bindings set during the SELECT (a DB-only TypeCondition's value) is set here, so a Retrieved
+        // handler or a later synchronous reader sees the same entity either way.
+        if (this.fromCache.size > 0) {
+            const byType = new Map<Type<Entity>, Entity[]>();
+            for (const e of this.fromCache) {
+                const list = byType.get(e.getType());
+                if (list != null) list.push(e); else byType.set(e.getType(), [e]);
+            }
+            this.fromCache.clear();
+            for (const [t, list] of byType)
+                await schema.entityEvents(t).onRetrievedFromCache(list);
+        }
         for (const e of this.populated)
             await schema.entityEvents(e.getType()).onRetrieved(e);
         // A Retrieved handler may DERIVE an in-memory value from what was just read — Signum.Files stamps a
@@ -194,7 +218,7 @@ export class Retriever {
             const cc = await getCacheController(ctor);
             if (cc != null) {
                 for (const stub of stubs)
-                    this.entity(ctor, (stub as any).id as PrimaryKey, e => cc.complete(e, this));
+                    this.entityFromCache(ctor, (stub as any).id as PrimaryKey, cc);
                 continue;
             }
 

@@ -280,7 +280,7 @@ export async function retrieveEntitiesFromCache<T extends Entity>(
     for (const id of ids) {
         if (!controller.exists(id))
             continue;
-        const e = retriever.entity(ctor, id, e2 => controller.complete(e2, retriever));
+        const e = retriever.entityFromCache(ctor, id, controller);
         if (e != null)
             result.push(e as T);
     }
