@@ -1006,11 +1006,11 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   a full-entity reference on a cached row is left a Retriever stub and completed from the database).
   **SqlDependency is not portable** — Node's SQL Server driver has no query notifications — so cross-process
   invalidation is a broadcast: `PostgresBroadcast` (LISTEN/NOTIFY) or `SimpleHttpBroadcast` (what a SQL
-  Server app uses). Two things are REFUSED at startup rather than silently mis-served: a
-  cached type with row-level TypeConditions (altea enforces those as a query filter, which a cached read
-  bypasses) and one with `additionalBindings`. And `sb.globalLazy(…, { invalidateWith: [X] })` does NOT
-  start caching X (Signum force-caches it); the lazy keeps its event wiring and is also reset by a
-  broadcast. Full ledger: **[altea/port/Cache.md](altea/port/Cache.md)**.
+  Server app uses). As in Signum, `sb.globalLazy(…, { invalidateWith: [X] })` CACHES X (a Transactional X
+  fails at startup; `useBaseImplementation` opts out), and a cached type may carry TypeConditions: queries
+  still hit SQL with the row filter, a cached retrieve applies the filters' in-memory twins
+  (`QueryFilterResult`, Signum's InMemoryFunction) or falls back to the database, and
+  `EntityEvents.retrievedFromCache` stands in for the additional bindings. Full ledger: **[altea/port/Cache.md](altea/port/Cache.md)**.
 
 - **The diff log is TWO core seams plus a mixin.** altea-diff-log stores the before/after dumps of an
   operation on the operation log itself — a dump is the entity serialized (`Serializer.dump`), no
@@ -2699,6 +2699,13 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   types, as Signum does. Needed since such a part is a Signum Part ENTITY with its own rules there
   (isOwnedPart) — BPMPortal's AuthRules.xml names `RoleEntities` on CombinedUserChartPart, and the import
   refused it. A no-op outside legacy mode, where the part is owned.
+  **DECLARED, never deciding** (`declarePartCondition`): registered as a constant-true compiled condition,
+  so the rules naming it import and round-trip but it holds for every row — no SQL subquery, no binding, no
+  fill. A part content (or token equivalence group) cannot be retrieved alone; it is reached through its
+  dashboard, whose own condition already decided. Signum evaluates it ("a dashboard holding this part is in
+  the condition", in memory via `GetDashboard()`); altea's earlier port did it with a DB query per part.
+  Scoped to these types on purpose: in legacy mode Asset, InvestRequest… are Signum Part ENTITIES too, are
+  retrieved alone, and keep their real conditions.
 - **The translation sync gives a Signum Part entity the ENTITY description options in legacy mode** (gender,
   plural — `isOwnedPart` in LocalizedPackage.structuralOptionsOf); it was dropping BPMPortal's
   `Gender="f"` / `PluralDescription` on Asset, InvestRequest, AssetsDispatch, AssetLost, BudgetChangeAmount.
@@ -2764,10 +2771,22 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   parameter-free calls when it converts a lambda, so TypeAuthLogic's condition values, built once at schema
   initialisation, were those of "no user" for every request. TypeAuthLogic binds a DB-only condition only when
   authorization applies (auth enabled, not global, a role), as Signum's TypeConditionsForBinding; a retrieval
-  with no role no longer caches condition values (`inTypeCondition` asks for `fillTypeConditions`). Signum
-  binds only the conditions the role's rules use; altea still binds every DB-only condition of the type.
+  with no role no longer caches condition values (`inTypeCondition` asks for `fillTypeConditions`).
   Migration: a registration passes `valueLambda: () => …`. Tests: rowFilterNesting.test.ts,
   linqExecute/additionalBindings.test.ts, altea-auth conditionsPerQuery.test.ts.
+- **A condition is bound only for a role whose rules name it** (altea-auth/server/TypeAuthLogic.ts
+  `roleUsesCondition`): Signum's TypeConditionsForBinding takes the conditions from the role's
+  `tac.ConditionRules`; altea bound every DB-only condition of the type for every role. BPMPortal's
+  CaseActivity `CurrentUser` condition is a deep correlated EXISTS, so every CaseActivity retrieve as the
+  System user (Super user: plain Write, no condition rules) computed it per row and the timeout sweep's
+  query timed out. Property and operation condition rules are keyed by the type's condition rules, so the
+  type rules are the complete set. The answer is read from the folding caches during the bind (a cold cache
+  re-binds), like the row filter. Signum's extra short-cut (a trivial UI allowance with no property/operation
+  conditions binds nothing) is not ported: it only skips work for roles whose rules DO name the condition.
+  Behaviour change: a role whose rules name no DB-only condition gets no cached value, so a synchronous
+  `inTypeCondition` on its retrieved entities asks for `fillTypeConditions` — as in Signum, nothing asks
+  for it. Tests: altea-auth dbTypeCondition.test.ts ("a role whose rules do not name the condition…"),
+  conditionsPerQuery.test.ts (now reads as a role that names [HighValue]).
 - **`TypeAuthLogic.inSave()`** (altea-auth/server/TypeAuthLogic.ts): Signum's `TypeAuthLogic.InSave`, true while
   the save gate evaluates the conditions of the entities being saved (fill + isAllowedFor). A condition writes
   `TypeAuthLogic.inSave() || …`; fromQuoted folds the call to a constant, as Signum's partial evaluator does the

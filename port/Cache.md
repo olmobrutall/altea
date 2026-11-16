@@ -85,14 +85,56 @@ Two implementations, matching Signum's usable set:
   apart, so a node may safely list its own URL. `HttpClient` becomes `fetch`, fire-and-forget with a short
   timeout: invalidation is best-effort and must never slow down, or fail, the write that triggered it.
 
-## Refused at startup rather than silently mis-served
+## Global lazies cache their invalidateWith types, and row security follows the cache (as Signum)
 
-- a cached type with **row-level TypeConditions** — altea enforces those as a query FILTER, which a cached
-  read bypasses;
-- a cached type with **`additionalBindings`**.
+`sb.globalLazy(…, { invalidateWith: [X] })` CACHES X, as Signum's CacheGlobalLazyManager does
+(`CacheLogic.TryCacheTable(sb, t); GetController(t).Invalidated += …`), and a Transactional X — which can
+only be semi-cached — fails at startup with Signum's "is just semi cached (consider changing it to
+EntityData.Master)". `useBaseImplementation: true` keeps the local-event invalidation and caches nothing
+(Signum's `InvalidateWith.UseBaseImplementation`); altea's anonymous-user lazy uses it, since it names the
+Transactional UserEntity (Signum's own is WithoutInvalidations). Test: `test/server/invalidateWith.test.ts`.
 
-And `sb.globalLazy(…, { invalidateWith: [X] })` does NOT start caching X, where Signum force-caches it; the
-lazy keeps its event wiring and is also reset by a broadcast.
+This used to be an altea divergence: the lazy did NOT cache X, and caching a type with TypeConditions or
+additional bindings was refused at startup. It mattered beyond memory. A cached type is never JOINed into a
+retrieve (EntityCompleter stubs it, as Signum's IsCached does) and an uncached one is expanded in full, so
+BPMPortal's CaseActivity timeout sweep — which in Signum never joins the workflow definition graph its
+WorkflowLogic lazies cache — became a ~37-table query that SQL Server needed ~20s to COMPILE (0.4s with
+FORCE ORDER, 6 rows of data).
+
+Row-level security on a cached type now works the way Signum's does:
+- **Queries are never served from the cache**, so the row filter's WHERE applies to them as before.
+- **A cached retrieve applies the row filters in memory.** A queryFilter hook may return a
+  `QueryFilterResult(inDatabase, inMemory)` — Signum's `FilterQueryResult<T>(InDatabaseExpression,
+  InMemoryFunction)`. `Database.retrieveList` serves a cached type from memory only when every active
+  filter has an in-memory form, drops the rows it rejects (not found, as the WHERE would leave them out), and
+  goes to the database when a filter has none (Signum's `filter.InMemoryFunction != null` test). TypeAuthLogic
+  supplies `isAllowedFor`, altea-isolation the same quoted predicate it splices into the WHERE. The in-memory
+  form is per entity like Signum's Func<T, bool>, but returns `boolean | Promise<boolean>`: an in-memory
+  condition may read an in-memory cache, which is almost always loaded but must be awaited the first time.
+  A standalone-part filter has no in-memory form, so a part retrieved by id goes to the database.
+- **Additional bindings for cache-served rows:** the cache never runs the SELECT a binding rides on, so
+  `EntityEvents.retrievedFromCache` fires once per retriever and type, before `retrieved`, with the rows a
+  cache controller completed (roots and references). altea-auth fills the DB-only conditions there when the
+  role's rules name one — the counterpart of Signum's on-demand fill in InTypeCondition.
+- As in Signum, a cached REFERENCE the retriever completes is not row-filtered (only the retrieve entry
+  points are).
+
+Tests: altea `test/server/orm/cachedRetrieveFilter.test.ts` (offline: which path, rejection, the batch
+event), altea-auth `test/server/cachedRetrieve.test.ts` (DB: an in-memory condition hides a row; a DB-only
+condition the role uses is filled).
+
+Gaps the wider caching surfaced, fixed:
+- **`e.mixin(M).field` in a semi-cached lite's toString / custom lite.** A mixin's fields are columns of the
+  same table, filled onto the partial entity by bare name, so `LiteColumnsFinder` treats `e.mixin(M)` as `e`
+  (BPMPortal's `UserEntity.toString` = `mixin(UserMixin).firstName + lastName`, Signum's ReplaceExpression).
+  It used to refuse it at startup ("calls 'mixin()', which is neither '@quoted' nor a column").
+  Test: `test/server/liteColumns.test.ts`.
+- **Reserved-word table names in the cache's own SQL.** `CachedTable` / `CachedTableLite` interpolated
+  `ObjectName.toString()`, which is unescaped, so `auth.User` failed. They now go through
+  `escapedObjectName` (SqlBuilder.objectName's rule). Test: `test/server/liteColumns.test.ts`.
+- **A `@part` collection whose back-reference is a one-implementation `@implementedBy`** (BPMPortal's
+  `DeleteLogsTypeOverridesEmbedded.parameters` → ApplicationConfigurationEntity): the back-reference index
+  accepted a plain reference only; it now takes the same columns as the query path's backReferenceColumn.
 
 ## Smaller divergences
 
