@@ -3,6 +3,8 @@ import { afterAll } from "vitest";
 import { Connector } from "@altea/altea/server/connection/connector";
 import { SchemaBuilder } from "@altea/altea/server/schema";
 import { table } from "@altea/altea/server/table";
+import { Transaction } from "@altea/altea/server/connection/transaction";
+import { deleteList } from "@altea/altea/server/Database";
 import { TypeLogic } from "@altea/altea/server/typeLogic";
 import { GlobalLazy } from "@altea/altea/server/globalLazy";
 import { UserHolder } from "@altea/altea/server/userHolder";
@@ -162,6 +164,44 @@ export function resetAuthCaches(): void {
     OperationAuthLogic.invalidate();
     QueryAuthLogic.invalidate();
     PropertyAuthLogic.invalidate();
+}
+
+// An on-demand role whose Sample rule names [HighValue] (fallback Read, [HighValue] → Write). The
+// retrieve-time condition binding is bound only for the conditions the current role's rules name
+// (Signum's TypeConditionsForBinding), so a test that reads a DB-only condition off a retrieved entity
+// reads as this role. Committed (the rules cache loads outside the test's transaction), so each test file
+// passes its own name (files run in parallel workers); drop it in afterAll.
+export async function dropHighValueReader(name: string): Promise<void> {
+    await AuthLogic.withDisabled(() => Transaction.create(async () => {
+        const roles = await table(RoleEntity).filter(r => r.name == name).toArray() as RoleEntity[];
+        for (const r of roles) {
+            await deleteList(await table(RuleTypeEntity).filter(rt => rt.role.is(r)).toArray() as RuleTypeEntity[]);
+            await deleteList([r]);
+        }
+    }));
+    resetAuthCaches();
+}
+
+export async function createHighValueReader(name: string): Promise<RoleEntity> {
+    await dropHighValueReader(name);
+    return await AuthLogic.withDisabled(async () => {
+        const r = RoleEntity.create({ name, mergeStrategy: MergeStrategy.Union, inheritsFrom: [] });
+        await r.save();
+        const caches = await TypeLogic.caches();
+        await RuleTypeEntity.create({
+            role: r.toLite(),
+            resource: TypeEntity.newLite(caches.typeToId(SampleEntity), cleanTypeName(SampleEntity)),
+            fallback: TypeAllowed.Read,
+            conditionRules: [RuleTypeConditionEntity.create({
+                allowed: TypeAllowed.Write,
+                conditions: [RuleTypeConditionEntity_Condition.create({
+                    symbol: TypeConditionSymbol.newLite(SampleTypeCondition.HighValue.id, SampleTypeCondition.HighValue.key),
+                })],
+            })],
+        }).save();
+        resetAuthCaches();
+        return r;
+    });
 }
 
 // ---- The fixture ---------------------------------------------------------------------------------

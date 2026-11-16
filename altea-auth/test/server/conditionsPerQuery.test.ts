@@ -1,4 +1,4 @@
-import { describe, test, beforeAll, afterEach } from "vitest";
+import { describe, test, beforeAll, afterAll, afterEach } from "vitest";
 import assert from "node:assert/strict";
 import { Transaction } from "@altea/altea/server/connection/transaction";
 import { table } from "@altea/altea/server/table";
@@ -9,7 +9,9 @@ import { TypeConditionLogic } from "@altea/altea-auth/server/TypeConditionLogic"
 import { UserEntity } from "@altea/altea-auth/data/User";
 import { RoleEntity } from "@altea/altea-auth/data/Role";
 import { SampleEntity, SampleTypeCondition } from "../data/sample";
-import { start, hasDb, asRole, role, Roles } from "./setup";
+import { start, hasDb, asRole, role, Roles, createHighValueReader, dropHighValueReader } from "./setup";
+
+const ReaderName = "AuthTest_HighValueReader_PerQuery";
 
 // Type conditions as Signum evaluates them: per query, for the running request (TypeConditionLogic /
 // AdditionalBindings), with the read filter cleaned without filters (QueryFilterer: `filter: false`), and
@@ -40,12 +42,14 @@ const names = async (): Promise<string[]> =>
 describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable")("type conditions, per query", () => {
 
     let restricted: RoleEntity;
-    let superRole: RoleEntity;
+    // Reads [HighValue] off retrieved rows, so its rules must name it (Signum's TypeConditionsForBinding).
+    let highValueReader: RoleEntity;
     beforeAll(async () => {
         await start();
         restricted = await role(Roles.Restricted);
-        superRole = await role(Roles.Super);
+        highValueReader = await createHighValueReader(ReaderName);
     });
+    afterAll(() => dropHighValueReader(ReaderName));
     afterEach(() => restoreConditions());
 
     // Restricted reads Sample only through [Public].
@@ -81,11 +85,11 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             await seed();
             const retrieve = () => table(SampleEntity).filter(s => s.name.startsWith("pq-")).orderBy(s => s.name).toArray();
 
-            const [hi1, lo1] = await asRoleWanting(superRole, "pq-lo", retrieve);
+            const [hi1, lo1] = await asRoleWanting(highValueReader, "pq-lo", retrieve);
             assert.equal(TypeConditionLogic.inTypeCondition(hi1, SampleTypeCondition.HighValue), false);
             assert.equal(TypeConditionLogic.inTypeCondition(lo1, SampleTypeCondition.HighValue), true);
 
-            const [hi2, lo2] = await asRoleWanting(superRole, "pq-hi", retrieve);
+            const [hi2, lo2] = await asRoleWanting(highValueReader, "pq-hi", retrieve);
             assert.equal(TypeConditionLogic.inTypeCondition(hi2, SampleTypeCondition.HighValue), true);
             assert.equal(TypeConditionLogic.inTypeCondition(lo2, SampleTypeCondition.HighValue), false);
 

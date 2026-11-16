@@ -1,18 +1,26 @@
-import { describe, test, beforeAll } from "vitest";
+import { describe, test, beforeAll, afterAll } from "vitest";
 import assert from "node:assert/strict";
 import { Transaction } from "@altea/altea/server/connection/transaction";
 import { table } from "@altea/altea/server/table";
 import { toInt } from "@altea/altea/data/basics";
 import { TypeConditionLogic } from "@altea/altea-auth/server/TypeConditionLogic";
+import type { RoleEntity } from "@altea/altea-auth/data/Role";
 import { SampleEntity, SampleTypeCondition } from "../data/sample";
-import { start, hasDb, asRole, role, Roles } from "./setup";
+import { start, hasDb, asRole, role, Roles, createHighValueReader, dropHighValueReader } from "./setup";
+
+const ReaderName = "AuthTest_HighValueReader_Db";
 
 // Phase 4: DB-eval type conditions. SampleTypeCondition.HighValue is registered WITHOUT an in-memory
 // predicate, so `inTypeCondition` can only answer after `fillTypeConditions` evaluates its `@quoted`
 // predicate (`s.value > 0`) in SQL and caches the boolean per entity.
 describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable")("DB-eval type conditions (fillTypeConditions)", () => {
 
-    beforeAll(() => start());
+    let highValueReader: RoleEntity;
+    beforeAll(async () => {
+        await start();
+        highValueReader = await createHighValueReader(ReaderName);
+    });
+    afterAll(() => dropHighValueReader(ReaderName));
 
     test("a DB-only condition throws until filled, then reads the SQL-evaluated boolean per entity", async () => {
         await Transaction.noCommit(async () => {
@@ -43,8 +51,9 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
 
             // Fresh retrieve → a new Retriever/identity map, so these are freshly-materialised instances the
             // additional binding stamped during projection (NOT the saved ones, whose cache the no-role save
-            // path never fills). Read as a role: the binding exists only where authorization applies.
-            const rows = await asRole(await role(Roles.Super), () =>
+            // path never fills). Read as a role whose rules name the condition: the binding exists only where
+            // authorization applies and the role uses the condition.
+            const rows = await asRole(highValueReader, () =>
                 table(SampleEntity).filter(s => s.name == "retr-hi" || s.name == "retr-lo").toArray()) as SampleEntity[];
             const hi = rows.find(r => r.name === "retr-hi")!;
             const lo = rows.find(r => r.name === "retr-lo")!;
@@ -52,6 +61,18 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             assert.ok(TypeConditionLogic.typeConditionsOf(hi) != null, "cache populated on retrieve, no explicit fill");
             assert.equal(TypeConditionLogic.inTypeCondition(hi, SampleTypeCondition.HighValue), true, "value 7 > 0");
             assert.equal(TypeConditionLogic.inTypeCondition(lo, SampleTypeCondition.HighValue), false, "value 0 not > 0");
+        });
+    });
+
+    // Signum's TypeConditionsForBinding: a role whose rules for the type name no condition (the super user's
+    // plain Write) gets no condition column, so no per-row condition subquery runs for it.
+    test("a role whose rules do not name the condition gets no retrieve-time binding", async () => {
+        await Transaction.noCommit(async () => {
+            await SampleEntity.create({ name: "retr-super", secret: "s", value: toInt(7) }).save();
+            const rows = await asRole(await role(Roles.Super), () =>
+                table(SampleEntity).filter(s => s.name == "retr-super").toArray()) as SampleEntity[];
+            assert.equal(rows.length, 1);
+            assert.equal(TypeConditionLogic.typeConditionsOf(rows[0]!), undefined, "no condition was bound for this role");
         });
     });
 });

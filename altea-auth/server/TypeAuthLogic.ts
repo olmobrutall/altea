@@ -42,7 +42,7 @@ import { WithConditions, ConditionRule, maxBound, minBound, maxDB, maxUI, assert
 import { mergeTypeConditions } from "./TypeConditionMerger";
 import { buildAuthFilter, authFilterLambda, rebasePartFilter, conditionValueLambda } from "./TypeConditionAlgebra";
 import { FilterQueryArgs, findQuerySources, querySourceCtor } from "@altea/altea/server/schema/filterQueryArgs";
-import type { QueryFilterOptions } from "@altea/altea/server/schema/entityEvents";
+import { QueryFilterResult, type QueryFilterOptions } from "@altea/altea/server/schema/entityEvents";
 import { computeAllowed, type ComputedCache } from "./AuthCache";
 import { section, groupByRole, attrs, conditionsXml, parseEnum, sectionRows, syncRulesScript, conditionedRules, isLegacyPartRule, conditionSymbols, typeReplacementKey, typeConditionReplacementKey, type AuthImportCtx } from "./AuthRulesXml";
 import { SafeConsole } from "@altea/altea/server/safeConsole";
@@ -301,12 +301,30 @@ export namespace TypeAuthLogic {
                     if (TypeConditionLogic.isQueryAuditor(ctor, tc))
                         continue;
                     specs.push({
-                        valueLambda: () => AuthLogic.isEnabled() && AuthLogic.currentRoleKey() != null
+                        valueLambda: () => AuthLogic.isEnabled() && AuthLogic.currentRoleKey() != null && roleUsesCondition(ctor, tc)
                             ? conditionValueLambda(ctor, elementType, tc)
                             : undefined,
                         set: (e, v) => TypeConditionLogic.setCached(e as Entity, tc, v === true || v === 1),
                     });
                 }
+                // The same values for rows a CACHE served: the cache never ran the SELECT those bindings
+                // ride on. One fill query for the batch, under the same "does this role use one" rule —
+                // the counterpart of Signum's InTypeCondition, which fills a cached entity on demand.
+                const bound = TypeConditionLogic.conditionsFor(ctor).filter(tc =>
+                    !TypeConditionLogic.hasSyncInMemoryCondition(ctor, tc) && !TypeConditionLogic.isQueryAuditor(ctor, tc));
+                if (bound.length > 0)
+                    sb.schema.entityEvents(ctor as Type<Entity>).retrievedFromCache.push(async entities => {
+                        if (!AuthLogic.isEnabled() || AuthLogic.currentRoleKey() == null)
+                            return;
+                        const caches = await TypeLogic.caches();
+                        const typeId = caches.tryTypeToId(ctor);
+                        if (typeId == null)
+                            return;
+                        const used = (await rulesLazy.value()).getAllowed(typeId, caches).conditionRules
+                            .some(cr => cr.typeConditions.some(c => bound.some(tc => c === tc || c.key === tc.key)));
+                        if (used)
+                            await TypeConditionLogic.fillTypeConditions(entities);
+                    });
             }
         });
     }
@@ -400,7 +418,27 @@ export namespace TypeAuthLogic {
     // when it meets THAT table source. Synchronous, like every queryFilter hook — and self-sufficient: it
     // demands the caches it folds the role's allowance from, and the auditor verdicts for this source, so a
     // query pays for the types it actually reads. Nothing is resolved in advance for it any more.
-    function authQueryFilterHook(ctx: QueryFilterOptions): LambdaExpression | undefined {
+    /**
+     * Signum's TypeConditionsForBinding: a retrieve-time condition column is bound only for the conditions
+     * the current role's rules for that type actually name. A role with no condition rules on the type
+     * (a super user with a plain Write) gets no column, so no per-row condition subquery runs for it.
+     * Property and operation condition rules are keyed by the type's own condition rules, so the type rules
+     * are the complete set. Read during the bind, like the row filter (a cold cache re-binds).
+     */
+    function roleUsesCondition(ctor: Type<Entity>, tc: TypeConditionSymbol): boolean {
+        const { rules, caches } = foldingCaches();
+        const typeId = caches.tryTypeToId(ctor);
+        if (typeId == null)
+            return false;
+        return rules.getAllowed(typeId, caches).conditionRules.some(cr => cr.typeConditions.some(c => c === tc || c.key === tc.key));
+    }
+
+    // Signum's TypeAuthLogic_FilterQuery: the SQL predicate AND its in-memory twin
+    // (`e => e.IsAllowedFor(tab, ui, args)`), which a CACHED type's retrieve applies to the rows the cache
+    // served. It evaluates the same rules, for the same role, as the WHERE; a DB-only condition the role
+    // uses is normally filled already (retrievedFromCache), else isAllowedFor fills it, as Signum's
+    // InTypeCondition does.
+    function authQueryFilterHook(ctx: QueryFilterOptions): QueryFilterResult | undefined {
         const rk = AuthLogic.currentRoleKey();
         if (rk == null || !AuthLogic.isEnabled())
             return undefined;
@@ -408,10 +446,13 @@ export namespace TypeAuthLogic {
         const typeId = caches.tryTypeToId(ctx.ctor);
         if (typeId == null)
             return undefined;
-        return authFilterLambda(
+        const lambda = authFilterLambda(
             buildAuthFilter(ctx.ctor, ctx.elementType, rules.getAllowed(typeId, caches, rk),
                 TypeAllowedBasic.Read, true, auditedConditions(ctx.ctor, rk, ctx.args)),
             ctx.elementType);
+        if (lambda == null)
+            return undefined;
+        return new QueryFilterResult(lambda, e => isAllowedFor(e, TypeAllowedBasic.Read, true, rk));
     }
 
     // Standalone-part row filter (installed per back-reference Part in `start`): rebase the ROOT owner's

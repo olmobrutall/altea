@@ -162,13 +162,15 @@ export namespace AuthLogic {
         invalidateBlobWith(roleGraphLazy);
 
         // Invalidated by a UserEntity save, so renaming or re-roling the anonymous user takes effect
-        // without a restart. (Signum's is WithoutInvalidations, i.e. never.)
+        // without a restart. (Signum's is WithoutInvalidations, i.e. never.) `useBaseImplementation`:
+        // UserEntity is Transactional, and a cache-backed lazy would cache every type it names — Signum's
+        // InvalidateWith.UseBaseImplementation, the local-event invalidation for exactly this case.
         anonymousUserLazy = sb.globalLazy(async () => {
             const user = await retrieveUserByUsername(anonymousUserName!);
             if (user == null)
                 throw new Error(`AnonymousUser with name '${anonymousUserName}' not found`);
             return user;
-        }, { invalidateWith: [UserEntity], name: "AnonymousUser" });
+        }, { invalidateWith: [UserEntity], useBaseImplementation: true, name: "AnonymousUser" });
 
         // When the host set a web
         // builder on the SchemaBuilder, wire the whole auth HTTP surface (authentication middleware +
