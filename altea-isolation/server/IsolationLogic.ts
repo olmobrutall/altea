@@ -11,6 +11,7 @@ import type { Lite } from "@altea/altea/data/lite";
 import type { Quoted } from "quote-transformer/quoted";
 import { ConstantExpression, Expression, LambdaExpression, ObjectExpression } from "@altea/altea/server/linq/expressions";
 import type { RuntimeType } from "@altea/altea/server/runtimeTypes";
+import { QueryFilterResult } from "@altea/altea/server/schema/entityEvents";
 import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { OperationLogic } from "@altea/altea/server/operationLogic";
 import { UserWithClaims } from "@altea/altea/data/security";
@@ -213,7 +214,7 @@ export namespace IsolationLogic {
             const curr = current();
             if (curr == null || ExecutionMode.isInGlobal())
                 return undefined;
-            return lambdaOf(isolationRowPredicate(curr), ctx.elementType);
+            return filterOf(isolationRowPredicate(curr), ctx.elementType);
         });
     }
 
@@ -269,7 +270,7 @@ export namespace IsolationLogic {
             const curr = current();
             if (curr == null || ExecutionMode.isInGlobal())
                 return undefined;
-            return lambdaOf(strategy === "Isolated" ? isolatedPredicate(curr) : optionalPredicate(curr), ctx.elementType);
+            return filterOf(strategy === "Isolated" ? isolatedPredicate(curr) : optionalPredicate(curr), ctx.elementType);
         });
 
         // A set-based INSERT builds its rows from a projection, so it never
@@ -310,6 +311,12 @@ export namespace IsolationLogic {
     // `isolation` member, which every registered type has.
     function lambdaOf(predicate: unknown, elementType: RuntimeType): LambdaExpression {
         return Expression.fromQuotedLambda(predicate as Quoted<(e: never) => boolean>, [elementType]);
+    }
+
+    // Signum's FilterQueryResult(inDatabase, inMemory) with the same lambda twice: a quoted predicate IS a
+    // JS function, so a cached retrieve filters the rows the cache served with the very rule the WHERE uses.
+    function filterOf(predicate: unknown, elementType: RuntimeType): QueryFilterResult {
+        return new QueryFilterResult(lambdaOf(predicate, elementType), predicate as (e: Entity) => boolean);
     }
 
     // ---- save-time enforcement ------------------------------------------------------------------------

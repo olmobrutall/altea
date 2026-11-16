@@ -5,9 +5,31 @@ import { LiteImp, registerCustomLite } from "@altea/altea/data/lite";
 import type { Lite } from "@altea/altea/data/lite";
 import type { PrimaryKey } from "@altea/altea/data/entity";
 import { planLiteColumns } from "../../server/LiteColumnsFinder";
+import { escapedObjectName } from "../../server/CachedTable";
+import { ObjectName, SchemaName, defaultDatabaseName, defaultSchemaName } from "@altea/altea/server/schema/objectName";
+import { reflect } from "@altea/altea/data/reflection";
+import { Entity, MixinEntity } from "@altea/altea/data/entity";
+import { entity, mixin, quoted } from "@altea/altea/data/decorators";
 import {
     CountryEntity, CurrencyEntity, DepartmentEntity, EmployeeEntity, EmployeeLite, OrderEntity,
 } from "../data/shop";
+
+// A display string over MIXIN fields (BPMPortal's `UserEntity.toString` reads `mixin(UserMixin).firstName`).
+// Local to this offline schema, so the DB-backed suite's generated schema does not change.
+@reflect
+class PersonNameMixin extends MixinEntity {
+    firstName: string = "";
+    lastName: string = "";
+}
+
+@entity("Main", "Transactional")
+@mixin(() => [PersonNameMixin])
+class MixinNamedEntity extends Entity {
+    code: string = "";
+    secret: string = "";
+
+    @quoted toString(): string { return `${this.mixin(PersonNameMixin).firstName} ${this.mixin(PersonNameMixin).lastName}`; }
+}
 
 // The column planner in isolation — NO DATABASE. It decides how few columns a semi-cached `Lite<T>` needs,
 // which is what keeps a cached `Country → Lite<Employee>` from dragging Employee (and Employee's own
@@ -21,6 +43,7 @@ sb.include(CurrencyEntity);
 sb.include(EmployeeEntity);
 sb.include(OrderEntity);
 sb.include(DepartmentEntity);
+sb.include(MixinNamedEntity);
 sb.complete();
 
 const columnNames = (type: Parameters<typeof planLiteColumns>[0]): string[] =>
@@ -55,6 +78,32 @@ describe("LiteColumnsFinder", () => {
         assert.equal(plan.usesToStrColumn, true);
         assert.deepEqual(plan.columns.map(c => c.name), [sb.schema.table(OrderEntity).toStrColumn!.name]);
         assert.ok(!plan.columns.some(c => /total/i.test(c.name)));
+    });
+
+    test("a toString() over mixin fields needs exactly those mixin columns, and builds from them", () => {
+        const table = sb.schema.table(MixinNamedEntity);
+        const plan = planLiteColumns(MixinNamedEntity, table, undefined);
+        assert.equal(plan.usesToStrColumn, false);
+        const mixinFields = Object.values(table.mixins)[0]!.fields;
+        assert.deepEqual(plan.columns.map(c => c.name).sort(), [
+            mixinFields["firstName"]!.field.columns()[0]!.name,
+            mixinFields["lastName"]!.field.columns()[0]!.name,
+        ].sort());
+
+        // The partial entity CachedTableLite builds: mixin fields set by their bare name.
+        const partial = new MixinNamedEntity();
+        (partial as { id: PrimaryKey }).id = 7 as PrimaryKey;
+        partial.isNew = false;
+        (partial as unknown as Record<string, unknown>)["firstName"] = "Ada";
+        (partial as unknown as Record<string, unknown>)["lastName"] = "Lovelace";
+        assert.equal(plan.build(partial).toString(), "Ada Lovelace");
+    });
+
+    test("cache SQL escapes a reserved-word table name (auth.User)", () => {
+        const name = new ObjectName("User", new SchemaName("auth", defaultDatabaseName));
+        assert.equal(escapedObjectName(name, false), "auth.[User]");
+        assert.equal(escapedObjectName(name, true), "auth.\"User\"");
+        assert.equal(escapedObjectName(new ObjectName("Country", defaultSchemaName), false), "Country");
     });
 
     describe("refusals (loud at startup, never a silently wrong lite)", () => {
