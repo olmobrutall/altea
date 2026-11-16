@@ -103,8 +103,16 @@ class LiteColumnsFinder extends ExpressionVisitor {
         this.param = previous;
     }
 
+    // `e.mixin(M)` reads no column of its own: a mixin's fields are columns of this same table, addressed by
+    // their bare name (and filled onto the partial entity that way), so `e.mixin(M).x` is `e.x` here.
+    private isParamOrItsMixin(node: Expression): boolean {
+        return node === this.param
+            || (node instanceof CallExpression && node.func instanceof PropertyExpression
+                && node.func.object === this.param && node.func.propertyName === "mixin");
+    }
+
     override visitProperty(node: PropertyExpression): Expression {
-        if (node.object === this.param) {
+        if (this.isParamOrItsMixin(node.object)) {
             this.addField(node.propertyName);
             return node;
         }
@@ -136,7 +144,7 @@ class LiteColumnsFinder extends ExpressionVisitor {
             name = current.propertyName;
             current = current.object;
         }
-        return current === this.param ? name : undefined;
+        return this.isParamOrItsMixin(current) ? name : undefined;
     }
 
     override visitCall(node: CallExpression): Expression {
@@ -147,6 +155,8 @@ class LiteColumnsFinder extends ExpressionVisitor {
         }
         // Any other unexpanded method ON THE ENTITY cannot be evaluated from columns: an expression member
         // would have been inlined by fromQuotedLambda, so this is a real (untranslated) method.
+        if (this.isParamOrItsMixin(node))
+            return node;
         if (node.func instanceof PropertyExpression && node.func.object === this.param)
             throw new Error(this.unsupported(`it calls '${node.func.propertyName}()', which is neither '@quoted' nor a column`));
 

@@ -19,7 +19,17 @@ import {
 import { Schema } from "@altea/altea/server/schema/schema";
 import type { Table } from "@altea/altea/server/schema/table";
 import type { CustomLiteClass } from "@altea/altea/data/lite";
+import type { ObjectName } from "@altea/altea/server/schema/objectName";
 import { planLiteColumns, type LiteColumnsPlan } from "./LiteColumnsFinder";
+
+/** `[db].[schema].[name]`, each part escaped only where it must be (a reserved word such as `User`, a
+ *  non-simple name) — the same rule as SqlBuilder.objectName. `ObjectName.toString()` is unescaped. */
+export function escapedObjectName(name: ObjectName, isPostgres: boolean): string {
+    return [name.schema.database.name, name.schema.name, name.name]
+        .filter(p => p !== "")
+        .map(p => sqlEscape(p, isPostgres))
+        .join(".");
+}
 
 // Port of Signum.Caching's CachedTableBase / CachedTable<T> / CachedTableConstructor — see
 // port/Cache.md.
@@ -153,7 +163,7 @@ export class CachedTable<T extends Entity> extends CachedTableBase {
         // mangled by the dialect's identifier case folding, and the reader is a plain index walk.
         const isPostgres = schema === Schema.current ? Connector.current().isPostgres : this.table.isPostgres;
         const select = this.columns.map((c, i) => `${sqlEscape(c.name, isPostgres)} AS c${i}`).join(", ");
-        this.sql = `SELECT ${select} FROM ${this.table.name.toString()}`;
+        this.sql = `SELECT ${select} FROM ${escapedObjectName(this.table.name, isPostgres)}`;
 
         this.rows = new ResetLazy<Map<PrimaryKey, CachedRow>>(() => this.executeLoad());
         this.rows.name = type.name;
@@ -423,10 +433,16 @@ export class CachedTable<T extends Entity> extends CachedTableBase {
     }
 
     private buildBackReferenceIndex(fkProperty: string): Map<string, PrimaryKey[]> {
-        const fkField = this.table.fields[fkProperty];
-        if (fkField == null || !(fkField.field instanceof FieldReference))
+        // The same columns the query path accepts (QueryBinder's backReferenceColumn): a plain reference, or
+        // an @implementedBy with ONE implementation (BPMPortal's DeleteLogsTypeOverridesEmbedded.parameters,
+        // retargeted to ApplicationConfigurationEntity).
+        const fkField = this.table.fields[fkProperty]?.field;
+        const fkColumn = fkField instanceof FieldReference ? fkField.column
+            : fkField instanceof FieldImplementedBy && fkField.implementationColumns.length === 1 ? fkField.implementationColumns[0]
+            : undefined;
+        if (fkColumn == null)
             throw new Error(`${this.type.name} has no back-reference field '${fkProperty}'`);
-        const fkIndex = this.indexOf(fkField.field.column);
+        const fkIndex = this.indexOf(fkColumn);
         const orderField = Object.values(this.table.fields).find(ef => ef.fieldInfo.isRowOrder);
         const orderIndex = orderField?.field instanceof FieldValue ? this.indexOf(orderField.field.column) : undefined;
 
@@ -511,8 +527,8 @@ export class CachedTableLite extends CachedTableBase {
         const select = this.columns.map((c, i) => `lt.${sqlEscape(c.name, isPostgres)} AS c${i}`).join(", ");
         // INNER JOIN the OWNER on its FK: only rows some cached row points at.
         // Duplicates from the join collapse in the by-id map.
-        this.sql = `SELECT ${select} FROM ${this.table.name.toString()} lt` +
-            ` INNER JOIN ${owner.table.name.toString()} ow ON ow.${sqlEscape(column.name, isPostgres)} = lt.${sqlEscape(pk.name, isPostgres)}`;
+        this.sql = `SELECT ${select} FROM ${escapedObjectName(this.table.name, isPostgres)} lt` +
+            ` INNER JOIN ${escapedObjectName(owner.table.name, isPostgres)} ow ON ow.${sqlEscape(column.name, isPostgres)} = lt.${sqlEscape(pk.name, isPostgres)}`;
 
         this.rows = new ResetLazy<Map<string, CachedRow>>(() => this.executeLoad());
         this.rows.name = `Lite<${type.name}>`;

@@ -20,7 +20,6 @@ import type { Table } from "@altea/altea/server/schema/table";
 import { CachedTableLite, CachedTable, CachedTableBase, installCachedTableHooks } from "./CachedTable";
 import { CacheServer } from "./CacheServer";
 import type { IServerBroadcast } from "./Broadcast/IServerBroadcast";
-import { TypeConditionLogic } from "@altea/altea-auth/server/TypeConditionLogic";
 import { CachePermission } from "../data/CachePermission";
 // Side effect: registers `CacheMessage`. A `msg()` container registers when its module is imported and
 // the translation sync reads the LIVE registry, so a container only the CLIENT imports (here, the cache
@@ -212,37 +211,17 @@ export namespace CacheLogic {
 
     // ---- Schema completed --------------------------------------------------------------------------
 
-    function schemaCompleted(schema: Schema): void {
+    function schemaCompleted(_schema: Schema): void {
         // Every cached type's completer, once every table (and every other cached table) exists.
         for (const controller of controllers.values())
             controller?.cachedTable.buildCompleter();
 
-        // The cache serves rows without running the query a condition lives in, so a cached read would
-        // bypass it. A DB-evaluated TypeCondition arrives as an `additionalBindings` registration — a
-        // value the binder folds into the retrieval SELECT — which the cached path cannot compute. FAIL
-        // LOUDLY at startup rather than silently under-filtering.
-        const withBindings = [...controllers.entries()]
-            .filter(([t, c]) => c != null && schema.entityEvents(t).additionalBindings.length > 0)
-            .map(([t]) => t.name);
-
-        if (withBindings.length > 0)
-            throw new Error(
-                `These types are cached but carry additional bindings (typically a DB-evaluated TypeCondition), which the cache cannot compute: ` +
-                `${withBindings.join(", ")}. Register the condition with an in-memory evaluator, or do not cache the type.`);
-
-        // ROW-LEVEL SECURITY, enforced ONLY through `queryFilter` — a WHERE the LINQ binder splices into
-        // every query. The cached path issues no query, so a cached read of a conditioned type would
-        // return rows the role must not see. Until a per-row retrieve gate exists, caching such a type is
-        // refused outright:
-        // silently under-filtering is not an acceptable failure mode.
-        const conditioned = [...controllers.entries()]
-            .filter(([t, c]) => c != null && TypeConditionLogic.conditionsFor(t).length > 0)
-            .map(([t]) => t.name);
-
-        if (conditioned.length > 0)
-            throw new Error(
-                `These types are cached but have row-level TypeConditions, which altea enforces as a query filter — a cached read would ` +
-                `bypass it: ${conditioned.join(", ")}. Do not cache a type with TypeConditions.`);
+        // A cached type MAY carry row-level TypeConditions and additional bindings, as in Signum:
+        //  - queries are never served from the cache, so the row filter's WHERE applies to them as usual;
+        //  - a cached RETRIEVE applies the row filters' in-memory twins (QueryFilterResult.inMemory, Signum's
+        //    InMemoryFunction) to the rows it served, and goes to the database when a filter has none;
+        //  - what an additional binding sets during a SQL retrieve is set for cache-served rows by
+        //    EntityEvents.retrievedFromCache (altea-auth fills the DB-only conditions the role uses).
     }
 
     // ---- The per-type controller -------------------------------------------------------------------
@@ -468,42 +447,6 @@ export namespace CacheLogic {
         }
     }
 
-    // Global lazies over types that are NOT cached: their reset handlers, so a broadcast from another
-    // process invalidates them too (see CacheGlobalLazyManager.attachInvalidations).
-    const lazyInvalidatorsByType = new Map<Type<Entity>, (() => void)[]>();
-
-    // …and the other half of that: this process must also SEND when it writes such a type, or the peers
-    // never hear. The types are deliberately NOT cached (see attachInvalidations), so the send is wired
-    // here rather than riding a cached type's own invalidation.
-    // Without it a write from ANOTHER process — a terminal `import-assets` rewriting the toolbar rows, a
-    // second api node saving an auth rule — leaves this process serving its stale lazy until a restart.
-    // Sent on postRealCommit: a peer that reset on a write that then rolled back would reload the same
-    // stale state and stay stale.
-    const lazyBroadcastAttached = new Set<Type<Entity>>();
-
-    function attachLazyBroadcast(sb: SchemaBuilder, type: Type<Entity>): void {
-        if (lazyBroadcastAttached.has(type))
-            return;
-        lazyBroadcastAttached.add(type);
-
-        const send = (): void => {
-            if (serverBroadcast == null)
-                return;
-            const publish = (): void => serverBroadcast!.send(Method_InvalidateTable, cleanNameOf(type));
-            if (Transaction.hasTransaction())
-                Transaction.postRealCommit(publish);
-            else
-                publish();
-        };
-
-        const ee = sb.schema.entityEvents(type);
-        ee.saved.push(send);
-        ee.preUnsafeDelete.push(send);
-        ee.preUnsafeUpdate.push(send);
-        ee.preUnsafeInsert.push(send);
-        ee.preBulkInsert.push(send);
-    }
-
     /**
      * The broadcast transport is shared infrastructure, not the cache's private business — altea-alert
      * and altea-concurrent-user push their own methods through it. Registration is a FUNCTION rather than
@@ -529,8 +472,6 @@ export namespace CacheLogic {
                 for (const st of semiControllers.get(type) ?? [])
                     st.resetAll(false);
             }
-            for (const invalidate of lazyInvalidatorsByType.get(type) ?? [])
-                invalidate();
         },
         [Method_InvalidateAllTables]: () => {
             invalidateAll(false);
@@ -589,21 +530,17 @@ export namespace CacheLogic {
             }
 
             for (const t of invalidateWith.invalidateWith) {
+                // Signum: `CacheLogic.TryCacheTable(sb, t); GetController(t).Invalidated += …` — every type a
+                // global lazy is invalidated by is CACHED. Besides the invalidation it buys, that is what
+                // keeps those types out of every retrieve's JOINs (EntityCompleter stubs a cached type), the
+                // query shape a Signum app was tuned for. Row-level security still holds: a query is never
+                // served from the cache, and a cached retrieve applies the row filters in memory (Signum's
+                // FilterQueryResult.InMemoryFunction; see Database.retrieveList).
+                tryCacheTable(sb, t);
                 const controller = controllers.get(t);
-                if (controller == null) {
-                    // NOT cached, and deliberately NOT force-cached: declaring
-                    // `sb.globalLazy(…, { invalidateWith: [X] })` must not silently start holding X's
-                    // whole table in memory — in this very repo that would have cached UserQuery,
-                    // Dashboard and the Toolbar entities, all of which carry row-level TypeConditions a
-                    // cached read cannot honour (see schemaCompleted). The lazy keeps the base (local
-                    // event) wiring AND is registered for the broadcast, so an invalidation from ANOTHER
-                    // process still resets it.
-                    super.attachInvalidations(sb, { invalidateWith: [t] }, invalidate);
-                    const list = lazyInvalidatorsByType.get(t);
-                    if (list != null) list.push(invalidate); else lazyInvalidatorsByType.set(t, [invalidate]);
-                    attachLazyBroadcast(sb, t);
-                    continue;
-                }
+                if (controller == null)
+                    throw new Error(`${t.name} is just semi cached (consider changing it to EntityData.Master): ` +
+                        `it is listed in the invalidateWith of a global lazy, which caches it.`);
                 controller.invalidated.push(kind => {
                     if (kind === "invalidated") {
                         invalidate();
