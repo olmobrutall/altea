@@ -4,7 +4,7 @@ import { Decimal, Temporal } from "@altea/altea/data/basics";
 import { FilterOperationKeys } from "@altea/altea/server/dynamicQuery/requests";
 import type { ResultColumn, ResultRow } from "@altea/altea/server/dynamicQuery/resultTable";
 import { ValueProviderBase } from "./ValueProviders";
-import { ConditionAnd, ConditionCompare, ConditionOr, type ConditionBase } from "./Conditions";
+import { ConditionAnd, ConditionCompare, ConditionOr, ConditionQuantifier, type ConditionBase } from "./Conditions";
 import type { ITemplateParser } from "./ValueProviders";
 
 // Port of Signum.Templating's CommonTemplate.cs — see port/Templating.md.
@@ -94,7 +94,7 @@ function matchBracket(text: string, open: number): number {
 export const operationRegexSource = String.raw`!\^=|!\$=|!\*=|!%=|!=|\^=|\$=|\*=|%=|<=|>=|==|=|<|>`;
 
 // `token operation value` inside an @if / @any bracket.
-const tokenOperationValueRegex = new RegExp(String.raw`^(?<token>((?<type>[\w]):)?.+?) *(?<operation>(${operationRegexSource})) *(?<value>[^\]]+)$`);
+const tokenOperationValueRegex = new RegExp(String.raw`^(?<token>((?<type>[\w]):)?.+?) *(?<operation>(${operationRegexSource})) *(?<value>[^\]]*)$`);
 
 // `token[:format]`, where the token itself may contain bracketed segments.
 const tokenFormatRegex = /^(?<token>((?<type>[\w]):)?((\[[^[\]]+\])|([^[\]:]+))+)(:(?<format>.*))?$/;
@@ -158,18 +158,66 @@ export function toStringOperation(operation: FilterOperationKeys): string {
     }
 }
 
-/** An @if / @any bracket body: `A && B`, `A OR B`, `Token op Value`
+/** @any was a block, so its answer could not be combined with anything else. The quantifiers say the same
+ *  thing as an ordinary condition, which @if can combine. */
+export function quantifierInsteadOfAnyMessage(keyword: string, expr: string): string {
+    return `@${keyword}[${expr}] is no longer supported. Ask the same question inside @if, with a quantifier: ` +
+        "@if[Collection.AnyElement($x => $x.Something = Value)] to join the collection into the query, " +
+        "@if[Collection.AnyNested($x => $x.Something = Value)] for a correlated sub-query, or " +
+        "@if[m:Model.Collection.Any($x => $x.Something = Value)] for a collection already in memory. All and Not variants read the same way.";
+}
+
+/** The first occurrence of the separator that is not inside brackets or parentheses. */
+export function indexOfTopLevel(expr: string, separator: string): number {
+    let depth = 0;
+
+    for (let i = 0; i < expr.length; i++) {
+        const c = expr[i];
+
+        if (c === "(" || c === "[")
+            depth++;
+        else if (c === ")" || c === "]")
+            depth--;
+        else if (depth === 0 && expr.substring(i, i + separator.length) === separator)
+            return i;
+    }
+
+    return -1;
+}
+
+/** The index of the parenthesis closing the one at `open`, or -1. */
+export function indexOfClosingParenthesis(expr: string, open: number): number {
+    let depth = 0;
+
+    for (let i = open; i < expr.length; i++) {
+        if (expr[i] === "(")
+            depth++;
+        else if (expr[i] === ")" && --depth === 0)
+            return i;
+    }
+
+    return -1;
+}
+
+/** An @if bracket body: `A && B`, `A OR B`, `Token op Value`
  *  or a bare truthiness test. AND / OR bind left-to-right, OR outermost. */
 export function parseCondition(expr: string, variable: string | undefined, parser: ITemplateParser): ConditionBase {
     expr = expr.trim();
 
+    // A separator only separates outside parentheses: a quantifier carries its own condition inside them,
+    // and that condition can use the same separators.
     for (const [sep, make] of [["||", ConditionOr], [" OR ", ConditionOr], ["&&", ConditionAnd], [" AND ", ConditionAnd]] as const) {
-        const at = expr.indexOf(sep);
+        const at = indexOfTopLevel(expr, sep);
         if (at >= 0)
             return new make(
                 parseCondition(expr.slice(0, at), variable, parser),
                 parseCondition(expr.slice(at + sep.length), variable, parser));
     }
+
+    // Before the comparison, because the body of a quantifier usually contains one.
+    const quantifier = ConditionQuantifier.tryParse(expr, parser);
+    if (quantifier != undefined)
+        return quantifier;
 
     const filter = tokenOperationValueRegex.exec(expr);
     if (filter == null)

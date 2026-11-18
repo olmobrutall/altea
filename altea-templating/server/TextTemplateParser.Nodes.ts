@@ -172,7 +172,6 @@ export class BlockNode extends TextNode {
         const ctor = typeof nodeOrCtor === "function" ? nodeOrCtor : nodeOrCtor?.constructor;
         if (ctor === ForeachNode) return "foreach";
         if (ctor === IfNode) return "if";
-        if (ctor === AnyNode) return "any";
         return "block";
     }
 }
@@ -218,78 +217,6 @@ export class ForeachNode extends TextNode {
                 this.valueProvider!.declare(sc.variables);
                 await this.block.synchronize(sc);
             });
-        });
-    }
-}
-
-/** `@any[cond] … @notany … @endany` — "is there at least one row/element matching?". */
-export class AnyNode extends TextNode {
-    readonly anyBlock: BlockNode;
-    notAnyBlock: BlockNode | undefined;
-
-    constructor(public condition: ConditionBase) {
-        super();
-        this.anyBlock = new BlockNode(this);
-    }
-
-    createNotAny(): BlockNode {
-        this.notAnyBlock = new BlockNode(this);
-        return this.notAnyBlock;
-    }
-
-    override printList(p: TextTemplateParameters): void {
-        const filtered = this.condition.getFilteredRows(p);
-        const isRows = p.queryContext != undefined && filtered.every(f => typeof f === "object" && f != null && "index" in (f as object));
-
-        using _ = isRows ? p.queryContext!.overrideRows(filtered as never) : noopDisposable;
-
-        p.stringBuilder.push(emptyPlaceholder);
-        if (filtered.length > 0)
-            this.anyBlock.printList(p);
-        else if (this.notAnyBlock != undefined)
-            this.notAnyBlock.printList(p);
-    }
-
-    override fillQueryTokens(list: QueryToken[]): void {
-        this.condition.fillQueryTokens(list);
-        this.anyBlock.fillQueryTokens(list);
-        this.notAnyBlock?.fillQueryTokens(list);
-    }
-
-    override write(sb: string[], variables: ScopedDictionary<ValueProviderBase>): void {
-        sb.push("@any");
-        this.condition.toStringBrackets(sb, variables);
-        {
-            const newVars = new ScopedDictionary<ValueProviderBase>(variables);
-            this.condition.declare(newVars);
-            this.anyBlock.write(sb, newVars);
-        }
-
-        if (this.notAnyBlock != undefined) {
-            sb.push("@notany");
-            const newVars = new ScopedDictionary<ValueProviderBase>(variables);
-            this.condition.declare(newVars);
-            this.notAnyBlock.write(sb, newVars);
-        }
-
-        sb.push("@endany");
-    }
-
-    // One scope per BLOCK, as `write` gives each one its own `newVars` — the condition's `as $x` is
-    // visible in both halves, and in neither after `@endany`.
-    override async synchronize(sc: TemplateSynchronizationContext): Promise<void> {
-        await withScope(sc, async () => {
-            await this.condition.synchronize(sc, "@any[]");
-
-            for (const block of [this.anyBlock, this.notAnyBlock]) {
-                if (block == undefined)
-                    continue;
-
-                await withScope(sc, async () => {
-                    this.condition.declare(sc.variables);
-                    await block.synchronize(sc);
-                });
-            }
         });
     }
 }

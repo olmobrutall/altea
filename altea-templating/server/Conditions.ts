@@ -1,18 +1,20 @@
 import type { QueryToken } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
 import { FilterOperationKeys } from "@altea/altea/server/dynamicQuery/requests";
-import { ResultTable, type ResultRow } from "@altea/altea/server/dynamicQuery/resultTable";
+import { ResultTable } from "@altea/altea/server/dynamicQuery/resultTable";
 import {
-    ValueProviderBase, TokenValueProvider, parseConstant, type TemplateParameters,
+    ValueProviderBase, TokenValueProvider, parseConstant, type TemplateParameters, type ITemplateParser,
 } from "./ValueProviders";
-import { compareInMemory, ScopedDictionary, toStringOperation } from "./TemplateUtils";
+import {
+    compareInMemory, ScopedDictionary, toStringOperation, parseCondition, indexOfTopLevel, indexOfClosingParenthesis,
+} from "./TemplateUtils";
 // TYPE-only, for the same reason ValueProviders takes it that way: TemplateSync imports this module.
 import type { TemplateSynchronizationContext } from "./TemplateSync";
 
 // Port of Signum.Templating's Conditions.cs — see port/Templating.md.
 //
-// The boolean expression inside an `@if[…]` / `@any[…]` bracket: `A && B`, `A || B`, `Token op Value`, or
-// a bare truthiness test. The result filter is a plain CLOSURE over an in-memory comparison
-// (TemplateUtils.compareInMemory), not a compiled expression tree.
+// The boolean expression inside an `@if[…]` bracket: `A && B`, `A || B`, `Token op Value`, a quantifier
+// over a collection, or a bare truthiness test. A comparison is evaluated in memory
+// (TemplateUtils.compareInMemory), not through a compiled expression tree.
 
 export abstract class ConditionBase {
     abstract clone(): ConditionBase;
@@ -22,7 +24,7 @@ export abstract class ConditionBase {
     /**
      * Repair the tokens this condition names — Signum's `Synchronize`.
      *
-     * `remainingText` is the construct the condition came from (`@if[]`, `@elseif[]`, `@any[]`), printed
+     * `remainingText` is the construct the condition came from (`@if[]`, `@elseif[]`), printed
      * after the token so whoever answers the prompt can see it.
      */
     abstract synchronize(sc: TemplateSynchronizationContext, remainingText: string): Promise<void>;
@@ -48,14 +50,156 @@ export abstract class ConditionBase {
     toString(): string {
         return this.stringify(new ScopedDictionary<ValueProviderBase>(undefined));
     }
+}
 
-    /** The rows an `@any` block should see (and whether there are any). */
-    getFilteredRows(p: TemplateParameters): unknown[] {
-        const filter = this.getResultFilter(p);
-        return p.queryContext!.currentRows.filter(filter);
+export type QuantifierKind = "Any" | "All";
+
+// How the elements of the collection reach the template. A model collection is simply there; a query one
+// has to be asked for, either by joining it in (Element, which multiplies the rows) or as a correlated
+// sub-query (Nested, which keeps one row and a nested table).
+export type QuantifierStrategy = "InMemory" | "Element" | "Nested";
+
+// A quantifier over a collection, written as a lambda so that its body can speak about the element:
+//
+//     @if[m:Entity.Lines.Any($l => $l.Discount > 0)]
+//     @if[Lines.AnyElement($l => $l.Discount > 0 || $l.Discount < 0)]
+//     @if[Lines.AllNested($l => $l.Discount != null)]
+//
+// Unlike a comparison it answers about the collection as a whole, so it can be combined with other
+// conditions.
+export class ConditionQuantifier extends ConditionBase {
+    constructor(
+        public readonly kind: QuantifierKind,
+        public readonly strategy: QuantifierStrategy,
+        public readonly collection: ValueProviderBase | undefined,
+        public readonly body: ConditionBase | undefined,
+    ) { super(); }
+
+    static readonly quantifierRegex: RegExp = /^(?<token>.+?)\.(?<kind>Any|All)(?<strategy>Element|Nested)?\s*\(/;
+
+    /** Parses "Collection.AnyElement($l => ...)". Returns undefined when the expression is not a quantifier
+     *  at all, so that the caller can go on trying a plain comparison. */
+    static tryParse(expr: string, parser: ITemplateParser): ConditionQuantifier | undefined {
+        const m = ConditionQuantifier.quantifierRegex.exec(expr);
+        if (m == null)
+            return undefined;
+
+        const open = m.index + m[0].length - 1;
+        const close = indexOfClosingParenthesis(expr, open);
+
+        // Only a quantifier that spans the whole condition; anything else is a comparison that happens to
+        // contain the word Any, and belongs to the regular path.
+        if (close !== expr.length - 1)
+            return undefined;
+
+        const kindText = m.groups!["kind"];
+        const strategyText = m.groups!["strategy"] ?? "";
+        const kind: QuantifierKind = kindText === "All" ? "All" : "Any";
+        const strategy: QuantifierStrategy = strategyText === "Element" ? "Element" : strategyText === "Nested" ? "Nested" : "InMemory";
+
+        const inner = expr.slice(open + 1, close).trim();
+        const arrow = indexOfTopLevel(inner, "=>");
+
+        if (arrow < 0) {
+            parser.addError(false, `'${expr}' needs a lambda, like ${m.groups!["token"]}.${kindText}${strategyText}($l => $l.Something > 0)`);
+            return new ConditionQuantifier(kind, strategy, undefined, undefined);
+        }
+
+        const parameter = inner.slice(0, arrow).trim();
+        const body = inner.slice(arrow + 2).trim();
+
+        if (!/^\$?\w+$/.test(parameter)) {
+            parser.addError(false, `'${parameter}' is not a valid parameter name in '${expr}'`);
+            return new ConditionQuantifier(kind, strategy, undefined, undefined);
+        }
+
+        // The body refers to the element through the parameter, which is a variable like the one @foreach
+        // declares, so it is written with a $ whether or not the author typed one.
+        const variable = parameter.startsWith("$") ? parameter : "$" + parameter;
+
+        const tokenString = m.groups!["token"].trim();
+        const collectionString = strategy === "InMemory" ? tokenString : tokenString + "." + strategy;
+
+        const collection = ValueProviderBase.tryParse(collectionString, variable, parser);
+
+        if (collection != undefined) {
+            collection.isForeach = true;
+
+            if (strategy === "InMemory" && collection instanceof TokenValueProvider)
+                parser.addError(false, `'${tokenString}' is a query token, so it needs ${kindText}Element or ${kindText}Nested instead of ${kindText}`);
+
+            if (strategy !== "InMemory" && !(collection instanceof TokenValueProvider))
+                parser.addError(false, `'${tokenString}' is not a query token, so it needs ${kindText} instead of ${kindText}${strategyText}`);
+        }
+
+        // The parameter is only in scope inside the body
+        using _ = parser.newVariableScope();
+
+        if (collection != undefined && !parser.variables.has(variable))
+            parser.variables.add(variable, collection);
+
+        return new ConditionQuantifier(kind, strategy, collection, parseCondition(body, "", parser));
     }
 
-    abstract getResultFilter(p: TemplateParameters): (rr: ResultRow) => boolean;
+    override clone(): ConditionBase {
+        return new ConditionQuantifier(this.kind, this.strategy, this.collection, this.body?.clone());
+    }
+
+    override evaluate(p: TemplateParameters): boolean {
+        if (this.collection == undefined || this.body == undefined)
+            return false;
+
+        let any = false;
+        let all = true;
+
+        this.collection.foreach(p, () => {
+            if (this.body!.evaluate(p))
+                any = true;
+            else
+                all = false;
+        });
+
+        return this.kind === "Any" ? any : all;
+    }
+
+    override declare(_variables: ScopedDictionary<ValueProviderBase>): void { }
+
+    override fillQueryTokens(tokens: QueryToken[]): void {
+        this.collection?.fillQueryTokens(tokens, true);
+        this.body?.fillQueryTokens(tokens);
+    }
+
+    override async synchronize(sc: TemplateSynchronizationContext, remainingText: string): Promise<void> {
+        await this.collection?.synchronize(sc, remainingText);
+
+        const scope = sc.newScope();
+        try {
+            this.collection?.declare(sc.variables);
+            await this.body?.synchronize(sc, remainingText);
+        } finally {
+            scope.dispose();
+        }
+    }
+
+    override toStringInternal(sb: string[], variables: ScopedDictionary<ValueProviderBase>): void {
+        let token = this.collection?.toStringWithoutBrackets(variables) ?? "";
+
+        // The strategy lives in the token while it is parsed and in the name while it is written
+        if (this.strategy !== "InMemory" && token.includes("."))
+            token = token.slice(0, token.lastIndexOf("."));
+
+        sb.push(token, ".", this.kind);
+        if (this.strategy !== "InMemory")
+            sb.push(this.strategy);
+        sb.push("(", this.collection?.variable ?? "", " => ");
+
+        const scoped = new ScopedDictionary<ValueProviderBase>(variables);
+        if (this.collection?.variable != undefined)
+            scoped.add(this.collection.variable, this.collection);
+
+        this.body?.toStringInternal(sb, scoped);
+        sb.push(")");
+    }
 }
 
 export class ConditionAnd extends ConditionBase {
@@ -78,12 +222,6 @@ export class ConditionAnd extends ConditionBase {
         this.leftNode.toStringInternal(sb, variables);
         sb.push(" && ");
         this.rightNode.toStringInternal(sb, variables);
-    }
-
-    override getResultFilter(p: TemplateParameters): (rr: ResultRow) => boolean {
-        const left = this.leftNode.getResultFilter(p);
-        const right = this.rightNode.getResultFilter(p);
-        return rr => left(rr) && right(rr);
     }
 
     override async synchronize(sc: TemplateSynchronizationContext, remainingText: string): Promise<void> {
@@ -114,12 +252,6 @@ export class ConditionOr extends ConditionBase {
         this.rightNode.toStringInternal(sb, variables);
     }
 
-    override getResultFilter(p: TemplateParameters): (rr: ResultRow) => boolean {
-        const left = this.leftNode.getResultFilter(p);
-        const right = this.rightNode.getResultFilter(p);
-        return rr => left(rr) || right(rr);
-    }
-
     override async synchronize(sc: TemplateSynchronizationContext, remainingText: string): Promise<void> {
         await this.leftNode.synchronize(sc, remainingText);
         await this.rightNode.synchronize(sc, remainingText);
@@ -147,13 +279,24 @@ export class ConditionCompare extends ConditionBase {
     }
 
     override evaluate(p: TemplateParameters): boolean {
-        const obj = this.valueProvider!.getValue(p);
+        let obj = this.valueProvider!.getValue(p);
 
         if (this.operation == undefined)
             return ConditionCompare.toBool(obj);
 
         const isList = this.operation === FilterOperationKeys.IsIn || this.operation === FilterOperationKeys.IsNotIn;
-        return compareInMemory(this.operation, obj, this.parsedValue(isList));
+        let parsed = this.parsedValue(isList);
+
+        // null can not be written in a condition, only nothing (@if[Name!=]), so for a string nothing has
+        // to mean both: a name that is null is as empty as one that is "". A member of unknown type is
+        // compared as written, which is as a string.
+        const type = this.valueProvider!.type;
+        if (type == undefined || type.typeName === "String") {
+            obj ??= "";
+            parsed ??= "";
+        }
+
+        return compareInMemory(this.operation, obj, parsed);
     }
 
     /** The comparison's right-hand text as a value of the provider's type.
@@ -200,40 +343,7 @@ export class ConditionCompare extends ConditionBase {
             sb.push(" as " + this.valueProvider!.variable);
     }
 
-    /** A condition over a QUERY token filters ROWS; one over a model/global value iterates its collection. */
-    override getFilteredRows(p: TemplateParameters): unknown[] {
-        if (this.valueProvider instanceof TokenValueProvider)
-            return super.getFilteredRows(p);
-
-        const value = this.valueProvider!.getValue(p);
-        if (value == null)
-            return [];
-
-        // `@any[…]` asks "is there at least ONE?", so its provider must yield a collection. NAME the
-        // provider rather than letting the iteration fail: this is an authoring mistake with an obvious
-        // fix (`@if[…]` is the scalar form).
-        if (typeof value !== "object" || !(Symbol.iterator in (value as object)))
-            throw new Error(`@any[${this.valueProvider!.toStringWithoutBrackets(new ScopedDictionary<ValueProviderBase>(undefined))}]`
-                + ` is not a collection — use @if[…] for a single value`);
-
-        return [...(value as Iterable<unknown>)];
-    }
-
-    override getResultFilter(p: TemplateParameters): (rr: ResultRow) => boolean {
-        const tvp = this.valueProvider as TokenValueProvider;
-        const column = p.queryContext!.column(tvp.parsedToken.queryToken!);
-
-        if (this.operation == undefined)
-            return rr => ConditionCompare.toBool(column.values[rr.index]);
-
-        const isList = this.operation === FilterOperationKeys.IsIn || this.operation === FilterOperationKeys.IsNotIn;
-        const parsed = this.parsedValue(isList);
-        const operation = this.operation;
-
-        return rr => compareInMemory(operation, column.values[rr.index], parsed);
-    }
-
-    // A condition's token MAY be Any/All: `@any[Details.Any.Product = X]` is exactly what those are for,
+    // A condition's token MAY be Any/All: `@if[Details.Any.Product = X]` is exactly what those are for,
     // which is why this is the one caller that passes `canAny`. The value is left alone — a FilterValue
     // rename has its own bucket and its own walk, over the stored filters rather than the body text.
     override async synchronize(sc: TemplateSynchronizationContext, remainingText: string): Promise<void> {

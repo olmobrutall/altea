@@ -41,7 +41,7 @@ import type { QueryName } from "@altea/altea/data/dynamicQuery/queryUtils";
 import { ValueProviderBase, type ITemplateParser } from "@altea/altea-templating/server/ValueProviders";
 import { ConditionCompare } from "@altea/altea-templating/server/Conditions";
 import {
-    parseCondition, scanKeywords, splitToken, ScopedDictionary, TemplateError,
+    parseCondition, quantifierInsteadOfAnyMessage, scanKeywords, splitToken, ScopedDictionary, TemplateError,
     type KeywordMatch,
 } from "@altea/altea-templating/server/TemplateUtils";
 import type { OfficeTemplateEntity } from "../data/OfficeTemplate";
@@ -51,7 +51,7 @@ import {
     DrawingNodeProvider, SpreadsheetNodeProvider, WordprocessingNodeProvider, type INodeProvider,
 } from "./NodeProviders";
 import {
-    AnyNode, BaseNode, BlockContainerNode, DeclareNode, ForeachNode, IfNode, MatchNode, TokenNode,
+    BaseNode, BlockContainerNode, DeclareNode, ForeachNode, IfNode, MatchNode, TokenNode,
 } from "./OfficeTemplateNodes";
 import type { Type, BaseEntity } from "@altea/altea/data/entity";
 import type { OfficeModelType } from "./OfficeModelLogic";
@@ -267,29 +267,14 @@ export class OfficeTemplateParser implements ITemplateParser {
                         break;
                     }
 
-                    case "any": {
-                        const cond = parseCondition(expr, variable, this);
-                        const any = new AnyNode(matchNode.nodeProvider, cond);
-                        any.anyToken = matchNode;
-                        this.pushBlock(any);
-                        if (cond instanceof ConditionCompare)
-                            this.declareVariable(cond.valueProvider);
+                    case "any":
+                        this.addError(true, quantifierInsteadOfAnyMessage("any", expr));
                         break;
-                    }
-                    case "notany": {
-                        const an = this.peekBlock(AnyNode);
-                        if (an != null)
-                            an.notAnyToken = matchNode;
+                    case "notany":
+                    case "endany":
+                        // The error on @any already said what to do; saying it again for every part of the
+                        // block only buries it.
                         break;
-                    }
-                    case "endany": {
-                        const an = this.popBlock(AnyNode);
-                        if (an != null) {
-                            an.endAnyToken = matchNode;
-                            an.replaceBlock();
-                        }
-                        break;
-                    }
 
                     case "if": {
                         const cond = parseCondition(expr, variable, this);
@@ -406,12 +391,16 @@ export class OfficeTemplateParser implements ITemplateParser {
         if (this.stack.length > 0) {
             const missing = this.stack.map(a =>
                 a instanceof IfNode ? "@endif" :
-                a instanceof AnyNode ? "@endany" :
                 a instanceof ForeachNode ? "@endforeach" :
                 "@end?").join(", ");
             this.addError(true, `Missing ${missing}`);
             this.stack.length = 0;
         }
+    }
+
+    newVariableScope(): Disposable {
+        this.variables = new ScopedDictionary<ValueProviderBase>(this.variables);
+        return { [Symbol.dispose]: () => { this.variables = this.variables.previous!; } };
     }
 
     private pushBlock(node: BlockContainerNode): void {
