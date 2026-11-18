@@ -35,11 +35,8 @@
 // NOT ported from Signum.Playwright (each is a module altea does not have, or a Playwright feature that
 // makes the C# machinery unnecessary — the closure scoping IS ported, see above):
 //  - `SignumPlaywrightTestClass`'s CDP debug mode — the suite owns the launch, so `headless: false` covers it.
-//  - `HtmlLineProxy`, `GuidBoxLineProxy`, `ColorLineProxy`'s picker, `EntityListProxy` (altea has no
-//    EntityList line — see CLAUDE.md's altea-dynamic notes), `EnumCheckBoxListProxy`, `MultiValueLineProxy`.
-//  - `Toolbar/ToolbarSidebarProxy` (altea-toolbar's sidebar) and `Search/SearchValueLineProxy` /
-//    `ColumnEditorProxy` / `ContextMenuProxy` — the panel-level proxies; the underlying selectors are the
-//    same, so they are small additions when a test needs them.
+//  - `ColorLineProxy`'s picker, `EntityListProxy` (altea has no EntityList line — see CLAUDE.md's
+//    altea-dynamic notes), `EnumCheckBoxListProxy`, `MultiValueLineProxy`.
 export * from "./PlaywrightExtensions";
 export * from "./tokens";
 export * from "./liteKeys";
@@ -48,7 +45,9 @@ export * from "./Frames/LineContainer";
 export * from "./Frames/EntityButtonContainer";
 export * from "./Frames/FramePageProxy";
 export * from "./Frames/FrameModalProxy";
+export * from "./Frames/WidgetContainer";
 export * from "./ModalProxies/ModalProxy";
+export * from "./ModalProxies/AutoLineModalProxy";
 export * from "./Search/SearchPageProxy";
 export * from "./Search/SearchModalProxy";
 export * from "./Search/SearchControlProxy";
@@ -56,4 +55,8 @@ export * from "./Search/ResultTableProxy";
 export * from "./Search/FiltersProxy";
 export * from "./Search/QueryTokenBuilderProxy";
 export * from "./Search/PaginationSelectorProxy";
+export * from "./Search/ColumnEditorProxy";
+export * from "./Search/ContextMenuProxy";
+export * from "./Search/SearchValueLineProxy";
+export * from "./Toolbar/ToolbarSidebarProxy";
 export * from "./LineProxies/index";

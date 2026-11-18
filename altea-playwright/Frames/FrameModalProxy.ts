@@ -1,10 +1,11 @@
 import type { Locator } from "playwright";
 import { PropertyRoute } from "@altea/altea/data/propertyRoute";
-import type { BaseEntity, Type } from "@altea/altea/data/entity";
+import type { BaseEntity, Entity, Type } from "@altea/altea/data/entity";
+import type { DeleteSymbol } from "@altea/altea/data/operations";
 import { isPresent, waitNotPresent, waitVisible, type AsyncScoped } from "../PlaywrightExtensions";
 import { EntityButtonContainer } from "./EntityButtonContainer";
 import { LineContainer } from "./LineContainer";
-import { MessageModalProxy } from "../ModalProxies/ModalProxy";
+import { closeMessageModal, MessageModalProxy } from "../ModalProxies/ModalProxy";
 
 // Port of Signum.Playwright's Frames/FrameModalProxy.cs — an entity in a MODAL (what an EntityLine's
 // create / view, or a search page's Create, opens).
@@ -67,7 +68,21 @@ export class FrameModalProxy<T extends BaseEntity> extends EntityButtonContainer
         this.avoidClose = true;
     }
 
-    /** Signum's `OnException` — remember it, so the scope can leave the failure on screen. */
+    async waitForClose(): Promise<void> {
+        await this.modal.waitFor({ state: "hidden" });
+    }
+
+    /** Execute a Delete operation: the modal goes away instead of refreshing. */
+    async delete(operation: DeleteSymbol<T & Entity>, options?: { consumeAlert?: boolean; groupId?: string }): Promise<void> {
+        await this.operationClick(operation, options?.groupId);
+        if (options?.consumeAlert !== false)
+            await closeMessageModal(this.modal.page(), "yes");
+
+        await this.waitForClose();
+        this.avoidClose = true;
+    }
+
+    /** Signum's `OnException`— remember it, so the scope can leave the failure on screen. */
     onException(error: unknown): void { this.failure = error; }
 
     /** Signum's `DisposeAsync`: close what is still open, then let the opener settle. */

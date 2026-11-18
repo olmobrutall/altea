@@ -21,6 +21,13 @@ import { EntityTabRepeaterProxy } from "../LineProxies/EntityTabRepeaterProxy";
 import { EntityTableProxy } from "../LineProxies/EntityTableProxy";
 import { EntityCheckboxListProxy } from "../LineProxies/EntityCheckboxListProxy";
 import { FileLineProxy } from "../LineProxies/FileLineProxy";
+import { GuidBoxLineProxy } from "../LineProxies/GuidBoxLineProxy";
+import { HtmlEditorLineProxy } from "../LineProxies/HtmlLineProxy";
+import type { QueryName } from "@altea/altea/data/dynamicQuery/queryUtils";
+import { queryKeyOf } from "../tokens";
+import { QueryTokenBuilderProxy } from "../Search/QueryTokenBuilderProxy";
+import { SearchControlProxy } from "../Search/SearchControlProxy";
+import { SearchValueLineProxy } from "../Search/SearchValueLineProxy";
 
 // Port of Signum.Playwright's Frames/LineContainer.cs — "the thing that holds lines": an entity page, an
 // entity modal, a repeater row, a detail. Everything a test does to a form goes through it.
@@ -126,6 +133,12 @@ export class LineContainer<T extends BaseEntity> {
         await waitNotPresent(this.lineLocator(property).locator);
     }
 
+    /** The container of an embedded / part member: its lines are addressed from that member on. */
+    subContainer<S extends BaseEntity | null>(property: Quoted<(t: T) => S>, element?: Locator): LineContainer<NonNullable<S>> {
+        const { locator, route } = this.lineLocator(property);
+        return new LineContainer<NonNullable<S>>(element ?? locator, route);
+    }
+
     // ---- The lines ---------------------------------------------------------------------------------
 
     checkbox(property: Quoted<(t: T) => boolean>): CheckboxLineProxy {
@@ -149,9 +162,19 @@ export class LineContainer<T extends BaseEntity> {
         return new EnumLineProxy<S>(locator, route);
     }
 
+    guid(property: Quoted<(t: T) => TextMember>): GuidBoxLineProxy {
+        const { locator, route } = this.lineLocator(property);
+        return new GuidBoxLineProxy(locator, route);
+    }
+
     number<S extends NumberMember>(property: Quoted<(t: T) => S>): NumberLineProxy<S> {
         const { locator, route } = this.lineLocator(property);
         return new NumberLineProxy<S>(locator, route);
+    }
+
+    htmlEditor(property: Quoted<(t: T) => TextMember>): HtmlEditorLineProxy {
+        const { locator, route } = this.lineLocator(property);
+        return new HtmlEditorLineProxy(locator, route);
     }
 
     textBox(property: Quoted<(t: T) => TextMember>): TextBoxLineProxy {
@@ -225,6 +248,10 @@ export class LineContainer<T extends BaseEntity> {
         return this.autoLine(property).setValueUntyped(value);
     }
 
+    queryTokenBuilder<S>(property: Quoted<(t: T) => S>): QueryTokenBuilderProxy {
+        return new QueryTokenBuilderProxy(this.lineLocator(property).locator);
+    }
+
     // ---- Tabs --------------------------------------------------------------------------------------
 
     /**
@@ -238,6 +265,23 @@ export class LineContainer<T extends BaseEntity> {
         await tab.click();
         await waitVisible(this.element.locator(".nav-tabs .nav-link.active"));
         return this;
+    }
+
+    // ---- Embedded searches -------------------------------------------------------------------------
+
+    /** The SearchControl of this query inside the container; `getSearchControl` also waits for its first search. */
+    searchControl<Q extends BaseEntity>(queryName: Type<Q> & QueryName): SearchControlProxy<Q> {
+        return new SearchControlProxy<Q>(this.element.locator(`div.sf-search-control[data-query-key='${queryKeyOf(queryName)}']`), queryName);
+    }
+
+    async getSearchControl<Q extends BaseEntity>(queryName: Type<Q> & QueryName): Promise<SearchControlProxy<Q>> {
+        const sc = this.searchControl(queryName);
+        await sc.waitInitialSearchCompleted();
+        return sc;
+    }
+
+    getSearchValueLine(queryName: QueryName): SearchValueLineProxy {
+        return new SearchValueLineProxy(this.element.locator(`[data-value-query-key='${queryKeyOf(queryName)}']`));
     }
 }
 

@@ -84,9 +84,46 @@ LISTEN/NOTIFY has no such peer endpoint, so the application-side helper uses the
 - `SignumPlaywrightTestClass`'s CDP debug mode (launch Chrome with a user-data-dir, connect over the
   debugging port, keep it open on failure). The suite owns the `chromium.launch()`, so watching a run is
   `headless: false` / `slowMo` there — which is what that machinery re-created for xUnit.
-- `HtmlLineProxy`, `GuidBoxLineProxy`, `EntityListProxy` (altea has no EntityList line),
-  `EnumCheckBoxListProxy`, `MultiValueLineProxy`.
-- The panel proxies: `ToolbarSidebarProxy`, `SearchValueLineProxy`, `ColumnEditorProxy`,
-  `ContextMenuProxy` — the underlying selectors are the same, so each is a small addition when a test
-  needs one.
+- `EntityListProxy` (altea has no EntityList line), `EnumCheckBoxListProxy`, `MultiValueLineProxy`.
 - `Signum.Playwright.Workflow` (the `CaseFrame` page / modal proxies).
+- `ContextMenuProxy.WaitNotLoadingAsync`: the row context menu is not rendered until its items loaded,
+  so there is no `.sf-tm-selected-loading` item in it to wait on.
+
+## The modal / panel proxies — where they differ from Signum
+
+Ported one for one (`AutoLineModalProxy`, `WidgetContainer`, `ColumnEditorProxy`, `ContextMenuProxy` +
+`SearchContextMenu`, `SearchValueLineProxy`, `ToolbarSidebarProxy`, `HtmlEditorLineProxy`,
+`GuidBoxLineProxy`, and the `ModalProxy` members `okWaitClosed` / `okWaitFrameModal` / …). Entry points:
+`asAutoLineModal(modal, route)` / `asValueLineModal(modal, Type, a => a.member)`, `framePage.widgets`,
+`searchControl.columnEditor`, `results.contextMenu(row, token?)`, `lines.getSearchValueLine(Query)`,
+`lines.searchControl(Query)`, `lines.guid(…)` / `lines.htmlEditor(…)`, `new ToolbarSidebarProxy(page)`.
+`ValidationSummaryContainer` is `validationSummary` / `validationErrors()` on `EntityButtonContainer`.
+
+Selectors that are NOT Signum's, because Signum's proxy names something neither React renders:
+
+| Signum's proxy | The DOM (both frameworks) | Used here |
+| --- | --- | --- |
+| `ul.sf-widgets` | `div.sf-widgets` | `.sf-widgets` |
+| quick link `a[data-name='…']` | `a.sf-quick-link[data-key]` | `a[data-key='…']` — a quick link is named by its KEY |
+| column editor `.button.close` | `button.btn-close` | `button.btn-close` |
+| `.html-editor, [contenteditable='true'], iframe` | `.sf-html-editor .public-DraftEditor-content` | the latter; it also matches a READ-ONLY editor, which `[contenteditable='true']` cannot. No iframe branch (no TinyMCE) |
+| `consumeAlert`: `.modal-dialog .message-modal` + role button "OK" | `.modal-dialog.message-modal` is ONE element, in its own modal | `getMessageModal(page)` + `button[name='ok']` |
+
+Behaviour that differs:
+
+- `ContextMenuProxy.execute` CLICKS the operation and then answers the confirmation; Signum's
+  `consumeConfirmation` branch never clicks. `delete` answers `yes` on the message modal rather than
+  `OkWaitClosedAsync`, whose `.sf-entity-button.sf-ok-button` a message modal does not have.
+- `operationIsDisabled` reads `aria-disabled`: a contextual operation is an `<a>`, which has no disabled state.
+- `MenuItemProxy.waitCounter(null)` returns after the badge is gone (Signum falls through and then waits
+  for it to be visible).
+- Everything that opens a search modal / page takes the query (`quickLinkClickSearch(key, Query)`,
+  `clickAsSearchPage(Query)`, `okWaitSearchModal(Query)`), since the proxies are typed on it.
+- `SelectorModalProxy.select` takes a `Type` (button `name` = clean name), a `Lite` (its key) or a string
+  (the `name`, else the visible text — the older behaviour); `MessageModalProxy.click(name)` IS
+  `ClickCloseAsync` and buttons are addressed by `name`, not by the `sf-yes-button` class.
+- `FrameModalProxy` extends `EntityButtonContainer`, not `ModalProxy` (single inheritance), so it does
+  NOT inherit `okWaitFrameModal` / `okWaitSearchModal` / `okWaitClosedCapture`; it keeps its own `ok()` /
+  `cancel()` and gained `waitForClose()` / `delete(op)`.
+- `ResultTableProxy` gets its `SearchControlProxy` as an optional third constructor argument instead of
+  Signum's required second one.

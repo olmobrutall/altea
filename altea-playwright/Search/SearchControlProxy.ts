@@ -8,6 +8,7 @@ import { queryKeyOf, type TokenOf } from "../tokens";
 import { LineContainer } from "../Frames/LineContainer";
 import { ResultTableProxy } from "./ResultTableProxy";
 import { FiltersProxy } from "./FiltersProxy";
+import { ColumnEditorProxy } from "./ColumnEditorProxy";
 import { PaginationSelectorProxy } from "./PaginationSelectorProxy";
 
 // Port of Signum.Playwright's Search/SearchControlProxy.cs — one SearchControl: search, filter, paginate,
@@ -23,12 +24,13 @@ export class SearchControlProxy<T extends BaseEntity> {
 
     constructor(readonly element: Locator, readonly queryName: Type<T> & QueryName) {
         this.queryKey = queryKeyOf(queryName);
-        this.results = new ResultTableProxy<T>(element.locator(".sf-scroll-table-container"), queryName);
+        this.results = new ResultTableProxy<T>(element.locator(".sf-scroll-table-container"), queryName, this);
     }
 
     get page(): Page { return this.element.page(); }
 
     get filters(): FiltersProxy<T> { return new FiltersProxy<T>(this.filtersPanel, this.queryName); }
+    get columnEditor(): ColumnEditorProxy { return new ColumnEditorProxy(this.element.locator(".sf-column-editor")); }
     get pagination(): PaginationSelectorProxy { return new PaginationSelectorProxy(this.element); }
 
     get searchButton(): Locator { return this.element.locator(".sf-query-button.sf-search"); }

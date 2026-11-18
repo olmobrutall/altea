@@ -4,6 +4,8 @@ import type { BaseEntity, Type } from "@altea/altea/data/entity";
 import { waitVisible, type AsyncScoped } from "../PlaywrightExtensions";
 import { EntityButtonContainer } from "./EntityButtonContainer";
 import { LineContainer } from "./LineContainer";
+import { WidgetContainer } from "./WidgetContainer";
+import { getErrorModal } from "../ModalProxies/ModalProxy";
 
 // Port of Signum.Playwright's Frames/FramePageProxy.cs — a whole ENTITY PAGE (`/view/Order/1`).
 //
@@ -17,7 +19,10 @@ export class FramePageProxy<T extends BaseEntity> extends EntityButtonContainer<
     private constructor(readonly page: Page, readonly element: Locator, readonly route: PropertyRoute) {
         super();
         this.lines = new LineContainer<T>(element, route);
+        this.widgets = new WidgetContainer(element, page);
     }
+
+    readonly widgets: WidgetContainer;
 
     /** Signum's `OnDisposed` — what to await when the scope that owns this page unwinds. */
     onDisposed: (() => Promise<void>) | undefined;
@@ -33,6 +38,7 @@ export class FramePageProxy<T extends BaseEntity> extends EntityButtonContainer<
     static async create<T extends BaseEntity>(page: Page, rootType: Type<T>): Promise<FramePageProxy<T>> {
         const element = page.locator(".normal-control").first();
         await waitVisible(element);
+        await (await getErrorModal(page))?.throwErrorModal();
         const proxy = new FramePageProxy<T>(page, element, PropertyRoute.root(rootType));
         await waitVisible(proxy.mainControl);
         return proxy;

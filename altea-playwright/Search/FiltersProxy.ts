@@ -10,6 +10,7 @@ import { waitVisible } from "../PlaywrightExtensions";
 import { editorText, enumName, filterOperationName, tokenString, tryRouteOf, type TokenOf } from "../tokens";
 import type { PropertyRoute } from "@altea/altea/data/propertyRoute";
 import { QueryTokenBuilderProxy } from "./QueryTokenBuilderProxy";
+import { EntityLineProxy } from "../LineProxies/EntityLineProxy";
 
 // Port of Signum.Playwright's Search/FiltersProxy.cs + FilterOptionProxy.cs — the filter panel: add a
 // condition or a group, set its token / operation / value, remove them.
@@ -152,6 +153,11 @@ export class FilterConditionProxy<T extends BaseEntity> {
 
     async delete(): Promise<void> {
         await this.deleteButton.click();
+    }
+
+    /** The value editor as an entity line — for a filter over an entity, which `setValue` cannot drive. */
+    entityLine(): EntityLineProxy {
+        return new EntityLineProxy(this.valueElement, this.route!);
     }
 }
 

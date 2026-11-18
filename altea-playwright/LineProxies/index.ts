@@ -22,3 +22,5 @@ export * from "./EntityTabRepeaterProxy";
 export * from "./EntityTableProxy";
 export * from "./EntityCheckboxListProxy";
 export * from "./FileLineProxy";
+export * from "./GuidBoxLineProxy";
+export * from "./HtmlLineProxy";
