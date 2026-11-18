@@ -598,6 +598,36 @@ export namespace TypeAuthLogic {
             if (created != null && created.length > 0)
                 await assertWritable(created, false);
         });
+        // Signum then FILLS the created entities' conditions (FillTypeConditionsImp over
+        // TypeConditionsForBinding), so an entity saved — and never read back — still answers InTypeCondition:
+        // the response of the operation that created it serializes it, and property auth asks. The values above
+        // were computed inside the save scope and are discarded with it (a condition may answer differently in
+        // a save), so they are computed again here, OUTSIDE it, into the cache that stays on the entity.
+        const created = pendingOf(dic, CreatedKey);
+        if (created != null && created.length > 0)
+            await fillCreatedTypeConditions(created);
+    }
+
+    async function fillCreatedTypeConditions(created: readonly PendingWriteCheck[]): Promise<void> {
+        const caches = await TypeLogic.caches();
+        const rules = await rulesLazy.value();
+        const byType = new Map<Type<Entity>, Entity[]>();
+        for (const { entity } of created) {
+            const ctor = entity.getType();
+            if (entity.id == null || !TypeConditionLogic.hasDbOnlyConditions(ctor))
+                continue;
+            const list = byType.get(ctor) ?? [];
+            byType.set(ctor, list);
+            list.push(entity);
+        }
+        for (const [ctor, entities] of byType) {
+            const typeId = caches.tryTypeToId(ctor);
+            if (typeId == null)
+                continue;
+            // Signum's TypeConditionsForBinding: only when the role's rules for the type name a condition.
+            if (rules.getAllowed(typeId, caches).conditionRules.length > 0)
+                await TypeConditionLogic.fillTypeConditions(entities);
+        }
     }
 
     /**

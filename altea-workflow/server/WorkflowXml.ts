@@ -354,21 +354,45 @@ function timeSpanXml(t: TimeSpanEmbedded): Record<string, unknown> {
 export async function workflowFromXml(workflow: WorkflowEntity, xml: Record<string, unknown>, ctx: IFromXmlContext): Promise<void> {
     setWorkflow(workflow, xml, ctx);
 
-    if (ctx.isPreview) {
-        // A preview only reports whether the asset differs; nothing is written. But Signum's preview walks the lanes
-        // too, and its ParseLite of each lane ACTOR is what turns an actor missing from this database into a lite
-        // conflict — which the import then resolves (to none, by default) instead of inserting a dangling id.
+    const preview = ctx.isPreview;
+
+    if (preview && workflow.isNew) {
+        // A new workflow is New already, and it has no nodes in the database to compare against. Its lane
+        // ACTORS are still parsed, as Signum's preview parses them: that ParseLite is what turns an actor missing
+        // from this database into a lite conflict, which the import then resolves instead of inserting a dangling id.
         for (const laneXml of byBpmnId(xml["Lane"]).values())
             parseLaneActors(laneXml, ctx);
         return;
     }
 
-    // This importer saves its nodes as it goes, so every asset they point at must be in the database first: Signum's
-    // ImporterContext.GetEntity fills and saves a referenced asset the moment it is asked for.
-    await ctx.ensureSaved?.(referencedAssets(workflow, xml));
+    // Signum's SaveOrMark / DeleteOrMark: the PREVIEW walks every node exactly as the import does, but only
+    // records that something would be written (`HasChanges`) instead of writing it. Without that walk a change
+    // confined to the nodes — a lane's ActorsEvalTS, an activity's view — left the workflow itself unmodified,
+    // so the preview called it Identical and the import skipped it.
+    let hasChanges = false;
+    const saveOrMark = async <T extends Entity>(e: T, save: (e: T) => Promise<unknown>): Promise<void> => {
+        if (!isGraphModified(e))
+            return;
+        if (preview)
+            hasChanges = true;
+        else
+            await save(e);
+    };
+    const deleteOrMark = async (remove: () => Promise<unknown>): Promise<void> => {
+        if (preview)
+            hasChanges = true;
+        else
+            await remove();
+    };
 
-    if (workflow.isNew)
-        await workflow.save();
+    if (!preview) {
+        // This importer saves its nodes as it goes, so every asset they point at must be in the database first:
+        // Signum's ImporterContext.GetEntity fills and saves a referenced asset the moment it is asked for.
+        await ctx.ensureSaved?.(referencedAssets(workflow, xml));
+
+        if (workflow.isNew)
+            await workflow.save();
+    }
 
     // The existing graph, keyed by bpmn element id.
     const pools = new Map((await CaseQueries.workflowPools(workflow).toArray()).map(a => [a.bpmnElementId, a]));
@@ -393,67 +417,65 @@ export async function workflowFromXml(workflow: WorkflowEntity, xml: Record<stri
         async (id, x) => {
             const p = WorkflowPoolEntity.create({ bpmnElementId: id, workflow, xml: WorkflowXmlEmbedded.create({}) });
             setPool(p, x, ctx);
-            await Operations.execute(p, WorkflowPoolOperation.Save);
+            await saveOrMark(p, e => Operations.execute(e, WorkflowPoolOperation.Save));
             pools.set(id, p);
         }, undefined,
         async (_id, x, p) => {
             setPool(p, x, ctx);
-            if (isGraphModified(p))
-                await Operations.execute(p, WorkflowPoolOperation.Save);
+            await saveOrMark(p, e => Operations.execute(e, WorkflowPoolOperation.Save));
         });
 
     await Synchronizer.synchronizeAsync(laneXmls, lanes,
         async (id, x) => {
             const l = WorkflowLaneEntity.create({ bpmnElementId: id, xml: WorkflowXmlEmbedded.create({}) });
             setLane(l, x, pools, ctx);
-            await Operations.execute(l, WorkflowLaneOperation.Save);
+            await saveOrMark(l, e => Operations.execute(e, WorkflowLaneOperation.Save));
             lanes.set(id, l);
         }, undefined,
         async (_id, x, l) => {
             setLane(l, x, pools, ctx);
-            if (isGraphModified(l))
-                await Operations.execute(l, WorkflowLaneOperation.Save);
+            await saveOrMark(l, e => Operations.execute(e, WorkflowLaneOperation.Save));
         });
 
     await Synchronizer.synchronizeAsync(activityXmls, activities,
         async (id, x) => {
             const a = WorkflowActivityEntity.create({ bpmnElementId: id, xml: WorkflowXmlEmbedded.create({}) });
             await setActivity(a, x, lanes, workflow, ctx);
-            await Operations.execute(a, WorkflowActivityOperation.Save);
+            await saveOrMark(a, e => Operations.execute(e, WorkflowActivityOperation.Save));
             activities.set(id, a);
         }, undefined,
         async (_id, x, a) => {
             await setActivity(a, x, lanes, workflow, ctx);
-            if (isGraphModified(a))
-                await Operations.execute(a, WorkflowActivityOperation.Save);
+            await saveOrMark(a, e => Operations.execute(e, WorkflowActivityOperation.Save));
         });
 
     await Synchronizer.synchronizeAsync(eventXmls, events,
         async (id, x) => {
             const e = WorkflowEventEntity.create({ bpmnElementId: id, xml: WorkflowXmlEmbedded.create({}) });
             setEvent(e, x, lanes, activities, ctx);
-            await Operations.execute(e, WorkflowEventOperation.Save);
+            await saveOrMark(e, ev => Operations.execute(ev, WorkflowEventOperation.Save));
             events.set(id, e);
-            await applyEventTaskModel(e, x, ctx);
+            // Signum's afterSaveOperation: it runs only where the event was SAVED, never in a preview.
+            if (!preview)
+                await applyEventTaskModel(e, x, ctx);
         }, undefined,
         async (_id, x, e) => {
             setEvent(e, x, lanes, activities, ctx);
-            if (isGraphModified(e))
-                await Operations.execute(e, WorkflowEventOperation.Save);
-            await applyEventTaskModel(e, x, ctx);
+            await saveOrMark(e, ev => Operations.execute(ev, WorkflowEventOperation.Save));
+            if (!preview)
+                await applyEventTaskModel(e, x, ctx);
         });
 
     await Synchronizer.synchronizeAsync(gatewayXmls, gateways,
         async (id, x) => {
             const g = WorkflowGatewayEntity.create({ bpmnElementId: id, xml: WorkflowXmlEmbedded.create({}) });
             setGateway(g, x, lanes, ctx);
-            await Operations.execute(g, WorkflowGatewayOperation.Save);
+            await saveOrMark(g, e => Operations.execute(e, WorkflowGatewayOperation.Save));
             gateways.set(id, g);
         }, undefined,
         async (_id, x, g) => {
             setGateway(g, x, lanes, ctx);
-            if (isGraphModified(g))
-                await Operations.execute(g, WorkflowGatewayOperation.Save);
+            await saveOrMark(g, e => Operations.execute(e, WorkflowGatewayOperation.Save));
         });
 
     const nodeOf = (bpmnElementId: string): IWorkflowNodeEntity => {
@@ -469,45 +491,57 @@ export async function workflowFromXml(workflow: WorkflowEntity, xml: Record<stri
                 bpmnElementId: id, type: ConnectionType.Normal, xml: WorkflowXmlEmbedded.create({}),
             });
             setConnection(c, x, nodeOf, ctx);
-            await Operations.execute(c, WorkflowConnectionOperation.Save);
+            await saveOrMark(c, e => Operations.execute(e, WorkflowConnectionOperation.Save));
             connections.set(id, c);
         }, undefined,
         async (_id, x, c) => {
             setConnection(c, x, nodeOf, ctx);
-            if (isGraphModified(c))
-                await Operations.execute(c, WorkflowConnectionOperation.Save);
+            await saveOrMark(c, e => Operations.execute(e, WorkflowConnectionOperation.Save));
         });
 
     // ---- delete, bottom up ----
     await Synchronizer.synchronizeAsync(connectionXmls, connections, undefined,
-        async (id, c) => { connections.delete(id); await Operations.delete(c, WorkflowConnectionOperation.Delete); },
+        async (id, c) => { connections.delete(id); await deleteOrMark(() => Operations.delete(c, WorkflowConnectionOperation.Delete)); },
         undefined);
 
     await Synchronizer.synchronizeAsync(gatewayXmls, gateways, undefined,
-        async (id, g) => { gateways.delete(id); await Operations.delete(g, WorkflowGatewayOperation.Delete); },
+        async (id, g) => { gateways.delete(id); await deleteOrMark(() => Operations.delete(g, WorkflowGatewayOperation.Delete)); },
         undefined);
 
     await Synchronizer.synchronizeAsync(eventXmls, events, undefined,
         async (id, e) => {
-            await assertNoCaseActivities(e);
             events.delete(id);
-            await Operations.delete(e, WorkflowEventOperation.Delete);
+            await deleteOrMark(async () => {
+                await assertNoCaseActivities(e);
+                await Operations.delete(e, WorkflowEventOperation.Delete);
+            });
         }, undefined);
 
     await Synchronizer.synchronizeAsync(activityXmls, activities, undefined,
         async (id, a) => {
-            await assertNoCaseActivities(a);
             activities.delete(id);
-            await Operations.delete(a, WorkflowActivityOperation.Delete);
+            await deleteOrMark(async () => {
+                await assertNoCaseActivities(a);
+                await Operations.delete(a, WorkflowActivityOperation.Delete);
+            });
         }, undefined);
 
     await Synchronizer.synchronizeAsync(laneXmls, lanes, undefined,
-        async (id, l) => { lanes.delete(id); await Operations.delete(l, WorkflowLaneOperation.Delete); },
+        async (id, l) => { lanes.delete(id); await deleteOrMark(() => Operations.delete(l, WorkflowLaneOperation.Delete)); },
         undefined);
 
     await Synchronizer.synchronizeAsync(poolXmls, pools, undefined,
-        async (id, p) => { pools.delete(id); await Operations.delete(p, WorkflowPoolOperation.Delete); },
+        async (id, p) => { pools.delete(id); await deleteOrMark(() => Operations.delete(p, WorkflowPoolOperation.Delete)); },
         undefined);
+
+    if (preview) {
+        // Signum's Workflow.FromXml: a preview with HasChanges is a Different workflow. The preview decides
+        // Different by the workflow's own graph, so mark it modified — the `true` snapshot sentinel. The
+        // instance is the preview's own, discarded with it.
+        if (hasChanges)
+            workflow._snapshot = true;
+        return;
+    }
 
     // The import finishes with the workflow's own Save operation when anything changed; the importer
     // calls the registered save for us, so this only refreshes the redundant full-diagram copy.
@@ -530,9 +564,9 @@ export function setWorkflow(workflow: WorkflowEntity, xml: Record<string, unknow
         ?? (mainEntityTypeLite as { entity: TypeEntity }).entity;
 
     const strategies = (str(xml[A + "MainEntityStrategies"]) ?? "").split(",").map(s => s.trim()).filter(s => s !== "");
-    workflow.mainEntityStrategies = strategies.map(s => WorkflowEntity_MainEntityStrategy.create({
+    workflow.mainEntityStrategies = keepEqualRows(workflow.mainEntityStrategies, strategies.map(s => WorkflowEntity_MainEntityStrategy.create({
         strategy: Enum.toValue(WorkflowMainEntityStrategy, s as never) as WorkflowMainEntityStrategy,
-    }));
+    })), r => String(r.strategy));
 
     workflow.expirationDate = expirationDateFromXml(xml);
 }
@@ -547,7 +581,8 @@ export function setLane(l: WorkflowLaneEntity, x: Record<string, unknown>, pools
     l.name = str(x[A + "Name"])!;
     l.pool = mapGet(pools, str(x[A + "Pool"])!, "Pool");
 
-    l.actors = parseLaneActors(x, ctx).map(lite => WorkflowLaneEntity_Actor.create({ actor: lite }));
+    l.actors = keepEqualRows(l.actors, parseLaneActors(x, ctx).map(lite => WorkflowLaneEntity_Actor.create({ actor: lite })),
+        r => r.actor.key());
 
     l.actorsEval = !hasScripts(x, "ActorsEval") ? null
         : evalFromXml(x, "ActorsEval", l.actorsEval, () => WorkflowLaneActorsEval.create({}));
@@ -566,13 +601,14 @@ export async function setActivity(a: WorkflowActivityEntity, x: Record<string, u
     a.estimatedDuration = num(x[A + "EstimatedDuration"]) ?? null;
     a.viewName = str(x[A + "ViewName"]) ?? null;
 
-    a.viewNameProps = arr(x["ViewNameProps"], "ViewNameProp").map(p =>
+    a.viewNameProps = keepEqualRows(a.viewNameProps, arr(x["ViewNameProps"], "ViewNameProp").map(p =>
         WorkflowActivityEntity_ViewNameProp.create({
             prop: ViewNamePropEmbedded.create({ name: str(p[A + "Name"])!, expression: str(p["#text"]) ?? null }),
-        }));
+        })), r => JSON.stringify([r.prop.name, r.prop.expression]));
 
-    a.decisionOptions = arr(x["DecisionOptions"], "DecisionOption").map(d =>
-        WorkflowActivityEntity_DecisionOption.create({ option: buttonOptionFromXml(d) }));
+    a.decisionOptions = keepEqualRows(a.decisionOptions, arr(x["DecisionOptions"], "DecisionOption").map(d =>
+        WorkflowActivityEntity_DecisionOption.create({ option: buttonOptionFromXml(d) })),
+        r => JSON.stringify([r.option.name, r.option.style, r.option.withConfirmation]));
 
     const nextButton = first(x["CustomNextButton"]);
     a.customNextButton = nextButton == null ? null : buttonOptionFromXml(nextButton);
@@ -665,6 +701,20 @@ async function applyEventTaskModel(e: WorkflowEventEntity, x: Record<string, unk
     });
 
     await applyWorkflowEventTaskModel(e, model);
+}
+
+/**
+ * Signum's `MList.Synchronize`: the rows read from the XML, but an EXISTING row wherever one has the same value.
+ * Rebuilding every part row made each import (and each preview) see a changed collection on every node that
+ * has one, and — through the references — on every connection touching such a node, so an unchanged
+ * workflow was never Identical and every import rewrote it.
+ */
+function keepEqualRows<R>(existing: readonly R[] | null | undefined, incoming: readonly R[], key: (row: R) => string): R[] {
+    const unused = [...existing ?? []];
+    return incoming.map(row => {
+        const i = unused.findIndex(e => key(e) === key(row));
+        return i < 0 ? row : unused.splice(i, 1)[0]!;
+    });
 }
 
 export function buttonOptionFromXml(x: Record<string, unknown>): ButtonOptionEmbedded {

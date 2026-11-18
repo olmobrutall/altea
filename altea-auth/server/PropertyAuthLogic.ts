@@ -27,7 +27,7 @@ import {
     typeAllowedUI, typeBasicToProperty,
 } from "../data/Rules";
 import { BasicPermission } from "@altea/altea/data/permissionSymbol";
-import { WithConditions, ConditionRule, evaluateConditions, sliceValue, adjustShape, assertHasConditions } from "./WithConditions";
+import { WithConditions, ConditionRule, evaluateConditions, sliceValue, adjustShape, assertHasConditions, maxUI } from "./WithConditions";
 import { section, groupByRole, attrs, conditionsXml, parseEnum, sectionRows, syncRulesScript, conditionedRules, isLegacyPartRule, conditionSymbols, typeReplacementKey, type AuthImportCtx } from "./AuthRulesXml";
 import type { AuthExportCtx } from "./AuthLogic";
 import { setSerializationAuth, type PropertyAccess } from "@altea/altea/data/serializer/graphSerializers";
@@ -57,6 +57,10 @@ import { Saver } from "@altea/altea/server/saver";
 // omitted server→client and its line hidden; Read → read-only, kept on save; Write → normal.
 const compositeKey = (typeId: PrimaryKey, path: string): string => `${String(typeId)}|${path}`;
 
+/** Signum's `WithConditions<PropertyAllowed>.Max()`: the most permissive of the fallback and every rule. */
+const maxConditioned = (wc: WithConditions<PropertyAllowed>): PropertyAllowed =>
+    wc.conditionRules.reduce((max, cr) => cr.allowed > max ? cr.allowed : max, wc.fallback);
+
 // And, since it is fully synchronous once loaded, it IS the serialization
 // auth context (Phase 2): the codec's async boundary resolves ONE of these (`resolveContext`) and the sync
 // `access` reads it. Holds the property rules + role graph + the captured TYPE-rule cache (a property is
@@ -85,6 +89,11 @@ class PropertyRulesCache {
             return PropertyAllowed.Write;
         const wc = this.propAllowed(typeId, compositeKey(typeId, path), caches, roleKey);
         const ceilingWC = this.typeCache.getAllowed(typeId, caches, roleKey);
+        // Signum's CalculateAuthSerializationMetadata: an entity not saved yet (a case activity being
+        // constructed or registered) is not evaluated against the conditions — a DB-only condition has no row
+        // to ask about — and takes the most permissive value of its rules (`Max()`), as OperationAuthLogic does.
+        if (root.isNew)
+            return Math.min(maxConditioned(wc), typeBasicToProperty(maxUI(ceilingWC))) as PropertyAllowed;
         const matches = (tc: TypeConditionSymbol): boolean => TypeConditionLogic.inTypeCondition(root, tc);
         const prop = evaluateConditions(wc, matches);
         const ceil = typeBasicToProperty(typeAllowedUI(evaluateConditions(ceilingWC, matches)));

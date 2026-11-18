@@ -235,8 +235,8 @@ function CaseFramePage(): React.JSX.Element {
 
     return (
         <div className="normal-control">
-            // As in FramePage: the sub-title block is not phrasing content, so it cannot sit inside the
-            // heading. The heading keeps the title; the block becomes its sibling.
+            {/* As in FramePage: the sub-title block is not phrasing content, so it cannot sit inside the
+                heading. The heading keeps the title; the block becomes its sibling. */}
             <div className="border-bottom pb-3">
                 <h3 className="mb-0">
                     <span className="sf-entity-title">{Navigator.renderEntity(pack.activity)}</span>

@@ -28,7 +28,7 @@ import { toNumberFormat } from "@altea/altea/client/numberFormat";
 import { useAPI } from "@altea/altea/client/Hooks";
 import type { BsColor } from "@altea/altea/client/Components";
 import type { Entity, Type } from "@altea/altea/data/entity";
-import type { EntityPack } from "@altea/altea/data/entityPack";
+import { isEntityPack, type EntityPack } from "@altea/altea/data/entityPack";
 import { Lite } from "@altea/altea/data/lite";
 import { Enum } from "@altea/altea/data/enum";
 import { cleanTypeName } from "@altea/altea/data/registration";
@@ -315,10 +315,12 @@ export namespace WorkflowClient {
         // A case activity is opened by its own page/modal, not the generic frame — so no view module.
         cb.configure(CaseActivityEntity).withSettings({
             onNavigateRoute: (typeName, id) => "/workflow/activity/" + id,
+            // A search row hands over a thin Lite, whose `.entity` getter throws — isEntityPack never
+            // touches `.entity` on a Lite, so Lites and entities pass through untouched.
             onView: (entityOrPack, viewOptions) => viewCase(
-                (entityOrPack as EntityPack<CaseActivityEntity>).entity
+                isEntityPack(entityOrPack)
                     ? (entityOrPack as EntityPack<CaseActivityEntity>).entity
-                    : entityOrPack as CaseActivityEntity,
+                    : entityOrPack as Lite<CaseActivityEntity> | CaseActivityEntity,
                 viewOptions),
         });
 
