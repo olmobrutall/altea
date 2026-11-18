@@ -2556,3 +2556,36 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     socket is gone) and writes no `ExceptionEntity` — `shouldLogException` already excluded the name.
   - NOT threaded: `Query<T>`'s fluent API, and therefore `Retriever.liteListImpl` (the lite display-string
     pass). It would mean a trailing argument on twenty methods for the last round trip of a read.
+
+- **Set operators: `concat` / `union` / `intersect` / `except`, and `distinctBy` / `unionBy` /
+  `intersectBy` / `exceptBy`** (Signum b1e0b58fe2 + be4e385d31). `Query<T>` and, inside a quoted lambda,
+  `Array<T>`; `concat` is UNION ALL. `SetOperatorZipper`, `BindSetOperator`, `BindDistinctBy`,
+  `RowNumberExpression.PartitionBy` and the `OrderByRewriter` / `UnusedColumnRemover` /
+  `RedundantSubqueryRemover` / `MetadataVisitor` halves are Signum's, one for one. What differs:
+  - The zipper asks the binder for the reference helpers it already had (`nullEntity`, `getIdAsType`,
+    `extractTypeId`) instead of `GroupEntityCleaner.ToIB` / `ToIBA`, because an `@implementedByAll` keeps
+    one id per PRIMARY-KEY type here, not per entity type. A lite zips its `toStr` where Signum zips the
+    custom model expression / model types.
+  - `intersectBy` / `exceptBy` are bound directly as `filter(includes).distinctBy` rather than by building
+    that call tree and re-visiting it.
+  - `OrderByRewriter.visitRowNumber` is Signum's, and with it the indexed selector (`(x, i) => …`) stopped
+    copying its ordering at bind time: `withIndex` builds an empty row number and the rewriter fills it.
+  - A set-operator operand that carries its own TOP / OFFSET / ORDER BY is parenthesised by the formatter.
+  - There is no `IEqualityComparer` overload to refuse. The in-memory `Array<T>` twins compare as
+    `Array.distinct` does (SameValueZero), so an entity or a lite compares by reference there.
+  - NOT ported: the `AuthorsConcat` dynamic query of `SetOperatorsTest` (no manual `IAuthorEntity` query in
+    the test model to compare against). Verified on SQL Server only.
+
+- **`CollectionNestedToken`, server side** (`X.Nested`): the elements of a collection as a nested
+  `ResultTable` per row. `DQueryable.select` → `selectWithNestedQueries` / `nestedQueryConstructor` /
+  `getCollectionExpression`, nested filters (`Filter.getDeepestNestedToken`) and orders, and
+  `getSubQueryColumns` / `toResultTableSubQuery` follow Signum's `DQueryable.cs`.
+  - `BuildExpressionContext` gains `orders` and `pagination`, and `ExpressionBox` gains `subQueryContext`
+    and `token`: replacements are keyed by `fullKey()` here, so a nested table needs the token itself to
+    name its columns.
+  - `DEnumerable.toResultTable` reads the request's columns (not the replacements) for the top level, so
+    it skips the ones under a Nested token and appends the nested tables.
+  - No `MListElementPropertyToken` (RowId / RowOrder / PartitionId) sub-tokens, and `AssertNeasted` is not
+    ported (it has no caller in Signum).
+  - NOT ported: the CLIENT — `QueryTokenType.Nested` on the wire and the SearchControl's nested cells. A
+    picker only offers the token when it asks for `CanNested`, which today is the template token builder.

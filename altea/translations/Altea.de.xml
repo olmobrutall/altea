@@ -508,6 +508,7 @@
     <Member Name="_0HasValue" Description="{0} hat einen Wert" />
     <Member Name="_0Mod1" Description="{0} mod {1}" />
     <Member Name="_0Of1" Description="{0} von {1}" />
+    <Member Name="Nested" Description="Verschachtelt" />
     <Member Name="_0Steps1" Description="{0} Schritt {1}" />
     <Member Name="And" Description=" und " />
     <Member Name="AnyEntity" Description="Jede Einheit" />

@@ -13,7 +13,7 @@ import {
     BinaryExpression, ConstantExpression, LambdaExpression, UnaryExpression, ObjectExpression,
     ConditionalExpression,
 } from "../linq/expressions";
-import type { Filter } from "./requests";
+import type { Filter, Order, Pagination } from "./requests";
 import { Entity } from "../../data/entity";
 import { TypeEntity } from "../../data/typeEntity";
 import { PropertyRouteType } from "../../data/propertyRoute";
@@ -25,7 +25,7 @@ import {
     AsTypeToken, EntityTypeToken, DateToken, DatePartStartToken, DurationTotalToken, ModuloToken, CountToken,
     StepToken, StepMultiplierToken, StepRoundingToken, RoundingType, FullTextRankToken, StringSnippetToken,
     VectorDistanceToken,
-    CollectionElementToken, CollectionAnyAllToken, CollectionAnyAllType, CollectionToArrayToken,
+    CollectionElementToken, CollectionAnyAllToken, CollectionAnyAllType, CollectionToArrayToken, CollectionNestedToken,
     AggregateToken, AggregateFunction, ExtensionToken,
     ManualContainerToken, ManualToken,
     OperationsContainerToken, OperationToken,
@@ -39,9 +39,16 @@ import type { Type } from "../../data/entity";
 // ---- BuildExpressionContext / ExpressionBox (Signum's, in QueryToken.cs) --------------------
 
 // One replacement entry: the raw altea expression a token resolves to. (Signum's MListElementRoute
-// / SubQueryContext / AlreadyHidden are not modelled yet — no MList, no auth-hiding.)
+// / AlreadyHidden are not modelled yet — no MList, no auth-hiding.)
 export class ExpressionBox {
-    constructor(public readonly rawExpression: Expression) { }
+    constructor(
+        public readonly rawExpression: Expression,
+        // Set on a CollectionNestedToken's entry: the context of the rows of its nested list.
+        public readonly subQueryContext?: BuildExpressionContext,
+        // The token this entry stands for. Only a nested context records it, because its columns are
+        // read back off the replacements rather than off a request.
+        public readonly token?: QueryToken,
+    ) { }
     getExpression(): Expression { return this.rawExpression; }
 }
 
@@ -61,12 +68,20 @@ export class BuildExpressionContext {
          * and carried through every later stage of the pipeline.
          */
         public readonly filters: readonly Filter[] = [],
+        // Only the orders over a Nested token are kept here: they sort the nested lists, which are built
+        // by `select`, after `orderBy` has run.
+        public readonly orders: readonly Order[] = [],
+        public readonly pagination: Pagination | undefined = undefined,
     ) { }
 
     /** The same context with `filters` appended — what `where` hands to the stages after it. */
     andFilters(more: readonly Filter[]): BuildExpressionContext {
         return more.length === 0 ? this
-            : new BuildExpressionContext(this.elementType, this.parameter, this.replacements, [...this.filters, ...more]);
+            : new BuildExpressionContext(this.elementType, this.parameter, this.replacements, [...this.filters, ...more], this.orders, this.pagination);
+    }
+
+    andOrders(more: readonly Order[], pagination: Pagination | undefined): BuildExpressionContext {
+        return new BuildExpressionContext(this.elementType, this.parameter, this.replacements, this.filters, [...this.orders, ...more], pagination);
     }
 }
 
@@ -409,6 +424,9 @@ CountToken.prototype.buildExpressionInternal = function (context: BuildExpressio
 // buildExpressionInternal therefore throws (matching Signum), guarding a mis-ordered pipeline.
 CollectionElementToken.prototype.buildExpressionInternal = function (_context: BuildExpressionContext): Expression {
     throw new Error("CollectionElementToken should have a replacement at this stage (expand collections first — see queryExpansion.ts)");
+};
+CollectionNestedToken.prototype.buildExpressionInternal = function (_context: BuildExpressionContext): Expression {
+    throw new Error("CollectionNestedToken should have a replacement at this stage");
 };
 CollectionAnyAllToken.prototype.buildExpressionInternal = function (_context: BuildExpressionContext): Expression {
     throw new Error("CollectionAnyAllToken should have a replacement at this stage (used inside a FilterGroup)");

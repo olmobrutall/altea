@@ -10,6 +10,7 @@ import { tryGetFilterType, isVectorType, type QueryName, type FilterTypeKeys } f
 import { QueryTokenMessage, QueryTokenDateMessage, CollectionMessage } from "../../dynamicQueries";
 import type { LocalizableMessage } from "../../utils/localization";
 import type { CollectionToArrayToken } from "./collectionToArrayToken";
+import type { CollectionNestedToken } from "./collectionNestedToken";
 import type { BaseEntity, Type } from "../../entity";
 
 // Port of Signum's `SubTokensOptions` (DynamicQuery/QueryUtils.cs). A bit-flag set controlling
@@ -393,12 +394,14 @@ export abstract class QueryToken {
 
     // Signum's CollectionProperties: the sub-tokens of a collection. Count + one CollectionElement
     // token per CollectionElementType (Element/Element2/Element3, gated by CanElement).
-    // TODO(phase3d+): CanNested/CanAnyAll/CanToArray + MListElementPropertyToken (RowId/RowOrder).
+    // TODO(phase3d+): MListElementPropertyToken (RowId/RowOrder).
     protected collectionProperties(options: SubTokensOptions): QueryToken[] {
         const tokens: QueryToken[] = [tokenFactories!.count(this)];
         if (options & SubTokensOptions.CanElement)
             for (const et of ["Element", "Element2", "Element3"])
                 tokens.push(tokenFactories!.collectionElement(this, et));
+        if (options & SubTokensOptions.CanNested)
+            tokens.push(tokenFactories!.collectionNested(this));
         if (options & SubTokensOptions.CanAnyAll)
             for (const aa of ["Any", "All", "NotAny", "NotAll"])
                 tokens.push(tokenFactories!.collectionAnyAll(this, aa));
@@ -741,11 +744,12 @@ export abstract class QueryToken {
         return false;
     }
 
-    // Not-yet-ported exotic token kinds (Nested/TimeSeries/Snippet) — always false. Operation and
+    // Not-yet-ported exotic token kinds (TimeSeries/Snippet) — always false. Operation and
     // Manual ARE ported: their two tokens each override the matching flag to true.
     hasOperation(): boolean { return false; }
     hasManual(): boolean { return false; }
-    hasNested(): boolean { return false; }
+    // The nearest CollectionNestedToken ancestor (itself included), or undefined.
+    hasNested(): CollectionNestedToken | undefined { return this.parent?.hasNested(); }
     hasTimeSeries(): boolean { return false; }
     hasSnippet(): boolean { return false; }
 
@@ -938,6 +942,7 @@ export interface TokenFactories {
     aggregate(aggregateFunction: string, parent: QueryToken | undefined, options?: { filterOperation?: string; value?: unknown; distinct?: boolean; queryName?: QueryName }): QueryToken;
     collectionElement(parent: QueryToken, elementType: string): QueryToken;
     collectionAnyAll(parent: QueryToken, anyAllType: string): QueryToken;
+    collectionNested(parent: QueryToken): QueryToken;
     collectionToArray(parent: QueryToken, toArrayType: string): QueryToken;
     operationsContainer(parent: QueryToken): QueryToken;
     quickLinksContainer(parent: QueryToken): QueryToken;

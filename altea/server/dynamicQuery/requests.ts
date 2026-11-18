@@ -5,7 +5,7 @@ import { SqlFullTextSearch } from "../fullTextSearch";
 import type { Implementations } from "../../data/implementations";
 import type { RuntimeType } from "../runtimeTypes";
 import { BuildExpressionContext, ExpressionBox, buildLite } from "./tokenExpressions";
-import { QueryToken, CollectionElementToken, CollectionAnyAllToken, AggregateToken } from "../../data/dynamicQuery/tokens";
+import { QueryToken, CollectionElementToken, CollectionAnyAllToken, CollectionNestedToken, AggregateToken } from "../../data/dynamicQuery/tokens";
 import type { QueryName } from "../../data/dynamicQuery/queryUtils";
 import { Connector } from "../connection/connector";
 import type { SystemTime } from "../systemTime";
@@ -145,8 +145,27 @@ export abstract class Filter {
      * before the query is built — the embedding seam is async and expression building is not.
      */
     smartSearchConditions(): FilterCondition[] { return []; }
-    // The deepest CollectionNested token, if any (drives nested-query filtering). Not modelled yet.
-    getDeepestNestedToken(): QueryToken | undefined { return undefined; }
+    // The deepest CollectionNested token this filter reads, if any: the nested list it filters.
+    getDeepestNestedToken(): CollectionNestedToken | undefined {
+        let deepest: CollectionNestedToken | undefined;
+        for (const token of this.getTokens()) {
+            const nested = token.hasNested();
+            if (nested == undefined)
+                continue;
+            if (deepest == undefined) {
+                deepest = nested;
+                continue;
+            }
+
+            const deepestKey = deepest.fullKey();
+            const nestedKey = nested.fullKey();
+            if (deepestKey.startsWith(nestedKey))
+                deepest = nested;
+            else if (!nestedKey.startsWith(deepestKey))
+                throw new Error(`Unable to use independent nested tokens in the same filter:\n ${deepestKey}\n ${nestedKey}`);
+        }
+        return deepest;
+    }
     // Signum's Filter.IsAggregate: whether this filter is a HAVING (applied after GroupBy).
     isAggregate(): boolean { return false; }
 

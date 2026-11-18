@@ -5,7 +5,7 @@ import {
     LambdaExpression, evalBinaryOp, evalUnaryOp,
 } from "../linq/expressions";
 import { BuildExpressionContext, ExpressionBox } from "./tokenExpressions";
-import type { QueryToken } from "../../data/dynamicQuery/tokens";
+import type { QueryToken, CollectionNestedToken } from "../../data/dynamicQuery/tokens";
 import { Filter, Order, Column, OrderTypeKeys, Pagination } from "./requests";
 import { ResultColumn, ResultTable } from "./resultTable";
 
@@ -42,26 +42,26 @@ export class DEnumerable {
     where(filters: Filter[]): DEnumerable {
         if (filters.length === 0)
             return this;
-        const predicate = (row: unknown) => filters.every(f => truthy(evalRow(f.getExpression(this.context), this.context.parameter, row)));
+        const simpleFilters = filters.filter(f => f.getDeepestNestedToken() == undefined);
+        const predicate = (row: unknown) => simpleFilters.every(f => truthy(evalRow(f.getExpression(this.context), this.context.parameter, row)));
         return new DEnumerable(this.collection.filter(predicate), this.context.andFilters(filters));
     }
 
-    orderBy(orders: Order[]): DEnumerable {
-        if (orders.length === 0)
+    orderBy(allOrders: Order[]): DEnumerable {
+        if (allOrders.length === 0)
             return this;
-        const keyed = this.collection.map(row => ({
-            row,
-            keys: orders.map(o => evalRow(o.token.buildExpression(this.context), this.context.parameter, row)),
-        }));
-        keyed.sort((a, b) => {
-            for (let i = 0; i < orders.length; i++) {
-                const c = compare(a.keys[i], b.keys[i]);
-                if (c !== 0)
-                    return orders[i].orderType === OrderTypeKeys.Descending ? -c : c;
-            }
-            return 0;
-        });
-        return new DEnumerable(keyed.map(k => k.row), this.context);
+        const orders = allOrders.filter(o => o.token.hasNested() == undefined);
+        const nestedOrders = allOrders.filter(o => o.token.hasNested() != undefined);
+        const sorted = sortRows(this.collection, orders, this.context);
+        if (nestedOrders.length === 0)
+            return new DEnumerable(sorted, this.context);
+
+        const byNested = new Map<string, Order[]>();
+        for (const o of nestedOrders) {
+            const key = o.token.hasNested()!.fullKey();
+            byNested.set(key, [...(byNested.get(key) ?? []), o]);
+        }
+        return new DEnumerable(sorted.map(row => orderNestedLists(row, this.context, byNested)), this.context);
     }
 
     // In-memory Select (Signum's SelectTupleConstructor): project each row into a { c0, c1, … } tuple
@@ -102,13 +102,78 @@ export class DEnumerable {
 
     // Materialise a ResultTable: one ResultColumn per token, values evaluated per row.
     toResultTable(columns: (QueryToken | Column)[], pagination: Pagination = new Pagination.All(), totalElements?: number): ResultTable {
-        const tokens = columns.map(c => c instanceof Column ? c.token : c);
+        // The columns under a Nested token live in that token's nested ResultTable.
+        const tokens = columns.map(c => c instanceof Column ? c.token : c).filter(t => t.hasNested() == undefined);
         const resultColumns = tokens.map(tok => {
             const values = this.collection.map(row => evalRow(tok.buildExpression(this.context), this.context.parameter, row));
             return new ResultColumn(tok, values);
         });
-        return new ResultTable(resultColumns, totalElements ?? this.collection.length, pagination);
+        const nestedColumns = getSubQueryColumns(this.collection, this.context, pagination);
+        return new ResultTable([...resultColumns, ...nestedColumns], totalElements ?? this.collection.length, pagination);
     }
+}
+
+function sortRows(collection: unknown[], orders: Order[], context: BuildExpressionContext): unknown[] {
+    if (orders.length === 0)
+        return collection;
+    const keyed = collection.map(row => ({
+        row,
+        keys: orders.map(o => evalRow(o.token.buildExpression(context), context.parameter, row)),
+    }));
+    keyed.sort((a, b) => {
+        for (let i = 0; i < orders.length; i++) {
+            const c = compare(a.keys[i], b.keys[i]);
+            if (c !== 0)
+                return orders[i].orderType === OrderTypeKeys.Descending ? -c : c;
+        }
+        return 0;
+    });
+    return keyed.map(k => k.row);
+}
+
+// Signum's GetSelector: the same row with each nested list sorted by the orders over its Nested token.
+function orderNestedLists(row: unknown, context: BuildExpressionContext, orders: Map<string, Order[]>): unknown {
+    const result: Record<string, unknown> = { ...(row as Record<string, unknown>) };
+    for (const [key, box] of context.replacements) {
+        const sub = box.subQueryContext;
+        if (sub == undefined || !(box.rawExpression instanceof PropertyExpression))
+            continue;
+
+        let list = (evalRow(box.rawExpression, context.parameter, row) ?? []) as unknown[];
+        if ([...sub.replacements.values()].some(b => b.subQueryContext != undefined))
+            list = list.map(r => orderNestedLists(r, sub, orders));
+
+        const myOrders = orders.get(key);
+        if (myOrders != undefined)
+            list = sortRows(list, myOrders, sub);
+
+        result[box.rawExpression.propertyName] = list;
+    }
+    return result;
+}
+
+// Signum's GetSubQueryColumns / ToResultTableSubQuery: one column per Nested token, holding a ResultTable
+// per row.
+function getSubQueryColumns(collection: unknown[], context: BuildExpressionContext, pagination: Pagination): ResultColumn[] {
+    const result: ResultColumn[] = [];
+    for (const box of context.replacements.values()) {
+        const sub = box.subQueryContext;
+        if (sub == undefined)
+            continue;
+
+        const values = collection.map(row =>
+            toResultTableSubQuery((evalRow(box.getExpression(), context.parameter, row) ?? []) as unknown[], sub, pagination));
+        result.push(new ResultColumn(box.token as CollectionNestedToken, values));
+    }
+    return result;
+}
+
+function toResultTableSubQuery(collection: unknown[], context: BuildExpressionContext, pagination: Pagination): ResultTable {
+    const resultColumns = [...context.replacements.values()]
+        .filter(box => box.subQueryContext == undefined)
+        .map(box => new ResultColumn(box.token!, collection.map(row => evalRow(box.getExpression(), context.parameter, row))));
+
+    return new ResultTable([...resultColumns, ...getSubQueryColumns(collection, context, pagination)], undefined, pagination);
 }
 
 export class DEnumerableCount extends DEnumerable {
