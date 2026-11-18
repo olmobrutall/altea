@@ -47,6 +47,18 @@ export interface IQuery<T> {
     singleOrNull(predicate?: Quoted<(element: T) => boolean>): Promise<T | null>;
 
     distinct(): IQuery<T>;
+    distinctBy<K>(keySelector: Quoted<(element: T) => K>): IQuery<T>;
+
+    // UNION ALL / UNION / INTERSECT / EXCEPT. Both operands must be queries of the same shape.
+    concat(other: IQuery<T>): IQuery<T>;
+    union(other: IQuery<T>): IQuery<T>;
+    intersect(other: IQuery<T>): IQuery<T>;
+    except(other: IQuery<T>): IQuery<T>;
+
+    // On a repeated key the first row wins, and the rows of this query go before the other's.
+    unionBy<K>(other: IQuery<T>, keySelector: Quoted<(element: T) => K>): IQuery<T>;
+    intersectBy<K>(keys: IQuery<K>, keySelector: Quoted<(element: T) => K>): IQuery<T>;
+    exceptBy<K>(keys: IQuery<K>, keySelector: Quoted<(element: T) => K>): IQuery<T>;
 
     groupBy<K>(keySelector: Quoted<(element: T) => K>): IQuery<{ key: K; elements: T[] }>;
     groupBy<K, E>(keySelector: Quoted<(element: T) => K>, elementSelector: Quoted<(element: T) => E>): IQuery<{ key: K; elements: E[] }>;

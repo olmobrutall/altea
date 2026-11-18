@@ -302,13 +302,13 @@ export class AggregateExpression extends DbExpression {
 }
 
 // Signum's RowNumberExpression: ROW_NUMBER() OVER (ORDER BY …), the source of the
-// index in an indexed selector (`map((x, i) => …)`). Signum starts with an empty
-// orderBy and fills it from gathered orderings in a later pass; altea passes the
-// enclosing select's orderBy through directly and the formatter falls back to a
-// constant ORDER BY when it's empty (the query imposes no order).
+// index in an indexed selector (`map((x, i) => …)`) and of distinctBy's first-per-key. The
+// binder leaves the orderBy to OrderByRewriter, which fills it from the gathered orderings; the
+// formatter falls back to a constant ORDER BY when it stays empty (the query imposes no order).
 export class RowNumberExpression extends DbExpression {
     constructor(
         public readonly orderBy: readonly OrderExpression[],
+        public readonly partitionBy: readonly Expression[] = [],
     ) {
         super("RowNumber", LiteralType.number);
     }
@@ -318,15 +318,16 @@ export class RowNumberExpression extends DbExpression {
         // (AliasReplacer's CanonicalAliasVisitor, altea's stand-in for Signum's
         // DbExpressionComparer) reads this string, so leaving them out would make two
         // differently-ordered windows compare equal.
-        return `ROW_NUMBER() OVER (ORDER BY ${this.orderBy.join(", ")})`;
+        const partition = this.partitionBy.length ? `PARTITION BY ${this.partitionBy.join(", ")} ` : "";
+        return `ROW_NUMBER() OVER (${partition}ORDER BY ${this.orderBy.join(", ")})`;
     }
 
     accept(visitor: ExpressionVisitor) {
         return asDbVisitor(visitor).visitRowNumber(this);
     }
 
-    updateRowNumber(orderBy: readonly OrderExpression[]): RowNumberExpression {
-        return orderBy === this.orderBy ? this : new RowNumberExpression(orderBy);
+    updateRowNumber(orderBy: readonly OrderExpression[], partitionBy: readonly Expression[] = this.partitionBy): RowNumberExpression {
+        return orderBy === this.orderBy && partitionBy === this.partitionBy ? this : new RowNumberExpression(orderBy, partitionBy);
     }
 }
 

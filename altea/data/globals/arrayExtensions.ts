@@ -83,6 +83,14 @@ declare global {
     top(this: Array<T>, count: number): T[];
     skip(this: Array<T>, count: number): T[];
     distinct(this: Array<T>): T[];
+    // Set operators: translated to UNION / INTERSECT / EXCEPT in a quoted query lambda (where `concat` is
+    // UNION ALL). In memory they compare as `distinct` does, by SameValueZero.
+    union(this: Array<T>, other: readonly T[]): T[];
+    intersect(this: Array<T>, other: readonly T[]): T[];
+    except(this: Array<T>, other: readonly T[]): T[];
+    unionBy<K>(this: Array<T>, other: readonly T[], keySelector: (element: T) => K): T[];
+    intersectBy<K>(this: Array<T>, keys: readonly K[], keySelector: (element: T) => K): T[];
+    exceptBy<K>(this: Array<T>, keys: readonly K[], keySelector: (element: T) => K): T[];
     defaultIfEmpty(this: Array<T>, defaultValue?: T): T[];
     toArray(this: Array<T>): T[];
 
@@ -706,6 +714,34 @@ Array.prototype.skip = function (this: any[], count: number) {
 
 Array.prototype.distinct = function (this: any[]) {
   return Array.from(new Set(this));
+};
+
+Array.prototype.union = function (this: any[], other: readonly any[]) {
+  return Array.from(new Set([...this, ...other]));
+};
+
+Array.prototype.intersect = function (this: any[], other: readonly any[]) {
+  const others = new Set(other);
+  return Array.from(new Set(this.filter(a => others.has(a))));
+};
+
+Array.prototype.except = function (this: any[], other: readonly any[]) {
+  const others = new Set(other);
+  return Array.from(new Set(this.filter(a => !others.has(a))));
+};
+
+Array.prototype.unionBy = function (this: any[], other: readonly any[], keySelector: (element: any) => unknown) {
+  return [...this, ...other].distinctBy(keySelector);
+};
+
+Array.prototype.intersectBy = function (this: any[], keys: readonly any[], keySelector: (element: any) => unknown) {
+  const keySet = new Set(keys);
+  return this.filter(a => keySet.has(keySelector(a))).distinctBy(keySelector);
+};
+
+Array.prototype.exceptBy = function (this: any[], keys: readonly any[], keySelector: (element: any) => unknown) {
+  const keySet = new Set(keys);
+  return this.filter(a => !keySet.has(keySelector(a))).distinctBy(keySelector);
 };
 
 

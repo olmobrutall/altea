@@ -88,7 +88,8 @@ export class DbExpressionVisitor extends ExpressionVisitor {
 
     visitRowNumber(rowNumber: RowNumberExpression): Expression {
         const orderBy = this.visitArray(rowNumber.orderBy, o => this.visitOrderBy(o));
-        return rowNumber.updateRowNumber(orderBy);
+        const partitionBy = this.visitArray(rowNumber.partitionBy, e => this.visit(e));
+        return rowNumber.updateRowNumber(orderBy, partitionBy);
     }
 
     visitAggregateRequest(request: AggregateRequestsExpression): Expression {

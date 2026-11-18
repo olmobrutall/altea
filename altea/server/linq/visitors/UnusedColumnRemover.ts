@@ -118,11 +118,23 @@ export class UnusedColumnRemover extends DbExpressionVisitor {
 
     override visitSetOperator(setOp: SetOperatorExpression): Expression {
         const columnsUsed = this.usedOf(setOp.alias);
+        // UNION / INTERSECT / EXCEPT compare whole rows: removing a column would change the result.
+        if (setOp.operator !== "UnionAll")
+            for (const name of UnusedColumnRemover.columnNames(setOp.left))
+                columnsUsed.add(name);
         for (const name of columnsUsed) {
             this.usedOf(setOp.left.alias).add(name);
             this.usedOf(setOp.right.alias).add(name);
         }
         return super.visitSetOperator(setOp);
+    }
+
+    private static columnNames(source: SourceWithAliasExpression): string[] {
+        if (source instanceof SelectExpression)
+            return source.columns.map(c => c.name);
+        if (source instanceof SetOperatorExpression)
+            return UnusedColumnRemover.columnNames(source.left);
+        throw new Error("Unexpected set operator operand: " + source.kind);
     }
 
     override visitProjection(proj: ProjectionExpression): Expression {
@@ -164,7 +176,8 @@ export class UnusedColumnRemover extends DbExpressionVisitor {
             .filter(o => !UnusedColumnRemover.isConstant(o.expression))
             .map(o => { const e = this.visit(o.expression); return e === o.expression ? o : new OrderExpression(o.orderType, e); });
         const changed = orderBy.length !== rowNumber.orderBy.length || orderBy.some((o, i) => o !== rowNumber.orderBy[i]);
-        return changed ? rowNumber.updateRowNumber(orderBy) : rowNumber;
+        const partitionBy = this.visitArray(rowNumber.partitionBy, e => this.visit(e));
+        return rowNumber.updateRowNumber(changed ? orderBy : rowNumber.orderBy, partitionBy);
     }
 
     override visitChildProjection(child: ChildProjectionExpression): Expression {

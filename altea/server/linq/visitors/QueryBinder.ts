@@ -12,7 +12,7 @@ import {
     LiteReferenceExpression, type LiteReferenceTarget, type FieldCustomLite, ScalarExpression, ExistsExpression,
     ImplementedByExpression, ImplementedByAllExpression, TypeImplementedByAllExpression,
     TypeEntityExpression, TypeImplementedByExpression, type CombineStrategy,
-    CaseExpression, When, IsNotNullExpression, IsNullExpression, SetOperatorExpression, SourceWithAliasExpression,
+    CaseExpression, When, IsNotNullExpression, IsNullExpression, SetOperatorExpression, type SetOperator, SourceWithAliasExpression,
     CommandExpression, CommandAggregateExpression, ColumnAssignment,
     DeleteExpression, UpdateExpression, InsertSelectExpression,
     SqlArrayIndexExpression, SqlTableValuedFunctionExpression, IntervalExpression, AsOfExpression,
@@ -34,6 +34,7 @@ import { QueryJoinExpander, type TableRequest, type ExpansionRequest, type Uniqu
 import { AliasReplacer, DeclaredAliasGatherer, UniqueRequestKey, UsedAliasGatherer } from "./AliasReplacer";
 import { EntityCompleter } from "./EntityCompleter";
 import { GroupEntityCleaner } from "./GroupEntityCleaner";
+import { SetOperatorZipper, type SetOperatorHost } from "./SetOperatorZipper";
 import { SmartEqualizer } from "../smartEqualizer";
 import { requireTypeId, type TypeCaches } from "../../typeLogic";
 import { ExpandLite, ExpandEntity, Query } from "../../query";
@@ -426,6 +427,8 @@ class GroupByInfo {
         readonly source: SourceExpression,
     ) { }
 }
+
+const sideColumnName = "_side";
 
 // A constant/sql-constant group key is trivial — it must not appear in GROUP BY
 // (grouping by a literal is meaningless and SQL Server rejects it).
@@ -1204,6 +1207,22 @@ export class QueryBinder extends ExpressionVisitor {
                     return this.bindSkip(source, call.args[0]);
                 case "distinct":
                     return this.bindDistinct(source);
+                case "concat":
+                    return this.bindSetOperator(source, call.args, "UnionAll", op);
+                case "union":
+                    return this.bindSetOperator(source, call.args, "Union", op);
+                case "intersect":
+                    return this.bindSetOperator(source, call.args, "Intersect", op);
+                case "except":
+                    return this.bindSetOperator(source, call.args, "Except", op);
+                case "distinctBy":
+                    return this.bindDistinctBy(source, call.args[0] as LambdaExpression, []);
+                case "unionBy":
+                    return this.bindUnionBy(source, call.args[0], call.args[1] as LambdaExpression);
+                case "intersectBy":
+                    return this.bindIntersectExceptBy(source, call.args[0], call.args[1] as LambdaExpression, false, op);
+                case "exceptBy":
+                    return this.bindIntersectExceptBy(source, call.args[0], call.args[1] as LambdaExpression, true, op);
                 case "expandLite":
                     return this.bindExpandLite(source, call.args[0] as LambdaExpression, call.args[1] as ConstantExpression);
                 case "expandEntity":
@@ -1665,6 +1684,123 @@ export class QueryBinder extends ExpressionVisitor {
         return new ProjectionExpression(
             new SelectExpression(alias, true, undefined, pc.columns, projection.select, undefined, [], []),
             pc.projector, undefined, projection.type);
+    }
+
+    private bindSetOperator(left: ProjectionExpression, args: readonly Expression[], operator: SetOperator, methodName: string): ProjectionExpression {
+        if (args.length !== 1)
+            throw new Error(`${methodName} takes exactly one other query`);
+
+        return this.bindSetOperatorCore(left, args[0], operator, methodName, false).projection;
+    }
+
+    // `withSide` adds a column holding 0 for the rows of the left operand and 1 for the right (unionBy).
+    private bindSetOperatorCore(left: ProjectionExpression, other: Expression, operator: SetOperator, methodName: string, withSide: boolean): { projection: ProjectionExpression, side: ColumnExpression | undefined } {
+        const right = this.setOperatorOperand(other, methodName);
+
+        const setAlias = this.aliasGenerator.nextSelectAlias();
+
+        const zipped = SetOperatorZipper.zip(
+            GroupEntityCleaner.clean(left.projector, this.typeCaches),
+            GroupEntityCleaner.clean(right.projector, this.typeCaches),
+            setAlias, methodName, this.setOperatorHost());
+
+        if (withSide) {
+            zipped.leftColumns.push(new ColumnDeclaration(sideColumnName, new SqlConstantExpression(0, LiteralType.number)));
+            zipped.rightColumns.push(new ColumnDeclaration(sideColumnName, new SqlConstantExpression(1, LiteralType.number)));
+        }
+
+        if (zipped.leftColumns.length === 0)
+            throw new Error(`${methodName} requires at least one column`);
+
+        const leftSelect = new SelectExpression(this.aliasGenerator.nextSelectAlias(), false, undefined, zipped.leftColumns, left.select, undefined, [], []);
+        const rightSelect = new SelectExpression(this.aliasGenerator.nextSelectAlias(), false, undefined, zipped.rightColumns, right.select, undefined, [], []);
+
+        const set = new SetOperatorExpression(operator, leftSelect, rightSelect, setAlias);
+
+        const alias = this.aliasGenerator.nextSelectAlias();
+        const pc = this.projectColumns(zipped.projector, alias);
+
+        const columns = [...pc.columns];
+        let side: ColumnExpression | undefined;
+        if (withSide) {
+            columns.push(new ColumnDeclaration(sideColumnName, new ColumnExpression(LiteralType.number, setAlias, sideColumnName)));
+            side = new ColumnExpression(LiteralType.number, alias, sideColumnName);
+        }
+
+        return {
+            projection: new ProjectionExpression(
+                new SelectExpression(alias, false, undefined, columns, set, undefined, [], []),
+                pc.projector, undefined, left.type),
+            side,
+        };
+    }
+
+    private setOperatorOperand(other: Expression, methodName: string): ProjectionExpression {
+        const bound = this.visit(other);
+
+        if (bound instanceof ConstantExpression)
+            throw new Error(`${methodName} between a query and an in-memory collection is not supported. Materialize the query first (toArray) or use includes instead.`);
+
+        return this.asProjection(bound);
+    }
+
+    private setOperatorHost(): SetOperatorHost {
+        return {
+            nullEntity: ctor => this.nullEntity(ctor),
+            idPkTypes: reference => this.idPkTypes(reference),
+            getIdAsType: (reference, pkType) => this.getIdAsType(reference, pkType),
+            typeIdOf: e => this.extractTypeId(isTypeExpression(e) ? e : this.getEntityType(e)),
+            fullNominate: e => this.fullNominate(e),
+        };
+    }
+
+    // The first element of each key:
+    // SELECT … FROM (SELECT …, ROW_NUMBER() OVER(PARTITION BY key ORDER BY explicitOrder, source orderings) AS _rowNum FROM source) WHERE _rowNum = 1
+    private bindDistinctBy(projection: ProjectionExpression, keySelector: LambdaExpression, explicitOrder: readonly OrderExpression[]): ProjectionExpression {
+        const key = GroupEntityCleaner.clean(this.mapVisitExpand(keySelector, projection), this.typeCaches);
+        const keyPC = this.projectColumns(key, this.aliasGenerator.raw("basura"), /* aggressive */ true);
+        const partitionBy = keyPC.columns.map(c => c.expression).filter(e => !isTrivialGroupKey(e));
+
+        const rowNumberAlias = this.aliasGenerator.nextSelectAlias();
+        const pc = this.projectColumns(projection.projector, rowNumberAlias);
+        const rowNumber = new ColumnDeclaration("_rowNum",
+            new RowNumberExpression(explicitOrder, partitionBy));
+        const rowNumberSelect = new SelectExpression(rowNumberAlias, false, undefined, [rowNumber, ...pc.columns],
+            projection.select, undefined, [], []);
+
+        const alias = this.aliasGenerator.nextSelectAlias();
+        const pc2 = this.projectColumns(pc.projector, alias);
+        const where = new BinaryExpression("==",
+            new ColumnExpression(LiteralType.number, rowNumberAlias, rowNumber.name),
+            new SqlConstantExpression(1, LiteralType.number));
+
+        return new ProjectionExpression(
+            new SelectExpression(alias, false, undefined, pc2.columns, rowNumberSelect, where, [], []),
+            pc2.projector, undefined, projection.type);
+    }
+
+    // The rows of the left operand win: ROW_NUMBER() OVER(PARTITION BY key ORDER BY _side)
+    private bindUnionBy(left: ProjectionExpression, other: Expression, keySelector: LambdaExpression): ProjectionExpression {
+        const { projection, side } = this.bindSetOperatorCore(left, other, "UnionAll", "unionBy", true);
+
+        return this.bindDistinctBy(projection, keySelector, [new OrderExpression("Ascending", side!)]);
+    }
+
+    // first.filter(x => (!)keys.includes(keySelector(x))).distinctBy(keySelector)
+    private bindIntersectExceptBy(projection: ProjectionExpression, keys: Expression, keySelector: LambdaExpression, isExcept: boolean, methodName: string): ProjectionExpression {
+        const second = this.setOperatorOperand(keys, methodName);
+
+        const contains = this.withLambdaParameter(keySelector, projection.projector, projection.select,
+            () => this.bindContains(second, keySelector.body, false));
+        const where = this.fullNominate(isExcept ? new UnaryExpression("!", contains) : contains);
+
+        const alias = this.aliasGenerator.nextSelectAlias();
+        const pc = this.projectColumns(projection.projector, alias);
+        const filtered = new ProjectionExpression(
+            new SelectExpression(alias, false, undefined, pc.columns, projection.select, where, [], []),
+            pc.projector, undefined, projection.type);
+
+        return this.bindDistinctBy(filtered, keySelector, []);
     }
 
     // Signum's BindExpandLite: tag the Lite the selector points at with the load hint, so
@@ -2223,32 +2359,19 @@ export class QueryBinder extends ExpressionVisitor {
 
     // Signum's WithIndex: wrap `projection` in a select carrying a 0-based row-index
     // column (`ROW_NUMBER() OVER(…) - 1`), and return that column so an indexed
-    // selector's second parameter can bind to it. The RowNumber inherits the inner
-    // select's orderBy (empty → the formatter falls back to a constant order).
+    // selector's second parameter can bind to it. OrderByRewriter fills the RowNumber's
+    // ordering from the source.
     private withIndex(projection: ProjectionExpression): { projection: ProjectionExpression, index: ColumnExpression } {
         const alias = this.aliasGenerator.nextSelectAlias();
         const pc = this.projectColumns(projection.projector, alias);
         const rowNum = new BinaryExpression("-",
-            new RowNumberExpression(this.indexOrderBy(projection)),
+            new RowNumberExpression([]),
             new SqlConstantExpression(1, LiteralType.number));
         const cd = new ColumnDeclaration("_rowNum", rowNum);
         const index = new ColumnExpression(LiteralType.number, alias, "_rowNum");
         const select = new SelectExpression(alias, false, undefined, [cd, ...pc.columns],
             projection.select, undefined, [], [], SelectOptions.HasIndex);
         return { projection: new ProjectionExpression(select, pc.projector, projection.uniqueFunction, projection.type), index };
-    }
-
-    // The ORDER BY for a row-index window: the query's own ordering if it has one, else
-    // the source entity's primary key (Signum fills the RowNumber from gathered orderings,
-    // which resolve to the PK). A stable key makes `(x, i) => …` deterministic — a bare
-    // `ORDER BY (SELECT 1)` (the formatter's last-resort fallback) does not.
-    private indexOrderBy(projection: ProjectionExpression): OrderExpression[] {
-        if (projection.select.orderBy.length)
-            return [...projection.select.orderBy];
-        const p = projection.projector;
-        if (p instanceof EntityExpression)
-            return [new OrderExpression("Ascending", p.externalId.value)];
-        return [];
     }
 
     // mapVisitExpand for a possibly-indexed selector (`(x, i) => …`): when the lambda
@@ -2275,6 +2398,10 @@ export class QueryBinder extends ExpressionVisitor {
     // and navigations attached to `source` (used by the group-aggregate path, where
     // the projector/source come from GroupByInfo, not a single projection).
     private mapVisitExpandCore(lambda: LambdaExpression, projector: Expression, source: SourceExpression): Expression {
+        return this.withLambdaParameter(lambda, projector, source, () => this.visit(lambda.body));
+    }
+
+    private withLambdaParameter<R>(lambda: LambdaExpression, projector: Expression, source: SourceExpression, action: () => R): R {
         const param = lambda.parameters[0];
         const old = this.map.get(param);
         this.map.set(param, projector);
@@ -2282,7 +2409,7 @@ export class QueryBinder extends ExpressionVisitor {
         // binding the body joins onto this select (see `completed`/`addRequest`).
         this.sourceStack.push(source);
         try {
-            return this.visit(lambda.body);
+            return action();
         } finally {
             this.sourceStack.pop();
             if (old == null)
