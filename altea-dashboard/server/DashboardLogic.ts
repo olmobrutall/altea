@@ -236,6 +236,8 @@ export namespace DashboardLogic {
      * holding this part is in the condition"); altea does not repeat on the part what the dashboard settled.
      */
     function declarePartCondition<T extends Entity>(typeCondition: TypeConditionSymbol, partType: Type<T>): void {
+        // A standalone read would see every row — which is why a Part is never retrieved on its own
+        // (StandaloneRetrieval, on the generic entity routes).
         TypeConditionLogic.registerCompile<T>(typeCondition, partType, _ => true);
     }
 

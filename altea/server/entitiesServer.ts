@@ -22,6 +22,7 @@ import * as Database from "./Database";
 import { table } from "./table";
 import { getEntityPack } from "./operationServer";
 import { ExecutionMode } from "./executionMode";
+import { StandaloneRetrieval } from "./standaloneRetrieval";
 import { WebBuilder, ArrayOf, Primitive, CustomType } from "./webApi";
 
 export namespace EntitiesServer {
@@ -32,6 +33,7 @@ export namespace EntitiesServer {
             { params: CustomType<{ type: string; id: string }>(), res: Entity },
             async (req, res) => {
                 const type = Entity.resolveType(req.params.type);
+                StandaloneRetrieval.assertAllowed(type);
                 const e = await Database.retrieve(type, type.parseId(req.params.id));
                 // Signum's `using (ExecutionMode.ApiRetrievedScope(lite, "EntitiesController.GetEntity"))`:
                 // the seam a view log hangs off. Opened AFTER the retrieve because the scope wants the
@@ -44,7 +46,9 @@ export namespace EntitiesServer {
         ws.get("/api/fetchAll/:type",
             { params: CustomType<{ type: string }>(), res: ArrayOf(Entity) },
             async (req, res) => {
-                const all = await table(Entity.resolveType(req.params.type)).toArray();
+                const type = Entity.resolveType(req.params.type);
+                StandaloneRetrieval.assertAllowed(type);
+                const all = await table(type).toArray();
                 return res.jsonTyped(all);
             });
 
@@ -53,6 +57,7 @@ export namespace EntitiesServer {
             async (req, res) => {
                 let exists = true;
                 const type = Entity.resolveType(req.params.type);
+                StandaloneRetrieval.assertAllowed(type);
                 try { await Database.retrieve(type, type.parseId(req.params.id)); }
                 catch { exists = false; }
                 return res.jsonTyped(exists);
@@ -62,6 +67,7 @@ export namespace EntitiesServer {
             { params: CustomType<{ type: string; id: string }>(), res: CustomType<EntityPack<Entity>>() },
             async (req, res) => {
                 const type = Entity.resolveType(req.params.type);
+                StandaloneRetrieval.assertAllowed(type);
                 const e = await Database.retrieve(type, type.parseId(req.params.id));
                 const after = await ExecutionMode.apiRetrievedScope(e.toLite(), "EntitiesController.GetEntityPack");
                 res.jsonTyped(await getEntityPack(e));
