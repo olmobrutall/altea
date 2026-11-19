@@ -223,9 +223,19 @@ export class QueryFormatter extends DbExpressionVisitor {
     // table alias — set-operation components are not aliased), joined by the operator
     // keyword. Nested set operators (3+ implementations) recurse.
     private renderSetOperatorBody(s: SetOperatorExpression): string {
-        const side = (x: SourceWithAliasExpression): string =>
-            x instanceof SetOperatorExpression ? this.renderSetOperatorBody(x)
-                : this.capture(() => this.visitSelect(x as SelectExpression));
+        // An operand with its own TOP / OFFSET / ORDER BY needs parentheses, or the clause would bind to
+        // the whole set operation.
+        const side = (x: SourceWithAliasExpression): string => {
+            if (x instanceof SetOperatorExpression)
+                return `(
+${indent(this.renderSetOperatorBody(x))}
+)`;
+            const select = x as SelectExpression;
+            const sql = this.capture(() => this.visitSelect(select));
+            return select.top != null || select.offset != null || select.orderBy.length > 0 ? `(
+${indent(sql)}
+)` : sql;
+        };
         const keyword = s.operator === "UnionAll" ? "UNION ALL"
             : s.operator === "Union" ? "UNION"
                 : s.operator === "Intersect" ? "INTERSECT" : "EXCEPT";
@@ -286,10 +296,11 @@ export class QueryFormatter extends DbExpressionVisitor {
     // when the query imposes no order fall back to a constant (`(SELECT 1)`, the same
     // idiom the OFFSET/FETCH path uses), valid on both dialects.
     override visitRowNumber(e: RowNumberExpression): Expression {
-        if (e.orderBy.length === 0)
-            this.append("ROW_NUMBER() OVER (ORDER BY (SELECT 1))");
-        else
-            this.append(`ROW_NUMBER() OVER (ORDER BY ${e.orderBy.map(o => this.capture(() => this.visitOrderBy(o))).join(", ")})`);
+        const partition = e.partitionBy.length === 0 ? ""
+            : `PARTITION BY ${e.partitionBy.map(p => this.capture(() => this.visit(p))).join(", ")} `;
+        const order = e.orderBy.length === 0 ? "(SELECT 1)"
+            : e.orderBy.map(o => this.capture(() => this.visitOrderBy(o))).join(", ");
+        this.append(`ROW_NUMBER() OVER (${partition}ORDER BY ${order})`);
         return e;
     }
 

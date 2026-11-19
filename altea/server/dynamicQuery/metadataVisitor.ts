@@ -58,6 +58,32 @@ function dirtyValue(nodes: MetaNode[]): MetaValue {
     return new MetaValue(new DirtyMeta(impls, metas));
 }
 
+// A column of a set operator reads the routes of BOTH operands.
+function combineSetOperatorMeta(l: MetaNode, r: MetaNode): MetaNode {
+    if (l instanceof MetaRecord && r instanceof MetaRecord) {
+        const members = new Map<string, MetaNode>();
+        for (const [name, node] of l.members) {
+            const other = r.members.get(name);
+            members.set(name, other == undefined ? voidValue() : combineSetOperatorMeta(node, other));
+        }
+        return new MetaRecord(members);
+    }
+
+    if (l instanceof MetaValue && r instanceof MetaValue) {
+        const lm = l.meta, rm = r.meta;
+        const imps = lm.implementations != undefined && rm.implementations != undefined
+            ? aggregateImplementations([lm.implementations, rm.implementations])
+            : undefined;
+
+        if (lm instanceof CleanMeta && rm instanceof CleanMeta)
+            return new MetaValue(new CleanMeta(imps, [...new Set([...lm.propertyRoutes, ...rm.propertyRoutes])]));
+
+        return new MetaValue(new DirtyMeta(imps, [lm, rm]));
+    }
+
+    return voidValue();
+}
+
 export class MetadataVisitor {
     private readonly env = new Map<ParameterExpression, MetaNode>();
 
@@ -114,7 +140,13 @@ export class MetadataVisitor {
             }
             case "filter": case "orderBy": case "orderByDescending": case "distinct":
             case "top": case "take": case "skip":
+            case "distinctBy": case "intersectBy": case "exceptBy":
                 return this.asColl(this.visit(source));
+            case "concat": case "union": case "intersect": case "except": case "unionBy": {
+                const left = this.asColl(this.visit(source));
+                const right = this.asColl(this.visit(args[0]));
+                return new MetaColl(combineSetOperatorMeta(left.element, right.element));
+            }
             case "flatMap": {
                 const coll = this.asColl(this.visit(source));
                 const inner = this.asColl(this.mapAndVisit(args[0] as LambdaExpression, coll.element));

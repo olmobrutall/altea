@@ -16,6 +16,7 @@ import { VectorDistanceToken } from "./vectorTokens";
 import { CountToken } from "./countToken";
 import { CollectionElementToken, CollectionElementType } from "./collectionElementToken";
 import { CollectionAnyAllToken, CollectionAnyAllType } from "./collectionAnyAllToken";
+import { CollectionNestedToken } from "./collectionNestedToken";
 import { CollectionToArrayToken, CollectionToArrayType } from "./collectionToArrayToken";
 import { AggregateToken, AggregateFunction } from "./aggregateToken";
 import { QuickLinksToken } from "./manualToken";
@@ -47,6 +48,7 @@ registerTokenFactories({
     aggregate: (aggregateFunction, parent, options) => new AggregateToken(aggregateFunction as AggregateFunction, parent, options),
     collectionElement: (parent, elementType) => new CollectionElementToken(parent, elementType as CollectionElementType),
     collectionAnyAll: (parent, anyAllType) => new CollectionAnyAllToken(parent, anyAllType as CollectionAnyAllType),
+    collectionNested: (parent) => new CollectionNestedToken(parent),
     collectionToArray: (parent, toArrayType) => new CollectionToArrayToken(parent, toArrayType as CollectionToArrayType),
     operationsContainer: (parent) => new OperationsContainerToken(parent),
     quickLinksContainer: (parent) => new QuickLinksToken(parent),

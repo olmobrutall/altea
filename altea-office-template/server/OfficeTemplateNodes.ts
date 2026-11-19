@@ -20,7 +20,6 @@ import type { QueryToken } from "@altea/altea/data/dynamicQuery/tokens/queryToke
 import { Decimal } from "decimal.js";
 import { Temporal } from "temporal-polyfill";
 import { TokenValueProvider, ValueProviderBase, formatTemplateValue } from "@altea/altea-templating/server/ValueProviders";
-import type { ResultRow } from "@altea/altea/server/dynamicQuery/resultTable";
 import type { ConditionBase } from "@altea/altea-templating/server/Conditions";
 import { scapeColon, ScopedDictionary } from "@altea/altea-templating/server/TemplateUtils";
 import type { KeywordMatch } from "@altea/altea-templating/server/TemplateUtils";
@@ -462,7 +461,6 @@ export abstract class BlockContainerNode extends BaseNode {
     static userString(ctor: Function | undefined): string {
         if (ctor === ForeachNode) return "foreach";
         if (ctor === IfNode) return "if";
-        if (ctor === AnyNode) return "any";
         return "block";
     }
 
@@ -670,138 +668,6 @@ export class ForeachNode extends BlockContainerNode {
 
     override get innerText(): string {
         return `${this.foreachToken.innerText}${this.foreachBlock?.innerText ?? ""}${this.endForeachToken.innerText}`;
-    }
-}
-
-// ---- AnyNode -------------------------------------------------------------------------------------------
-
-/** `@any[cond]` … `@notany` … `@endany` — "did any row match?". */
-export class AnyNode extends BlockContainerNode {
-    anyToken!: MatchNode;
-    notAnyToken: MatchNode | undefined;
-    endAnyToken!: MatchNode;
-
-    anyBlock: BlockNode | undefined;
-    notAnyBlock: BlockNode | undefined;
-
-    constructor(nodeProvider: INodeProvider, public readonly condition: ConditionBase) {
-        super(nodeProvider, "AnyNode");
-    }
-
-    override replaceBlock(): void {
-        if (this.notAnyToken == null) {
-            this.commonAncestor = this.findCommonAncestor(this.anyToken, this.anyToken, this.endAnyToken);
-
-            this.anyBlock = new BlockNode(this.nodeProvider);
-            this.anyBlock.moveChilds(this.nodesBetween(this.anyToken, this.endAnyToken));
-
-            this.childOfAncestor(this.anyToken).replaceBy(this);
-            this.childOfAncestor(this.endAnyToken).remove();
-        } else {
-            this.commonAncestor = this.findCommonAncestor(this.anyToken, this.anyToken, this.notAnyToken, this.endAnyToken);
-
-            this.anyBlock = new BlockNode(this.nodeProvider);
-            this.anyBlock.moveChilds(this.nodesBetween(this.anyToken, this.notAnyToken));
-
-            this.notAnyBlock = new BlockNode(this.nodeProvider);
-            this.notAnyBlock.moveChilds(this.nodesBetween(this.notAnyToken, this.endAnyToken));
-
-            this.childOfAncestor(this.anyToken).replaceBy(this);
-            this.childOfAncestor(this.notAnyToken).remove();
-            this.childOfAncestor(this.endAnyToken).remove();
-        }
-    }
-
-    override fillTokens(tokens: QueryToken[]): void {
-        this.condition.fillQueryTokens(tokens);
-        this.anyBlock!.fillTokens(tokens);
-        this.notAnyBlock?.fillTokens(tokens);
-    }
-
-    override renderNode(p: OfficeTemplateParameters): void {
-        const filtered = this.condition.getFilteredRows(p);
-        // When the condition filtered ROWS, the chosen branch renders against just those rows.
-        const isRows = p.queryContext != null
-            && filtered.every(f => typeof f === "object" && f != null && "index" in (f as object));
-
-        using _ = isRows ? p.queryContext!.overrideRows(filtered as readonly ResultRow[]) : undefined;
-
-        if (filtered.length > 0) {
-            this.replaceBy(this.anyBlock!);
-            this.anyBlock!.renderNode(p);
-        } else if (this.notAnyBlock != null) {
-            this.replaceBy(this.notAnyBlock);
-            this.notAnyBlock.renderNode(p);
-        } else {
-            this.parent!.removeChild(this);
-        }
-    }
-
-    override renderTemplate(variables: ScopedDictionary<ValueProviderBase>): void {
-        const parent = this.parent!;
-        let index = parent.indexOf(this);
-        this.remove();
-
-        const sb: string[] = ["@any"];
-        this.condition.toStringBrackets(sb, variables);
-        parent.insertAt(BlockContainerNode.replaceMatchNode(this.anyToken, sb.join("")), index++);
-        {
-            const newVars = new ScopedDictionary<ValueProviderBase>(variables);
-            this.condition.declare(newVars);
-            this.anyBlock!.renderTemplate(newVars);
-            index = parent.moveChildsAt(index, [...this.anyBlock!.childElements]);
-        }
-
-        if (this.notAnyToken != null) {
-            parent.insertAt(BlockContainerNode.replaceMatchNode(this.notAnyToken, "@notany"), index++);
-
-            const newVars = new ScopedDictionary<ValueProviderBase>(variables);
-            this.condition.declare(newVars);
-            this.notAnyBlock!.renderTemplate(newVars);
-            index = parent.moveChildsAt(index, [...this.notAnyBlock!.childElements]);
-        }
-
-        parent.insertAt(BlockContainerNode.replaceMatchNode(this.endAnyToken, "@endany"), index++);
-    }
-
-    override async synchronize(sc: TemplateSynchronizationContext): Promise<void> {
-        await inScope(sc, undefined, async () => {
-            await this.condition.synchronize(sc, "@any");
-
-            // Both branches see the condition's own `$var`, exactly as `renderTemplate` re-declares it.
-            await inScope(sc, this.condition, () => this.anyBlock!.synchronize(sc));
-
-            if (this.notAnyBlock != null)
-                await inScope(sc, this.condition, () => this.notAnyBlock!.synchronize(sc));
-        });
-    }
-
-    override cloneNode(_deep: boolean): AnyNode {
-        const copy = new AnyNode(this.nodeProvider, this.condition.clone());
-        this.copyBaseInto(copy);
-        copy.anyToken = BlockContainerNode.cloneToken(this.anyToken);
-        copy.notAnyToken = BlockContainerNode.cloneOptionalToken(this.notAnyToken);
-        copy.endAnyToken = BlockContainerNode.cloneToken(this.endAnyToken);
-        copy.anyBlock = this.anyBlock?.cloneNode(true) as BlockNode | undefined;
-        copy.notAnyBlock = this.notAnyBlock?.cloneNode(true) as BlockNode | undefined;
-        return copy;
-    }
-
-    override writeTo(writer: XmlTextWriter): void {
-        if (this.anyBlock != null)
-            this.appendChild(this.anyBlock);
-        if (this.notAnyBlock != null)
-            this.appendChild(this.notAnyBlock);
-        super.writeTo(writer);
-        if (this.notAnyBlock != null)
-            this.removeChild(this.notAnyBlock);
-        if (this.anyBlock != null)
-            this.removeChild(this.anyBlock);
-    }
-
-    override get innerText(): string {
-        return `${this.anyToken.innerText}${this.anyBlock?.innerText ?? ""}` +
-            `${this.notAnyToken?.innerText ?? ""}${this.notAnyBlock?.innerText ?? ""}${this.endAnyToken.innerText}`;
     }
 }
 

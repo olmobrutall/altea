@@ -22,6 +22,7 @@ import { registerEnum, setDatabaseSchema } from './registration';
 // name-inferred default is the fallback).
 export const QueryTokenMessage = {
     _0Of1: msg("{0} of {1}"),
+    Nested: msg(),
     AnyEntity: msg(),
     CellOperation: msg(),
     Check: msg(),

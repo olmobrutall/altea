@@ -36,9 +36,11 @@ export interface SqlMigrationInfo {
     version: string;
     comment: string;
     isExecuted: boolean;
+    /** The file name ends with ".force.sql": safe to execute out of order (a hotfix applied in live and merged back). */
+    allowOutOfOrder: boolean;
 }
 
-const VERSION_REGEX = /^(?<version>\d{4}\.\d{2}\.\d{2}-\d{2}\.\d{2}\.\d{2})(_(?<comment>.+))?\.sql$/;
+const VERSION_REGEX = /^(?<version>\d{4}\.\d{2}\.\d{2}-\d{2}\.\d{2}\.\d{2})(_(?<comment>.+?))?(?<force>\.force)?\.sql$/i;
 
 export namespace SqlMigrationRunner {
 
@@ -142,7 +144,7 @@ export namespace SqlMigrationRunner {
         const errors = matches.filter(m => m.match == null);
         if (errors.length > 0)
             throw new Error("Some scripts in the migrations directory have an invalid format "
-                + "(yyyy.MM.dd-HH.mm.ss_OptionalComment.sql)\n" + errors.map(e => e.fileName).join("\n"));
+                + "(yyyy.MM.dd-HH.mm.ss_OptionalComment.sql or yyyy.MM.dd-HH.mm.ss_OptionalComment.force.sql)\n" + errors.map(e => e.fileName).join("\n"));
 
         return matches
             .map(m => ({
@@ -150,6 +152,7 @@ export namespace SqlMigrationRunner {
                 version: m.match!.groups!["version"]!,
                 comment: m.match!.groups!["comment"] ?? "",
                 isExecuted: false,
+                allowOutOfOrder: m.match!.groups!["force"] != null,
             }))
             .sort((a, b) => a.version.localeCompare(b.version));
     }
@@ -181,6 +184,7 @@ export namespace SqlMigrationRunner {
                     comment: ">> In Database Only << " + (row.comment ?? ""),
                     version: row.versionNumber,
                     isExecuted: true,
+                    allowOutOfOrder: false,
                 });
             }
         }
@@ -201,9 +205,17 @@ export namespace SqlMigrationRunner {
         }
 
         // A pending migration OLDER than an executed one is a merge conflict (two branches added migrations).
-        const afterFirstPending = migrations.slice(migrations.findIndex(m => !m.isExecuted) + 1);
-        if (migrations.some(m => !m.isExecuted) && afterFirstPending.some(m => m.isExecuted)) {
-            const str = MigrationMessage.PossibleMergeConflictThereAreOldMigrationsInTheFolderThatHaveNotBeenExecuted.niceToString();
+        const outOfOrder = migrations.slice(0, migrations.findLastIndex(m => m.isExecuted) + 1).filter(m => !m.isExecuted);
+
+        const forced = outOfOrder.filter(m => m.allowOutOfOrder);
+        if (forced.length > 0)
+            SafeConsole.writeLineColor(Color.yellow, MigrationMessage.OldMigrationsMarkedAsForceSqlWillBeExecutedOutOfOrder0.niceToString(forced.map(m => m.version).join(", ")));
+
+        const conflicts = outOfOrder.filter(m => !m.allowOutOfOrder);
+        if (conflicts.length > 0) {
+            const str = MigrationMessage.PossibleMergeConflictThereAreOldMigrationsInTheFolderThatHaveNotBeenExecuted.niceToString() + ": "
+                + conflicts.map(m => path.basename(m.fileName!)).join(", ") + ". "
+                + MigrationMessage.DiscardOneMigrationBranchOrRenameTheMigrationAsForceSql.niceToString();
             if (autoRun)
                 throw new Error(str);
             SafeConsole.writeLineColor(Color.red, str);
@@ -371,7 +383,7 @@ export namespace SqlMigrationRunner {
                     : mi.fileName == null && mi.isExecuted ? Color.red
                         : Color.white;
             const prefix = mi.isExecuted ? "- " : mi === current ? "->" : "  ";
-            SafeConsole.writeLineColor(color, `${prefix}${mi.version} ${mi.comment}`);
+            SafeConsole.writeLineColor(color, `${prefix}${mi.version} ${mi.comment}${mi.allowOutOfOrder ? " (force)" : ""}`);
         }
         SafeConsole.writeLine();
     }

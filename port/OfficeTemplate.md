@@ -188,8 +188,9 @@ template names, in Signum's three passes (WordTemplateLogic.ProcessWordTemplate)
 
 The CONTEXT and the value providers are @altea/altea-templating's — see
 [Templating.md](Templating.md) — so what this module adds is the walk over its OWN tree: a `synchronize`
-on each of the six node classes (`TokenNode`, `DeclareNode`, `BlockNode`, `ForeachNode`, `AnyNode`,
-`IfNode`), Signum's `WordTemplateNodes.cs` one for one.
+on each of the five node classes (`TokenNode`, `DeclareNode`, `BlockNode`, `ForeachNode`, `IfNode`),
+Signum's `WordTemplateNodes.cs` one for one. `AnyNode` went with `@any` — see
+[Templating.md](Templating.md#conditions).
 
 - **It MIRRORS `renderTemplate`** — same order, same variable scoping — because `renderTemplate` is what
   turns the nodes back into template text: a node synchronised under a different scope than it prints
@@ -215,8 +216,8 @@ Verified by `test/documentRoundTrip.test.ts` — 21 DB-free cases over a minimal
 package gains a `test` script and a `tsconfig.test.json`). Sixteen are parse → `renderTemplate`, one
 construct each so a failure names the node that broke; then a token SHATTERED across Word runs, two tokens
 split mid-token, an unbalanced keyword being REFUSED, and two cases over the `synchronize` walk itself —
-that every construct of a nested document is reached in document order, and that `@any` / `@elseif` each
-carry a condition of their own. DB-free the way the text suite is: a token that fails to resolve is a
+that every construct of a nested document is reached in document order, and that a quantifier and an
+`@elseif` each carry a condition of their own. DB-free the way the text suite is: a token that fails to resolve is a
 NON-FATAL parser error, so an unregistered query name yields a complete tree full of unresolved tokens,
 which is precisely the state a stale template is in.
 

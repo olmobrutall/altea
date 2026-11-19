@@ -6,7 +6,9 @@ import type {
 } from "@altea/altea/data/operations";
 import { captureOnClick, isPresent, scope, waitFor, waitVisible, type Scope } from "../PlaywrightExtensions";
 import { tryLiteFromKey } from "../liteKeys";
+import { closeMessageModal } from "../ModalProxies/ModalProxy";
 import type { FrameModalProxy } from "./FrameModalProxy"; // lazily imported below (cycle)
+import type { FramePageProxy } from "./FramePageProxy"; // lazily imported below (cycle)
 
 // Port of Signum.Playwright's Frames/EntityButtonContainer.cs — the OPERATION buttons of an entity frame
 // (a page or a modal) and the handshake around executing one.
@@ -69,18 +71,58 @@ export abstract class EntityButtonContainer<T extends BaseEntity> {
      * waits on the same attribute.
      */
     async execute(operation: ExecuteSymbol<T & Entity> | DeleteSymbol<T & Entity>,
-        options?: { groupId?: string; checkValidationErrors?: boolean }): Promise<void> {
+        options?: { groupId?: string; consumeAlert?: boolean; checkValidationErrors?: boolean; timeout?: number }): Promise<void> {
 
-        const before = await this.mainControl.getAttribute("data-refresh-count");
-        const button = await this.operationButton(operation as OperationOf<T>, options?.groupId);
-        await waitVisible(button);
-        await button.click();
-
-        await waitFor(async () => await this.mainControl.getAttribute("data-refresh-count") !== before,
-            `the frame to refresh after ${operation.key}`);
+        await this.waitReload(async () => {
+            await (await this.operationButtonWaitVisible(operation as OperationOf<T>, options?.groupId)).click();
+            if (options?.consumeAlert)
+                await closeMessageModal(this.element.page(), "yes");
+        }, options?.timeout);
 
         if (options?.checkValidationErrors !== false)
             await this.assertNoValidationErrors();
+    }
+
+    async operationButtonWaitVisible(operation: OperationOf<T>, groupId?: string): Promise<Locator> {
+        return await waitVisible(await this.operationButton(operation, groupId));
+    }
+
+    async operationDisabled(operation: OperationOf<T>, groupId?: string): Promise<boolean> {
+        return !await this.operationEnabled(operation, groupId);
+    }
+
+    async operationNotPresent(operation: OperationOf<T>, groupId?: string): Promise<boolean> {
+        return !await this.operationPresent(operation, groupId);
+    }
+
+    async operationClick(operation: OperationOf<T>, groupId?: string): Promise<void> {
+        await (await this.operationButton(operation, groupId)).click();
+    }
+
+    /** An operation that constructs something and NAVIGATES to its page instead of opening a modal. */
+    constructFromFramePage<R extends Entity>(operation: ConstructSymbol<R, From<T & Entity>>, type: Type<R>,
+        options?: { groupId?: string }): Scope<FramePageProxy<R>> {
+
+        return scope((async () => {
+            await this.operationClick(operation as OperationOf<T>, options?.groupId);
+            await waitFor(async () => { try { return await this.isNew(); } catch { return false; } },
+                `the page of the entity ${operation.key} constructed`);
+            const { FramePageProxy } = await import("./FramePageProxy");
+            return await FramePageProxy.create<R>(this.element.page(), type);
+        })());
+    }
+
+    async refreshCount(): Promise<number | null> {
+        const value = await this.mainControl.getAttribute("data-refresh-count");
+        return value == null || value === "" || isNaN(Number(value)) ? null : Number(value);
+    }
+
+    /** Run `action`, then wait until the frame re-rendered with its result (`data-refresh-count` moved). */
+    async waitReload(action: () => Promise<void>, timeout?: number): Promise<void> {
+        const before = await this.mainControl.getAttribute("data-refresh-count");
+        await action();
+        await waitFor(async () => await this.mainControl.getAttribute("data-refresh-count") !== before,
+            "the frame to refresh (data-refresh-count to change)", timeout);
     }
 
     /**

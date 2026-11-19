@@ -3,7 +3,10 @@ import type { Lite } from "@altea/altea/data/lite";
 import { Entity, type BaseEntity, type Type } from "@altea/altea/data/entity";
 import { OrderType, type OrderTypeKeys } from "@altea/altea/data/dynamicQueries";
 import type { FrameModalProxy } from "../Frames/FrameModalProxy"; // lazily imported below (cycle)
-import { captureOnClick, scope, waitVisible, type Scope } from "../PlaywrightExtensions";
+import type { EntityButtonContainer } from "../Frames/EntityButtonContainer";
+import { captureOnClick, scope, waitFor, waitForClass, waitNotPresent, waitVisible, type Scope } from "../PlaywrightExtensions";
+import { ContextMenuProxy } from "./ContextMenuProxy";
+import type { SearchControlProxy } from "./SearchControlProxy";
 import { orderTypeName, tokenString, type TokenOf } from "../tokens";
 import { liteFromKey } from "../liteKeys";
 
@@ -16,7 +19,7 @@ import { liteFromKey } from "../liteKeys";
 // `Lite<T>` rather than the `"Order;3"` string the attribute holds.
 export class ResultTableProxy<T extends BaseEntity> {
 
-    constructor(readonly element: Locator, readonly queryName: Type<T>) { }
+    constructor(readonly element: Locator, readonly queryName: Type<T>, readonly searchControl?: SearchControlProxy<T>) { }
 
     get table(): Locator { return this.element.locator("table.sf-search-results"); }
     get rows(): Locator { return this.element.locator("table.sf-search-results > tbody > tr[data-entity]"); }
@@ -149,5 +152,73 @@ export class ResultTableProxy<T extends BaseEntity> {
     /** Signum's `EntityClickInPlaceAsync<T>` — navigate to the row's entity PAGE. */
     async entityClickInPlace(rowIndex: number): Promise<void> {
         await this.entityLink(rowIndex).click({ modifiers: ["Control"] });
+    }
+
+    // ---- Context menu ------------------------------------------------------------------------------
+
+    /** Right-click a row (its entity link, or the cell of `columnToken`) and take the menu that opens. */
+    contextMenu(row: number | Lite<Entity>, columnToken?: TokenOf<T>, subRowIndex?: number): SearchContextMenu<T> {
+        return new SearchContextMenu<T>(this.openContextMenu(row, columnToken, subRowIndex), this);
+    }
+
+    private async openContextMenu(row: number | Lite<Entity>, columnToken?: TokenOf<T>, subRowIndex?: number): Promise<Locator> {
+        const rowLocator = typeof row == "number" ? this.row(row) : this.rowOf(row, subRowIndex);
+        const cell = columnToken == null
+            ? rowLocator.locator("td:not([data-column-index]) a.sf-line-button.sf-view")
+            : rowLocator.locator(`td[data-column-index='${await this.columnIndex(columnToken)}']`);
+
+        await waitVisible(cell);
+        await cell.scrollIntoViewIfNeeded();
+        await cell.click({ button: "right" });
+
+        return await waitVisible(this.element.page().locator(".sf-context-menu .dropdown-menu"));
+    }
+
+    // ---- Wait helpers ------------------------------------------------------------------------------
+
+    async waitRows(rows: number): Promise<void> {
+        await waitFor(async () => await this.rowsCount() === rows, `the result table to have ${rows} rows`);
+    }
+
+    async waitSuccess(lites: Lite<Entity>[]): Promise<void> {
+        for (const lite of lites)
+            await waitForClass(this.rowOf(lite), "sf-entity-ctxmenu-success", true);
+    }
+
+    async waitNoVisible(lites: Lite<Entity>[]): Promise<void> {
+        for (const lite of lites)
+            await waitNotPresent(this.rowOf(lite));
+    }
+}
+
+/** A context menu that is opening, plus what to wait for after acting on it. */
+export class SearchContextMenu<T extends BaseEntity> {
+
+    constructor(readonly locatorTask: Promise<Locator>, readonly results: ResultTableProxy<T>) { }
+
+    get searchControl(): SearchControlProxy<T> | undefined { return this.results.searchControl; }
+
+    async waitRowsSuccess(action: (menu: ContextMenuProxy<T>) => Promise<void>): Promise<void> {
+        const menu = new ContextMenuProxy<T>(await this.locatorTask);
+        const selectedEntities = await this.results.selectedLites();
+        await action(menu);
+        await this.results.waitSuccess(selectedEntities);
+    }
+
+    async waitRowsNoVisible(action: (menu: ContextMenuProxy<T>) => Promise<void>): Promise<void> {
+        const menu = new ContextMenuProxy<T>(await this.locatorTask);
+        const selectedEntities = await this.results.selectedLites();
+        await action(menu);
+        await this.results.waitNoVisible(selectedEntities);
+    }
+
+    async waitParentEntityReload(container: EntityButtonContainer<BaseEntity>, action: (menu: ContextMenuProxy<T>) => Promise<void>): Promise<void> {
+        const menu = new ContextMenuProxy<T>(await this.locatorTask);
+        await container.waitReload(() => action(menu));
+    }
+
+    async waitCustom(actionAndCheck: (menu: ContextMenuProxy<T>, results: ResultTableProxy<T>) => Promise<void>): Promise<void> {
+        const menu = new ContextMenuProxy<T>(await this.locatorTask);
+        await actionAndCheck(menu, this.results);
     }
 }

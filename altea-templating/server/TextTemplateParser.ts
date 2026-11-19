@@ -6,10 +6,10 @@ import { ValueProviderBase, type ITemplateParser } from "./ValueProviders";
 import type { ConditionBase } from "./Conditions";
 import { ConditionCompare } from "./Conditions";
 import {
-    parseCondition, scanKeywords, splitToken, ScopedDictionary, TemplateError,
+    parseCondition, quantifierInsteadOfAnyMessage, scanKeywords, splitToken, ScopedDictionary, TemplateError,
 } from "./TemplateUtils";
 import {
-    AnyNode, BlockNode, DeclareNode, ForeachNode, IfNode, LiteralNode, ValueNode,
+    BlockNode, DeclareNode, ForeachNode, IfNode, LiteralNode, ValueNode,
 } from "./TextTemplateParser.Nodes";
 import type { TemplateSynchronizationContext } from "./TemplateSync";
 import type { Type, BaseEntity } from "@altea/altea/data/entity";
@@ -147,6 +147,11 @@ export namespace TextTemplateParser {
             return n;
         }
 
+        newVariableScope(): Disposable {
+            this.variables = new ScopedDictionary<ValueProviderBase>(this.variables);
+            return { [Symbol.dispose]: () => { this.variables = this.variables.previous!; } };
+        }
+
         private pushBlock(block: BlockNode): void {
             this.stack.push(block);
             this.variables = new ScopedDictionary<ValueProviderBase>(this.variables);
@@ -195,23 +200,12 @@ export namespace TextTemplateParser {
                             this.declareVariable(t);
                             break;
                         }
-                        case "any": {
-                            const cond: ConditionBase = parseCondition(expr, variable, this);
-                            const any = new AnyNode(cond);
-                            this.peek.nodes.push(any);
-                            this.pushBlock(any.anyBlock);
-                            if (cond instanceof ConditionCompare)
-                                this.declareVariable(cond.valueProvider);
+                        case "any":
+                            this.addError(true, quantifierInsteadOfAnyMessage("any", expr));
                             break;
-                        }
-                        case "notany": {
-                            const an = this.popBlock(AnyNode)?.owner as AnyNode | undefined;
-                            if (an != undefined)
-                                this.pushBlock(an.createNotAny());
-                            break;
-                        }
+                        case "notany":
                         case "endany":
-                            this.popBlock(AnyNode);
+                            // The error on @any already said what to do
                             break;
                         case "foreach": {
                             const vp = ValueProviderBase.tryParse(expr, variable, this);

@@ -3,7 +3,7 @@ import {
     SelectExpression, ProjectionExpression, JoinExpression, TableExpression,
     ScalarExpression, ExistsExpression, InExpression, SourceExpression,
     ColumnExpression, ColumnDeclaration, AggregateExpression, SqlConstantExpression,
-    SelectOptions,
+    SelectOptions, SetOperatorExpression,
 } from "../expressions.sql";
 import { DbExpressionVisitor } from "./DbExpressionVisitor";
 import { dbExpressionEquals } from "./AliasReplacer";
@@ -115,6 +115,14 @@ class RedundantSubqueryGatherer extends DbExpressionVisitor {
             if (RedundantSubqueryGatherer.hasJoins(result.right))
                 this.redundant = this.redundant.filter(s => s !== result.right);
         }
+        return result;
+    }
+
+    // An operand of a set operator has to stay a SELECT, however trivial.
+    override visitSetOperator(setOp: SetOperatorExpression): Expression {
+        const result = super.visitSetOperator(setOp) as SetOperatorExpression;
+        if (this.redundant != null)
+            this.redundant = this.redundant.filter(s => s !== result.left && s !== result.right);
         return result;
     }
 

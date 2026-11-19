@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { Entity } from "@altea/altea/data/entity";
-import { ajaxGetRaw, type AjaxOptions } from "@altea/altea/client/Services";
+import { ajaxGetRaw, ServiceError, type AjaxOptions } from "@altea/altea/client/Services";
 import { FileEntity, FileEmbedded, FileMessage, FilePathEmbedded } from "../../data/Files";
 import { FilesClient } from "../FilesClient";
 
@@ -57,6 +57,13 @@ export function FileImage(p: FileImageProps): React.JSX.Element {
                     return;
                 url = URL.createObjectURL(blob);
                 setObjectUrl(url);
+            })
+            .catch((e: unknown) => {
+                // A file that no longer exists shows the broken image instead of an error modal.
+                if (e instanceof ServiceError && (e.httpError.exceptionType == "Status 404" || e.httpError.exceptionType == "EntityNotFoundException"))
+                    return;
+
+                throw e;
             });
 
         return () => {

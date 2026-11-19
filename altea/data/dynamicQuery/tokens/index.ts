@@ -18,6 +18,7 @@ export * from "./vectorTokens";
 export * from "./countToken";
 export * from "./collectionElementToken";
 export * from "./collectionAnyAllToken";
+export * from "./collectionNestedToken";
 export * from "./collectionToArrayToken";
 export * from "./aggregateToken";
 export * from "./extensionToken";

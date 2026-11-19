@@ -3,7 +3,7 @@ import {
     SelectExpression, ProjectionExpression, JoinExpression, TableExpression,
     ScalarExpression, ExistsExpression, InExpression, SourceExpression,
     ColumnExpression, OrderExpression, SqlConstantExpression,
-    AggregateExpression, IsNullExpression, SelectOptions,
+    AggregateExpression, IsNullExpression, SelectOptions, SetOperatorExpression, SourceWithAliasExpression, RowNumberExpression,
 } from "../expressions.sql";
 import { LiteralType } from "../../runtimeTypes";
 import { DbExpressionVisitor } from "./DbExpressionVisitor";
@@ -175,6 +175,24 @@ export class OrderByRewriter extends DbExpressionVisitor {
         if (left !== join.left || right !== join.right || condition !== join.condition)
             return new JoinExpression(join.joinType, left, right, condition);
         return join;
+    }
+
+    // Explicit orderings (the side of unionBy) go first, then the ones gathered from the source.
+    override visitRowNumber(rowNumber: RowNumberExpression): Expression {
+        this.appendKeys();
+
+        return rowNumber.updateRowNumber([...rowNumber.orderBy, ...(this.gatheredOrderings ?? [])]);
+    }
+
+    // Each operand has its own orderings (only meaningful with TOP), which must not leak to the other
+    // operand or outside.
+    override visitSetOperator(setOp: SetOperatorExpression): Expression {
+        const left = this.scope(() => this.visitSource(setOp.left)) as SourceWithAliasExpression;
+        const right = this.scope(() => this.visitSource(setOp.right)) as SourceWithAliasExpression;
+
+        if (left !== setOp.left || right !== setOp.right)
+            return new SetOperatorExpression(setOp.operator, left, right, setOp.alias);
+        return setOp;
     }
 
     override visitTable(table: TableExpression): Expression {

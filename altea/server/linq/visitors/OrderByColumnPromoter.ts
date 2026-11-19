@@ -210,7 +210,7 @@ class RowNumberPromoter extends DbExpressionVisitor {
 
         const newOrderBy = promoteOrderings(rowNumber.orderBy, this.setFrom, this.getFrom);
 
-        return newOrderBy === rowNumber.orderBy ? rowNumber : new RowNumberExpression(newOrderBy);
+        return rowNumber.updateRowNumber(newOrderBy);
     }
 
     // Sub-queries have their own scope, and are already visited by the OrderByColumnPromoter itself

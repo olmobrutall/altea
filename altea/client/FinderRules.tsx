@@ -19,7 +19,7 @@
 import * as React from "react";
 import { Finder } from "./Finder";
 import EntityLink from "./SearchControl/EntityLink";
-import type { Lite } from "../data/lite";
+import { Lite } from "../data/lite";
 import type { Entity } from "../data/entity";
 import type { FilterOptionParsed, FilterConditionOptionParsed, FilterGroupOptionParsed, FindOptions } from "./FindOptions";
 import { isFilterCondition, isFilterGroup, isList, isPair, getFilterOperations, isFullTextSearch, isComplexFullTextSearch, hasMixedListOperations } from "./FindOptions";
@@ -545,8 +545,14 @@ function domainFindOptions(filterToken: QueryToken, ffc: Finder.FilterFormatterC
 
   const entry = Finder.domainRegistry.get(typeName)!;
 
-  const allDomains: Lite<Entity>[] = [];
-  for (const parent of findParentTokensInRegistry(filterToken, ffc.queryToken)) {
+  const parents = findParentTokensInRegistry(filterToken, ffc.queryToken);
+
+  // The query may filter the domain field through this very reference (Type.Kind while filtering by Type),
+  // not only on a parent that happens to share it.
+  parents.push({ tokenKey: filterToken.fullKey(), typeName });
+
+  const allDomains: any[] = [];
+  for (const parent of parents) {
     const parentEntry = Finder.domainRegistry.get(parent.typeName)!;
     // altea: Type<T> is a bare ctor (no `.token` static), so build the field token string directly via
     // tokenSequence — exactly what Type.token(lambda) calls internally.
@@ -564,7 +570,7 @@ function domainFindOptions(filterToken: QueryToken, ffc: Finder.FilterFormatterC
   if (allDomains.length == 0 && extraFilters.length == 0)
     return undefined;
 
-  const distinctDomains = allDomains.distinctBy(l => l.key());
+  const distinctDomains = allDomains.distinctBy(d => d instanceof Lite ? d.key() : d);
 
   return {
     queryName: entry.type,
@@ -664,7 +670,8 @@ export function initFilterValueFormatRules(): Finder.FilterValueFormatter[] {
         return tis.length > 0 && tis.every(ti => ti.lowPopulation == true);
       },
       renderValue: (f, ffc) =>
-        <EntityCombo ctx={ffc.ctx} create={false} onChange={() => ffc.handleValueChange(f)} label={ffc.label} mandatory={ffc.mandatory} />,
+        <EntityCombo ctx={ffc.ctx} create={false} findOptions={domainFindOptions(f.token!, ffc)}
+          onChange={() => ffc.handleValueChange(f)} label={ffc.label} mandatory={ffc.mandatory} />,
     },
     // Date range: `Between` / `BetweenNoEnd` on a date column → two constrained DateTimeLines editing
     // f.value[0] / f.value[1], with the in-range days highlighted (Signum's DateRange rule).

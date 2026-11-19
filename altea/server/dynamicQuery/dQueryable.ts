@@ -9,7 +9,7 @@ import { bindAndOptimize, bindOptimizeSecured, loadedTypeCaches } from "../table
 import { buildTranslateResult } from "../linq/translatorBuilder";
 import { Query } from "../query";
 import { BuildExpressionContext, ExpressionBox, buildLite } from "./tokenExpressions";
-import { QueryToken, CollectionElementToken, CollectionToArrayToken, toArraySeparator, toArrayDistinct, AggregateToken } from "../../data/dynamicQuery/tokens";
+import { QueryToken, CollectionElementToken, CollectionNestedToken, CollectionToArrayToken, toArraySeparator, toArrayDistinct, AggregateToken } from "../../data/dynamicQuery/tokens";
 import { Filter, Order, Column, OrderTypeKeys, Pagination, QueryRequest } from "./requests";
 import { DEnumerable, DEnumerableCount } from "./dEnumerable";
 
@@ -85,32 +85,22 @@ export class DQueryable {
     where(filters: Filter[]): DQueryable {
         if (filters.length === 0)
             return this;
-        // A filter may contribute NO predicate and still belong to the request: `SmartSearch` carries the
-        // query VECTOR a `Distance` token measures against, not a condition, so its expression is a
-        // constant true (Signum's `Expression.IsSmartSearch() => Expression.Constant(true)`). Those are
-        // dropped here rather than ANDed in — a lone constant would otherwise reach SQL as a bare
-        // parameter (`WHERE $1`, and `WHERE @p1` is not even valid T-SQL). The filters themselves still
-        // go onto the context, which is where the token reads them from.
-        const bodies = filters.map(f => f.getExpression(this.context))
-            .filter(e => !(e instanceof ConstantExpression && e.value === true));
-        if (bodies.length === 0)
+        // A filter over a Nested token filters the nested list, not the rows: `select` applies it.
+        const predicate = getPredicateExpression(this.context, filters.filter(f => f.getDeepestNestedToken() == undefined));
+        if (predicate == undefined)
             return new DQueryable(this.query, this.context.andFilters(filters));
-        const body = bodies.reduce((a, b) => new BinaryExpression("&&", a, b));
-        const predicate = new LambdaExpression([this.context.parameter], body);
         const filtered = new CallExpression(new PropertyExpression(this.query, "filter"), [predicate], this.query.type);
         return new DQueryable(filtered, this.context.andFilters(filters));
     }
 
     // ---- OrderBy (Signum's DQueryable.OrderBy + CreateOrderLambda) ----------------------------
-    orderBy(orders: Order[]): DQueryable {
-        let q = this.query;
-        orders.forEach((o, i) => {
-            const keyLambda = new LambdaExpression([this.context.parameter], o.token.buildExpression(this.context));
-            const method = i === 0
-                ? (o.orderType === OrderTypeKeys.Descending ? "orderByDescending" : "orderBy")
-                : (o.orderType === OrderTypeKeys.Descending ? "thenByDescending" : "thenBy");
-            q = new CallExpression(new PropertyExpression(q, method), [keyLambda], this.query.type);
-        });
+    orderBy(orders: Order[], pagination?: Pagination): DQueryable {
+        const q = applyOrders(this.query, orders.filter(o => o.token.hasNested() == undefined), this.context);
+
+        // An order over a Nested token sorts the nested list, not the rows: `select` applies it.
+        if (orders.some(o => o.token.hasNested() != undefined))
+            return new DQueryable(q, this.context.andOrders(orders, pagination));
+
         return new DQueryable(q, this.context);
     }
 
@@ -119,18 +109,11 @@ export class DQueryable {
     // replacements resolve each token to its tuple slot.
     select(columns: (QueryToken | Column)[]): DQueryable {
         const tokens = columns.map(c => c instanceof Column ? c.token : c);
+        if (tokens.some(t => t.hasNested() != undefined))
+            return this.selectWithNestedQueries(tokens);
+
         const props: Record<string, Expression> = {};
-        tokens.forEach((t, i) => {
-            // A token under a CollectionToArray ancestor is string-aggregated over the collection
-            // (Signum's BuildToArrayExpression) instead of navigated plainly.
-            const cta = t.hasToArray();
-            // An entity-column token (the RootToken added by AutoDynamicQuery) projects as a Lite, like
-            // Signum's Entity column / BuildLiteNullifyUnwrapPrimaryKey — its buildExpression yields the
-            // raw row entity, so wrap it in buildLite. Idempotent for value/already-lite columns.
-            props["c" + i] = cta != undefined ? this.buildToArray(t, cta)
-                : t.isEntity() ? buildLite(t.buildExpression(this.context))
-                    : t.buildExpression(this.context);
-        });
+        tokens.forEach((t, i) => { props["c" + i] = this.buildColumn(t, this.context); });
         const tuple = new ObjectExpression(props);
 
         const selector = new LambdaExpression([this.context.parameter], tuple);
@@ -143,11 +126,151 @@ export class DQueryable {
         return new DQueryable(mapped, new BuildExpressionContext(tuple.type, tupleParam, newReplacements, this.context.filters));
     }
 
+    private buildColumn(t: QueryToken, context: BuildExpressionContext): Expression {
+        // A token under a CollectionToArray ancestor is string-aggregated over the collection
+        // (Signum's BuildToArrayExpression) instead of navigated plainly.
+        const cta = t.hasToArray();
+        // An entity-column token (the RootToken added by AutoDynamicQuery) projects as a Lite, like
+        // Signum's Entity column / BuildLiteNullifyUnwrapPrimaryKey — its buildExpression yields the
+        // raw row entity, so wrap it in buildLite. Idempotent for value/already-lite columns.
+        return cta != undefined ? this.buildToArray(t, cta, context)
+            : t.isEntity() ? buildLite(t.buildExpression(context))
+                : t.buildExpression(context);
+    }
+
+    // ---- Select with nested queries (Signum's SelectTupleWithNestedQueriesConstructor) --------
+    // The columns under a Nested token become a list of tuples, one list per row, built by a correlated
+    // sub-query over the collection. Nested tokens nest: a list's tuple can hold further lists.
+    private selectWithNestedQueries(tokens: QueryToken[]): DQueryable {
+        const groups = new Map<string, NestedNode>();
+        const groupOf = (nested: CollectionNestedToken | undefined): NestedNode => {
+            const key = nested?.fullKey() ?? "";
+            let node = groups.get(key);
+            if (node == undefined)
+                groups.set(key, node = { nested, tokens: [], children: [] });
+            return node;
+        };
+
+        for (const t of tokens)
+            groupOf(t.hasNested()).tokens.push(t);
+
+        const root = groupOf(undefined);
+        for (const node of [...groups.values()]) {
+            if (node.nested == undefined)
+                continue;
+
+            let parent = root;
+            for (let p = node.nested.parent; p != undefined; p = p.parent) {
+                const found = p instanceof CollectionNestedToken ? groups.get(p.fullKey()) : undefined;
+                if (found != undefined) {
+                    parent = found;
+                    break;
+                }
+            }
+            parent.children.push(node);
+        }
+
+        const filters = new Map<string, Filter[]>();
+        for (const f of this.context.filters) {
+            const nested = f.getDeepestNestedToken();
+            if (nested != undefined)
+                filters.set(nested.fullKey(), [...(filters.get(nested.fullKey()) ?? []), f]);
+        }
+
+        const orders = new Map<string, Order[]>();
+        for (const o of this.context.orders) {
+            const nested = o.token.hasNested();
+            if (nested != undefined)
+                orders.set(nested.fullKey(), [...(orders.get(nested.fullKey()) ?? []), o]);
+        }
+
+        const { selector, context } = this.nestedQueryConstructor(this.context, root, filters, orders);
+        const mapped = new CallExpression(new PropertyExpression(this.query, "map"), [selector], new ArrayType(selector.body.type));
+        return new DQueryable(mapped, context);
+    }
+
+    private nestedQueryConstructor(context: BuildExpressionContext, node: NestedNode,
+        filters: Map<string, Filter[]>, orders: Map<string, Order[]>): { selector: LambdaExpression, context: BuildExpressionContext } {
+
+        const expressions = node.tokens.map(t => this.buildColumn(t, context));
+        const subContexts: BuildExpressionContext[] = [];
+
+        for (const child of node.children) {
+            const cet = child.nested!;
+
+            let collection = this.getCollectionExpression(context, cet.parent!);
+            const elemType = (collection.type as ArrayType).elementType as RuntimeType;
+            const elemParam = new ParameterExpression("_n", elemType);
+
+            const subQueryCtx = new BuildExpressionContext(elemType, elemParam,
+                new Map([[cet.fullKey(), new ExpressionBox(buildLite(elemParam), undefined, cet)]]),
+                context.filters, context.orders, context.pagination);
+
+            const predicate = getPredicateExpression(subQueryCtx, filters.get(cet.fullKey()) ?? []);
+            if (predicate != undefined)
+                collection = new CallExpression(new PropertyExpression(collection, "filter"), [predicate], collection.type);
+
+            const myOrders = orders.get(cet.fullKey());
+            if (myOrders != undefined && !(context.pagination instanceof Pagination.All))
+                collection = applyOrders(collection, myOrders, subQueryCtx);
+
+            const sub = this.nestedQueryConstructor(subQueryCtx, child, filters, orders);
+
+            const tupleArray = new ArrayType(sub.selector.body.type);
+            const select = new CallExpression(new PropertyExpression(collection, "map"), [sub.selector], tupleArray);
+
+            expressions.push(new CallExpression(new PropertyExpression(select, "toArray"), [], tupleArray));
+            subContexts.push(sub.context);
+        }
+
+        const props: Record<string, Expression> = {};
+        expressions.forEach((e, i) => { props["c" + i] = e; });
+        const tuple = new ObjectExpression(props);
+
+        const tupleParam = new ParameterExpression("_s", tuple.type as ObjectType);
+        const replacements = new Map<string, ExpressionBox>();
+        node.tokens.forEach((t, i) =>
+            replacements.set(t.fullKey(), new ExpressionBox(new PropertyExpression(tupleParam, "c" + i), undefined, t)));
+        node.children.forEach((child, i) =>
+            replacements.set(child.nested!.fullKey(), new ExpressionBox(
+                new PropertyExpression(tupleParam, "c" + (i + node.tokens.length)), subContexts[i], child.nested)));
+
+        return {
+            selector: new LambdaExpression([context.parameter], tuple),
+            context: new BuildExpressionContext(tuple.type, tupleParam, replacements, context.filters, context.orders, context.pagination),
+        };
+    }
+
+    // Signum's GetCollectionExpression. An Element ancestor that is not multiplied into the rows (nothing
+    // else of it is shown) is flattened here instead, inside the nested list.
+    private getCollectionExpression(context: BuildExpressionContext, collectionToken: QueryToken): Expression {
+        let cetParent: CollectionElementToken | undefined;
+        for (let p: QueryToken | undefined = collectionToken; p != undefined && cetParent == undefined; p = p.parent)
+            if (p instanceof CollectionElementToken)
+                cetParent = p;
+
+        if (cetParent == undefined || context.replacements.has(cetParent.fullKey()))
+            return collectionToken.buildExpression(context);
+
+        const subCollection = this.getCollectionExpression(context, cetParent.parent!);
+        const elemType = (subCollection.type as ArrayType).elementType as RuntimeType;
+        const elemParam = new ParameterExpression("_e", elemType);
+
+        const subQueryCtx = new BuildExpressionContext(elemType, elemParam,
+            new Map([[cetParent.fullKey(), new ExpressionBox(buildLite(elemParam))]]),
+            context.filters, context.orders, context.pagination);
+
+        const inner = collectionToken.buildExpression(subQueryCtx);
+
+        return new CallExpression(new PropertyExpression(subCollection, "flatMap"),
+            [new LambdaExpression([elemParam], inner)], inner.type);
+    }
+
     // Signum's BuildToArrayExpression: string-aggregate a token's value over a collection. Builds
     // `<collection>.map(elem => <leaf over elem>)[.distinct()].join(separator)` → a STRING_AGG column.
     // `token` is the leaf being selected; `cta` is its CollectionToArray ancestor.
-    private buildToArray(token: QueryToken, cta: CollectionToArrayToken): Expression {
-        const collection = cta.parent!.buildExpression(this.context);
+    private buildToArray(token: QueryToken, cta: CollectionToArrayToken, context: BuildExpressionContext): Expression {
+        const collection = cta.parent!.buildExpression(context);
         const elemType = (collection.type as ArrayType).elementType as RuntimeType;
         const elemParam = new ParameterExpression("_cta", elemType);
         // Seed the CollectionToArray token as the element (like selectMany seeds a CollectionElement),
@@ -328,7 +451,7 @@ export class DQueryable {
         return this
             .selectMany(request.multiplications())
             .where(request.filters)
-            .orderBy(request.orders)
+            .orderBy(request.orders, request.pagination)
             .select(request.columns.map(c => c.token));
     }
 
@@ -349,6 +472,40 @@ export class DQueryable {
         }
         return await dq.tryPaginateAsync(request.pagination, signal);
     }
+}
+
+interface NestedNode {
+    nested: CollectionNestedToken | undefined;
+    tokens: QueryToken[];
+    children: NestedNode[];
+}
+
+// Signum's GetPredicateExpression: the AND of the filters, or undefined when none contributes a condition.
+function getPredicateExpression(context: BuildExpressionContext, filters: Filter[]): LambdaExpression | undefined {
+    // A filter may contribute NO predicate and still belong to the request: `SmartSearch` carries the
+    // query VECTOR a `Distance` token measures against, not a condition, so its expression is a
+    // constant true (Signum's `Expression.IsSmartSearch() => Expression.Constant(true)`). Those are
+    // dropped here rather than ANDed in — a lone constant would otherwise reach SQL as a bare
+    // parameter (`WHERE $1`, and `WHERE @p1` is not even valid T-SQL). The filters themselves still
+    // go onto the context, which is where the token reads them from.
+    const bodies = filters.map(f => f.getExpression(context))
+        .filter(e => !(e instanceof ConstantExpression && e.value === true));
+    if (bodies.length === 0)
+        return undefined;
+    return new LambdaExpression([context.parameter], bodies.reduce((a, b) => new BinaryExpression("&&", a, b)));
+}
+
+// Signum's ApplyOrders.
+function applyOrders(query: Expression, orders: Order[], context: BuildExpressionContext): Expression {
+    let q = query;
+    orders.forEach((o, i) => {
+        const keyLambda = new LambdaExpression([context.parameter], o.token.buildExpression(context));
+        const method = i === 0
+            ? (o.orderType === OrderTypeKeys.Descending ? "orderByDescending" : "orderBy")
+            : (o.orderType === OrderTypeKeys.Descending ? "thenByDescending" : "thenBy");
+        q = new CallExpression(new PropertyExpression(q, method), [keyLambda], query.type);
+    });
+    return q;
 }
 
 // Signum's GetRootKeyTokens: the group keys not dominated by another key (their descendants are

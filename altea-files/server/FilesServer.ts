@@ -39,6 +39,11 @@ export namespace FilesServer {
                 const { route, rowId } = fileQuery(req);
                 const value = await readEmbedded(req.params.rootType, req.params.id, route, rowId);
 
+                if (value == null) {
+                    res.status(404).end();
+                    return;
+                }
+
                 if (!(value instanceof FilePathEmbedded))
                     throw new Error(`Route '${route}' does not point to a FilePathEmbedded`);
 

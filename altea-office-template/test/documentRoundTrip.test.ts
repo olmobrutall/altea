@@ -106,7 +106,7 @@ describe("parse → renderTemplate round trip over a document", () => {
         ["an if", ["@if[TotalPrice>100]", "big", "@endif"]],
         ["an if/else", ["@if[TotalPrice>100]", "big", "@else", "small", "@endif"]],
         ["an if/elseif/else", ["@if[TotalPrice>100]", "big", "@elseif[TotalPrice>50]", "mid", "@else", "small", "@endif"]],
-        ["an any/notany", ["@any[Details.Any.Product=X]", "some", "@notany", "none", "@endany"]],
+        ["a quantifier", ["@if[Details.AnyElement($d => $d.Quantity>1)]", "some", "@else", "none", "@endif"]],
         ["a condition with &&", ["@if[TotalPrice>100 && State=Shipped]", "both", "@endif"]],
         ["a condition with ||", ["@if[TotalPrice>100 || State=Shipped]", "both", "@endif"]],
         ["nesting", ["@foreach[Details] as $d", "@if[TotalPrice>1]", "@[$d.Product]", "@endif", "@endforeach"]],
@@ -212,13 +212,15 @@ describe("the synchronize walk", () => {
         ]);
     });
 
-    // `@any` and each `@elseif` carry a condition of their own, and each is asked separately.
-    test("an any and an elseif each carry their own condition", async () => {
+    // A quantifier asks for its collection and then for what its body names; each `@elseif` carries a
+    // condition of its own.
+    test("a quantifier and an elseif each carry their own condition", async () => {
         assert.deepEqual(await walk([
-            "@any[Details.Any.Product=X]", "a", "@notany", "b", "@endany",
+            "@if[Details.AnyElement($d => $d.Product=X)]", "a", "@else", "b", "@endif",
             "@if[A>1]", "c", "@elseif[B>2]", "d", "@endif",
         ]), [
-            "@any Details.Any.Product",
+            "@if Details.Element",
+            "@if $d.Product",
             "@if A",
             "@elseif B",
         ]);

@@ -71,6 +71,8 @@ export interface ITemplateParser {
     readonly queryName: QueryName | undefined;
     assertQueryName(action: string): QueryName;
     readonly variables: ScopedDictionary<ValueProviderBase>;
+    /** A quantifier declares its lambda parameter for the length of its body only. */
+    newVariableScope(): Disposable;
     addError(fatal: boolean, error: string): void;
 }
 
@@ -94,10 +96,11 @@ export abstract class TemplateParameters {
     }
 }
 
-/** The executed query's rows, plus the "which rows am I looking at right now"
- *  window that @foreach / @any narrow. altea divergence: FLAT (no CollectionNestedToken sub-queries). */
+/** The executed query's rows, plus the "which rows am I looking at right now" window that @foreach narrows. */
 export class QueryContext {
     readonly resultColumns = new Map<string, ResultColumn>();
+    /** The nested table a `@foreach` over a Nested token is iterating, keyed by that token. */
+    readonly subQueryContext = new Map<string, QueryContext>();
     private rows: readonly ResultRow[];
 
     constructor(public readonly queryName: QueryName, public readonly resultTable: ResultTable) {
@@ -118,7 +121,18 @@ export class QueryContext {
         return c;
     }
 
-    /** Narrow to one @foreach group / @any's filtered rows for the block's body. */
+    getMainOrSubQueryContext(queryToken: QueryToken): QueryContext {
+        const nested = queryToken.hasNested();
+        if (nested == undefined)
+            return this;
+
+        const sub = this.getMainOrSubQueryContext(nested.parent!).subQueryContext.get(nested.fullKey());
+        if (sub == undefined)
+            throw new Error(`No SubQueryContext for ${nested.fullKey()} found. Missing @foreach?`);
+        return sub;
+    }
+
+    /** Narrow to one @foreach group for the block's body. */
     overrideRows(rows: readonly ResultRow[]): Disposable {
         const old = this.rows;
         this.rows = rows;
@@ -247,14 +261,14 @@ export abstract class ValueProviderBase {
                     return assign(new ConstantValueProvider(constant), variable);
 
                 const result = ParsedToken.tryParseToken(token,
-                    SubTokensOptions.CanElement | SubTokensOptions.CanToArray,
+                    SubTokensOptions.CanElement | SubTokensOptions.CanToArray | SubTokensOptions.CanNested,
                     tp.assertQueryName("parse " + token), tp.variables, (f, e) => tp.addError(f, e));
                 assertNoCollectionToken(result);
                 return assign(new TokenValueProvider(result, false), variable);
             }
             case "q": {
                 const result = ParsedToken.tryParseToken(token,
-                    SubTokensOptions.CanElement | SubTokensOptions.CanToArray,
+                    SubTokensOptions.CanElement | SubTokensOptions.CanToArray | SubTokensOptions.CanNested,
                     tp.assertQueryName("parse " + token), tp.variables, (f, e) => tp.addError(f, e));
                 assertNoCollectionToken(result);
                 return assign(new TokenValueProvider(result, true), variable);
@@ -279,7 +293,8 @@ export abstract class ValueProviderBase {
 
     /** Can this comparison's right-hand text be read as my type? */
     validateConditionValue(valueString: string, operation: FilterOperationKeys | undefined, addError: (fatal: boolean, error: string) => void): void {
-        const type = this.type;
+        // A condition over an in-memory collection compares each element, so the value is of the element type.
+        const type = this.type?.elementType ?? this.type;
         if (type == undefined)
             return;
 
@@ -382,7 +397,7 @@ export class TokenValueProvider extends ValueProviderBase {
     }
 
     override getValue(p: TemplateParameters): unknown {
-        const qc = p.queryContext!;
+        const qc = p.queryContext!.getMainOrSubQueryContext(this.parsedToken.queryToken!);
         if (qc.currentRows.length === 0)
             return null;
 
@@ -400,8 +415,34 @@ export class TokenValueProvider extends ValueProviderBase {
         return value;
     }
 
+    /** The context whose rows this token reads: the main one, or the nested table of the current row,
+     *  opened here when no enclosing @foreach has opened it yet. */
+    getOrCreateQueryContext(p: TemplateParameters): { qc: QueryContext, [Symbol.dispose]: () => void } {
+        const token = this.parsedToken.queryToken!;
+        const cnt = token.hasNested();
+        if (cnt == undefined)
+            return { qc: p.queryContext!.getMainOrSubQueryContext(token), [Symbol.dispose]: () => { } };
+
+        const pc = p.queryContext!.getMainOrSubQueryContext(cnt.parent!);
+        const already = pc.subQueryContext.get(cnt.fullKey());
+        if (already != undefined)
+            return { qc: already, [Symbol.dispose]: () => { } };
+
+        if (pc.currentRows.length === 0)
+            throw new Error("No Current Rows");
+        if (pc.currentRows.length > 1)
+            throw new Error(`More than one Row when accesing nested query ${cnt.fullKey()},\nmaybe mixing 'Nested' and 'Element' at the same level?`);
+
+        const table = pc.column(cnt).values[pc.currentRows[0].index] as ResultTable;
+        const qc = new QueryContext(pc.queryName, table);
+        pc.subQueryContext.set(cnt.fullKey(), qc);
+
+        return { qc, [Symbol.dispose]: () => { pc.subQueryContext.delete(cnt.fullKey()); } };
+    }
+
     override foreach(p: TemplateParameters, forEachElement: () => void): void {
-        const qc = p.queryContext!;
+        using context = this.getOrCreateQueryContext(p);
+        const qc = context.qc;
         const col = qc.column(this.parsedToken.queryToken!);
 
         for (const group of groupByColumn(qc.currentRows, col)) {
@@ -1003,6 +1044,11 @@ export function formatOf(tr: TypeReference | undefined): string | undefined {
 export function formatTemplateValue(value: unknown, format: string | undefined, culture: string, type: TypeReference | undefined): string {
     if (value == null)
         return "";
+
+    // A collection is joined by comma, so an in-memory collection reads like the SeparatedByComma of a
+    // query token; use @foreach to lay one out per line.
+    if (Array.isArray(value))
+        return value.map(e => formatTemplateValue(e, format, culture, type?.elementType ?? type)).join(", ");
 
     const e = type?.getEnum();
     if (e != undefined)

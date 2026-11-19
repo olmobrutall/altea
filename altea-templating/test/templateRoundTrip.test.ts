@@ -43,7 +43,10 @@ describe("parse → write round trip", () => {
         ["an if", "@if[TotalPrice>100]big@endif"],
         ["an if/else", "@if[TotalPrice>100]big@elsesmall@endif"],
         ["an if/elseif/else", "@if[TotalPrice>100]big@elseif[TotalPrice>50]mid@elsesmall@endif"],
-        ["an any/notany", "@any[Details.Any.Product=X]some@notanynone@endany"],
+        ["a quantifier joining the collection in", "@if[Details.AnyElement($d => $d.Quantity>1)]some@endif"],
+        ["a quantifier over a nested query", "@if[Details.AllNested($d => $d.Discount!=)]all@endif"],
+        ["a quantifier over a model collection", "@if[m:Lines.Any($l => $l.Discount>0 || $l.Discount<0)]some@endif"],
+        ["a quantifier combined with a comparison", "@if[TotalPrice>100 && Details.AnyElement($d => $d.Quantity>1 && $d.Discount>0)]both@endif"],
         ["a condition with &&", "@if[TotalPrice>100 && State=Shipped]both@endif"],
         ["a condition with ||", "@if[TotalPrice>100 || State=Shipped]either@endif"],
         ["nesting", "@foreach[Details] as $d@if[TotalPrice>1]@[Product]@endif@endforeach"],
@@ -53,6 +56,14 @@ describe("parse → write round trip", () => {
 
     for (const [what, text] of cases)
         test(what, () => assert.equal(reprint(text), text));
+});
+
+describe("@any", () => {
+    test("is an error that points at the quantifiers", () => {
+        const { errorMessage } = TextTemplateParser.tryParse("@any[Details.Any.Product=X]some@notanynone@endany", query, undefined);
+
+        assert.match(errorMessage, /^@any\[Details\.Any\.Product=X\] is no longer supported.*AnyElement/);
+    });
 });
 
 describe("synchronize", () => {

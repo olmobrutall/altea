@@ -495,6 +495,62 @@ export class Query<T> implements IQuery<T> {
         return new Query<T>(call, this.translator);
     }
 
+    @lambdaTypeForParam(0, ot => [(ot as ArrayType).elementType])
+    @resultType(ot => ot)
+    distinctBy<K>(keySelector: Quoted<(element: T) => K>): Query<T> {
+        const lambda = Expression.fromQuotedLambda(keySelector, [this.elementType]);
+        return new Query<T>(new CallExpression(new PropertyExpression(this.expression, "distinctBy"), [lambda], this.type), this.translator);
+    }
+
+    @resultType(ot => ot)
+    concat(other: Query<T>): Query<T> {
+        return this.setOperator("concat", other);
+    }
+
+    @resultType(ot => ot)
+    union(other: Query<T>): Query<T> {
+        return this.setOperator("union", other);
+    }
+
+    @resultType(ot => ot)
+    intersect(other: Query<T>): Query<T> {
+        return this.setOperator("intersect", other);
+    }
+
+    @resultType(ot => ot)
+    except(other: Query<T>): Query<T> {
+        return this.setOperator("except", other);
+    }
+
+    @lambdaTypeForParam(1, ot => [(ot as ArrayType).elementType])
+    @resultType(ot => ot)
+    unionBy<K>(other: Query<T>, keySelector: Quoted<(element: T) => K>): Query<T> {
+        return this.setOperator("unionBy", other, keySelector);
+    }
+
+    @lambdaTypeForParam(1, ot => [(ot as ArrayType).elementType])
+    @resultType(ot => ot)
+    intersectBy<K>(keys: Query<K>, keySelector: Quoted<(element: T) => K>): Query<T> {
+        return this.setOperator("intersectBy", keys, keySelector);
+    }
+
+    @lambdaTypeForParam(1, ot => [(ot as ArrayType).elementType])
+    @resultType(ot => ot)
+    exceptBy<K>(keys: Query<K>, keySelector: Quoted<(element: T) => K>): Query<T> {
+        return this.setOperator("exceptBy", keys, keySelector);
+    }
+
+    private setOperator(op: string, other: Query<any>, keySelector?: Quoted<(element: any) => unknown>): Query<any> {
+        if (!(other instanceof Query))
+            throw new Error(`${op} between a query and an in-memory collection is not supported. Materialize the query first (toArray) or use includes instead.`);
+
+        const args: Expression[] = [other.expression];
+        if (keySelector != null)
+            args.push(Expression.fromQuotedLambda(keySelector, [this.elementType]));
+
+        return new Query<T>(new CallExpression(new PropertyExpression(this.expression, op), args, this.type), this.translator);
+    }
+
     // table(T).withHint("NOLOCK" | "INDEX(...)" | …) — a SQL Server table hint (Signum's
     // WithHint), rendered as `<table> AS <alias> WITH(<hint>)`. The hint must land on a table
     // (the binder throws otherwise). Postgres has no table-hint syntax, so it is dropped there.

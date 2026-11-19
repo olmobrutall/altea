@@ -1,0 +1,120 @@
+import { test, describe } from "vitest";
+import assert from "node:assert/strict";
+import "@altea/altea/data/globals";
+import { TextTemplateParser } from "@altea/altea-templating/server/TextTemplateParser";
+import { TextTemplateParameters } from "@altea/altea-templating/server/TextTemplateParser.Nodes";
+
+// Port of Signum.Extensions.Test/TextTemplateTest.cs: text templates rendered over an in-memory model
+// (m:), so no database or query is needed.
+
+class GuestModel {
+    name: string | null = null;
+    age: number | null = null;
+}
+
+class MeetingModel {
+    title: string | null = null;
+    number: number | null = null;
+    isPublic = false;
+    owner: GuestModel | null = null;
+    guests: GuestModel[] = [];
+}
+
+function guest(name: string | null, age: number | null): GuestModel {
+    return Object.assign(new GuestModel(), { name, age });
+}
+
+function kickoff(): MeetingModel {
+    return Object.assign(new MeetingModel(), {
+        title: "Kickoff",
+        number: 3,
+        isPublic: true,
+        owner: guest("Ann", 50),
+        guests: [guest("John", 30), guest("Mary", 45), guest(null, null)],
+    });
+}
+
+function render(template: string, model: MeetingModel = kickoff()): string {
+    const block = TextTemplateParser.parse(template, undefined, MeetingModel);
+    const p = new TextTemplateParameters(null, "en", undefined);
+    p.model = model;
+    return block.print(p);
+}
+
+function errors(template: string): string {
+    return TextTemplateParser.tryParse(template, undefined, MeetingModel).errorMessage;
+}
+
+describe("TextTemplateTest", () => {
+    test("Value", () => {
+        assert.equal(render("Meeting @[m:title] number @[m:number]"), "Meeting Kickoff number 3");
+        assert.equal(render("Owner: @[m:owner.name]"), "Owner: Ann");
+        assert.equal(render("Owner: @[m:owner.name]", new MeetingModel()), "Owner: ");
+    });
+
+    test("IfElse", () => {
+        assert.equal(render("@if[m:isPublic]public@else private@endif"), "public");
+        assert.equal(render("@if[m:isPublic]public@else private@endif", new MeetingModel()), " private");
+    });
+
+    test("IfAndOr", () => {
+        assert.equal(render("@if[m:isPublic && m:title=Kickoff]yes@endif"), "yes");
+        assert.equal(render("@if[m:title=Other AND m:title=Kickoff]yes@endif"), "");
+        assert.equal(render("@if[m:title=Other || m:title=Kickoff]yes@endif"), "yes");
+        assert.equal(render("@if[m:title=Other OR m:title=Another]yes@endif"), "");
+    });
+
+    for (const [title, expected] of [["Kickoff", "filled"], ["", "empty"], [null, "empty"]] as const)
+        test(`IfStringComparedToNothing (${JSON.stringify(title)})`, () => {
+            const model = Object.assign(kickoff(), { title });
+
+            assert.equal(render("@if[m:title!=]filled@else empty@endif", model).trim(), expected);
+            assert.equal(render("@if[m:title=]empty@else filled@endif", model).trim(), expected);
+            assert.equal(render("@if[m:title]filled@else empty@endif", model).trim(), expected);
+        });
+
+    test("Foreach", () => {
+        assert.equal(render("@foreach[m:guests] as $g@[$g.name](@[$g.age]) @endforeach"), "John(30) Mary(45) () ");
+        assert.equal(render("Guests: @foreach[m:guests] as $g@[$g.name]@endforeach.", new MeetingModel()), "Guests: .");
+    });
+
+    test("Any", () => {
+        assert.equal(render("@if[m:guests.Any($g => $g.age > 40)]yes@endif"), "yes");
+        assert.equal(render("@if[m:guests.Any($g => $g.age > 60)]yes@endif"), "");
+        assert.equal(render("@if[m:guests.Any($g => $g.age > 0)]yes@endif", new MeetingModel()), "");
+    });
+
+    test("All", () => {
+        assert.equal(render("@if[m:guests.All($g => $g.name != )]yes@endif"), "");
+        assert.equal(render("@if[m:guests.All($g => $g.age != 99)]yes@endif"), "yes");
+        assert.equal(render("@if[m:guests.All($g => $g.age > 100)]yes@endif", new MeetingModel()), "yes");
+    });
+
+    test("QuantifierCombined", () => {
+        // Inside the lambda the separators belong to the lambda; outside they combine it with other conditions
+        assert.equal(render("@if[m:isPublic && m:guests.Any($g => $g.name = Mary || $g.age > 90)]yes@endif"), "yes");
+        assert.equal(render("@if[m:title=Other || m:guests.Any($g => $g.name = Mary && $g.age > 90)]yes@endif"), "");
+    });
+
+    test("QuantifierParameterIsScopedToTheLambda", () => {
+        assert.match(errors("@if[m:guests.Any($g => $g.age > 40)]@[$g.name]@endif"), /\$g/);
+        assert.equal(errors("@if[m:guests.Any($g => $g.age > 40)]yes@endif@foreach[m:guests] as $g@[$g.name]@endforeach"), "");
+    });
+
+    test("AnyKeywordIsRejected", () => {
+        assert.match(errors("@any[m:guests]yes@endany"), /no longer supported/);
+    });
+
+    test("ParseErrors", () => {
+        assert.notEqual(errors("@if[m:isPublic]never closed"), "");
+        assert.notEqual(errors("closed but never opened @endif"), "");
+        assert.notEqual(errors("@[$undefined.name]"), "");
+        assert.notEqual(errors("@if[m:guests.Any(no lambda)]yes@endif"), "");
+    });
+
+    test("a collection value is joined by comma", () => {
+        const model = Object.assign(kickoff(), { tags: ["a", "b"] });
+
+        assert.equal(render("@[m:tags]", model), "a, b");
+    });
+});
