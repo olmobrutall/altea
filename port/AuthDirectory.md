@@ -84,7 +84,14 @@ rethrowing.
 | Signum | altea |
 | --- | --- |
 | `pc.ValidateCredentials(user, pass, ContextOptions.Negotiate)` | a simple bind |
-| `UserPrincipal.GetGroups(pc)` | `LDAP_MATCHING_RULE_IN_CHAIN` — a plain `memberOf` read would silently miss NESTED groups |
+| `UserPrincipal.GetGroups(pc)` | `getGroups`: the user's `memberOf` (DIRECT groups — .NET's `GetGroups` is not transitive) plus the primary group from `primaryGroupID` |
+| `GroupPrincipal.GetMembers(true)` | `getGroupMembers`: walk `member` level by level, plus the users whose `primaryGroupID` is the group |
+| (ranged `member`/`memberOf`) | `readAllValues` follows `;range=` chunks, as .NET's `RangeRetriever` does |
+
+Never use `LDAP_MATCHING_RULE_IN_CHAIN` (`…:1.2.840.113556.1.4.1941:=`) over the base DN: the DC cannot index
+it and evaluates every user/group in the domain, which on a large directory runs past any time limit.
+ldapts also sends `timeLimit: 10` by default; `withClient` makes every search send 0 (the DC's own policy),
+as .NET does.
 | `Enabled` | `userAccountControl` bit 2 |
 | `userName.TryBeforeLast('@') ?? userName.TryAfter('\\') ?? userName` | the sAMAccountName inside a UPN or a domain-qualified name |
 

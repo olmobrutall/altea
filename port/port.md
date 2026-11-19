@@ -936,8 +936,9 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     `altea-auth/server/OpenIdConnect` (discovery cache + `jose` over a locally fetched JWKS, so OpenID's
     `avoidSSLVerify` applies to the JWKS request too).
   - `System.DirectoryServices` becomes LDAP (`ldapts`, in `altea-auth-windowsad/server/WindowsDirectory`):
-    `ValidateCredentials` → a simple bind, `UserPrincipal.GetGroups` → `LDAP_MATCHING_RULE_IN_CHAIN` (a
-    plain `memberOf` read would silently miss nested groups), `Enabled` → `userAccountControl` bit 2. The
+    `ValidateCredentials` → a simple bind, `UserPrincipal.GetGroups` → `memberOf` plus the primary group (it
+    is NOT transitive), `GetMembers(true)` → a walk over `member` (never `LDAP_MATCHING_RULE_IN_CHAIN` over the
+    base DN — unindexed, it times out on a large domain), `Enabled` → `userAccountControl` bit 2. The
     `objectSid` byte layout is formatted to the exact `S-1-5-…` string `externalId` stores.
   - Windows INTEGRATED authentication (SPNEGO/Kerberos) does NOT port: Node has no SSPI. It is an injected
     seam (`WindowsADServer.negotiateProvider`, null by default → a clear error); everything else in that

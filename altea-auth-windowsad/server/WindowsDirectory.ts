@@ -3,16 +3,22 @@ import { HeavyProfiler } from "@altea/altea/server/profiler/heavyProfiler";
 import { WindowsADConfigurationEmbedded } from "../data/WindowsAD";
 
 // The LDAP substrate every directory operation goes through: validate a credential, find a user, read
-// their transitive groups, read their thumbnail photo, check whether the account is enabled.
+// their groups, walk a group's members, read their thumbnail photo, check whether the account is enabled.
 //
-// The three translations worth knowing:
+// The translations worth knowing:
 //  - `pc.ValidateCredentials(user, password, Negotiate)` → an LDAP SIMPLE BIND as `user@domain`. A bind that
 //    succeeds proves the password; `InvalidCredentialsError` proves it wrong; anything else (host down, TLS)
 //    is an infrastructure error and must NOT be reported as a bad password.
-//  - `UserPrincipal.GetGroups()` (which is TRANSITIVE) → a group search with AD's
-//    `LDAP_MATCHING_RULE_IN_CHAIN` (`member:1.2.840.113556.1.4.1941:=<userDN>`). A plain `memberOf` read
-//    would only find DIRECT membership, which would silently narrow every role mapping that relies on a
-//    nested group.
+//  - `UserPrincipal.GetGroups()` is NOT transitive: .NET's `ADStoreCtx.GetGroupsMemberOf` reads the user's
+//    `memberOf` (direct groups) plus the PRIMARY group (`primaryGroupID`, usually Domain Users). `getGroups`
+//    does exactly that. (`GetAuthorizationGroups()` is the transitive one, via `tokenGroups`.)
+//  - `GroupPrincipal.GetMembers(true)` → read the group's `member`, recurse into every member that is a
+//    group, plus the users whose `primaryGroupID` is this group. `getGroupMembers` does that walk.
+//  - Neither uses AD's `LDAP_MATCHING_RULE_IN_CHAIN` (`…:1.2.840.113556.1.4.1941:=`) over the base DN: the
+//    DC cannot index it and evaluates EVERY user/group in the domain, which takes tens of seconds on a large
+//    directory. Reading `member`/`memberOf` of the objects involved costs only as much as the group tree.
+//  - Multi-valued link attributes come back in chunks of at most `MaxValRange` (1500) values
+//    (`member;range=0-1499`); `readAllValues` follows the ranges, as .NET's `RangeRetriever` does.
 //  - `foundUser.Enabled` → bit 2 (ACCOUNTDISABLE) of `userAccountControl`.
 //
 // `objectSid` arrives as RAW BYTES and must be formatted as the canonical `S-1-5-21-…` string, because
@@ -56,6 +62,12 @@ const userAttributes = [
     "givenName", "sn", "mail", "objectSid", "userAccountControl", "manager", "department", "memberOf",
 ];
 
+// ldapts sends `timeLimit: 10` (seconds) on every search unless told otherwise; .NET's DirectorySearcher sends
+// none and leaves it to the DC's `MaxQueryDuration` (120s by default). The transitive group search
+// (`LDAP_MATCHING_RULE_IN_CHAIN`) routinely exceeds 10s on a large domain and fails with
+// `TimeLimitExceededError` — so every search here sends 0 ("no client limit") and the server's own policy applies.
+const noClientTimeLimit = { timeLimit: 0 } as const;
+
 export namespace WindowsDirectory {
 
     /** Attributes an application reads from a user beyond the ones above (`extensionAttribute5`), returned
@@ -69,6 +81,10 @@ export namespace WindowsDirectory {
      */
     export async function withClient<R>(config: WindowsADConfigurationEmbedded, fn: (client: Client) => Promise<R>): Promise<R> {
         const client = new Client({ url: config.getLdapUrl() });
+        // Every search through this client — including the application's own (ADSynchronizer) — defaults to no
+        // client time limit; see `noClientTimeLimit`. An explicit `timeLimit` still wins.
+        const search = client.search.bind(client);
+        client.search = (baseDN, options, controls) => search(baseDN, { ...noClientTimeLimit, ...options }, controls);
         try {
             const bindName = config.getRegistryBindName();
             if (bindName != null && config.directoryRegistry_Password != null)
@@ -125,6 +141,7 @@ export namespace WindowsDirectory {
                 scope: "base",
                 filter: "(&(objectCategory=person)(objectClass=user))",
                 attributes: [...userAttributes, ...extraUserAttributes],
+                ...noClientTimeLimit,
                 explicitBufferAttributes: ["objectSid"],
             });
             return searchEntries.length === 0 ? null : toDirectoryUser(searchEntries[0]!);
@@ -152,25 +169,157 @@ export namespace WindowsDirectory {
     }
 
     /**
-     * The user's TRANSITIVE group membership, via AD's
-     * `LDAP_MATCHING_RULE_IN_CHAIN` (see the header on why `memberOf` is not enough).
+     * `UserPrincipal.GetGroups()`: the user's DIRECT groups (`memberOf`) plus their primary group — NOT the
+     * nested ones (see the header).
      */
     export async function getGroups(config: WindowsADConfigurationEmbedded, userDN: string): Promise<DirectoryGroupEntry[]> {
         using _prof = HeavyProfiler.log("LDAP", () => "groups of " + userDN);
 
         return await withClient(config, async client => {
-            const { searchEntries } = await client.search(config.getBaseDN(), {
-                filter: `(&(objectClass=group)(member:1.2.840.113556.1.4.1941:=${escapeFilter(userDN)}))`,
-                attributes: ["distinguishedName", "cn", "objectGUID"],
-                explicitBufferAttributes: ["objectGUID"],
-            });
+            const memberOf = await readAllValues(client, userDN, "memberOf");
 
-            return searchEntries.map(e => ({
-                dn: String(e["dn"] ?? e["distinguishedName"] ?? ""),
+            const { searchEntries: [self] } = await client.search(userDN, {
+                scope: "base",
+                filter: "(objectClass=*)",
+                attributes: ["objectSid", "primaryGroupID"],
+                explicitBufferAttributes: ["objectSid"],
+            });
+            const primarySid = primaryGroupSid(formatSid(self?.["objectSid"]), firstString(self?.["primaryGroupID"]));
+
+            const clauses = memberOf.map(dn => `(distinguishedName=${escapeFilter(dn)})`);
+            if (primarySid != null)
+                clauses.push(`(objectSid=${primarySid})`);
+
+            const groups = await findEach(client, config.getBaseDN(), clauses, "(objectCategory=group)",
+                ["distinguishedName", "cn", "objectGUID"], ["objectGUID"]);
+
+            return groups.map(e => ({
+                dn: entryDN(e),
                 name: firstString(e["cn"]),
                 guid: formatObjectGuid(e["objectGUID"]),
             }));
         });
+    }
+
+    /** A user reached by `getGroupMembers`. */
+    export interface DirectoryGroupMember {
+        dn: string;
+        sAMAccountName: string | null;
+    }
+
+    /**
+     * `GroupPrincipal.GetMembers(true)`: the USER members of the group, nested groups expanded, plus the users
+     * whose primary group it is. Walks `member` level by level (each DN visited once, so a membership cycle
+     * terminates) instead of asking the DC to evaluate `LDAP_MATCHING_RULE_IN_CHAIN` over every user.
+     */
+    export async function getGroupMembers(client: Client, baseDN: string, groupDN: string): Promise<DirectoryGroupMember[]> {
+        using _prof = HeavyProfiler.log("LDAP", () => "members of " + groupDN);
+
+        const users = new Map<string, DirectoryGroupMember>();
+        const seen = new Set<string>([groupDN.toLowerCase()]);
+        let pending = [groupDN];
+
+        while (pending.length > 0) {
+            const memberDNs: string[] = [];
+            for (const g of pending)
+                for (const dn of await readAllValues(client, g, "member"))
+                    if (!seen.has(dn.toLowerCase())) {
+                        seen.add(dn.toLowerCase());
+                        memberDNs.push(dn);
+                    }
+
+            // Classify the new members in batches: users are collected, groups are expanded next round;
+            // anything else (contacts, computers, foreign security principals) is not a user member.
+            const entries = await findEach(client, baseDN, memberDNs.map(dn => `(distinguishedName=${escapeFilter(dn)})`),
+                "(|(objectCategory=group)(&(objectCategory=person)(objectClass=user)))",
+                ["distinguishedName", "objectClass", "sAMAccountName"], []);
+
+            pending = [];
+            for (const e of entries) {
+                const dn = entryDN(e);
+                if (strings(e["objectClass"]).some(c => c.toLowerCase() === "group"))
+                    pending.push(dn);
+                else
+                    users.set(dn.toLowerCase(), { dn, sAMAccountName: firstString(e["sAMAccountName"]) });
+            }
+        }
+
+        // Primary-group members are NOT listed in `member`; .NET adds them through `primaryGroupID` (top group only).
+        const { searchEntries: [group] } = await client.search(groupDN, {
+            scope: "base",
+            filter: "(objectClass=*)",
+            attributes: ["objectSid"],
+            explicitBufferAttributes: ["objectSid"],
+        });
+        const rid = formatSid(group?.["objectSid"])?.split("-").pop();
+        if (rid != null) {
+            const { searchEntries } = await client.search(baseDN, {
+                filter: `(&(objectCategory=person)(objectClass=user)(primaryGroupID=${rid}))`,
+                attributes: ["distinguishedName", "sAMAccountName"],
+                paged: true,
+            });
+            for (const e of searchEntries)
+                users.set(entryDN(e).toLowerCase(), { dn: entryDN(e), sAMAccountName: firstString(e["sAMAccountName"]) });
+        }
+
+        return [...users.values()];
+    }
+
+    /**
+     * Every value of a multi-valued attribute of one entry, following AD's ranged retrieval: past `MaxValRange`
+     * values the server answers `member;range=0-1499` and the next chunk must be asked for explicitly.
+     */
+    export async function readAllValues(client: Client, dn: string, attribute: string): Promise<string[]> {
+        const values: string[] = [];
+        const lower = attribute.toLowerCase();
+        let start = 0;
+        for (;;) {
+            const { searchEntries: [entry] } = await client.search(dn, {
+                scope: "base",
+                filter: "(objectClass=*)",
+                attributes: [`${attribute};range=${start}-*`],
+            });
+            if (entry == null)
+                return values;
+
+            const key = Object.keys(entry).find(k => k.toLowerCase() === lower || k.toLowerCase().startsWith(lower + ";range="));
+            if (key == null)
+                return values;
+
+            values.push(...strings(entry[key]));
+
+            const end = /;range=\d+-(\d+|\*)$/i.exec(key)?.[1];
+            if (end == null || end === "*")
+                return values;
+            start = Number(end) + 1;
+        }
+    }
+
+    /** One search per batch of OR-ed clauses (a filter with thousands of clauses is refused), combined with `filter`. */
+    async function findEach(client: Client, baseDN: string, clauses: string[], filter: string,
+        attributes: string[], explicitBufferAttributes: string[]): Promise<Record<string, unknown>[]> {
+        const result: Record<string, unknown>[] = [];
+        for (let i = 0; i < clauses.length; i += 100) {
+            const { searchEntries } = await client.search(baseDN, {
+                filter: `(&${filter}(|${clauses.slice(i, i + 100).join("")}))`,
+                attributes,
+                explicitBufferAttributes,
+            });
+            result.push(...searchEntries);
+        }
+        return result;
+    }
+
+    /** The primary group's SID is the user's domain SID with the user's RID replaced by `primaryGroupID`. */
+    function primaryGroupSid(userSid: string | null, primaryGroupID: string | null): string | null {
+        if (userSid == null || primaryGroupID == null)
+            return null;
+        const at = userSid.lastIndexOf("-");
+        return at < 0 ? null : userSid.substring(0, at + 1) + primaryGroupID;
+    }
+
+    function entryDN(e: Record<string, unknown>): string {
+        return String(e["dn"] ?? e["distinguishedName"] ?? "");
     }
 
     /** The user's `thumbnailPhoto` attribute, or null. */
@@ -182,6 +331,7 @@ export namespace WindowsDirectory {
                 filter: `(&(objectCategory=person)(objectClass=user)(|(sAMAccountName=${escapeFilter(localNameOf(userName))})`
                     + `(userPrincipalName=${escapeFilter(userName)})))`,
                 attributes: ["thumbnailPhoto"],
+                ...noClientTimeLimit,
                 explicitBufferAttributes: ["thumbnailPhoto"],
                 sizeLimit: 1,
             });
@@ -198,6 +348,7 @@ export namespace WindowsDirectory {
             const { searchEntries } = await client.search(config.getBaseDN(), {
                 filter,
                 attributes: [...userAttributes, ...extraUserAttributes],
+                ...noClientTimeLimit,
                 explicitBufferAttributes: ["objectSid"],
                 sizeLimit,
             });

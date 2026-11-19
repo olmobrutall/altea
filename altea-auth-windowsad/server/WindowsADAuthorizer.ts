@@ -108,7 +108,7 @@ export class WindowsADAuthorizer extends ADAuthorizer<WindowsADConfigurationEmbe
         });
     }
 
-    /** The user's transitive AD groups, by NAME and by objectGUID. */
+    /** The user's AD groups as Signum's `GetGroups()` returns them (direct + primary), by NAME and by objectGUID. */
     protected override async getDirectoryGroups(ctx: IAutoCreateUserContext): Promise<DirectoryGroup[] | null> {
         if (!(ctx instanceof DirectoryServiceContext))
             return null;
