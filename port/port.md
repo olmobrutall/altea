@@ -2707,6 +2707,19 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   the condition", in memory via `GetDashboard()`); altea's earlier port did it with a DB query per part.
   Scoped to these types on purpose: in legacy mode Asset, InvestRequest… are Signum Part ENTITIES too, are
   retrieved alone, and keep their real conditions.
+- **A Part is never retrieved on its own** (server/standaloneRetrieval.ts `StandaloneRetrieval`): the generic
+  entity routes `/api/entity`, `/api/entityPack`, `/api/fetchAll` and `/api/exists` refuse every type whose
+  kind is `Part` with a 403 (UnauthorizedAccessException): "X is a part and cannot be retrieved on its own:
+  retrieve the entity that holds it." It enforces what the client already assumes — a Part travels whole
+  inside its owner's lines, a Part lite is never viewable and a Part frame never asks for a pack
+  (Navigator.isViewable / toEntityPack) — so a standalone read could only bypass the owner (the dashboard's
+  declared-only part conditions above would otherwise show every row). Signum has no such rule, and its client
+  views a Part "Always". An entity that IS opened on its own but belongs to something is a **SharedPart**: in
+  legacy mode Signum labelled whole documents Part, so BPMPortal declares its 26 workflow main entities and
+  Asset `@entity("SharedPart", <Signum's EntityData>)` (and keeps Signum's "not findable" through their
+  EntitySettings). The kind reaches the database only through `basics.Type.IsPart`, which only altea reads.
+  Database.retrieve itself is not gated, so module code still reaches its parts.
+  Test: test/server/standaloneRetrieval.test.ts.
 - **The translation sync gives a Signum Part entity the ENTITY description options in legacy mode** (gender,
   plural — `isOwnedPart` in LocalizedPackage.structuralOptionsOf); it was dropping BPMPortal's
   `Gender="f"` / `PluralDescription` on Asset, InvestRequest, AssetsDispatch, AssetLost, BudgetChangeAmount.
