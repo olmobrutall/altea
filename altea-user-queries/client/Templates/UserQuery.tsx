@@ -26,7 +26,7 @@ import { QueryTokenEmbedded } from "@altea/altea-user-assets/data/Queries";
 import {
     UserQueryEntity, UserQueryMessage, SystemTimeEmbedded, HealthCheckConditionEmbedded,
 } from "../../data/UserQuery";
-import { UserQueriesClient } from "../UserQueriesClient";
+import { UserQueryClient } from "../UserQueryClient";
 import QueryTokenEmbeddedBuilder from "@altea/altea-user-assets/client/Templates/QueryTokenEmbeddedBuilder";
 import { FilterBuilderEmbedded } from "./FilterBuilderEmbedded";
 
@@ -234,7 +234,7 @@ function seedSummaryToken(columnToken: QueryTokenEmbedded | null): QueryTokenEmb
 
 // altea-only live preview: run the query as edited so far in a read-only SearchControl.
 function FilterPreview(p: { uq: UserQueryEntity }): React.JSX.Element | null {
-    const fo = useAPI(() => UserQueriesClient.Converter.toFindOptions(p.uq, undefined).catch(() => undefined), []);
+    const fo = useAPI(() => UserQueryClient.Converter.toFindOptions(p.uq, undefined).catch(() => undefined), []);
     if (!fo)
         return null;
     return (

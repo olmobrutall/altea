@@ -12,7 +12,7 @@ import type { PanelPartContentProps } from "@altea/altea-dashboard/client/Dashbo
 import { executeQueryValueCached } from "@altea/altea-dashboard/client/CachedQueryExecutor";
 import type { CachedQueryJS } from "@altea/altea-dashboard/data/CachedQuery";
 import type { DashboardController } from "@altea/altea-dashboard/client/View/DashboardFilterController";
-import { UserQueriesClient } from "../../UserQueriesClient";
+import { UserQueryClient } from "../../UserQueryClient";
 import { ValueUserQueryListPartEntity_UserQuery, ValueUserQueryListPartEntity } from "../../../data/DashboardParts";
 
 // Port of Signum's Signum.UserQueries/Dashboard/View/ValueUserQueryListPart.tsx — one "label → value" row per
@@ -45,7 +45,7 @@ export interface ValueUserQueryElementProps {
 
 export function ValueUserQueryElement(p: ValueUserQueryElementProps): React.JSX.Element {
 
-    const fo = useAPI(() => UserQueriesClient.Converter.toFindOptions(p.ctx.value.userQuery, p.entity),
+    const fo = useAPI(() => UserQueryClient.Converter.toFindOptions(p.ctx.value.userQuery, p.entity),
         [p.ctx.value.userQuery, p.entity?.key()]);
 
     const ctx = p.ctx;

@@ -5,33 +5,33 @@ import { UnauthorizedAccessException } from "@altea/altea/server/exceptions";
 import { QueryEntity } from "@altea/altea/data/queryEntity";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { UserQueryEntity, UserQueryPermission } from "../data/UserQuery";
-import { UserQueriesLogic } from "./UserQueriesLogic";
+import { UserQueryLogic } from "./UserQueryLogic";
 
 // Port of Signum's UserQueryController (Signum.UserQueries/UserQueryController.cs) — the lookup endpoints the
 // UserQueryMenu / quick-links call. Each asserts ViewUserQuery server-side. (Signum's `translated` endpoint
 // is dropped: altea carries the display fields on the custom lite — see UserQueryLite.)
 
-export namespace UserQueriesServer {
+export namespace UserQueryServer {
     export function start(ws: WebBuilder): void {
         ws.get("/api/userQueries/forQuery/:queryKey",
             { params: CustomType<{ queryKey: string }>(), res: CustomType<Lite<UserQueryEntity>[]>() },
             async (req, res) => {
                 await assertAuthorized();
-                res.jsonTyped(await UserQueriesLogic.getUserQueriesForQuery(req.params.queryKey));
+                res.jsonTyped(await UserQueryLogic.getUserQueriesForQuery(req.params.queryKey));
             });
 
         ws.get("/api/userQueries/forQueryAppendFilters/:queryKey",
             { params: CustomType<{ queryKey: string }>(), res: CustomType<Lite<UserQueryEntity>[]>() },
             async (req, res) => {
                 await assertAuthorized();
-                res.jsonTyped(await UserQueriesLogic.getUserQueriesForQueryAppendFilters(req.params.queryKey));
+                res.jsonTyped(await UserQueryLogic.getUserQueriesForQueryAppendFilters(req.params.queryKey));
             });
 
         ws.get("/api/userQueries/forEntityType/:typeName",
             { params: CustomType<{ typeName: string }>(), res: CustomType<Lite<UserQueryEntity>[]>() },
             async (req, res) => {
                 await assertAuthorized();
-                res.jsonTyped(await UserQueriesLogic.getUserQueriesForEntityType(req.params.typeName));
+                res.jsonTyped(await UserQueryLogic.getUserQueriesForEntityType(req.params.typeName));
             });
 
         // The QueryEntity row for a query key — the client needs it to build a NEW UserQuery's `query` FK

@@ -10,7 +10,7 @@ import { UserChartLogic } from "./UserChartLogic";
 
 // Port of Signum's UserChartController (Signum.Chart/UserChart/UserChartController.cs) — the lookup endpoints
 // the UserChart menu / quick-links call. Each asserts ViewCharting server-side (Signum gates charting with
-// ChartPermission.ViewCharting; UserChart adds no permission of its own). Mirrors UserQueriesServer.
+// ChartPermission.ViewCharting; UserChart adds no permission of its own). Mirrors UserQueryServer.
 
 export namespace UserChartServer {
     export function start(ws: WebBuilder): void {
@@ -30,7 +30,7 @@ export namespace UserChartServer {
 
         // The QueryEntity row for a query key — the client needs it to build a NEW UserChart's `query` FK
         // (altea has no client QueryEntity fetch; Signum built the lite client-side from its cache). Looked
-        // up by KEY directly (see UserQueriesServer's identical note).
+        // up by KEY directly (see UserQueryServer's identical note).
         ws.get("/api/userChart/queryEntity/:queryKey",
             { params: CustomType<{ queryKey: string }>(), res: QueryEntity },
             async (req, res) => {

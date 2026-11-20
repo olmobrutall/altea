@@ -12,7 +12,7 @@ import { SearchToolbarCount, ToolbarCount } from "@altea/altea-toolbar/client/Qu
 import type { ToolbarResponse } from "@altea/altea-toolbar/data/ToolbarResponse";
 import type { ShowCountKeys } from "@altea/altea-toolbar/data/Toolbar";
 import { UserQueryEntity } from "../data/UserQuery";
-import { UserQueriesClient } from "./UserQueriesClient";
+import { UserQueryClient } from "./UserQueryClient";
 
 // Faithful port of Signum's UserQueryToolbarConfig.tsx (Signum.UserQueries/UserQueryToolbarConfig.tsx): the
 // toolbar config for an element pointing at a saved USER QUERY — it navigates to the user-query URL (carrying
@@ -21,7 +21,7 @@ import { UserQueriesClient } from "./UserQueriesClient";
 // It lives HERE (with the user-query module, not with the toolbar) exactly as in Signum: the toolbar knows
 // nothing about user queries; user queries know about the toolbar.
 //
-// altea divergences: import paths, `liteKey(x)` → `x.key()`, and `UserQueryClient` → `UserQueriesClient`.
+// altea divergences: import paths, and `liteKey(x)` → `x.key()`.
 
 export default class UserQueryToolbarConfig extends ToolbarConfig<UserQueryEntity> {
     constructor() {
@@ -64,14 +64,14 @@ export default class UserQueryToolbarConfig extends ToolbarConfig<UserQueryEntit
             super.handleNavigateClick(e, res, selectedEntity);
         else {
             Navigator.API.fetch(res.content!)
-                .then(uq => UserQueriesClient.Converter.toFindOptions(uq, selectedEntity ?? undefined)
+                .then(uq => UserQueryClient.Converter.toFindOptions(uq, selectedEntity ?? undefined)
                     .then(fo => Finder.explore(fo)));
         }
     }
 
     navigateTo(res: ToolbarResponse<UserQueryEntity>, selectedEntity: Lite<Entity> | null): Promise<string> {
         return Navigator.API.fetch(res.content!)
-            .then(uq => UserQueriesClient.getUserQueryUrl(uq, selectedEntity ?? undefined));
+            .then(uq => UserQueryClient.getUserQueryUrl(uq, selectedEntity ?? undefined));
     }
 
     isCompatibleWithUrlPrio(res: ToolbarResponse<UserQueryEntity>, location: Location, query: any, entityType?: string): { prio: number, inferredEntity?: Lite<Entity> } | null {
@@ -86,7 +86,7 @@ export default class UserQueryToolbarConfig extends ToolbarConfig<UserQueryEntit
  *  `:id2`-style url placeholder needs. */
 export async function selectSubEntity(uq: UserQueryEntity, entity: Lite<Entity> | undefined): Promise<Lite<Entity> | undefined> {
 
-    const fo = await UserQueriesClient.Converter.toFindOptions(uq, entity ?? undefined);
+    const fo = await UserQueryClient.Converter.toFindOptions(uq, entity ?? undefined);
     const lites = await Finder.fetchLites({ queryName: fo.queryName, filterOptions: fo.filterOptions ?? [] });
     if (lites.length == 0) {
         return await Finder.find(fo);
@@ -108,7 +108,7 @@ interface CountUserQueryIconProps {
 export function SearchUserQueryCount(p: CountUserQueryIconProps): React.JSX.Element | null {
 
     const userQuery = Navigator.useFetchInState(p.userQuery);
-    const findOptions = useAPI(() => userQuery ? UserQueriesClient.Converter.toFindOptions(userQuery, p.entity ?? undefined) : Promise.resolve(undefined), [userQuery, p.entity]);
+    const findOptions = useAPI(() => userQuery ? UserQueryClient.Converter.toFindOptions(userQuery, p.entity ?? undefined) : Promise.resolve(undefined), [userQuery, p.entity]);
 
     if (findOptions == null)
         return p.onCount ? null : <ToolbarCount num={undefined} showCount={p.showCount} />;

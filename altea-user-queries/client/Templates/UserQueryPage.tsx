@@ -12,7 +12,7 @@ import type { Entity } from "@altea/altea/data/entity";
 import { Enum } from "@altea/altea/data/enum";
 import { RefreshMode } from "@altea/altea/data/dynamicQueries";
 import { UserQueryEntity } from "../../data/UserQuery";
-import { UserQueriesClient } from "../UserQueriesClient";
+import { UserQueryClient } from "../UserQueryClient";
 
 // Port of Signum's Signum.UserQueries/Templates/UserQueryPage.tsx. Fetches the UserQuery, builds its
 // FindOptions, and runs it in a full SearchControl. altea divergences: no onResize max-height tuning
@@ -30,7 +30,7 @@ export default function UserQueryPage(): React.JSX.Element | null {
                 setCurrentUserQuery(uq);
                 const lite = entity == undefined ? undefined : Lite.parse(entity);
                 setCurrentEntity(lite ?? null);
-                return UserQueriesClient.Converter.toFindOptions(uq, lite);
+                return UserQueryClient.Converter.toFindOptions(uq, lite);
             }),
         [userQueryId, entity]);
 

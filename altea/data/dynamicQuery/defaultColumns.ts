@@ -6,7 +6,7 @@ import { SubTokensOptionsAll, type QueryToken } from "./tokens/queryToken";
 // The default columns of a query, derived from REFLECTION alone — the isomorphic half of what used to live
 // entirely in `Finder.getDefaultColumns`.
 //
-// It moved here because the SERVER needs it too: `UserQueriesLogic.toQueryRequest` has to resolve a stored
+// It moved here because the SERVER needs it too: `UserQueryLogic.toQueryRequest` has to resolve a stored
 // UserQuery's ColumnsMode (Add / Remove / ReplaceOrAdd all reference "the query's default columns"), and
 // Signum answers that from `QueryDescription.Columns` — a DTO altea does not have (see the repo CLAUDE.md).
 //

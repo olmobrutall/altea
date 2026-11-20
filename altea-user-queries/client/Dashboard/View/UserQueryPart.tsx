@@ -12,7 +12,7 @@ import type { PanelPartContentProps } from "@altea/altea-dashboard/client/Dashbo
 import { executeQueryCached } from "@altea/altea-dashboard/client/CachedQueryExecutor";
 import type { CachedQueryJS } from "@altea/altea-dashboard/data/CachedQuery";
 import { DashboardPinnedFilters } from "@altea/altea-dashboard/client/View/DashboardFilterController";
-import { UserQueriesClient } from "../../UserQueriesClient";
+import { UserQueryClient } from "../../UserQueryClient";
 import { AutoUpdate, UserQueryPartEntity } from "../../../data/DashboardParts";
 
 // Port of Signum's Signum.UserQueries/Dashboard/View/UserQueryPart.tsx — runs the saved query in a
@@ -29,7 +29,7 @@ export interface UserQueryPartHandler {
 
 export default function UserQueryPart(p: PanelPartContentProps<UserQueryPartEntity>): React.JSX.Element {
 
-    const fo = useAPI(() => UserQueriesClient.Converter.toFindOptions(p.content.userQuery, p.entity),
+    const fo = useAPI(() => UserQueryClient.Converter.toFindOptions(p.content.userQuery, p.entity),
         [p.content.userQuery, p.entity?.key()]);
 
     const [version, updateVersion] = useVersion();

@@ -26,7 +26,7 @@ import { EmailModelLogic } from "./EmailModelLogic";
 
 // Port of Signum.Mailing's `EmailTemplateEntity.ToXml/FromXml` + `EmailMasterTemplateEntity.ToXml/FromXml`.
 // altea keeps this OFF the isomorphic entity (System.Xml is server-only) and registers a (de)serializer with
-// UserAssetsImporter — the shape @altea/altea-user-queries' UserQueriesXml.server established. The XML shape
+// UserAssetsImporter — the shape @altea/altea-user-queries' UserQueryXml.server established. The XML shape
 // (element / attribute names) is preserved so a Signum-produced file round-trips.
 //
 // altea divergences, documented inline:

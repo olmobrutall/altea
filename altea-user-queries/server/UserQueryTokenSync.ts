@@ -16,7 +16,7 @@ import { UserQueryEntity } from "../data/UserQuery";
 // (UserQueryLogic.TokenMigration_Sync / ProcessUserQuery).
 
 export namespace UserQueryTokenSync {
-    /** Registered by UserQueriesLogic.start. */
+    /** Registered by UserQueryLogic.start. */
     export function register(): void {
         TokenMigrationLogic.registerTokenSynchronizing("UserQueryLogic.tokenSynchronizing", run);
     }

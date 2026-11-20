@@ -12,7 +12,7 @@ import type { PanelPartContentProps } from "@altea/altea-dashboard/client/Dashbo
 import { DashboardTooltipIcon } from "@altea/altea-dashboard/client/View/DashboardTooltipIcon";
 import { DashboardPinnedFilters } from "@altea/altea-dashboard/client/View/DashboardFilterController";
 import { parseIcon, getContrastingTextColor } from "@altea/altea/client/Components/IconHelpers";
-import { UserQueriesClient } from "../../UserQueriesClient";
+import { UserQueryClient } from "../../UserQueryClient";
 import { BigValueClient } from "../../BigValueClient";
 import { BigValuePartEntity } from "../../../data/DashboardParts";
 
@@ -35,7 +35,7 @@ export default function BigValuePart(p: PanelPartContentProps<BigValuePartEntity
 
     const foResult = useAPI<"not-findable" | null | FindOptions>(() => p.content.userQuery == null ? Promise.resolve(null) :
         !Finder.isFindable(p.content.userQuery.query.key, false) ? Promise.resolve("not-findable") :
-            UserQueriesClient.Converter.toFindOptions(p.content.userQuery, p.entity),
+            UserQueryClient.Converter.toFindOptions(p.content.userQuery, p.entity),
         [p.content.userQuery, p.entity?.key()]);
 
     const [version, updateVersion] = useVersion();
@@ -104,7 +104,7 @@ export default function BigValuePart(p: PanelPartContentProps<BigValuePartEntity
             else
                 AppContext.pushOrOpenInTab(url, e);
         } else {
-            const url = await UserQueriesClient.getUserQueryUrl(p.content.userQuery!, p.entity);
+            const url = await UserQueryClient.getUserQueryUrl(p.content.userQuery!, p.entity);
             AppContext.navigate(url);
         }
     }

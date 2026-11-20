@@ -10,7 +10,7 @@ import type { Entity } from "@altea/altea/data/entity";
 import type { TypeEntity } from "@altea/altea/data/typeEntity";
 import { UserAssetClient } from "@altea/altea-user-assets/client/UserAssetClient";
 import { DashboardClient } from "@altea/altea-dashboard/client/DashboardClient";
-import "@altea/altea-user-queries/client/UserQueriesClient"; // augments SearchControlLoaded with getCurrentUserQuery
+import "@altea/altea-user-queries/client/UserQueryClient"; // augments SearchControlLoaded with getCurrentUserQuery
 import { TourEntity, TourStepEntity } from "../data/Tour";
 import type { TourDTO } from "../data/TourDtos";
 import { TourButton } from "./TourComponent";

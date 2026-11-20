@@ -24,7 +24,7 @@ import { QueryTokenEmbedded, PinnedQueryFilterEmbedded } from "@altea/altea-user
 import {
     UserQueryEntity, UserQueryMessage, UserQueryEntity_Column, UserQueryEntity_Order, UserQueryEntity_Filter, SystemTimeEmbedded,
 } from "../data/UserQuery";
-import { UserQueriesClient } from "./UserQueriesClient";
+import { UserQueryClient } from "./UserQueryClient";
 import { filterOptionsParsedToEmbedded } from "./Templates/FilterBuilderEmbedded";
 import StringDistance from "./StringDistance";
 
@@ -32,7 +32,7 @@ import StringDistance from "./StringDistance";
 // apply / edit / create saved queries. altea divergences:
 //  - Uses altea's SearchControlLoaded (props.queryToken, handleChangeFiltermode, doSearchPage1) and builds
 //    the new UserQuery client-side from the parsed FindOptions (Finder.toFindOptions), with the QueryEntity
-//    resolved via a server round-trip (UserQueriesClient.API.queryEntity).
+//    resolved via a server round-trip (UserQueryClient.API.queryEntity).
 //  - "Apply changes" (Signum's StringDistance merge of the old vs. new definition) is DEFERRED — the menu
 //    offers list / apply / back-to-default / edit / create for now.
 //  - No `getCurrentUserQuery`/title-breadcrumb augmentation (deferred with the search-page title hook).
@@ -101,14 +101,14 @@ export default function UserQueryMenu(p: UserQueryMenuProps): React.JSX.Element 
     }
 
     function reloadList(): Promise<Lite<UserQueryEntity>[]> {
-        return UserQueriesClient.API.forQuery(p.searchControl.props.findOptions.queryKey)
+        return UserQueryClient.API.forQuery(p.searchControl.props.findOptions.queryKey)
             .then(list => { setUserQueries(list); return list; });
     }
 
     function applyUserQueryToSearchControl(uq: Lite<UserQueryEntity>): void {
         Navigator.API.fetch(uq).then(userQuery => {
             const sc = p.searchControl;
-            UserQueriesClient.Converter.applyUserQuery(sc.props.findOptions, userQuery, sc.props.extraOptions?.entity, sc.props.defaultIncudeDefaultFilters)
+            UserQueryClient.Converter.applyUserQuery(sc.props.findOptions, userQuery, sc.props.extraOptions?.entity, sc.props.defaultIncudeDefaultFilters)
                 .then(nfo => {
                     sc.setState({ refreshMode: Enum.toName(RefreshMode, userQuery.refreshMode) });
                     void sc.handleChangeFiltermode(nfo.filterOptions.length == 0 || anyPinned(nfo.filterOptions) ? "Simple" : "Advanced", false, true);
@@ -155,7 +155,7 @@ export default function UserQueryMenu(p: UserQueryMenuProps): React.JSX.Element 
         const fo = Finder.toFindOptions(fop, sc.props.queryToken, sc.props.defaultIncudeDefaultFilters);
 
         const uq = UserQueryEntity.create({
-            query: await UserQueriesClient.API.queryEntity(fop.queryKey),
+            query: await UserQueryClient.API.queryEntity(fop.queryKey),
             displayName: "",
             groupResults: fop.groupResults,
         });
@@ -188,7 +188,7 @@ export default function UserQueryMenu(p: UserQueryMenuProps): React.JSX.Element 
     async function applyChangesToUserQuery(): Promise<UserQueryEntity> {
         const sc = p.searchControl;
         const uqOld = await Navigator.API.fetch(currentUserQuery!);
-        const foOld = await UserQueriesClient.Converter.toFindOptions(uqOld, sc.props.extraOptions?.entity);
+        const foOld = await UserQueryClient.Converter.toFindOptions(uqOld, sc.props.extraOptions?.entity);
         const uqNew = await createUserQuery();
         const foNew = Finder.toFindOptions(sc.props.findOptions, sc.props.queryToken, sc.props.defaultIncudeDefaultFilters);
         const sd = new StringDistance();

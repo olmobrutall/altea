@@ -23,7 +23,7 @@ import { UserQueryEntity, UserQueryLite } from "../data/UserQuery";
 import { UserAssetClient } from "@altea/altea-user-assets/client/UserAssetClient";
 import { SearchControlLoaded } from "@altea/altea/client/SearchControl/SearchControlLoaded";
 import UserQueryMenu from "./UserQueryMenu";
-import { UserQueriesDashboardClient } from "./Dashboard/UserQueriesDashboardClient";
+import { UserQueryDashboardClient } from "./Dashboard/UserQueryDashboardClient";
 import { ToolbarClient } from "@altea/altea-toolbar/client/ToolbarClient";
 import UserQueryToolbarConfig from "./UserQueryToolbarConfig";
 
@@ -34,9 +34,9 @@ import UserQueryToolbarConfig from "./UserQueryToolbarConfig";
 //  - The custom-lite carries the display fields directly (UserQueryLite), so the menu/quick-links read
 //    `(uq as UserQueryLite).hideQuickLink`, not Signum's `uq.model`.
 //  - Omnibox / ContextualItems / CustomDrilldown wiring is deferred (missing modules); the Dashboard parts
-//    and the Toolbar config ARE registered (see UserQueriesDashboardClient / UserQueryToolbarConfig).
+//    and the Toolbar config ARE registered (see UserQueryDashboardClient / UserQueryToolbarConfig).
 
-export namespace UserQueriesClient {
+export namespace UserQueryClient {
 
     export function start(cb: ClientBuilder): void {
         // Shared user-asset infrastructure: the import route + the "Export to XML" quick-link on UserQuery.
@@ -91,7 +91,7 @@ export namespace UserQueriesClient {
 
         // The three UserQuery DASHBOARD parts (Signum registered their views + renderers inline here; altea
         // keeps them in one module so the @altea/altea-dashboard dependency is visible in a single place).
-        UserQueriesDashboardClient.start(cb);
+        UserQueryDashboardClient.start(cb);
 
         // The toolbar config for an element pointing at a UserQuery (Signum registered it from here too).
         // Registering into the toolbar's config registry is INERT when the toolbar module is not started.

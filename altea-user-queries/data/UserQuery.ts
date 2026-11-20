@@ -35,7 +35,7 @@ import { CodeSyncMixin } from "@altea/altea-user-assets/data/AssetSync";
 //    @altea/altea-user-assets: the value embeddeds (QueryTokenEmbedded, PinnedQueryFilterEmbedded) and the
 //    filter row's members (QueryFilterBaseEntity — the owner subclasses it and adds only its backReference).
 //  - Signum's `ToXml`/`FromXml`/`ParseData`/`GetPagination` (System.Xml + server QueryDescription) are
-//    server-only in altea — they live in UserQueriesXml.server.ts / UserQueriesLogic.server.ts, not on the
+//    server-only in altea — they live in UserQueryXml.server.ts / UserQueryLogic.server.ts, not on the
 //    isomorphic entity.
 //  - `entityType`'s C# setter (clears ShowTitleAsBreadcrumb when null) is handled in the editor's onChange
 //    (altea entities are plain field bags, no property setters).

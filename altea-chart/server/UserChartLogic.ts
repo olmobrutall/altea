@@ -24,7 +24,7 @@ import { PropertyRouteTranslationLogic } from "@altea/altea/server/propertyRoute
 
 // Port of Signum's UserChartLogic.Start (Signum.Chart/UserChart/UserChartLogic.cs). Registers the UserChart
 // entity + its Save/Delete operations + query, the in-memory caches (Signum's ResetLazy GlobalLazys), the
-// XML (de)serializer, and — when a web host is present — the HTTP surface. Mirrors UserQueriesLogic.
+// XML (de)serializer, and — when a web host is present — the HTTP surface. Mirrors UserQueryLogic.
 //
 // altea divergences, documented inline:
 //  - Signum's server `ParseData` / `SynchronizeColumns` on Retrieved is dropped: altea resolves query tokens

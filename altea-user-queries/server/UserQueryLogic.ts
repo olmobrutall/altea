@@ -13,9 +13,9 @@ import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { UserAssetLogic } from "@altea/altea-user-assets/server/UserAssetLogic";
 import { UserAssetOwnerAuth } from "@altea/altea-user-assets/server/UserAssetOwnerAuth";
 import type { TypeConditionSymbol } from "@altea/altea-auth/data/Rules";
-import { UserQueriesServer } from "./UserQueriesServer";
-import { registerUserQueryXml } from "./UserQueriesXml";
-import { registerUserQueryDashboardParts } from "./UserQueriesDashboardXml";
+import { UserQueryServer } from "./UserQueryServer";
+import { registerUserQueryXml } from "./UserQueryXml";
+import { registerUserQueryDashboardParts } from "./UserQueryDashboardXml";
 import { DashboardLogic } from "@altea/altea-dashboard/server/DashboardLogic";
 import { UserQueryPartEntity, ValueUserQueryListPartEntity, BigValuePartEntity } from "../data/DashboardParts";
 import { ToolbarLogic } from "@altea/altea-toolbar/server/ToolbarLogic";
@@ -46,7 +46,7 @@ async function isQueryKeyAllowed(queryKey: string): Promise<boolean> {
     return queryName != null && await QueryAuthLogic.isQueryAllowed(queryName, true);
 }
 
-export namespace UserQueriesLogic {
+export namespace UserQueryLogic {
 
     // Signum's `ResetLazy<FrozenDictionary<Lite<UserQueryEntity>, UserQueryEntity>> UserQueries`.
     export let userQueriesLazy: ResetLazy<UserQueryEntity[]> = null!;
@@ -110,7 +110,7 @@ export namespace UserQueriesLogic {
             { invalidateWith: [UserQueryEntity] });
 
         if (sb.webBuilder)
-            UserQueriesServer.start(sb.webBuilder);
+            UserQueryServer.start(sb.webBuilder);
     }
 
     // ---- Clone (Signum's UserQueryEntity.Clone) --------------------------------------------------

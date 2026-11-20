@@ -25,7 +25,7 @@ import { ToolbarClient } from "@altea/altea-toolbar/client/ToolbarClient";
 import UserChartToolbarConfig from "./UserChartToolbarConfig";
 
 // Port of Signum's Signum.Chart/UserChart/UserChartClient.tsx. Registers the UserChart entity view, the
-// /userChart page, and the quick-links to run a saved chart. The direct analogue of UserQueriesClient.
+// /userChart page, and the quick-links to run a saved chart. The direct analogue of UserQueryClient.
 //
 // altea divergences:
 //  - The filters go through UserAssetClient.parseFilters / stringifyFilters as in Signum, but those resolve

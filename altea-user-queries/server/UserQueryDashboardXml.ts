@@ -146,4 +146,4 @@ export function registerUserQueryDashboardParts(): void {
     });
 }
 
-// ---- small helpers (mirrors UserQueriesXml.server.ts) ---------------------------------------------------
+// ---- small helpers (mirrors UserQueryXml.server.ts) ---------------------------------------------------

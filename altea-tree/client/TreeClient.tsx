@@ -23,7 +23,7 @@ import type { Entity, Type } from "@altea/altea/data/entity";
 import type { Lite } from "@altea/altea/data/lite";
 import { OmniboxClient } from "@altea/altea-omnibox/client/OmniboxClient";
 import { DashboardClient } from "@altea/altea-dashboard/client/DashboardClient";
-import { UserQueriesClient } from "@altea/altea-user-queries/client/UserQueriesClient";
+import { UserQueryClient } from "@altea/altea-user-queries/client/UserQueryClient";
 import {
     InsertPlace, MoveTreeModel, TreeEntity, TreeMessage, TreeOperation, UserTreePartEntity,
     type FindNodesRequest, type FindNodesResponse, type GetNodeRequest, type TreeNode,
@@ -111,7 +111,7 @@ export namespace TreeClient {
             defaultTitle: c => c.userQuery?.displayName ?? "",
             getQueryNames: c => c.userQuery == null ? [] : [c.userQuery.query.key],
             handleTitleClick: (c, e, _cdRef, ev) => {
-                UserQueriesClient.Converter.toFindOptions(c.userQuery, e)
+                UserQueryClient.Converter.toFindOptions(c.userQuery, e)
                     .then(fo => AppContext.pushOrOpenInTab(Finder.findOptionsPath(fo), ev));
             },
         });

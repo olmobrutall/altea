@@ -24,7 +24,7 @@ import { OfficeModelLogic } from "./OfficeModelLogic";
 //
 // It stays OFF the isomorphic entity
 // (System.Xml is server-only) and registers a (de)serializer with UserAssetsImporter — the shape
-// @altea/altea-user-queries' UserQueriesXml established and @altea/altea-email's EmailTemplateXml followed.
+// @altea/altea-user-queries' UserQueryXml established and @altea/altea-email's EmailTemplateXml followed.
 // The XML element / attribute names are preserved so a Signum-produced file round-trips, apart from the
 // module-wide Word→Office rename.
 //

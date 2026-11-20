@@ -12,9 +12,9 @@ import { translated } from "@altea/altea/client/Translated";
 // its own module so the dashboard dependency of @altea/altea-user-queries is visible in ONE place, and so an
 // app that does not use dashboards simply never calls it.
 //
-// Called from UserQueriesClient.start (which is how every other altea client registers its pieces).
+// Called from UserQueryClient.start (which is how every other altea client registers its pieces).
 
-export namespace UserQueriesDashboardClient {
+export namespace UserQueryDashboardClient {
     export function start(cb: ClientBuilder): void {
 
         // The part EDITORS (rendered inside the dashboard grid cell / the part modal).

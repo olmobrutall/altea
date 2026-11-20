@@ -82,7 +82,7 @@ runs the second half.
 ## Reachability
 
 Of the three "a client looked at this asset" scopes Signum reports, only the DASHBOARD ones are reachable
-in altea — `UserQueriesLogic.retrieveUserQuery` / `UserChartLogic.retrieveUserChart` are cache-hit fast
+in altea — `UserQueryLogic.retrieveUserQuery` / `UserChartLogic.retrieveUserChart` are cache-hit fast
 paths nothing routes to, because altea's SPA fetches a user asset through the generic `/api/entity/…`.
 Those views are still logged, under `EntitiesController.GetEntity`.
 

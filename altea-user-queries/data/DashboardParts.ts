@@ -20,7 +20,7 @@ import { UserQueryEntity } from "./UserQuery";
 // altea divergences, documented inline:
 //  - Signum's `MList<ValueUserQueryElementEmbedded>` → per-owner `@part` rows (no MList in altea).
 //  - `RequiresTitle` stays an entity member (the title validation is isomorphic); `Clone`/`ToXml`/`FromXml`
-//    live in the server-side part registry — see server/UserQueriesDashboardXml.server.ts.
+//    live in the server-side part registry — see server/UserQueryDashboardXml.server.ts.
 //  - Signum's `PropertyValidation`s on BigValuePart cross-check the OWNING dashboard's entityType through
 //    `GetDashboard()`. altea's part HAS a parent pointer now: `@altea/altea-dashboard` marks
 //    `DashboardEntity.parts` and `DashboardEntity_Part.content` `@bindParent`, exactly as Signum does, and

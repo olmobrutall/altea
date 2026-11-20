@@ -21,7 +21,7 @@ import { ChartScriptSymbol, D3ChartScript, HtmlChartScript, SvgMapsChartScript, 
 // Port of Signum's UserChartEntity.ToXml / FromXml (Signum.Chart/UserChart/UserChart.cs). altea keeps this
 // OFF the isomorphic entity (System.Xml is server-only) — it registers a (de)serializer with
 // UserAssetsImporter. The XML shape (element/attribute names) is preserved for round-trip compatibility.
-// Mirrors UserQueriesXml.server.ts. (Signum's UserChart XML does NOT include ChartTimeSeries — omitted here
+// Mirrors UserQueryXml.server.ts. (Signum's UserChart XML does NOT include ChartTimeSeries — omitted here
 // too.)
 
 export function registerUserChartXml(): void {
