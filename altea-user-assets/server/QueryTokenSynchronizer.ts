@@ -44,6 +44,8 @@ export interface FixTokenOptions {
     remainingText?: string | null;
     allowRemoveToken: boolean;
     allowReGenerate: boolean;
+    /** Open the picker even when the token resolves — "Fix Token Instead" on a token that is fine as stored. */
+    forceChange?: boolean;
 }
 
 export namespace QueryTokenSynchronizer {
@@ -144,7 +146,8 @@ export namespace QueryTokenSynchronizer {
                 SafeConsole.writeColor(Color.darkGreen, parsed.token.fullKey());
             }
             SafeConsole.writeLine(remainingText);
-            return { result: "Fix", token: parsed.token };
+            if (!opts.forceChange)
+                return { result: "Fix", token: parsed.token };
         }
 
         if (!ctx.canPrompt)
@@ -199,7 +202,7 @@ export namespace QueryTokenSynchronizer {
         valueString: string | null,
         opts: { allowRemoveToken: boolean; isListOrPair: boolean; fixInstead: boolean },
     ): Promise<{ result: FixTokenResult; valueString: string | null }> {
-        if (isValidValue(valueString, token, await TypeLogic.caches()))
+        if (isValidValue(valueString, token, opts.isListOrPair, await TypeLogic.caches()))
             return { result: "Nothing", valueString };
 
         // A list value is "a|b|c": recurse per item and recompose, so one bad member does not condemn
@@ -228,8 +231,9 @@ export namespace QueryTokenSynchronizer {
         for (let fi = 0; fi < ctx.historyAndRecordingsCount; fi++) {
             const subKey = filterValueSubKey(eraQueryKeys[fi]!, tokenString);
             const d = ctx.getHistoryAndRecording(fi).tryGetDictionary("FilterValue", subKey);
-            const v = d?.[current];
-            if (v != null) {
+            // Own keys only: a value spelled `constructor` must not answer with Object.prototype's.
+            const v = d != null && Object.prototype.hasOwnProperty.call(d, current) ? d[current] : undefined;
+            if (v != null && v !== current) {
                 current = v;
                 advanced = true;
             }
@@ -285,7 +289,8 @@ export namespace QueryTokenSynchronizer {
         if (a === "d") return { result: "DeleteEntity", valueString };
 
         const originalValue = valueString ?? "";
-        ctx.recording.getOrCreateDictionary("FilterValue", filterValueSubKey(queryKey, tokenString))[originalValue] = answer;
+        if (answer !== originalValue)
+            ctx.recording.getOrCreateDictionary("FilterValue", filterValueSubKey(queryKey, tokenString))[originalValue] = answer;
         return { result: "Fix", valueString: answer };
     }
 
@@ -296,9 +301,14 @@ export namespace QueryTokenSynchronizer {
      * is accepted. DELIBERATELY narrow — a false "invalid" here would prompt a developer about a value
      * that is fine.
      */
-    function isValidValue(valueString: string | null, token: QueryToken, caches: TypeCaches): boolean {
+    function isValidValue(valueString: string | null, token: QueryToken, isListOrPair: boolean, caches: TypeCaches): boolean {
         if (valueString == null || valueString === "")
             return true;
+
+        // Signum's FilterValueConverter judges a list item by item; judged whole, `A|B` is never an enum
+        // member while each item is, and `fixValue`'s list branch would hand the same string back for ever.
+        if (isListOrPair && valueString.includes("|"))
+            return valueString.split("|").every(v => isValidValue(v, token, false, caches));
 
         if (token.type.lite === true) {
             const m = /^(?<type>[^;]+);(?<id>.+)$/.exec(valueString);

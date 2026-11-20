@@ -1858,17 +1858,18 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   notices, because those tokens are DATA. Signum.UserAssets' TokenMigrations answers that by recording
   each decision into a versioned `.tokens.json` beside the SQL migrations and replaying it;
   `altea-user-assets/{data/TokenMigration, server/TokenMigration{File,Logic,Runner}, server/TokenSyncContext,
-  server/QueryTokenSynchronizer, server/TokenSyncWalker}` is that, with a subscriber in each of the four
+  server/QueryTokenSynchronizer, server/TokenSyncUtils}` is that, with a subscriber in each of the four
   modules that own stored tokens. Two MODES, asymmetric on purpose: **Record** is interactive and saves
   nothing (it asks about each unresolvable token and writes the answers to a file), **Apply** is silent
   and saves per entity (it replays them, and a miss is an ERROR rather than a question — it runs where
   nobody is watching).
   - **the JSON is a CONTRACT**, not an implementation detail: a file written by either framework is read
     by both — which is the whole point for an app migrating between them. Pinned by a round-trip check.
-  - **ONE walker where Signum has four**, because every stored filter / column / order row is a `@part`
-    row over a shared `QueryFilterBaseEntity` rather than an EmbeddedEntity inside four unrelated MLists.
-    The columns/orders are passed as accessor SLOTS rather than a shape, because a chart wraps its token
-    one level down in `element`.
+  - **each subscriber keeps Signum's inline shape, over shared per-pass helpers** (`TokenSyncUtils.
+    syncFilters` / `syncColumns` / `syncOrders` / `syncFilterValues`), which one copy can serve because every
+    stored filter / column / order row is a `@part` row over a shared `QueryFilterBaseEntity`. The value
+    retry is kept finite: a list value is validated item by item, and a repair that comes back to a value
+    already found invalid is an error rather than another lap. See [UserAssets.md](UserAssets.md).
   - **a chart column is CLEARED, not removed.** A chart's columns are POSITIONAL — the script binds column
     0, 1, 2 — so dropping one would re-bind every column after it to the wrong role. Signum removes the
     row; altea nulls the token and leaves the slot, which the chart editor already renders.

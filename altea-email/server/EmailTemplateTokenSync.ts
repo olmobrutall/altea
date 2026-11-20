@@ -6,7 +6,7 @@ import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { SubTokensOptions } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
 import { TokenMigrationLogic } from "@altea/altea-user-assets/server/TokenMigrationLogic";
-import { walkQueryTokens, type TokenSlot } from "@altea/altea-user-assets/server/TokenSyncWalker";
+import { TokenSyncUtils } from "@altea/altea-user-assets/server/TokenSyncUtils";
 import { QueryTokenSynchronizer } from "@altea/altea-user-assets/server/QueryTokenSynchronizer";
 import type { TokenSyncContext } from "@altea/altea-user-assets/server/TokenSyncContext";
 import { StringDistance } from "@altea/altea/server/sync/stringDistance";
@@ -18,8 +18,7 @@ import { EmailTemplateEntity } from "../data/EmailTemplate";
 import { EmailModelLogic } from "./EmailModelLogic";
 
 // The EmailTemplate half of Signum's `TokenMigrationLogic.TokenSynchronizing` subscription
-// (EmailTemplateLogic.TokenMigration_Sync / ProcessEmailTemplate). The filter / order walk is the shared
-// one — see @altea/altea-user-assets' TokenSyncWalker.
+// (EmailTemplateLogic.TokenMigration_Sync / ProcessEmailTemplate).
 //
 // SCOPE — BOTH halves, in this order:
 //
@@ -47,7 +46,7 @@ export namespace EmailTemplateTokenSync {
             return;
 
         const list = await ExecutionMode.global(async () =>
-            await table(EmailTemplateEntity).toArray() as EmailTemplateEntity[]);
+            await table(EmailTemplateEntity).toArray());
 
         for (const et of list)
             await processEmailTemplate(ctx, et);
@@ -81,34 +80,24 @@ export namespace EmailTemplateTokenSync {
                 return;
             }
 
-            const result = await walkQueryTokens(ctx, {
-                queryKey: et.query.key,
-                queryName,
-                groupResults: false,
-                filters: {
-                    rows: et.filters,
-                    remove: row => {
-                        const i = et.filters.indexOf(row as EmailTemplateEntity["filters"][number]);
-                        if (i >= 0)
-                            et.filters.splice(i, 1);
-                    },
-                },
-                orders: et.orders.map((ord): TokenSlot => ({
-                    get: () => ord.token,
-                    set: t => { ord.token = t; },
-                    remove: () => { et.orders.splice(et.orders.indexOf(ord), 1); },
-                })),
-            });
+            const changes: string[] = [];
+            const options = TokenSyncUtils.tokenOptions(false);
 
-            if (result.outcome === "Skip")
+            let r = await TokenSyncUtils.syncFilters(ctx, queryName, et.filters, options, changes);
+            if (r === "Continue") r = await TokenSyncUtils.syncOrders(ctx, queryName, et.orders, options, changes);
+            if (r === "Continue") r = await TokenSyncUtils.syncFilterValues(ctx, et.query.key, queryName, et.filters, options, changes);
+
+            if (r === "SkipEntity")
                 return;
 
-            if (result.outcome === "Delete") {
+            if (r === "DeleteEntity") {
                 await deleteTemplate(ctx, et);
                 return;
             }
 
-            let touched = result.outcome === "Touched";
+            TokenSyncUtils.reportChanges(changes);
+
+            let touched = changes.length > 0;
 
             // Signum's `et.From.Token` pass. `allowRemoveToken: false` — the token IS the from address
             // when `addressSource` is QueryToken, so removing it would leave the template with no sender.

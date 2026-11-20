@@ -5,7 +5,7 @@ import { Transaction } from "@altea/altea/server/connection/transaction";
 import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { TokenMigrationLogic } from "@altea/altea-user-assets/server/TokenMigrationLogic";
-import { walkQueryTokens, type TokenSlot } from "@altea/altea-user-assets/server/TokenSyncWalker";
+import { TokenSyncUtils } from "@altea/altea-user-assets/server/TokenSyncUtils";
 import type { TokenSyncContext } from "@altea/altea-user-assets/server/TokenSyncContext";
 import { PaginationMode } from "@altea/altea/data/dynamicQueries";
 import { toInt } from "@altea/altea/data/basics";
@@ -13,10 +13,6 @@ import { UserQueryEntity } from "../data/UserQuery";
 
 // The UserQuery half of Signum's `TokenMigrationLogic.TokenSynchronizing` subscription
 // (UserQueryLogic.TokenMigration_Sync / ProcessUserQuery).
-//
-// The filter / column / order walk itself lives ONCE in @altea/altea-user-assets' TokenSyncWalker (see
-// its header on why Signum has four copies); what is left here is what is genuinely a user query's own:
-// its paging, and its system-time dates.
 
 export namespace UserQueryTokenSync {
     /** Registered by UserQueriesLogic.start. */
@@ -26,7 +22,7 @@ export namespace UserQueryTokenSync {
 
     async function run(ctx: TokenSyncContext): Promise<void> {
         const list = await ExecutionMode.global(async () =>
-            await table(UserQueryEntity).toArray() as UserQueryEntity[]);
+            await table(UserQueryEntity).toArray());
 
         for (const uq of list)
             await processUserQuery(ctx, uq);
@@ -61,44 +57,27 @@ export namespace UserQueryTokenSync {
                 return;
             }
 
-            const result = await walkQueryTokens(ctx, {
-                queryKey: uq.query.key,
-                queryName,
-                groupResults: uq.groupResults,
-                filters: {
-                    rows: uq.filters,
-                    remove: row => {
-                        const i = uq.filters.indexOf(row as UserQueryEntity["filters"][number]);
-                        if (i >= 0)
-                            uq.filters.splice(i, 1);
-                    },
-                },
-                columns: uq.columns.map((col): TokenSlot => ({
-                    get: () => col.token,
-                    set: t => { col.token = t; },
-                    getSummary: () => col.summaryToken,
-                    setSummary: t => { col.summaryToken = t; },
-                    label: col.displayName,
-                    remove: () => { uq.columns.splice(uq.columns.indexOf(col), 1); },
-                })),
-                orders: uq.orders.map((ord): TokenSlot => ({
-                    get: () => ord.token,
-                    set: t => { ord.token = t; },
-                    remove: () => { uq.orders.splice(uq.orders.indexOf(ord), 1); },
-                })),
-            });
+            const changes: string[] = [];
+            const options = TokenSyncUtils.tokenOptions(uq.groupResults);
 
-            if (result.outcome === "Skip")
+            let r = await TokenSyncUtils.syncFilters(ctx, queryName, uq.filters, options, changes);
+            if (r === "Continue") r = await TokenSyncUtils.syncColumns(ctx, queryName, uq.columns, options, changes);
+            if (r === "Continue") r = await TokenSyncUtils.syncOrders(ctx, queryName, uq.orders, options, changes);
+            if (r === "Continue") r = await TokenSyncUtils.syncFilterValues(ctx, uq.query.key, queryName, uq.filters, options, changes);
+
+            if (r === "SkipEntity")
                 return;
 
-            if (result.outcome === "Delete") {
+            if (r === "DeleteEntity") {
                 await deleteUserQuery(ctx, uq);
                 return;
             }
 
+            TokenSyncUtils.reportChanges(changes);
+
             // Signum's own tail: paging that no longer makes sense, and system-time dates that only
             // apply in some modes.
-            let touched = result.outcome === "Touched";
+            let touched = changes.length > 0;
             if (uq.appendFilters && uq.filters.length > 0) {
                 uq.filters.splice(0, uq.filters.length);
                 touched = true;

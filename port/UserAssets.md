@@ -224,18 +224,26 @@ the way wins.
 - every prompt is ASYNC, so the runner is async top to bottom; the writes run through `ExecutionMode.global`
   (Signum's runner is a console tool with no user, so authorization never applied there either).
 
-### ONE walker where Signum has four
+### The per-pass helpers
 
 `UserQueryLogic.ProcessUserQuery`, `UserChartLogic.ProcessUserChart`, `EmailTemplateLogic` and
-`WordTemplateLogic` each carry their own ~200-line copy of the same filter / column / order / value walk,
-because in Signum those row types are EMBEDDED inside four unrelated MLists with no common handle. Here
-they are `@part` rows over a shared `QueryFilterBaseEntity`, so `TokenSyncWalker` is written once and each
-subscriber keeps only what is genuinely its own — a chart's parameters, a template's text nodes, a user
-query's paging and system time.
+`WordTemplateLogic` each carry their own inline copy of the filter / column / order / value passes. Each
+altea subscriber keeps Signum's shape — its passes in Signum's order, stopping at the first Skip/Delete —
+but calls `TokenSyncUtils.syncFilters` / `syncColumns` / `syncOrders` / `syncFilterValues` (and
+`syncToken` for a one-off position such as a chart column) instead of repeating the loops. That works
+because the rows are `@part` rows over a shared `QueryFilterBaseEntity` rather than embeddeds in four
+unrelated MLists.
 
-The behaviour is Signum's decision for decision: which SubTokensOptions each position gets, that a filter
-may be REMOVED while a column's summary token is merely cleared, that a value fix RE-RUNS the value check
-(Signum's `goto retry`), and that Skip/Delete abandon the whole asset immediately.
+A value fix RE-RUNS the value check (Signum's `goto retry`). Two things keep that loop finite where
+Signum's relies on the developer:
+- a list value (`IsIn` / `IsNotIn`) is validated item by item, as Signum's `FilterValueConverter` does;
+  judged whole, `A|B` on an enum is never valid while every item is, and the list branch would hand the
+  same string back for ever;
+- a repair to a value already found invalid for that token and operation (`A→A`, or `A→B` + `B→A` in the
+  history) is an error for that asset, not another lap. An identity answer at the prompt is not recorded.
+
+"Fix Token Instead" passes `forceChange` (Signum's flag of that name): the token resolves, so without it the
+remembered parse answers with the same token and the picker never opens.
 
 ### The pass over a template's BODY
 

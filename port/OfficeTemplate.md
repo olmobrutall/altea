@@ -176,7 +176,7 @@ NEW row and the Save operation schedules the old one's delete on `Transaction.pr
 `OfficeTemplateTokenSync` subscribes to `TokenMigrationLogic.TokenSynchronizing` and repairs everything a
 template names, in Signum's three passes (WordTemplateLogic.ProcessWordTemplate):
 
-1. the stored QUERY tokens — its filters and orders — through the shared `TokenSyncWalker`
+1. the stored QUERY tokens — its filters and orders — through the shared `TokenSyncUtils` passes
    (see [UserAssets.md](UserAssets.md));
 2. the DOCUMENT, where `@[Customer.Name]` / `@foreach[Details]` live inside the .docx/.pptx/.xlsx bytes;
 3. the FILE NAME, which is itself a text template.

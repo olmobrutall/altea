@@ -6,7 +6,7 @@ import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { StringDistance } from "@altea/altea/server/sync/stringDistance";
 import { TokenMigrationLogic } from "@altea/altea-user-assets/server/TokenMigrationLogic";
-import { walkQueryTokens, type TokenSlot } from "@altea/altea-user-assets/server/TokenSyncWalker";
+import { TokenSyncUtils } from "@altea/altea-user-assets/server/TokenSyncUtils";
 import type { TokenSyncContext } from "@altea/altea-user-assets/server/TokenSyncContext";
 import { TextTemplateParser } from "@altea/altea-templating/server/TextTemplateParser";
 import {
@@ -24,8 +24,7 @@ import type { Type, BaseEntity } from "@altea/altea/data/entity";
 
 // The OfficeTemplate half of Signum's `TokenMigrationLogic.TokenSynchronizing` subscription
 // (WordTemplateLogic.TokenMigration_Sync / ProcessWordTemplate — `Word*` is `Office*` here, see
-// data/OfficeTemplate's naming divergence). The filter / order walk is the shared one — see
-// @altea/altea-user-assets' TokenSyncWalker.
+// data/OfficeTemplate's naming divergence).
 //
 // SCOPE — all three halves, in Signum's order:
 //
@@ -53,7 +52,7 @@ export namespace OfficeTemplateTokenSync {
             return;
 
         const list = await ExecutionMode.global(async () =>
-            await table(OfficeTemplateEntity).toArray() as OfficeTemplateEntity[]);
+            await table(OfficeTemplateEntity).toArray());
 
         for (const ot of list)
             await processTemplate(ctx, ot);
@@ -84,34 +83,23 @@ export namespace OfficeTemplateTokenSync {
             let touched = false;
 
             if (ot.query != null) {
-                const result = await walkQueryTokens(ctx, {
-                    queryKey: ot.query.key,
-                    queryName: queryName!,
-                    groupResults: false,
-                    filters: {
-                        rows: ot.filters,
-                        remove: row => {
-                            const i = ot.filters.indexOf(row as OfficeTemplateEntity["filters"][number]);
-                            if (i >= 0)
-                                ot.filters.splice(i, 1);
-                        },
-                    },
-                    orders: ot.orders.map((ord): TokenSlot => ({
-                        get: () => ord.token,
-                        set: t => { ord.token = t; },
-                        remove: () => { ot.orders.splice(ot.orders.indexOf(ord), 1); },
-                    })),
-                });
+                const changes: string[] = [];
+                const options = TokenSyncUtils.tokenOptions(false);
 
-                if (result.outcome === "Skip")
+                let r = await TokenSyncUtils.syncFilters(ctx, queryName!, ot.filters, options, changes);
+                if (r === "Continue") r = await TokenSyncUtils.syncOrders(ctx, queryName!, ot.orders, options, changes);
+                if (r === "Continue") r = await TokenSyncUtils.syncFilterValues(ctx, ot.query.key, queryName!, ot.filters, options, changes);
+
+                if (r === "SkipEntity")
                     return;
 
-                if (result.outcome === "Delete") {
+                if (r === "DeleteEntity") {
                     await deleteTemplate(ctx, ot);
                     return;
                 }
 
-                touched = result.outcome === "Touched";
+                TokenSyncUtils.reportChanges(changes);
+                touched = changes.length > 0;
             }
 
             const modelType = ot.model == null ? undefined : OfficeModelLogic.toType(ot.model);
