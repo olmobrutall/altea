@@ -8,6 +8,7 @@ import { SubTokensOptions } from "@altea/altea/data/dynamicQuery/tokens/queryTok
 import { TokenMigrationLogic } from "@altea/altea-user-assets/server/TokenMigrationLogic";
 import { TokenSyncUtils, type SyncResult, type TokenPass } from "@altea/altea-user-assets/server/TokenSyncUtils";
 import type { TokenSyncContext } from "@altea/altea-user-assets/server/TokenSyncContext";
+import { DelayedConsole } from "@altea/altea-user-assets/server/DelayedConsole";
 import { StringDistance } from "@altea/altea/server/sync/stringDistance";
 import { TextTemplateParser } from "@altea/altea-templating/server/TextTemplateParser";
 import {
@@ -57,6 +58,12 @@ export namespace EmailTemplateTokenSync {
             }
         }
 
+        await DelayedConsole.delay(() => SafeConsole.writeLineColor(Color.white, "EmailTemplate: " + et.name), () =>
+            DelayedConsole.delay(() => SafeConsole.writeLine(" Query: " + (et.query?.key ?? " -- ")), () =>
+                synchronizeEmailTemplate(ctx, et)));
+    }
+
+    async function synchronizeEmailTemplate(ctx: TokenSyncContext, et: EmailTemplateEntity): Promise<void> {
         try {
             const queryName = et.query == null ? undefined : QueryLogic.tryToQueryName(et.query.key);
             if (et.query != null && queryName == null) {
@@ -88,16 +95,19 @@ export namespace EmailTemplateTokenSync {
                         remove: () => { from.token = null; changes.push("From removed"); },
                     });
 
-                for (const rec of [...et.recipients]) {
-                    if (r !== "Continue")
-                        break;
-                    if (rec.token == null)
-                        continue;
-                    r = await TokenSyncUtils.syncToken(ctx, queryName, rec.token, pass(SubTokensOptions.CanElement, " Recipient"), {
-                        fix: t => { rec.token = t; changes.push("recipient -> " + t.tokenString); },
-                        remove: () => { et.recipients.splice(et.recipients.indexOf(rec), 1); changes.push("recipient removed"); },
-                    });
-                }
+                if (r === "Continue") r = await DelayedConsole.delay(() => SafeConsole.writeLine(" Recipients:"), async () => {
+                    for (const rec of [...et.recipients]) {
+                        if (rec.token == null)
+                            continue;
+                        const rr = await TokenSyncUtils.syncToken(ctx, queryName, rec.token, pass(SubTokensOptions.CanElement, " Recipient"), {
+                            fix: t => { rec.token = t; changes.push("recipient -> " + t.tokenString); },
+                            remove: () => { et.recipients.splice(et.recipients.indexOf(rec), 1); changes.push("recipient removed"); },
+                        });
+                        if (rr !== "Continue")
+                            return rr;
+                    }
+                    return "Continue" as SyncResult;
+                });
 
                 if (r === "Continue") r = await TokenSyncUtils.syncFilters(ctx, queryName, et.filters,
                     pass(filterParse, " Filters"), changes);

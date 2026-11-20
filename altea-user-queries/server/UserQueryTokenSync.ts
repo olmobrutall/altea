@@ -6,6 +6,7 @@ import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { TokenMigrationLogic } from "@altea/altea-user-assets/server/TokenMigrationLogic";
 import { TokenSyncUtils } from "@altea/altea-user-assets/server/TokenSyncUtils";
+import { DelayedConsole } from "@altea/altea-user-assets/server/DelayedConsole";
 import type { TokenSyncContext } from "@altea/altea-user-assets/server/TokenSyncContext";
 import { PaginationMode, SystemTimeMode } from "@altea/altea/data/dynamicQueries";
 import { SubTokensOptions } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
@@ -48,6 +49,12 @@ export namespace UserQueryTokenSync {
             }
         }
 
+        await DelayedConsole.delay(() => SafeConsole.writeLineColor(Color.white, "UserQuery: " + uq.displayName), () =>
+            DelayedConsole.delay(() => SafeConsole.writeLine(" Query: " + uq.query.key), () =>
+                synchronizeUserQuery(ctx, uq)));
+    }
+
+    async function synchronizeUserQuery(ctx: TokenSyncContext, uq: UserQueryEntity): Promise<void> {
         try {
             const queryName = QueryLogic.tryToQueryName(uq.query.key);
             if (queryName == null) {

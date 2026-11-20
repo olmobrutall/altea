@@ -8,6 +8,7 @@ import type { Entity } from "@altea/altea/data/entity";
 import type { IUserAssetEntity } from "../data/UserAssets";
 import { QueryTokenEmbedded, type QueryFilterBaseEntity } from "../data/Queries";
 import { QueryTokenSynchronizer } from "./QueryTokenSynchronizer";
+import { DelayedConsole } from "./DelayedConsole";
 import type { TokenSyncContext } from "./TokenSyncContext";
 
 // The filter / column / order / filter-value passes that Signum's TokenMigration_Sync subscribers each write
@@ -68,19 +69,21 @@ export namespace TokenSyncUtils {
         pass: TokenPass,
         changes: string[],
     ): Promise<SyncResult> {
-        for (const filter of [...filters]) {
-            if (filter.token == null)
-                continue; // a GROUP row carries no token of its own
+        return DelayedConsole.delay(() => SafeConsole.writeLine(" Filters:"), async (): Promise<SyncResult> => {
+            for (const filter of [...filters]) {
+                if (filter.token == null)
+                    continue; // a GROUP row carries no token of its own
 
-            const r = await syncToken(ctx, queryName, filter.token,
-                { ...pass, remainingText: pass.remainingText !== undefined ? pass.remainingText : filterText(filter) }, {
-                    fix: t => { filter.token = t; changes.push("filter -> " + t.tokenString); },
-                    remove: () => { removeFrom(filters, filter); changes.push("filter removed"); },
-                });
-            if (r !== "Continue")
-                return r;
-        }
-        return "Continue";
+                const r = await syncToken(ctx, queryName, filter.token,
+                    { ...pass, remainingText: pass.remainingText !== undefined ? pass.remainingText : filterText(filter) }, {
+                        fix: t => { filter.token = t; changes.push("filter -> " + t.tokenString); },
+                        remove: () => { removeFrom(filters, filter); changes.push("filter removed"); },
+                    });
+                if (r !== "Continue")
+                    return r;
+            }
+            return "Continue";
+        });
     }
 
     /**
@@ -98,30 +101,32 @@ export namespace TokenSyncUtils {
         pass: TokenPass,
         changes: string[],
     ): Promise<SyncResult> {
-        for (const col of [...columns]) {
-            const label = col.displayName != null && col.displayName !== "" ? ` '${col.displayName}'` : null;
+        return DelayedConsole.delay(() => SafeConsole.writeLine(" Columns:"), async (): Promise<SyncResult> => {
+            for (const col of [...columns]) {
+                const label = col.displayName != null && col.displayName !== "" ? ` '${col.displayName}'` : null;
 
-            let r = await syncToken(ctx, queryName, col.token, { ...pass, remainingText: label }, {
-                fix: t => { col.token = t; changes.push("column -> " + t.tokenString); },
-                remove: () => { removeFrom(columns, col); changes.push("column removed"); },
-            });
-            if (r !== "Continue")
-                return r;
-
-            if (col.summaryToken != null) {
-                r = await syncToken(ctx, queryName, col.summaryToken, {
-                    ...pass,
-                    options: pass.options | SubTokensOptions.CanAggregate,
-                    remainingText: label == null ? null : label + " (Summary)",
-                }, {
-                    fix: t => { col.summaryToken = t; changes.push("summary -> " + t.tokenString); },
-                    remove: () => { col.summaryToken = null; changes.push("summary token removed"); },
+                let r = await syncToken(ctx, queryName, col.token, { ...pass, remainingText: label }, {
+                    fix: t => { col.token = t; changes.push("column -> " + t.tokenString); },
+                    remove: () => { removeFrom(columns, col); changes.push("column removed"); },
                 });
                 if (r !== "Continue")
                     return r;
+
+                if (col.summaryToken != null) {
+                    r = await syncToken(ctx, queryName, col.summaryToken, {
+                        ...pass,
+                        options: pass.options | SubTokensOptions.CanAggregate,
+                        remainingText: label == null ? null : label + " (Summary)",
+                    }, {
+                        fix: t => { col.summaryToken = t; changes.push("summary -> " + t.tokenString); },
+                        remove: () => { col.summaryToken = null; changes.push("summary token removed"); },
+                    });
+                    if (r !== "Continue")
+                        return r;
+                }
             }
-        }
-        return "Continue";
+            return "Continue";
+        });
     }
 
     export async function syncOrders<O extends { token: QueryTokenEmbedded; orderType: OrderType }>(
@@ -131,19 +136,21 @@ export namespace TokenSyncUtils {
         pass: TokenPass,
         changes: string[],
     ): Promise<SyncResult> {
-        for (const ord of [...orders]) {
-            const r = await syncToken(ctx, queryName, ord.token, {
-                ...pass,
-                remainingText: pass.remainingText !== undefined ? pass.remainingText
-                    : " " + Enum.toName(OrderType, ord.orderType),
-            }, {
-                fix: t => { ord.token = t; changes.push("order -> " + t.tokenString); },
-                remove: () => { removeFrom(orders, ord); changes.push("order removed"); },
-            });
-            if (r !== "Continue")
-                return r;
-        }
-        return "Continue";
+        return DelayedConsole.delay(() => SafeConsole.writeLine(" Orders:"), async (): Promise<SyncResult> => {
+            for (const ord of [...orders]) {
+                const r = await syncToken(ctx, queryName, ord.token, {
+                    ...pass,
+                    remainingText: pass.remainingText !== undefined ? pass.remainingText
+                        : " " + Enum.toName(OrderType, ord.orderType),
+                }, {
+                    fix: t => { ord.token = t; changes.push("order -> " + t.tokenString); },
+                    remove: () => { removeFrom(orders, ord); changes.push("order removed"); },
+                });
+                if (r !== "Continue")
+                    return r;
+            }
+            return "Continue";
+        });
     }
 
     /**
@@ -263,8 +270,10 @@ export namespace TokenSyncUtils {
 
     /** Prints what was changed on one asset, the way the runner shows it for review. */
     export function reportChanges(changes: string[]): void {
-        if (changes.length > 0)
-            SafeConsole.writeLineColor(Color.darkGreen, "    " + changes.join(", "));
+        if (changes.length === 0)
+            return;
+        DelayedConsole.flush();
+        SafeConsole.writeLineColor(Color.darkGreen, "    " + changes.join(", "));
     }
 
     function removeFrom<T>(rows: T[], row: T): void {

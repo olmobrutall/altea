@@ -9,6 +9,7 @@ import { TokenMigrationLogic } from "@altea/altea-user-assets/server/TokenMigrat
 import { TokenSyncUtils, type SyncResult, type TokenPass } from "@altea/altea-user-assets/server/TokenSyncUtils";
 import { SubTokensOptions } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
 import type { TokenSyncContext } from "@altea/altea-user-assets/server/TokenSyncContext";
+import { DelayedConsole } from "@altea/altea-user-assets/server/DelayedConsole";
 import { TextTemplateParser } from "@altea/altea-templating/server/TextTemplateParser";
 import {
     TemplateSynchronizationContext, TemplateSyncException,
@@ -72,6 +73,12 @@ export namespace OfficeTemplateTokenSync {
             }
         }
 
+        await DelayedConsole.delay(() => SafeConsole.writeLineColor(Color.white, "OfficeTemplate: " + ot.name), () =>
+            DelayedConsole.delay(() => SafeConsole.writeLine(" Query: " + (ot.query?.key ?? "-")), () =>
+                synchronizeTemplate(ctx, ot)));
+    }
+
+    async function synchronizeTemplate(ctx: TokenSyncContext, ot: OfficeTemplateEntity): Promise<void> {
         try {
             const queryName = ot.query == null ? undefined : QueryLogic.tryToQueryName(ot.query.key);
             if (ot.query != null && queryName == null) {

@@ -9,6 +9,7 @@ import type { QueryName } from "@altea/altea/data/dynamicQuery/queryUtils";
 import { TokenMigrationLogic } from "@altea/altea-user-assets/server/TokenMigrationLogic";
 import { TokenSyncUtils, type SyncResult } from "@altea/altea-user-assets/server/TokenSyncUtils";
 import type { TokenSyncContext } from "@altea/altea-user-assets/server/TokenSyncContext";
+import { DelayedConsole } from "@altea/altea-user-assets/server/DelayedConsole";
 import { UserChartEntity, type UserChartEntity_Column, type UserChartEntity_Parameter } from "../data/UserChart";
 import { getChartScriptFunc } from "../data/ChartRequest";
 import type { ChartScript } from "../data/ChartScript";
@@ -48,6 +49,13 @@ export namespace UserChartTokenSync {
             }
         }
 
+        await DelayedConsole.delay(() => SafeConsole.writeLineColor(Color.white, "UserChart: " + uc.displayName), () =>
+            DelayedConsole.delay(() => SafeConsole.writeLine(" ChartScript: " + uc.chartScript.toString()), () =>
+                DelayedConsole.delay(() => SafeConsole.writeLine(" Query: " + uc.query.key), () =>
+                    synchronizeUserChart(ctx, uc))));
+    }
+
+    async function synchronizeUserChart(ctx: TokenSyncContext, uc: UserChartEntity): Promise<void> {
         try {
             const queryName = QueryLogic.tryToQueryName(uc.query.key);
             if (queryName == null) {
@@ -71,25 +79,28 @@ export namespace UserChartTokenSync {
                 allowReGenerate: false,
             }, changes);
 
-            for (const [i, col] of columns.entries()) {
-                if (r !== "Continue")
-                    break;
-                const el = col.element;
-                if (el.token == null)
-                    continue;
+            if (r === "Continue") r = await DelayedConsole.delay(() => SafeConsole.writeLine(" Columns:"), async () => {
+                for (const [i, col] of columns.entries()) {
+                    const el = col.element;
+                    if (el.token == null)
+                        continue;
 
-                const scriptColumn = script.columns[i];
-                r = await TokenSyncUtils.syncToken(ctx, queryName, el.token, {
-                    options: columnParse,
-                    allowRemoveToken: scriptColumn?.isOptional ?? true,
-                    allowReGenerate: false,
-                    remainingText: scriptColumn == null ? null : " " + scriptColumn.displayName,
-                }, {
-                    fix: t => { el.token = t; changes.push("column -> " + t.tokenString); },
-                    // A chart column is POSITIONAL (the script binds column 0, 1, 2): cleared, never dropped.
-                    remove: () => { el.token = null; changes.push("column token removed"); },
-                });
-            }
+                    const scriptColumn = script.columns[i];
+                    const cr = await TokenSyncUtils.syncToken(ctx, queryName, el.token, {
+                        options: columnParse,
+                        allowRemoveToken: scriptColumn?.isOptional ?? true,
+                        allowReGenerate: false,
+                        remainingText: scriptColumn == null ? null : " " + scriptColumn.displayName,
+                    }, {
+                        fix: t => { el.token = t; changes.push("column -> " + t.tokenString); },
+                        // A chart column is POSITIONAL (the script binds column 0, 1, 2): cleared, never dropped.
+                        remove: () => { el.token = null; changes.push("column token removed"); },
+                    });
+                    if (cr !== "Continue")
+                        return cr;
+                }
+                return "Continue" as SyncResult;
+            });
 
             if (r === "Continue") r = await TokenSyncUtils.syncFilterValues(ctx, uc.query.key, queryName, uc.filters, filterParse, changes);
             if (r === "Continue") r = await syncParameters(ctx, uc, script, columns, queryName, columnParse, changes);
@@ -158,6 +169,7 @@ export namespace UserChartTokenSync {
                     throw new Error(`Chart parameter '${sp.name}' = '${p.element.value}' is not valid (${error}). `
                         + `Apply mode does not prompt — fix the chart first.`);
 
+                DelayedConsole.flush();
                 SafeConsole.writeLineColor(Color.white, `Parameter Name: ${sp.name}`);
                 SafeConsole.writeLineColor(Color.white, `CurrentValue: ${p.element.value}`);
                 SafeConsole.writeLineColor(Color.white, `Error: ${error}.`);

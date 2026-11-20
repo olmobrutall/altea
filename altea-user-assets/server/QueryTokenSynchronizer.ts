@@ -10,6 +10,7 @@ import { usingLegacyPropertyPaths } from "@altea/altea/data/propertyRoute";
 import { getKey, type QueryName } from "@altea/altea/data/dynamicQuery/queryUtils";
 import { QueryTokenEmbedded } from "../data/Queries";
 import type { TokenSyncContext } from "./TokenSyncContext";
+import { DelayedConsole } from "./DelayedConsole";
 import { appendValue, filterValueSubKey, valuesOf, type StringOrArray } from "./TokenMigrationFile";
 
 // Port of Signum.UserAssets' Queries/QueryTokenSynchronizer.cs — see port/UserAssets.md.
@@ -98,6 +99,8 @@ export namespace QueryTokenSynchronizer {
         // See the header: altea discovers staleness rather than reading a flag.
         if (resolves(token.tokenString, queryName, options))
             return { result: "Nothing", token };
+
+        DelayedConsole.flush();
 
         const fixed = await fixToken(ctx, token.tokenString, queryName, options, opts);
         if (fixed.result === "Fix" && fixed.token != null) {
@@ -204,6 +207,8 @@ export namespace QueryTokenSynchronizer {
     ): Promise<{ result: FixTokenResult; valueString: string | null }> {
         if (isValidValue(valueString, token, opts.isListOrPair, await TypeLogic.caches()))
             return { result: "Nothing", valueString };
+
+        DelayedConsole.flush();
 
         // A list value is "a|b|c": recurse per item and recompose, so one bad member does not condemn
         // the whole filter.
