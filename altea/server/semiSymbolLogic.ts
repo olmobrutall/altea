@@ -4,6 +4,7 @@ import type { Entity, PrimaryKey, Type } from "../data/entity";
 import { SemiSymbol } from "../data/semiSymbol";
 import { declaredSymbolsForType } from "../data/registration";
 import { ResetLazy } from "./resetLazy";
+import { ExecutionMode } from "./executionMode";
 import { StartParameters } from "../data/utils/startParameters";
 import type { SchemaBuilder } from "./schema/schemaBuilder";
 import type { Schema, SynchronizingHandler } from "./schema/schema";
@@ -58,7 +59,8 @@ export namespace SemiSymbolLogic {
             byCtor.set(ctor, {
                 ctor,
                 getSemiSymbols,
-                lazy: new ResetLazy<Map<string, T>>(() => buildCache(ctor)),
+                // Global mode, as Signum's `sb.GlobalLazy` loads it — an authorization gate must not run on the load.
+                lazy: Object.assign(new ResetLazy<Map<string, T>>(() => ExecutionMode.global(() => buildCache(ctor))), { name: ctor.name }),
             } as SemiSymbolTypeLogic<SemiSymbol>);
 
         sb.schema.generating.push(schema => generateSemiSymbols(schema, ctor));

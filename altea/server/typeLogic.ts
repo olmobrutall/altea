@@ -6,6 +6,7 @@ import { TypeEntity } from "../data/typeEntity";
 import { quotedFunction } from "./query";
 import { ClassType } from "./runtimeTypes";
 import { ResetLazy } from "./resetLazy";
+import { ExecutionMode } from "./executionMode";
 import { PromiseNotLoaded, type StablePromise } from "./stablePromise";
 import { insertSqlSyncGenerated, insertManySqlSyncGenerated, updateSqlSync, deleteSqlSync, copyRowFields } from "./save";
 import { table as table_ } from "./table";
@@ -169,7 +170,10 @@ export class TypeLogic {
     // caches or touch the database — the caches build on first read (bootstrap) and are
     // refreshed from the DB by `load()`.
     static start(schema: Schema): void {
-        schema.typeCaches = new ResetLazy<TypeCaches>(() => buildCaches(schema));
+        // Global mode, as Signum's `sb.GlobalLazy` loads it: the load reads TypeEntity, and an authorization gate
+        // on that read would itself ask for these caches — a lazy waiting on its own load.
+        schema.typeCaches = new ResetLazy<TypeCaches>(() => ExecutionMode.global(() => buildCaches(schema)));
+        schema.typeCaches.name = "TypeCaches";
 
         if (!schema.generating.includes(generateTypeEntities))
             schema.generating.push(generateTypeEntities);

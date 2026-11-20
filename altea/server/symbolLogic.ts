@@ -6,6 +6,7 @@ import { Symbol } from "../data/symbol";
 import { declaredSymbolsForType } from "../data/registration";
 import { StartParameters } from "../data/utils/startParameters";
 import { ResetLazy } from "./resetLazy";
+import { ExecutionMode } from "./executionMode";
 import type { SchemaBuilder } from "./schema/schemaBuilder";
 import type { Schema, SynchronizingHandler } from "./schema/schema";
 import { Connector } from "./connection/connector";
@@ -91,7 +92,8 @@ export namespace SymbolLogic {
             const stl: SymbolTypeLogic<T> = {
                 ctor,
                 getSymbols: getSymbols,
-                lazy: new ResetLazy<Map<string, T>>(() => buildCache(ctor)),
+                // Global mode, as Signum's `sb.GlobalLazy` loads it — an authorization gate must not run on the load.
+                lazy: Object.assign(new ResetLazy<Map<string, T>>(() => ExecutionMode.global(() => buildCache(ctor))), { name: ctor.name }),
             };
             byCtor.set(ctor, stl);
         }

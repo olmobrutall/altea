@@ -15,8 +15,28 @@
 //    `valueOrUndefined` (undefined until the first `value()` resolves, or during a reload after
 //    `reset()`). Concurrent `value()` calls share ONE in-flight promise; a rejection self-evicts
 //    so the next call retries (a transient DB error never poisons the cache permanently).
+import { AsyncLocalStorage } from "node:async_hooks";
 import { markStable, type StablePromise } from "./stablePromise";
 import type { RuntimeType } from "./runtimeTypes";
+
+// The lazies whose factory is running in THIS async scope — the chain of loads that led here. A factory
+// that reaches `value()` of a lazy already in its own chain is waiting on itself: the in-flight promise it
+// would be handed settles only once the factory returns, so the load hangs for ever — and when nothing else
+// keeps the event loop alive, node just EXITS, with no error at all. Callers from other scopes (another
+// request) are not in the chain, and still share the in-flight load.
+const loadingChain = new AsyncLocalStorage<ReadonlySet<ResetLazy<unknown>>>();
+
+/** Thrown by {@link ResetLazy.value} when a lazy's own load asks for it. */
+export class ResetLazyCycleError extends Error {
+    constructor(readonly chain: readonly ResetLazy<unknown>[], readonly lazy: ResetLazy<unknown>) {
+        const nameOf = (l: ResetLazy<unknown>) => l.name ?? "(unnamed ResetLazy)";
+        super(`ResetLazy "${nameOf(lazy)}" depends on itself: its factory asks for its own value while loading`
+            + ` it, which could never settle. Load chain: ${[...chain, lazy].map(nameOf).join(" → ")}.`
+            + " Usually a check reached from the factory's own queries (authorization, a row filter) that"
+            + " should be suppressed there — run the factory in ExecutionMode.global, as GlobalLazy does.");
+        this.name = "ResetLazyCycleError";
+    }
+}
 
 export interface IResetLazy {
     reset(): void;
@@ -67,8 +87,12 @@ export class ResetLazy<T> implements IResetLazy {
             this.hits++;
             return this.settled ??= markStable(Promise.resolve(b.value), this.runtimeType, { value: b.value });
         }
-        if (this.loading != null)
+        if (this.loading != null) {
+            const chain = loadingChain.getStore();
+            if (chain?.has(this as ResetLazy<unknown>))
+                throw new ResetLazyCycleError([...chain], this as ResetLazy<unknown>);
             return this.loading;
+        }
         this.loads++;
         const start = performance.now();
         // The in-flight promise is published BEFORE the factory is invoked. A factory runs synchronously up
@@ -84,7 +108,8 @@ export class ResetLazy<T> implements IResetLazy {
         this.loading = p;
         void (async () => {
             try {
-                const v = await this.valueFactory();
+                const chain = new Set(loadingChain.getStore()).add(this as ResetLazy<unknown>);
+                const v = await loadingChain.run(chain, () => this.valueFactory());
                 if (this.loading === p) { this.box = { value: v }; this.settled = p; this.loading = undefined; this.sumLoadTime += performance.now() - start; }
                 // Stamp the value on the promise HERE rather than leaving it to markStable’s own `then`, so
                 // it is there the instant this load settles — the query region that awaited this very promise

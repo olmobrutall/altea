@@ -178,7 +178,29 @@ describe("stable promises — the mechanism", () => {
 
         await assert.rejects(
             () => withPromisesLoaded(() => stableValue(lazy.value() as any)),
-            (e: Error) => /a query issued by its own factory reads it/.test(e.message));
+            (e: Error) => /depends on itself/.test(e.message));
+    });
+
+    // The same cycle without a query in between: a factory that simply AWAITS its own lazy — directly, or
+    // through a check its queries run. Nothing would ever settle, and with nothing else on the event loop
+    // node would exit silently; the lazy names itself instead.
+    test("a factory awaiting its own lazy reports the cycle instead of hanging", async () => {
+        // eslint-disable-next-line prefer-const
+        let lazy: ResetLazy<number[]>;
+        lazy = new ResetLazy<number[]>(async () => { await Promise.resolve(); return await lazy.value(); });
+        lazy.name = "Selfish";
+
+        await assert.rejects(() => lazy.value(), (e: Error) => /ResetLazy "Selfish" depends on itself.*Selfish → Selfish/.test(e.message));
+    });
+
+    // Concurrent callers from OUTSIDE the load still share it — only the load's own scope is a cycle.
+    test("a concurrent caller shares the in-flight load", async () => {
+        const { lazy, settle, loads } = coldCache([1]);
+        const a = lazy.value(), b = lazy.value();
+        assert.equal(a, b);
+        settle();
+        assert.deepEqual(await b, [1]);
+        assert.equal(loads(), 1);
     });
 
     // `.$v` is query-only, without exception: evaluating it in memory is an error in EVERY context —
