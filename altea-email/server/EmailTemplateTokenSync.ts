@@ -68,13 +68,12 @@ export namespace EmailTemplateTokenSync {
             const changes: string[] = [];
 
             if (et.query != null && queryName != null) {
-                // Signum's EmailTemplateEntity.ParseData decides what is broken; ProcessEmailTemplate offers
-                // CanElement only, never removes, and regenerates when there is a model to regenerate from.
+                // Signum's EmailTemplateEntity.ParseData options, per position. ProcessEmailTemplate never
+                // removes, and regenerates when there is a model to regenerate from.
                 const canAggregate = et.groupResults ? SubTokensOptions.CanAggregate : 0;
                 const filterParse = SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement | canAggregate;
-                const pass = (parseOptions: SubTokensOptions, remainingText: string): TokenPass => ({
-                    parseOptions,
-                    fixOptions: SubTokensOptions.CanElement,
+                const pass = (options: SubTokensOptions, remainingText: string): TokenPass => ({
+                    options,
                     allowRemoveToken: false,
                     allowReGenerate: et.model != null,
                     remainingText,

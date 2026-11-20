@@ -17,12 +17,14 @@ import type { TokenSyncContext } from "./TokenSyncContext";
 /** `Continue` when the asset may go on to its next pass; otherwise what was decided for the whole asset. */
 export type SyncResult = "Continue" | "SkipEntity" | "DeleteEntity" | "RegenerateEntity";
 
-/** How one position of an asset is checked and repaired — the arguments of Signum's `FixToken` there. */
+/** How one position of an asset is checked and repaired. */
 export interface TokenPass {
-    /** Signum's `ParseData` options for the position: a token that resolves with them is left alone. */
-    parseOptions: SubTokensOptions;
-    /** What the picker offers once it does not. */
-    fixOptions: SubTokensOptions;
+    /**
+     * The asset's own parse options for the position (Signum's `ParseData`): a token that resolves with them
+     * is left alone, and the picker offers exactly them. Signum hands `FixToken` a different set, which
+     * could not reach a valid token or could pick one the asset then fails to parse.
+     */
+    options: SubTokensOptions;
     allowRemoveToken: boolean;
     allowReGenerate: boolean;
     /** Printed after the token. Filters and orders print their operation / direction when it is omitted. */
@@ -43,8 +45,7 @@ export namespace TokenSyncUtils {
         pass: TokenPass,
         repair: TokenRepair,
     ): Promise<SyncResult> {
-        const fixed = await QueryTokenSynchronizer.fixTokenEmbedded(ctx, token, queryName, pass.fixOptions, {
-            parseOptions: pass.parseOptions,
+        const fixed = await QueryTokenSynchronizer.fixTokenEmbedded(ctx, token, queryName, pass.options, {
             remainingText: pass.remainingText,
             allowRemoveToken: pass.allowRemoveToken,
             allowReGenerate: pass.allowReGenerate,
@@ -95,7 +96,6 @@ export namespace TokenSyncUtils {
         queryName: QueryName,
         columns: C[],
         pass: TokenPass,
-        summaryFixOptions: SubTokensOptions,
         changes: string[],
     ): Promise<SyncResult> {
         for (const col of [...columns]) {
@@ -111,8 +111,7 @@ export namespace TokenSyncUtils {
             if (col.summaryToken != null) {
                 r = await syncToken(ctx, queryName, col.summaryToken, {
                     ...pass,
-                    parseOptions: pass.parseOptions | SubTokensOptions.CanAggregate,
-                    fixOptions: summaryFixOptions,
+                    options: pass.options | SubTokensOptions.CanAggregate,
                     remainingText: label == null ? null : label + " (Summary)",
                 }, {
                     fix: t => { col.summaryToken = t; changes.push("summary -> " + t.tokenString); },
@@ -150,14 +149,15 @@ export namespace TokenSyncUtils {
     /**
      * The filter VALUES: a token can resolve while its value no longer means anything (a Lite whose type
      * was renamed, an enum member that is gone). Every repair re-runs the check, as Signum's `goto retry`.
-     * `parseOptions` are the filters' own, which give the token whose type the value is checked against.
+     * `options` are the filters' own: they resolve the token the value is checked against, and are what
+     * "Fix Token Instead" offers.
      */
     export async function syncFilterValues<F extends QueryFilterBaseEntity>(
         ctx: TokenSyncContext,
         queryKey: string,
         queryName: QueryName,
         filters: F[],
-        parseOptions: SubTokensOptions,
+        options: SubTokensOptions,
         changes: string[],
     ): Promise<SyncResult> {
         for (const item of [...filters]) {
@@ -166,7 +166,7 @@ export namespace TokenSyncUtils {
 
             let resolvedToken;
             try {
-                resolvedToken = QueryLogic.getToken(queryName, item.token.tokenString, parseOptions);
+                resolvedToken = QueryLogic.getToken(queryName, item.token.tokenString, options);
             } catch {
                 continue; // the token itself is still broken; nothing to say about its value
             }
@@ -198,8 +198,7 @@ export namespace TokenSyncUtils {
                         item.valueString = fixed.valueString; changes.push("filter value -> " + fixed.valueString);
                         continue retry;
                     case "FixTokenInstead": {
-                        const t = await QueryTokenSynchronizer.fixToken(ctx, item.token.tokenString, queryName,
-                            SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement | SubTokensOptions.CanAggregate,
+                        const t = await QueryTokenSynchronizer.fixToken(ctx, item.token.tokenString, queryName, options,
                             {
                                 remainingText: filterText(item),
                                 allowRemoveToken: true,

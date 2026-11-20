@@ -59,16 +59,14 @@ export namespace UserChartTokenSync {
             const script = getChartScriptFunc!(uc.chartScript);
             const changes: string[] = [];
 
-            // Signum's UserChartEntity.ParseData decides what is broken; ProcessUserChart's options are what
-            // the picker offers.
+            // Signum's UserChartEntity.ParseData options, per position.
             const canTimeSeries = uc.chartTimeSeries != null ? SubTokensOptions.CanTimeSeries : 0;
             const filterParse = SubTokensOptions.CanElement | SubTokensOptions.CanAnyAll | SubTokensOptions.CanAggregate | canTimeSeries;
             const columnParse = SubTokensOptions.CanElement | SubTokensOptions.CanAggregate | canTimeSeries;
             const columns = [...uc.columns].sort((a, b) => a.rowOrder - b.rowOrder);
 
             let r = await TokenSyncUtils.syncFilters(ctx, queryName, uc.filters, {
-                parseOptions: filterParse,
-                fixOptions: SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement | SubTokensOptions.CanAggregate,
+                options: filterParse,
                 allowRemoveToken: true,
                 allowReGenerate: false,
             }, changes);
@@ -82,8 +80,7 @@ export namespace UserChartTokenSync {
 
                 const scriptColumn = script.columns[i];
                 r = await TokenSyncUtils.syncToken(ctx, queryName, el.token, {
-                    parseOptions: columnParse,
-                    fixOptions: SubTokensOptions.CanElement | SubTokensOptions.CanAggregate,
+                    options: columnParse,
                     allowRemoveToken: scriptColumn?.isOptional ?? true,
                     allowReGenerate: false,
                     remainingText: scriptColumn == null ? null : " " + scriptColumn.displayName,

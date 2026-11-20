@@ -60,31 +60,24 @@ export namespace UserQueryTokenSync {
 
             const changes: string[] = [];
 
-            // Signum's UserQueryEntity.ParseData decides what is broken; ProcessUserQuery's `options` is what
-            // the picker offers.
+            // Signum's UserQueryEntity.ParseData options, per position.
             const canAggregate = uq.groupResults ? SubTokensOptions.CanAggregate : 0;
             const canTimeSeries = uq.systemTime?.mode === SystemTimeMode.TimeSeries ? SubTokensOptions.CanTimeSeries : 0;
-            const options = SubTokensOptions.CanElement | canAggregate;
-
-            const filterParse = SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement | canAggregate | canTimeSeries;
+            const filterOptions = SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement | canAggregate | canTimeSeries;
             const removable = { allowRemoveToken: true, allowReGenerate: false };
 
-            let r = await TokenSyncUtils.syncFilters(ctx, queryName, uq.filters,
-                { parseOptions: filterParse, fixOptions: options | SubTokensOptions.CanAnyAll, ...removable }, changes);
+            let r = await TokenSyncUtils.syncFilters(ctx, queryName, uq.filters, { options: filterOptions, ...removable }, changes);
             if (r === "Continue") r = await TokenSyncUtils.syncColumns(ctx, queryName, uq.columns, {
-                parseOptions: SubTokensOptions.CanElement | SubTokensOptions.CanSnippet | SubTokensOptions.CanToArray
+                options: SubTokensOptions.CanElement | SubTokensOptions.CanSnippet | SubTokensOptions.CanToArray
                     | (canAggregate !== 0 ? canAggregate : SubTokensOptions.CanOperation | SubTokensOptions.CanManual)
                     | canTimeSeries,
-                fixOptions: options | SubTokensOptions.CanManual | SubTokensOptions.CanToArray
-                    | SubTokensOptions.CanSnippet | SubTokensOptions.CanOperation,
-                ...removable,
-            }, options | SubTokensOptions.CanAggregate, changes);
-            if (r === "Continue") r = await TokenSyncUtils.syncOrders(ctx, queryName, uq.orders, {
-                parseOptions: SubTokensOptions.CanElement | SubTokensOptions.CanSnippet | canAggregate,
-                fixOptions: options,
                 ...removable,
             }, changes);
-            if (r === "Continue") r = await TokenSyncUtils.syncFilterValues(ctx, uq.query.key, queryName, uq.filters, filterParse, changes);
+            if (r === "Continue") r = await TokenSyncUtils.syncOrders(ctx, queryName, uq.orders, {
+                options: SubTokensOptions.CanElement | SubTokensOptions.CanSnippet | canAggregate,
+                ...removable,
+            }, changes);
+            if (r === "Continue") r = await TokenSyncUtils.syncFilterValues(ctx, uq.query.key, queryName, uq.filters, filterOptions, changes);
 
             // A UserQuery has no default to regenerate from, so the picker never offers it.
             if (r === "SkipEntity" || r === "RegenerateEntity") {

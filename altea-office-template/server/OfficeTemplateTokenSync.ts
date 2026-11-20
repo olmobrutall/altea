@@ -94,14 +94,13 @@ export namespace OfficeTemplateTokenSync {
                 return;
             }
 
-            // (2) the QUERY tokens. Signum's OfficeTemplateEntity.ParseData decides what is broken;
-            // ProcessWordTemplate offers CanElement only, never removes, and regenerates when there is a model.
+            // (2) the QUERY tokens, with Signum's WordTemplateEntity.ParseData options per position.
+            // ProcessWordTemplate never removes, and regenerates when there is a model.
             if (ot.query != null && queryName != null) {
                 const canAggregate = ot.groupResults ? SubTokensOptions.CanAggregate : 0;
                 const filterParse = SubTokensOptions.CanElement | SubTokensOptions.CanNested | canAggregate | SubTokensOptions.CanAnyAll;
-                const pass = (parseOptions: SubTokensOptions, remainingText: string): TokenPass => ({
-                    parseOptions,
-                    fixOptions: SubTokensOptions.CanElement,
+                const pass = (options: SubTokensOptions, remainingText: string): TokenPass => ({
+                    options,
                     allowRemoveToken: false,
                     allowReGenerate: ot.model != null,
                     remainingText,

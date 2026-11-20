@@ -234,9 +234,12 @@ but calls `TokenSyncUtils.syncFilters` / `syncColumns` / `syncOrders` / `syncFil
 because the rows are `@part` rows over a shared `QueryFilterBaseEntity` rather than embeddeds in four
 unrelated MLists.
 
-Each position takes Signum's TWO option sets: its `ParseData` options decide whether a stored token is
-broken (Signum only enters `FixToken` on a `ParseException`), and the narrower set it passes `FixToken`
-is what the picker offers (`TokenPass.parseOptions` / `fixOptions`). The removal / regenerate flags, the
+Each position uses ONE option set, the asset's own `ParseData` options, both to decide whether a stored
+token is broken (Signum only enters `FixToken` on a `ParseException`) and for what the picker offers.
+Signum passes `FixToken` a different set at almost every position — usually narrower (a template's
+filters offer `CanElement` only, so a broken `Orders.Any.Product` can be neither picked nor typed back),
+sometimes wider (a grouped user query's columns add `CanManual | CanOperation`, and "Fix Token Instead"
+adds `CanAggregate` to an ungrouped asset, so the picked token fails the next parse). The removal / regenerate flags, the
 pass order, Skip being recorded and Regenerate being carried out are each subscriber's Signum ones.
 altea's one addition is on a chart: a column-bound parameter reset by `FixParameters` counts as a change,
 so it is saved; Signum mutates it without marking the chart touched.
