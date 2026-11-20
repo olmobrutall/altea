@@ -150,7 +150,7 @@ function registerDeleteHook(sb: SchemaBuilder, ctor: Type<Entity>, routes: Field
     sb.schema.entityEvents(ctor).preUnsafeDelete.push(async query => {
         // Read the rows that are about to go (ungated — this is a cleanup pass, not a user read) and remember
         // their files; they are removed from the store only after the delete commits.
-        const doomed = await ExecutionMode.global(async () => await query.toArray() as Entity[]);
+        const doomed = await ExecutionMode.global(async () => await query.toArray());
 
         for (const entity of doomed)
             for (const fp of FilePathEmbeddedLogic.filesOf(entity, routes))

@@ -155,7 +155,7 @@ export namespace UserTicketLogic {
             const secret = pair.ticket;
             const userTicket = await table(UserTicketEntity)
                 .filter(ut => ut.user.is(user) && ut.ticket == secret)
-                .singleOrNull() as UserTicketEntity | null;
+                .singleOrNull();
 
             if (userTicket == null)
                 throw new Error("User attempted to log-in with an invalid ticket");

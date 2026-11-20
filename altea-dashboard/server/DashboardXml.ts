@@ -29,7 +29,7 @@ export function registerDashboardXml(): void {
     UserAssetsImporter.register<DashboardEntity>({
         elementName: "Dashboard",
         create: () => new DashboardEntity(),
-        load: async guid => (await table(DashboardEntity).filter(d => d.id == guid).toArray() as DashboardEntity[])[0],
+        load: async guid => (await table(DashboardEntity).filter(d => d.id == guid).toArray())[0],
         save: async db => { await db.save(); },
         toXml,
         fromXml,

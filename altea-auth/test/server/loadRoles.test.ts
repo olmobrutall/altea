@@ -32,7 +32,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
         await Transaction.noCommit(async () => {
             await AuthImportExport.loadRoles(xml);
 
-            const saved = (await table(RoleEntity).toArray() as RoleEntity[]).filter(r => r.name.startsWith("ZZ_"));
+            const saved = (await table(RoleEntity).toArray()).filter(r => r.name.startsWith("ZZ_"));
             assert.equal(saved.length, 5, "all five roles saved");
             assert.ok(saved.every(r => r.id != null), "every role got an id");
 

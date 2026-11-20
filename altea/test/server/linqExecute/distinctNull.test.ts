@@ -21,7 +21,7 @@ describe.skipIf(!hasDb)("distinctNull in SQL", () => {
     beforeAll(async () => { await start(); });
 
     test("answers every row as it does in memory, NULL included", async () => {
-        const artists = await table(ArtistEntity).toArray() as ArtistEntity[];
+        const artists = await table(ArtistEntity).toArray();
         assert.ok(artists.some(a => a.status == null) && artists.some(a => a.status != null), "the fixture has both");
 
         for (const other of [null, Status.Married]) {

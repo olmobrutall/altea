@@ -129,7 +129,7 @@ export namespace AzureADLogic {
     function registerDeactivateUsersTask(): void {
         SimpleTaskLogic.register(AzureADTask.DeactivateUsers, async ctx => {
             const config = await requireConfig();
-            const users = await table(UserEntity).filter(u => u.externalId != null).toArray() as UserEntity[];
+            const users = await table(UserEntity).filter(u => u.externalId != null).toArray();
 
             const chunks: UserEntity[][] = [];
             for (let i = 0; i < users.length; i += 10)

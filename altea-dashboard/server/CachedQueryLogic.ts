@@ -86,7 +86,7 @@ export namespace CachedQueryLogic {
         return await table(CachedQueryEntity)
             .filter(cq => cq.dashboard.is(dashboard))
             .orderByDescending(cq => cq.creationDate)
-            .toArray() as CachedQueryEntity[];
+            .toArray();
     }
 
     /**

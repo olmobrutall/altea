@@ -179,7 +179,7 @@ export namespace QueryAuthLogic {
     }
 
     async function loadRules(): Promise<Map<string, Map<PrimaryKey, QueryAllowed>>> {
-        const rows = await table(RuleQueryEntity).toArray() as RuleQueryEntity[];
+        const rows = await table(RuleQueryEntity).toArray();
         const map = new Map<string, Map<PrimaryKey, QueryAllowed>>();
         for (const row of rows) {
             const roleKey = row.role.key();
@@ -246,7 +246,7 @@ export namespace QueryAuthLogic {
 
     // The admin pack for one (role, type): every query of the type with the role's allowed/allowedBase.
     export async function getQueryRulePack(typeName: string, roleId: PrimaryKey): Promise<QueryRulePack> {
-        const role = await table(RoleEntity).filter(r => r.id == roleId).singleOrNull() as RoleEntity | null;
+        const role = await table(RoleEntity).filter(r => r.id == roleId).singleOrNull();
         if (role == null)
             throw new Error(`Role '${roleId}' not found`);
         const roleKey = role.toLite().key();
@@ -275,12 +275,12 @@ export namespace QueryAuthLogic {
 
     // Persist the pack (scoped to this type's queries): redundant (allowed==base) → delete; else upsert.
     export async function setQueryRulePack(pack: QueryRulePack): Promise<void> {
-        const role = await table(RoleEntity).filter(r => r.id == pack.role.id).singleOrNull() as RoleEntity | null;
+        const role = await table(RoleEntity).filter(r => r.id == pack.role.id).singleOrNull();
         if (role == null)
             throw new Error(`Role '${pack.role.id}' not found`);
         const roleLite = role.toLite();
         const packQueryIds = new Set(pack.rules.map(r => String(r.resource.id)));
-        const current = (await table(RuleQueryEntity).filter(rq => rq.role == roleLite).toArray() as RuleQueryEntity[])
+        const current = (await table(RuleQueryEntity).filter(rq => rq.role == roleLite).toArray())
             .filter(rq => packQueryIds.has(String(rq.resource.id)));
         const currentByQuery = new Map(current.map(rq => [String(rq.resource.id), rq]));
 
@@ -307,14 +307,14 @@ export namespace QueryAuthLogic {
 
     // ---- AuthRules XML -----------------------------------------------------------------------
     async function exportXml(ctx: AuthExportCtx): Promise<{ name: string; content: unknown }> {
-        const queryKey = new Map((await table(QueryEntity).toArray() as QueryEntity[]).map(q => [String(q.id), q.key]));
+        const queryKey = new Map((await table(QueryEntity).toArray()).map(q => [String(q.id), q.key]));
         const caches = await TypeLogic.caches();
         const rootTid = (qk: string): PrimaryKey | undefined => {
             const qn = QueryLogic.tryGetQueryNameByKey(qk);
             return qn != null ? rootTypeId(qn, caches) : undefined;
         };
         const rules = await rulesLazy.value();
-        const stored = await table(RuleQueryEntity).toArray() as RuleQueryEntity[];
+        const stored = await table(RuleQueryEntity).toArray();
         const byRole = groupByRole(stored.filter(r => {
             const tid = rootTid(queryKey.get(String(r.resource.id)) ?? "");
             return rules.getAllowed(r.resource.id!, tid, caches, r.role.key()) !== rules.getAllowedBase(r.resource.id!, tid, caches, r.role.key());
@@ -331,19 +331,19 @@ export namespace QueryAuthLogic {
     async function importXml(auth: Record<string, unknown>, ctx: AuthImportCtx): Promise<SqlPreCommand | undefined> {
         const replacementKey = "AuthRules:QueryEntity";
         // Signum's QueryLogic.QueryNames: the registered queries (a row whose query is gone is not one).
-        const queries = (await table(QueryEntity).toArray() as QueryEntity[]).filter(q => QueryLogic.tryGetQueryNameByKey(q.key) != null);
+        const queries = (await table(QueryEntity).toArray()).filter(q => QueryLogic.tryGetQueryNameByKey(q.key) != null);
         const byKey = new Map(queries.map(q => [q.key, q]));
         await ctx.replacements.askForReplacements(
             new Set(sectionRows(auth, "Queries", "Query").map(p => p.Resource)),
             new Set(byKey.keys()),
             replacementKey);
 
-        const queryKey = new Map((await table(QueryEntity).toArray() as QueryEntity[]).map(q => [String(q.id), q.key]));
+        const queryKey = new Map((await table(QueryEntity).toArray()).map(q => [String(q.id), q.key]));
         return syncRulesScript(auth, ctx, {
             rootName: "Queries",
             elementName: "Query",
             resourceName: QueryEntity.niceName(),
-            stored: await table(RuleQueryEntity).toArray() as RuleQueryEntity[],
+            stored: await table(RuleQueryEntity).toArray(),
             storedKey: r => queryKey.get(String(r.resource.id)) ?? String(r.resource.id),
             toResource: s => {
                 const q = byKey.get(ctx.replacements.apply(replacementKey, s));

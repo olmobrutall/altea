@@ -72,7 +72,7 @@ export namespace DynamicExpressionLogic {
 
         const { result } = await StartParameters.withIgnoredDatabaseMismatches(async () =>
             await ExecutionMode.global(async () =>
-                await table(DynamicExpressionEntity).toArray() as DynamicExpressionEntity[]));
+                await table(DynamicExpressionEntity).toArray()));
 
         return result;
     }

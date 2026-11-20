@@ -220,7 +220,7 @@ async function buildCache<T extends Symbol>(ctor: Type<T>): Promise<Map<string, 
         // an empty cache, which is what a not-yet-created table already yields.
         let rows: { key: string; id: PrimaryKey }[];
         try {
-            rows = await table(ctor).toArray() as { key: string; id: PrimaryKey }[];
+            rows = await table(ctor).toArray();
         } catch (e) {
             StartParameters.reportDatabaseMismatch(new Error(
                 `Could not read the ${ctor.name} table (${symbolTable.name.toString()}) — the database trails the code. Consider Synchronize.`

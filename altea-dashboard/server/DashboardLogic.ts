@@ -168,7 +168,7 @@ export namespace DashboardLogic {
         // collection as a correlated child projection — so the parts, their polymorphic contents and the
         // token-equivalence groups arrive with the row, exactly as `retrieve` would deliver them.
         dashboardsLazy = sb.globalLazy(async () =>
-            await table(DashboardEntity).toArray() as DashboardEntity[],
+            await table(DashboardEntity).toArray(),
             { invalidateWith: [DashboardEntity] });
 
         if (sb.webBuilder)

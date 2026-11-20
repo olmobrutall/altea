@@ -131,7 +131,7 @@ export namespace WhatsNewServer {
             const alreadyRead = new Set((await table(WhatsNewLogEntity)
                 .filter(l => l.user.is(user))
                 .map(l => l.whatsNew)
-                .toArray() as Lite<WhatsNewEntity>[]).map(l => l.key()));
+                .toArray()).map(l => l.key()));
 
             for (const lite of lites) {
                 if (alreadyRead.has(lite.key()))

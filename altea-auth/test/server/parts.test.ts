@@ -96,11 +96,11 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
 
     test("Restricted sees only the public sample's part (root [Public] condition rebased onto the part)", async () => {
         await asRole(restricted, async () => {
-            const panels = await table(SamplePanelEntity).toArray() as SamplePanelEntity[];
+            const panels = await table(SamplePanelEntity).toArray();
             assert.equal(panels.length, 1);
             assert.equal(panels[0].title, "P-pub");
             // The chain reaches through Panel → Sample.
-            const widgets = await table(SampleWidgetEntity).toArray() as SampleWidgetEntity[];
+            const widgets = await table(SampleWidgetEntity).toArray();
             assert.equal(widgets.length, 1);
             assert.equal(widgets[0].caption, "W-pub");
         });

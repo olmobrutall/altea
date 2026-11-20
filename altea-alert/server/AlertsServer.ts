@@ -101,7 +101,7 @@ export namespace AlertsServer {
         const me = UserHolder.currentUserLite() as Lite<UserEntity> | null;
         if (me == null)
             return [];
-        return await table(AlertEntity).filter(a => a.recipient!.is(me) && a.alerted()).toArray() as AlertEntity[];
+        return await table(AlertEntity).filter(a => a.recipient!.is(me) && a.alerted()).toArray();
     }
 
     /**
@@ -119,7 +119,7 @@ export namespace AlertsServer {
             return { numAlerts: 0, lastAlert: null };
 
         const newest = await table(AlertEntity).filter(a => a.recipient!.is(me) && a.alerted())
-            .orderByDescending(a => a.creationDate).firstOrNull() as AlertEntity | null;
+            .orderByDescending(a => a.creationDate).firstOrNull();
 
         return { numAlerts, lastAlert: newest?.creationDate?.toString() ?? null };
     }

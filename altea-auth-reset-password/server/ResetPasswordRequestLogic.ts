@@ -154,7 +154,7 @@ export namespace ResetPasswordRequestLogic {
         Promise<{ request: ResetPasswordRequestEntity | null; passwordError: string | null }> {
 
         return await AuthLogic.withDisabled(async () => {
-            const rpr = await table(ResetPasswordRequestEntity).filter(r => r.code == code).singleOrNull() as ResetPasswordRequestEntity | null;
+            const rpr = await table(ResetPasswordRequestEntity).filter(r => r.code == code).singleOrNull();
             if (rpr == null)
                 throw new ResetPasswordException(ResetPasswordMessage.TheCodeOfYourLinkIsIncorrect.niceToString());
 
@@ -180,7 +180,7 @@ export namespace ResetPasswordRequestLogic {
     /** An expired link's owner asks for a fresh one. */
     export async function requestNewLink(code: string): Promise<void> {
         await AuthLogic.withDisabled(async () => {
-            const rpr = await table(ResetPasswordRequestEntity).filter(r => r.code == code).singleOrNull() as ResetPasswordRequestEntity | null;
+            const rpr = await table(ResetPasswordRequestEntity).filter(r => r.code == code).singleOrNull();
             if (rpr == null)
                 throw new ResetPasswordException(ResetPasswordMessage.TheCodeOfYourLinkIsIncorrect.niceToString());
 

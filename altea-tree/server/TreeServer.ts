@@ -100,7 +100,7 @@ export namespace TreeServer {
         for (const part of parts)
             query = query.filter(a => a.name.includes(part));
 
-        const nodes = await query.orderBy(a => a.name.length).top(count).toArray() as TreeEntity[];
+        const nodes = await query.orderBy(a => a.name.length).top(count).toArray();
 
         return nodes.map(n => n.toLite());
     }
@@ -220,14 +220,14 @@ export namespace TreeServer {
             return [];
 
         const ids = lites.map(l => l.id);
-        return await table(type).filter(a => ids.includes(a.id)).toArray() as TreeEntity[];
+        return await table(type).filter(a => ids.includes(a.id)).toArray();
     }
 
     /** The rows at exactly these routes. */
     async function nodesByRoute(type: Type<TreeEntity>, routes: string[]): Promise<TreeEntity[]> {
         if (routes.length === 0)
             return [];
-        return await table(type).filter(a => routes.includes(a.route)).toArray() as TreeEntity[];
+        return await table(type).filter(a => routes.includes(a.route)).toArray();
     }
 
     async function routesOf(type: Type<TreeEntity>, lites: Lite<TreeEntity>[]): Promise<string[]> {

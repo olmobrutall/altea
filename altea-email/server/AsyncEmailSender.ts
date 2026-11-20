@@ -174,7 +174,7 @@ export namespace AsyncEmailSender {
                 const items = await table(EmailMessageEntity)
                     .filter(m => m.processIdentifier == processIdentifier! && m.state == EmailMessageState.RecruitedForSending)
                     .top(chunkSize)
-                    .toArray() as EmailMessageEntity[];
+                    .toArray();
 
                 if (items.length === 0)
                     break;
@@ -246,7 +246,7 @@ export namespace AsyncEmailSender {
             return;
 
         await Transaction.forceNew(async () => {
-            const fresh = await table(EmailMessageEntity).filter(m => m.id == email.id).toArray() as EmailMessageEntity[];
+            const fresh = await table(EmailMessageEntity).filter(m => m.id == email.id).toArray();
             const nm = fresh[0];
             if (nm == undefined)
                 return;

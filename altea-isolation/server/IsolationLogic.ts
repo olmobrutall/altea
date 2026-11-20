@@ -412,7 +412,7 @@ export namespace IsolationLogic {
         // Chunked by 100, so the generated `IN (…)` list stays reasonable.
         for (let i = 0; i < lites.length; i += 100) {
             const ids = lites.slice(i, i + 100).map(l => l.id!);
-            const rows = await table(ctor).filter(e => ids.includes(e.id)).toArray() as Entity[];
+            const rows = await table(ctor).filter(e => ids.includes(e.id)).toArray();
             for (const row of rows) {
                 const iso = Isolation.tryIsolation(row);
                 if (iso != null)

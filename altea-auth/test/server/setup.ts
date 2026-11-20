@@ -150,7 +150,7 @@ export function asRole<R>(role: RoleEntity, fn: () => Promise<R>): Promise<R> {
 
 /** Load a seeded fixture role by name (throws if absent — did `gen` run?). */
 export async function role(name: string): Promise<RoleEntity> {
-    const r = await table(RoleEntity).filter(x => x.name == name).singleOrNull() as RoleEntity | null;
+    const r = await table(RoleEntity).filter(x => x.name == name).singleOrNull();
     if (r == null)
         throw new Error(`Fixture role '${name}' not found — run the gen:* script first.`);
     return r;
@@ -173,9 +173,9 @@ export function resetAuthCaches(): void {
 // passes its own name (files run in parallel workers); drop it in afterAll.
 export async function dropHighValueReader(name: string): Promise<void> {
     await AuthLogic.withDisabled(() => Transaction.create(async () => {
-        const roles = await table(RoleEntity).filter(r => r.name == name).toArray() as RoleEntity[];
+        const roles = await table(RoleEntity).filter(r => r.name == name).toArray();
         for (const r of roles) {
-            await deleteList(await table(RuleTypeEntity).filter(rt => rt.role.is(r)).toArray() as RuleTypeEntity[]);
+            await deleteList(await table(RuleTypeEntity).filter(rt => rt.role.is(r)).toArray());
             await deleteList([r]);
         }
     }));
@@ -308,8 +308,8 @@ async function seed(): Promise<void> {
 
     // One log row about each Sample. LogReader may read the PUBLIC one's log (its target is readable) and
     // not the confidential one's — but ONLY while the query says which target it is asking about.
-    const pub = await table(SampleEntity).filter(s => s.name == "PublicSample").single() as SampleEntity;
-    const conf = await table(SampleEntity).filter(s => s.name == "ConfidentialSample").single() as SampleEntity;
+    const pub = await table(SampleEntity).filter(s => s.name == "PublicSample").single();
+    const conf = await table(SampleEntity).filter(s => s.name == "ConfidentialSample").single();
     await SampleLogEntity.create({ action: "log-public", target: pub.toLite() }).save();
     await SampleLogEntity.create({ action: "log-confidential", target: conf.toLite() }).save();
 }

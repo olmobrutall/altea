@@ -83,7 +83,7 @@ export namespace PrintingLogic {
 
         const lines = await table(PrintLineEntity)
             .filter(l => l.package!.is(pack) && l.state != PrintLineState.Printed)
-            .toArray() as PrintLineEntity[];
+            .toArray();
 
         await ep.forEach(lines, l => l.toString(), l => printLine(l), l => l.toLite());
     }
@@ -100,7 +100,7 @@ export namespace PrintingLogic {
         const lines = await table(PrintLineEntity)
             .filter(l => l.state == PrintLineState.Printed
                 && Temporal.PlainDateTime.compare(l.creationDate, cutoff) <= 0)
-            .toArray() as PrintLineEntity[];
+            .toArray();
 
         for (const line of lines) {
             try {
@@ -162,7 +162,7 @@ export namespace PrintingLogic {
         const lite = entity.toLite();
         return await table(PrintLineEntity)
             .filter(l => l.referred!.is(lite) && l.file.fileType.is(fileType) && l.state == PrintLineState.ReadyToPrint)
-            .toArray() as PrintLineEntity[];
+            .toArray();
     }
 
     // ---- the panel -----------------------------------------------------------------------------------

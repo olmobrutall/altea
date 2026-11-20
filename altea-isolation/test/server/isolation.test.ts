@@ -168,7 +168,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_ISOLATION_TEST_DB to run")("row isola
     });
 
     test("a None type contributes no isolation to getOnlyIsolation", async () => {
-        const catalogs = await table(CatalogEntity).map(c => c.toLite()).toArray() as Lite<CatalogEntity>[];
+        const catalogs = await table(CatalogEntity).map(c => c.toLite()).toArray();
         assert.equal(await IsolationLogic.getOnlyIsolation(catalogs), null);
     });
 
@@ -183,7 +183,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_ISOLATION_TEST_DB to run")("row isola
     });
 
     test("withIsolationOf takes the FIRST candidate that has one", async () => {
-        const unIsolated = await table(CatalogEntity).filter(c => c.name == "Spring").single() as CatalogEntity;
+        const unIsolated = await table(CatalogEntity).filter(c => c.name == "Spring").single();
         const isolated = await ExecutionMode.global(() => IsolationLogic.unsafeOverride(acme, () =>
             table(ProjectEntity).filter(p => p.name == Fixture.acmeOnlyProject).single())) as ProjectEntity;
 

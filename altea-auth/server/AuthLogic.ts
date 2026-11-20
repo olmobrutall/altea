@@ -183,7 +183,7 @@ export namespace AuthLogic {
     // A SWAPPABLE slot. Exact-match on userName: usernames are case-SENSITIVE here, where Signum
     // lowercases both sides.
     export let retrieveUserByUsername: (username: string) => Promise<UserEntity | null> =
-        (username) => table(UserEntity).filter(u => u.userName == username).singleOrNull() as Promise<UserEntity | null>;
+        (username) => table(UserEntity).filter(u => u.userName == username).singleOrNull();
 
     // Resolve, and reject a deactivated user outright.
     export async function retrieveUser(username: string): Promise<UserEntity | null> {
@@ -321,7 +321,7 @@ function registerUserOperations(sm: FluentStateMachine<UserEntity, UserState>): 
             // every column, so re-load the stored hash for an existing user to avoid nulling it out
             // New users get their hash set elsewhere (the seed, or the DoublePassword flow).
             if (!u.isNew && u.passwordHash == null) {
-                const stored = await table(UserEntity).filter(x => x.id == u.id).singleOrNull() as UserEntity | null;
+                const stored = await table(UserEntity).filter(x => x.id == u.id).singleOrNull();
                 if (stored != null)
                     u.passwordHash = stored.passwordHash;
             }
@@ -479,7 +479,7 @@ async function roleSaving(role: RoleEntity): Promise<void> {
 }
 
 async function loadRoleGraph(): Promise<RoleGraph> {
-    const roles = await table(RoleEntity).toArray() as RoleEntity[];
+    const roles = await table(RoleEntity).toArray();
     const rolesByKey = new Map<string, RoleEntity>(roles.map(r => [r.toLite().key(), r]));
 
     const graph = DirectedGraph.generate<string>(

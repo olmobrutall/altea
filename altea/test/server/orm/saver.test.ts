@@ -206,7 +206,7 @@ describe.skipIf(!hasDb)("SaverTest", () => {
     // ENTITY while writing (the id is read at INSERT time) and turns it back into the declared thin lite afterwards —
     // left as the entity, a row saved on its own later dragged its stale owner into the save (a concurrency error).
     txTest("SaveLeavesPartBackReferenceALite", async () => {
-        const album = await table(AlbumEntity).filter(a => a.songs.length > 0).first() as AlbumEntity;
+        const album = await table(AlbumEntity).filter(a => a.songs.length > 0).first();
         album.name = album.name + "*";
         await album.save();
 

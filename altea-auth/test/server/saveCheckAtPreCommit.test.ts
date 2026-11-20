@@ -55,9 +55,9 @@ async function createWriterRole(): Promise<RoleEntity> {
 
 async function dropWriterRole(): Promise<void> {
     await AuthLogic.withDisabled(() => Transaction.create(async () => {
-        const roles = await table(RoleEntity).filter(r => r.name == WriterName).toArray() as RoleEntity[];
+        const roles = await table(RoleEntity).filter(r => r.name == WriterName).toArray();
         for (const r of roles) {
-            const rules = await table(RuleTypeEntity).filter(rt => rt.role.is(r)).toArray() as RuleTypeEntity[];
+            const rules = await table(RuleTypeEntity).filter(rt => rt.role.is(r)).toArray();
             await deleteList(rules);
             await deleteList([r]);
         }
@@ -83,7 +83,7 @@ const valueInDb = async (name: string): Promise<number | undefined> =>
     (await ExecutionMode.global(() => table(SampleEntity).filter(s => s.name == name).map(s => s.value).toArray()))[0] as number | undefined;
 
 const retrieveByName = async (name: string): Promise<SampleEntity> =>
-    await table(SampleEntity).filter(s => s.name == name).single() as SampleEntity;
+    await table(SampleEntity).filter(s => s.name == name).single();
 
 function restoreConditions(): void {
     TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity, s => s.value > 0, undefined, true);

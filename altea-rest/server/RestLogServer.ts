@@ -24,7 +24,7 @@ export namespace RestLogServer {
                     throw new Error("The 'url' query parameter is required.");
 
                 const id = RestLogEntity.parseId(req.params.id);
-                const oldRequest = await table(RestLogEntity).filter(l => l.id == id).single() as RestLogEntity;
+                const oldRequest = await table(RestLogEntity).filter(l => l.id == id).single();
 
                 if (!oldRequest.allowReplay)
                     throw new Error(RestLogMessage.ReplayNotAllowedForThisRestLog.niceToString());

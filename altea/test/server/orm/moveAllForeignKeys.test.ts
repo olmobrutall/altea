@@ -13,7 +13,7 @@ describe.skipIf(!hasDb)("MoveAllForeignKeys", () => {
 
     txTest("MovesEveryReferencingColumn", async () => {
         const country = await table(CountryEntity).first();
-        const from = await table(AlbumEntity).map(a => a.label).first() as LabelEntity;
+        const from = await table(AlbumEntity).map(a => a.label).first();
         const to = await LabelEntity.create({ name: "Move target", country, owner: null }).save();
         const sub = await LabelEntity.create({ name: "Sub label", country, owner: from.toLite() }).save();
 

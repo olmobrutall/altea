@@ -90,7 +90,7 @@ export namespace PredictorCodificationLogic {
         const id = predictor.id;
         const rows = await ExecutionMode.global(async () =>
             await table(PredictorCodificationEntity).filter(c => c.predictor.id == id)
-                .toArray() as PredictorCodificationEntity[]);
+                .toArray());
 
         const mainQueryName = PredictorLogicQuery.queryNameOf(predictor);
         const mainOptions = PredictorLogicQuery.mainOptions(predictor);

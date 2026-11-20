@@ -143,15 +143,15 @@ export namespace ToolbarLogic {
         // realises each @part collection as a correlated child projection — so each root arrives with its
         // element / option rows, exactly as `retrieve` would deliver them.
         toolbarsLazy = sb.globalLazy(async () =>
-            await table(ToolbarEntity).toArray() as ToolbarEntity[],
+            await table(ToolbarEntity).toArray(),
             { invalidateWith: [ToolbarEntity] });
 
         toolbarMenusLazy = sb.globalLazy(async () =>
-            await table(ToolbarMenuEntity).toArray() as ToolbarMenuEntity[],
+            await table(ToolbarMenuEntity).toArray(),
             { invalidateWith: [ToolbarMenuEntity] });
 
         toolbarSwitchersLazy = sb.globalLazy(async () =>
-            await table(ToolbarSwitcherEntity).toArray() as ToolbarSwitcherEntity[],
+            await table(ToolbarSwitcherEntity).toArray(),
             { invalidateWith: [ToolbarSwitcherEntity] });
 
         // Driven off the CONTENT field's `@implementedBy` list, which the app has already widened by the

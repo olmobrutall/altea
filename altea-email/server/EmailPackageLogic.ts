@@ -85,7 +85,7 @@ export namespace EmailPackageLogic {
 
             const lines = await table(PackageLineEntity)
                 .filter(l => l.package.is(packLite) && l.finishTime == null)
-                .toArray() as PackageLineEntity[];
+                .toArray();
 
             await ep.forEach(lines, l => l.target.toString(), async line => {
                 const target = (await retrieveFromListOfLite([line.target]))[0];
@@ -113,7 +113,7 @@ export namespace EmailPackageLogic {
                         || e.state == EmailMessageState.ReadyToSend))
                 .orderBy(e => e.creationDate)
                 .map(e => e.toLite())
-                .toArray() as Lite<EmailMessageEntity>[];
+                .toArray();
 
             const config = await EmailLogic.configuration();
             const chunkSize = Number(config.chunkSizeSendingEmails);

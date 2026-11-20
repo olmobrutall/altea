@@ -26,7 +26,7 @@ describe.skipIf(!hasDb)("DatabaseMerge", () => {
             s => s.name);
 
         const namesOf = async (album: typeof a) =>
-            (await table(AlbumEntity_Song).filter(s => s.album.is(album)).map(s => s.name).toArray() as string[]).distinct().orderBy(n => n);
+            (await table(AlbumEntity_Song).filter(s => s.album.is(album)).map(s => s.name).toArray()).distinct().orderBy(n => n);
 
         assert.deepEqual(await namesOf(a), await namesOf(b));
     });

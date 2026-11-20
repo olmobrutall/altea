@@ -300,7 +300,7 @@ export namespace AssetSyncLogic {
 
     async function ensureFolders(names: string[]): Promise<Map<string, Lite<SyncFolderEntity>>> {
         const result = new Map<string, Lite<SyncFolderEntity>>();
-        for (const f of await table(SyncFolderEntity).toArray() as SyncFolderEntity[])
+        for (const f of await table(SyncFolderEntity).toArray())
             result.set(f.name, f.toLite());
         for (const name of names)
             if (!result.has(name)) {
@@ -331,12 +331,12 @@ export namespace AssetSyncLogic {
     // Containers first (a toolbar before the dashboard it shows), hence the reversed registration order.
     async function removeMissing(assetFiles: AssetFile[], present: Set<string>, scope: Set<string>, syncAll: boolean, report: AssetSyncReport): Promise<void> {
         const inFiles = new Set(assetFiles.map(f => f.guid));
-        const folderNames = new Map((await table(SyncFolderEntity).toArray() as SyncFolderEntity[]).map(f => [String(f.id), f.name]));
+        const folderNames = new Map((await table(SyncFolderEntity).toArray()).map(f => [String(f.id), f.name]));
 
         for (const { type } of [...syncedTypes].reverse()) {
             const rows = await table(type)
                 .filter(e => e.mixin(CodeSyncMixin).syncFolder != null)
-                .toArray() as IUserAssetEntity[];
+                .toArray();
 
             for (const row of rows) {
                 const m = row.mixin(CodeSyncMixin);
@@ -372,7 +372,7 @@ export namespace AssetSyncLogic {
         for (const { type, config } of syncedTypes) {
             const rows = await table(type)
                 .filter(e => e.mixin(CodeSyncMixin).syncFolder!.is(folder))
-                .toArray() as IUserAssetEntity[];
+                .toArray();
             for (const row of rows) {
                 // The name the deployed file already has, so unzipping over the folder replaces it.
                 const deployed = files.locate(String(row.id));

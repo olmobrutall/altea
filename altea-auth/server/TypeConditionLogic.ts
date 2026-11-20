@@ -458,7 +458,7 @@ export namespace TypeConditionLogic {
                 if (info.condition == null || asyncPerInstance(info) != null)
                     continue; // handled above
                 const predicate = info.condition;
-                const yesIds = await table(ctor).filter(predicate).filter(e => ids.includes(e.id)).map(e => e.id).toArray() as PrimaryKey[];
+                const yesIds = await table(ctor).filter(predicate).filter(e => ids.includes(e.id)).map(e => e.id).toArray();
                 const yes = new Set(yesIds.map(String));
                 for (const e of need)
                     setCachedValue(e, tc, yes.has(String(e.id)));

@@ -134,7 +134,7 @@ export namespace TreeLogic {
 
     /** Signum's `CalculateFullName` — "Root > Branch > Leaf". */
     export async function calculateFullName<T extends TreeEntity>(type: Type<T>, node: T): Promise<void> {
-        const ascendants = await ascendantsQuery(type, node).toArray() as T[];
+        const ascendants = await ascendantsQuery(type, node).toArray();
         // Ordered by ROUTE, so root-first; ascendantsQuery is a prefix filter, which has no natural order.
         ascendants.sort((a, b) => TreeRoute.compare(a.route, b.route));
         node.fullName = ascendants.map(a => a.name).join(" > ");
@@ -262,7 +262,7 @@ export namespace TreeLogic {
         await calculateFullName(type, node);
         await Saver.save([node]);
 
-        const descendants = (await descendantsQuery(type, node).toArray() as T[])
+        const descendants = (await descendantsQuery(type, node).toArray())
             .filter(d => d.route !== node.route);
 
         for (const d of descendants) {
@@ -273,7 +273,7 @@ export namespace TreeLogic {
 
     /** Signum's `FixRouteAndNames` — reposition the node AND carry its whole subtree with it. */
     export async function fixRouteAndNames<T extends TreeEntity>(type: Type<T>, node: T, model: MoveTreeModel): Promise<void> {
-        const subtree = (await descendantsQuery(type, node).toArray() as T[])
+        const subtree = (await descendantsQuery(type, node).toArray())
             .filter(d => d.route !== node.route);
 
         const oldRoute = node.route;
@@ -388,8 +388,8 @@ export namespace TreeLogic {
                     const model = args[0] as MoveTreeModel;
                     const newRoute = await getNewPosition(type, model, source);
 
-                    const subtree = (await descendantsQuery(type, source).toArray() as T[])
-                        .sort((a, b) => TreeRoute.compare(a.route, b.route));
+                    const subtree = (await descendantsQuery<T>(type, source as T).toArray())
+                        .orderBy(a => a.route);
 
                     const copies = subtree.map(old => {
                         const clone = copy(old, model);
@@ -409,7 +409,8 @@ export namespace TreeLogic {
                     return copies[0];
                 },
             });
-        }    }
+        }
+    }
 
     function newNode<T extends TreeEntity>(type: Type<T>): T {
         // `create` (not `new`): a mixin's field initializers only run in the factory — see

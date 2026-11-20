@@ -47,7 +47,7 @@ export namespace DynamicMixinConnectionLogic {
 
         const { result } = await StartParameters.withIgnoredDatabaseMismatches(async () =>
             await ExecutionMode.global(async () =>
-                await table(DynamicMixinConnectionEntity).toArray() as DynamicMixinConnectionEntity[]));
+                await table(DynamicMixinConnectionEntity).toArray()));
 
         return result;
     }

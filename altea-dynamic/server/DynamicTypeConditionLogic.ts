@@ -70,7 +70,7 @@ export namespace DynamicTypeConditionLogic {
 
         const { result } = await StartParameters.withIgnoredDatabaseMismatches(async () =>
             await ExecutionMode.global(async () =>
-                await table(DynamicTypeConditionEntity).toArray() as DynamicTypeConditionEntity[]));
+                await table(DynamicTypeConditionEntity).toArray()));
 
         return result;
     }

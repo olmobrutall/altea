@@ -292,7 +292,7 @@ export namespace PropertyAuthLogic {
 
     async function loadRules(): Promise<Map<string, Map<PrimaryKey | string, WithConditions<PropertyAllowed>>>> {
         const caches = await TypeLogic.caches();
-        const rows = (await table(RulePropertyEntity).toArray() as RulePropertyEntity[]).filter(r => !isLegacyPartRule(r.resource.rootType.id, caches));
+        const rows = (await table(RulePropertyEntity).toArray()).filter(r => !isLegacyPartRule(r.resource.rootType.id, caches));
         const symbolById = new Map((await SymbolLogic.cache(TypeConditionSymbol)).symbols().map(s => [String(s.id), s] as const));
         const map = new Map<string, Map<PrimaryKey | string, WithConditions<PropertyAllowed>>>();
         for (const row of rows) {
@@ -517,7 +517,7 @@ export namespace PropertyAuthLogic {
     // (each a full WithConditionsModel), the coarse type ceiling (coerced), and the ROOT type's registered
     // availableConditions (offered when adding a condition rule).
     export async function getPropertyRulePack(typeName: string, roleId: PrimaryKey): Promise<PropertyRulePack> {
-        const role = await table(RoleEntity).filter(r => r.id == roleId).singleOrNull() as RoleEntity | null;
+        const role = await table(RoleEntity).filter(r => r.id == roleId).singleOrNull();
         if (role == null)
             throw new Error(`Role '${roleId}' not found`);
         const roleKey = role.toLite().key();
@@ -562,7 +562,7 @@ export namespace PropertyAuthLogic {
     // Persist the pack (scoped to this type's routes): redundant (allowed==base) → delete; else upsert the
     // fallback + owned condition rows.
     export async function setPropertyRulePack(pack: PropertyRulePack): Promise<void> {
-        const role = await table(RoleEntity).filter(r => r.id == pack.role.id).singleOrNull() as RoleEntity | null;
+        const role = await table(RoleEntity).filter(r => r.id == pack.role.id).singleOrNull();
         if (role == null)
             throw new Error(`Role '${pack.role.id}' not found`);
         const roleLite = role.toLite();
@@ -572,7 +572,7 @@ export namespace PropertyAuthLogic {
         const ceiling = (await rulesLazy.value()).typeCeilingWC(pack.type.id, caches, roleKey); // the per-slice type ceiling (coerce cap)
         const typeEntity = caches.idToEntity(pack.type.id!)!;
         const current = await table(RulePropertyEntity)
-            .filter(rp => rp.role == roleLite && rp.resource.rootType.is(typeEntity)).toArray() as RulePropertyEntity[];
+            .filter(rp => rp.role == roleLite && rp.resource.rootType.is(typeEntity)).toArray();
         const currentByPath = new Map(current.map(rp => [rp.resource.path, rp]));
 
         for (const r of pack.rules) {
@@ -614,12 +614,12 @@ export namespace PropertyAuthLogic {
 
     // ---- AuthRules XML --------------------------------------------------------------------------
     async function exportXml(ctx: AuthExportCtx): Promise<{ name: string; content: unknown }> {
-        const typeName = new Map((await table(TypeEntity).toArray() as TypeEntity[]).map(t => [String(t.id), t.cleanName]));
+        const typeName = new Map((await table(TypeEntity).toArray()).map(t => [String(t.id), t.cleanName]));
         const condKey = new Map((await SymbolLogic.cache(TypeConditionSymbol)).symbols().map(s => [String(s.id), s.key]));
         // Compared as the editor compares them: both in the type's shape, capped at its ceiling.
         const caches = await TypeLogic.caches();
         const rules = await rulesLazy.value();
-        const stored = await table(RulePropertyEntity).toArray() as RulePropertyEntity[];
+        const stored = await table(RulePropertyEntity).toArray();
         const byRole = groupByRole(stored.filter(r => {
             const typeId = r.resource.rootType.id!, rk = r.role.key();
             const ceiling = rules.typeCeilingWC(typeId, caches, rk);
@@ -672,7 +672,7 @@ export namespace PropertyAuthLogic {
             rootName: "Properties",
             elementName: "Property",
             resourceName: PropertyRouteEntity.niceName(),
-            stored: (await table(RulePropertyEntity).toArray() as RulePropertyEntity[]).filter(r => !isLegacyPartRule(r.resource.rootType.id, caches)),
+            stored: (await table(RulePropertyEntity).toArray()).filter(r => !isLegacyPartRule(r.resource.rootType.id, caches)),
             storedKey: r => (caches.idToEntity(r.resource.rootType.id)?.cleanName ?? String(r.resource.rootType.id)) + "|" + r.resource.path,
             // A PropertyRouteEntity row is demand-populated: one no rule named yet is created here and SAVED,
             // with all the others, in beforeScript — one multi-row INSERT instead of a save per route (Signum's

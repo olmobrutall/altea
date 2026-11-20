@@ -47,7 +47,7 @@ describe("splitTokenKey", () => {
 describe.skipIf(!hasDb)("expressions with a parameter", () => {
     beforeAll(async () => {
         await start();
-        artists = await table(ArtistEntity).toArray() as ArtistEntity[];
+        artists = await table(ArtistEntity).toArray();
     });
 
     test("the container lists one child per key, keyed by its text", () => {

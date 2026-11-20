@@ -104,7 +104,7 @@ export namespace WhatsNewLogic {
      * would both be wrong.
      */
     export async function getWhatNews(): Promise<{ wn: WhatsNewEntity, isRead: boolean }[]> {
-        const all = await table(WhatsNewEntity).toArray() as WhatsNewEntity[];
+        const all = await table(WhatsNewEntity).toArray();
         const read = await readByCurrentUser();
 
         const result: { wn: WhatsNewEntity, isRead: boolean }[] = [];
@@ -118,7 +118,7 @@ export namespace WhatsNewLogic {
 
     /** The same visibility rules for one item; null when it is not visible. */
     export async function getWhatNew(id: string | number): Promise<WhatsNewEntity | null> {
-        const found = await table(WhatsNewEntity).filter(wn => wn.id == id).singleOrNull() as WhatsNewEntity | null;
+        const found = await table(WhatsNewEntity).filter(wn => wn.id == id).singleOrNull();
         if (found == null || !await isRelatedAuthorized(found))
             return null;
         return found;

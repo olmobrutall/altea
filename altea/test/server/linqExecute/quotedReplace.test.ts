@@ -26,7 +26,7 @@ describe.skipIf(!hasDb)("replacing a @quoted member", () => {
     });
 
     test("in memory", async () => {
-        const artist = await table(ArtistEntity).filter(a => a.name == "Michael Jackson").single() as ArtistEntity;
+        const artist = await table(ArtistEntity).filter(a => a.name == "Michael Jackson").single();
         assert.equal(artist.toString(), "Artist Michael Jackson");
     });
 
@@ -45,7 +45,7 @@ describe.skipIf(!hasDb)("replacing a @quoted member", () => {
     });
 
     test("the toStr of a lite built in memory", async () => {
-        const artist = await table(ArtistEntity).filter(a => a.name == "Michael Jackson").single() as ArtistEntity;
+        const artist = await table(ArtistEntity).filter(a => a.name == "Michael Jackson").single();
         assert.equal(artist.toLite().toString(), "Artist Michael Jackson");
     });
 });

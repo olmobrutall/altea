@@ -50,7 +50,7 @@ export namespace CultureInfoLogic {
         QueryLogic.expressions.register(CultureInfoEntity, c => c.isNeutral(), CultureInfoMessage.IsNeutral);
 
         cultures = sb.globalLazy(
-            async () => new Map((await table(CultureInfoEntity).toArray() as CultureInfoEntity[]).map(c => [c.name, c])),
+            async () => new Map((await table(CultureInfoEntity).toArray()).map(c => [c.name, c])),
             { invalidateWith: [CultureInfoEntity] });
 
         // A stored `Lite<CultureInfoEntity>` has to be resolvable back to its locale TAG wherever a
@@ -129,7 +129,7 @@ export namespace CultureInfoLogic {
      * derived names.
      */
     export async function ensureCultures(names: string[]): Promise<void> {
-        const existing = new Map((await table(CultureInfoEntity).toArray() as CultureInfoEntity[]).map(c => [c.name, c]));
+        const existing = new Map((await table(CultureInfoEntity).toArray()).map(c => [c.name, c]));
         for (const name of names) {
             const row = existing.get(name) ?? CultureInfoEntity.create({ name });
             Object.assign(row, cultureDisplayNames(name));

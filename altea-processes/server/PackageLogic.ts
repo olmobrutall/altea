@@ -142,7 +142,7 @@ export class PackageOperationAlgorithm implements IProcessAlgorithm {
         const args = getOperationArgs(pack) ?? [];
         const withPackage = pack.configString != null && pack.configString.length > 0 ? [...args, pack] : args;
 
-        const lines = await PackageLogic.pendingLines(pack).toArray() as PackageLineEntity[];
+        const lines = await PackageLogic.pendingLines(pack).toArray();
 
         await ep.forEach(lines, l => `PackageLine ${l.id}`, async line => {
             const target = await line.target.retrieve();
@@ -185,7 +185,7 @@ export class PackageExecuteAlgorithm<T extends Entity> implements IProcessAlgori
     async execute(ep: ExecutingProcess): Promise<void> {
         const pack = await packageOf(ep, PackageEntity);
         const args = getOperationArgs(pack) ?? [];
-        const lines = await PackageLogic.pendingLines(pack).toArray() as PackageLineEntity[];
+        const lines = await PackageLogic.pendingLines(pack).toArray();
 
         await ep.forEach(lines, l => `PackageLine ${l.id}`, async line => {
             await Operations.execute(await line.target.retrieve() as T, this.symbol, ...args);
@@ -207,7 +207,7 @@ export class PackageDeleteAlgorithm<T extends Entity> implements IProcessAlgorit
     async execute(ep: ExecutingProcess): Promise<void> {
         const pack = await packageOf(ep, PackageEntity);
         const args = getOperationArgs(pack) ?? [];
-        const lines = await PackageLogic.pendingLines(pack).toArray() as PackageLineEntity[];
+        const lines = await PackageLogic.pendingLines(pack).toArray();
 
         await ep.forEach(lines, l => `PackageLine ${l.id}`, async line => {
             await Operations.delete(await line.target.retrieve() as T, this.symbol, ...args);
@@ -232,7 +232,7 @@ export class PackageConstructFromAlgorithm<F extends Entity, T extends Entity> i
     async execute(ep: ExecutingProcess): Promise<void> {
         const pack = await packageOf(ep, PackageEntity);
         const args = getOperationArgs(pack) ?? [];
-        const lines = await PackageLogic.pendingLines(pack).toArray() as PackageLineEntity[];
+        const lines = await PackageLogic.pendingLines(pack).toArray();
 
         await ep.forEach(lines, l => `PackageLine ${l.id}`, async line => {
             const result = await Operations.constructFrom(await line.target.retrieve(), this.symbol, ...args);

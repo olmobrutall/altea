@@ -125,9 +125,9 @@ async function buildCache<T extends SemiSymbol>(ctor: Type<T>): Promise<Map<stri
         if (semiTable == null || !await Administrator.existsTable(semiTable))
             return byKey;
 
-        let rows: { key: string | null; id: PrimaryKey }[];
+        let rows: T[];
         try {
-            rows = await table(ctor as never).toArray() as unknown as { key: string | null; id: PrimaryKey }[];
+            rows = await table(ctor).toArray();
         } catch (e) {
             StartParameters.reportDatabaseMismatch(new Error(
                 `Could not read the ${ctor.name} table (${semiTable.name.toString()}) — the database trails the code. Consider Synchronize.`
@@ -136,7 +136,7 @@ async function buildCache<T extends SemiSymbol>(ctor: Type<T>): Promise<Map<stri
         }
 
         // Signum's `.Where(a => a.Key.HasText())`: only the DECLARED half is cached.
-        const keyed = rows.filter((r): r is { key: string; id: PrimaryKey } => r.key != null && r.key !== "");
+    const keyed = rows.filter(r => r.key != null && r.key !== "");
         if (keyed.length === 0)
             return byKey;
 

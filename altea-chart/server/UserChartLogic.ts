@@ -88,7 +88,7 @@ export namespace UserChartLogic {
         });
 
         // Signum's GlobalLazy over all user charts, invalidated on any UserChartEntity change.
-        userChartsLazy = sb.globalLazy(() => table(UserChartEntity).toArray() as Promise<UserChartEntity[]>,
+        userChartsLazy = sb.globalLazy(() => table(UserChartEntity).toArray(),
             { invalidateWith: [UserChartEntity] });
 
         if (sb.webBuilder)

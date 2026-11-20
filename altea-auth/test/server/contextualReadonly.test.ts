@@ -35,7 +35,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
 
         const rows = await table(SampleEntity)
             .filter(s => s.name == "PublicSample" || s.name == "ConfidentialSample")
-            .toArray() as SampleEntity[];
+            .toArray();
         pub = rows.find(r => r.name === "PublicSample")!.toLite();
         conf = rows.find(r => r.name === "ConfidentialSample")!.toLite();
     });

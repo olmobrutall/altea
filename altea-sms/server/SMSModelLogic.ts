@@ -102,7 +102,7 @@ export namespace SMSModelLogic {
         )), { invalidateWith: [SMSModelEntity] });
 
         modelToTemplatesLazy = sb.globalLazy(async () => {
-            const templates = await table(SMSTemplateEntity).filter(t => t.model != null).toArray() as SMSTemplateEntity[];
+            const templates = await table(SMSTemplateEntity).filter(t => t.model != null).toArray();
             return templates.groupToMap(t => String(t.model!.id));
         }, { invalidateWith: [SMSTemplateEntity, SMSModelEntity] });
 
@@ -291,5 +291,5 @@ async function readSMSModelRows(): Promise<SMSModelEntity[]> {
         return [];
     }
 
-    return await table(SMSModelEntity).toArray() as SMSModelEntity[];
+    return await table(SMSModelEntity).toArray();
 }

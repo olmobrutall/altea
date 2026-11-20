@@ -106,7 +106,7 @@ export namespace UserQueriesLogic {
         });
 
         // Signum's GlobalLazy over all user queries, invalidated on any UserQueryEntity change.
-        userQueriesLazy = sb.globalLazy(() => table(UserQueryEntity).toArray() as Promise<UserQueryEntity[]>,
+        userQueriesLazy = sb.globalLazy(() => table(UserQueryEntity).toArray(),
             { invalidateWith: [UserQueryEntity] });
 
         if (sb.webBuilder)

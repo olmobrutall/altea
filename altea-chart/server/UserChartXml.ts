@@ -28,7 +28,7 @@ export function registerUserChartXml(): void {
     UserAssetsImporter.register<UserChartEntity>({
         elementName: "UserChart",
         create: () => new UserChartEntity(),
-        load: async guid => (await table(UserChartEntity).filter(u => u.id == guid).toArray() as UserChartEntity[])[0],
+        load: async guid => (await table(UserChartEntity).filter(u => u.id == guid).toArray())[0],
         save: async uc => { await uc.save(); },
         toXml,
         fromXml,

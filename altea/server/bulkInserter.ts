@@ -164,7 +164,7 @@ function hasPopulatedOwnedCollections(entities: Entity[]): boolean {
 async function assignIdsByKey<T extends Entity>(
     entities: T[], ctor: Type<T>, keySelector: (e: T) => unknown, maxBefore: number,
 ): Promise<void> {
-    const inserted = await queryTable(ctor).filter(a => (a.id as number) > maxBefore).toArray() as T[];
+    const inserted = await queryTable(ctor).filter(a => (a.id as number) > maxBefore).toArray();
 
     const byKey = new Map<string, PrimaryKey>();
     for (const row of inserted)

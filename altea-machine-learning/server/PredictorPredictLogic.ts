@@ -60,7 +60,7 @@ export namespace PredictorPredictLogic {
         const found = await ExecutionMode.global(async () =>
             await table(PredictorEntity)
                 .filter(p => p.publication!.key == key && p.state == PredictorState.Trained)
-                .toArray() as PredictorEntity[]);
+                .toArray());
 
         if (found.length === 0)
             throw new Error(`No trained predictor is published for '${key}'`);

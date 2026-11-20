@@ -411,11 +411,11 @@ export namespace AuthImportExport {
     const scriptFileName = (prefix: string): string => prefix + syncFileName(new Date()).slice("Sync".length);
 
     async function retrieveRoles(): Promise<RoleEntity[]> {
-        return await table(RoleEntity).toArray() as RoleEntity[];
+        return await table(RoleEntity).toArray();
     }
 
     async function usersOf(role: Lite<RoleEntity>): Promise<UserEntity[]> {
-        return await table(UserEntity).filter(u => u.role.is(role)).toArray() as UserEntity[];
+        return await table(UserEntity).filter(u => u.role.is(role)).toArray();
     }
 
     // Signum's UnsafeUpdate of the users' role (altea has no unsafe update: each user is saved).

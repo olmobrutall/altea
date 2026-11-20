@@ -113,7 +113,7 @@ export namespace EmailTemplateLogic {
             .withQuery();
 
         emailTemplatesLazy = sb.globalLazy(
-            () => table(EmailTemplateEntity).toArray() as Promise<EmailTemplateEntity[]>,
+            () => table(EmailTemplateEntity).toArray(),
             { invalidateWith: [EmailTemplateEntity] });
 
         EmailModelLogic.start(sb);

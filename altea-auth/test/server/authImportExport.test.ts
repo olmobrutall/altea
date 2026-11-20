@@ -38,7 +38,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
 
     async function deleteSalesSampleTypeRule(): Promise<void> {
         const key = sales.toLite().key();
-        for (const rt of await table(RuleTypeEntity).toArray() as RuleTypeEntity[])
+        for (const rt of await table(RuleTypeEntity).toArray())
             if (rt.role.key() === key && String(rt.resource.id) === String(typeId))
                 await rt.delete();
         resetAuthCaches();
@@ -202,7 +202,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
         const withNewRole = xml.replace("<Roles>", "<Roles><Role Name=\"AuthTest_New\" Contains=\"AuthTest_Sales\"/>");
         await Transaction.noCommit(async () => {
             await AuthImportExport.synchronizeRoles(withNewRole, false, "sync", noRename);
-            const created = await table(RoleEntity).filter(r => r.name == "AuthTest_New").singleOrNull() as RoleEntity | null;
+            const created = await table(RoleEntity).filter(r => r.name == "AuthTest_New").singleOrNull();
             assert.ok(created, "the role was created");
             assert.deepEqual(created!.inheritsFrom.map(i => i.inheritsFrom.toString()), ["AuthTest_Sales"]);
             AuthLogic.invalidateRoles();

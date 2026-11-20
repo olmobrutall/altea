@@ -52,7 +52,7 @@ export namespace RestApiKeyServer {
             if (apiKey == null)
                 throw new AuthenticationException(`Could not authenticate with the API Key ${key}.`);
 
-            const user = await table(UserEntity).filter(u => u.id == apiKey.user.id).singleOrNull() as UserEntity | null;
+            const user = await table(UserEntity).filter(u => u.id == apiKey.user.id).singleOrNull();
             if (user == null)
                 throw new AuthenticationException(`The user of API Key ${key} is no longer in the database.`);
 
@@ -99,7 +99,7 @@ export namespace RestApiKeyServer {
                     throw new AuthenticationException("No API Key was supplied.");
 
                 const user = await ExecutionMode.global(async () =>
-                    await table(UserEntity).filter(u => u.id == current.id).singleOrNull() as UserEntity | null);
+                    await table(UserEntity).filter(u => u.id == current.id).singleOrNull());
                 if (user == null)
                     throw new AuthenticationException("The user of this API Key is no longer in the database.");
 

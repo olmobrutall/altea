@@ -219,7 +219,7 @@ export namespace RemoteEmailsServer {
 
         // The mailbox is addressed by the directory object id; the MODEL shows the local user, so it is
         // looked up by that id.
-        const user = await table(UserEntity).filter(u => u.externalId == oid).singleOrNull() as UserEntity | null;
+        const user = await table(UserEntity).filter(u => u.externalId == oid).singleOrNull();
         if (user == null)
             throw new Error(`No user has externalId '${oid}'`);
 

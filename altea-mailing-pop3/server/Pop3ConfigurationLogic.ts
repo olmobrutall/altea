@@ -211,7 +211,7 @@ export namespace Pop3ConfigurationLogic {
                 const found = await table(EmailMessageEntity)
                     .filter(m => uids.includes(m.mixin(EmailReceptionMixin).receptionInfo!.uniqueId))
                     .map(m => m.mixin(EmailReceptionMixin).receptionInfo!.uniqueId)
-                    .toArray() as string[];
+                    .toArray();
 
                 found.forEach(uid => already.add(uid));
             }
@@ -225,7 +225,7 @@ export namespace Pop3ConfigurationLogic {
             .orderByDescending(m => m.creationDate)
             .top(maxReceptionPerTime)
             .map((m: EmailMessageEntity) => m.mixin(EmailReceptionMixin).receptionInfo!.uniqueId)
-            .toArray() as string[];
+            .toArray();
 
         if (lastEmails.length === 0)
             // The first poll: only the newest N, so a years-old mailbox does not arrive all at once.
@@ -280,7 +280,7 @@ export namespace Pop3ConfigurationLogic {
                         date: a.mixin(EmailReceptionMixin).receptionInfo!.receivedDate,
                         uid: a.mixin(EmailReceptionMixin).receptionInfo!.uniqueId,
                     }))
-                    .toArray() as { lite: ReturnType<EmailMessageEntity["toLite"]>; date: Temporal.PlainDateTime | null; uid: string }[];
+                    .toArray();
 
                 // Already received, and this account is not a recipient: the mailbox is being fed from
                 // somewhere unexpected. Recorded, not stored again.
@@ -399,7 +399,7 @@ export namespace Pop3ConfigurationLogic {
         const uid = mi.uid;
         const stored = await table(EmailMessageEntity)
             .filter(m => m.mixin(EmailReceptionMixin).receptionInfo!.uniqueId == uid)
-            .singleOrNull() as EmailMessageEntity | null;
+            .singleOrNull();
 
         if (stored != null)
             await Transaction.forceNew(async () => {

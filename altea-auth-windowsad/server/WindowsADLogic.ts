@@ -70,7 +70,7 @@ export namespace WindowsADLogic {
     function registerDeactivateUsersTask(): void {
         SimpleTaskLogic.register(WindowsADTask.DeactivateUsers, async ctx => {
             const config = await requireConfig();
-            const users = await table(UserEntity).toArray() as UserEntity[];
+            const users = await table(UserEntity).toArray();
 
             await ctx.forEach(users, u => u.userName, async u => {
                 const found = await WindowsDirectory.findByIdentity(config, u.userName);

@@ -8,7 +8,7 @@ import { DynamicQueryContainer } from "./dynamicQueryContainer";
 import { ExpressionContainer } from "./expressionContainer";
 import { QueryEntity } from "../../data/queryEntity";
 import { insertSqlSyncGenerated, updateSqlSync, deleteSqlSync, copyRowFields } from "../save";
-import { table as table_ } from "../table";
+import { table } from "../table";
 import { existsTable } from "../sync/syncTableRead";
 import { Administrator } from "../Administrator";
 import { Synchronizer, type Replacements } from "../sync/synchronizer";
@@ -236,14 +236,13 @@ async function synchronizeQueries(replacements: Replacements): Promise<SqlPreCom
 // Initialization (Signum's QueryNameToEntity load): read the persisted QueryEntity rows back into the
 // key↔entity cache. Tolerant of a not-yet-generated table (clears the cache until generation seeds it).
 async function loadQueries(schema: Schema): Promise<void> {
-    const next = new Map<string, QueryEntity>();
-    const table = schema.tryTable(QueryEntity as never);
-    if (table != null && (await existsTable(table.name))) {
-        const rows = await table_(QueryEntity as never).toArray() as QueryEntity[];
-        for (const r of rows)
-            next.set(r.key, r);
+    const qt = schema.tryTable(QueryEntity);
+    if (qt != null && (await existsTable(qt.name))) {
+        const rows = await table(QueryEntity).toArray();
+        queryEntitiesByKey = rows.toMap(a=>a.key);
+    } else {
+        queryEntitiesByKey = new Map();
     }
-    queryEntitiesByKey = next;
 }
 
 // Wire the token layer's hooks (Signum sets these via the QueryLogic hooks in its static ctor /

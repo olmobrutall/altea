@@ -137,7 +137,7 @@ export namespace AlertNotificationLogic {
                     && a.avoidSendMail == false
                     && a.recipient != null
                     && Temporal.PlainDateTime.compare(a.alertDate!, max) < 0)
-                .toArray() as AlertEntity[];
+                .toArray();
 
             // The two remaining predicates are IN MEMORY: `min` is optional (Signum writes `min == null ||
             // min < a.AlertDate`, a captured-null comparison altea's binder would have to special-case) and

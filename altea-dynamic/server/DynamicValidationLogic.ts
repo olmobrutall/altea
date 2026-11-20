@@ -124,7 +124,7 @@ export namespace DynamicValidationLogic {
         let rows: DynamicValidationEntity[];
         try {
             rows = await ExecutionMode.global(async () =>
-                await table(DynamicValidationEntity).toArray() as DynamicValidationEntity[]);
+                await table(DynamicValidationEntity).toArray());
         } catch (e) {
             // A TRAILING schema: the table is there but does not match the model yet — a column renamed,
             // added or removed. This runs from `schema.initializing`, which is precisely what a

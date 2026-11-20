@@ -45,7 +45,7 @@ export function registerOfficeTemplateXml(): void {
     UserAssetsImporter.register<OfficeTemplateEntity>({
         elementName: "OfficeTemplate",
         create: () => new OfficeTemplateEntity(),
-        load: async guid => (await table(OfficeTemplateEntity).filter(t => t.id == guid).toArray() as OfficeTemplateEntity[])[0],
+        load: async guid => (await table(OfficeTemplateEntity).filter(t => t.id == guid).toArray())[0],
         save: async t => { await t.save(); },
         toXml: templateToXml,
         fromXml: templateFromXml,

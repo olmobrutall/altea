@@ -45,7 +45,7 @@ export namespace DynamicViewLogic {
             .withQuery();
 
         dynamicViewsLazy = sb.globalLazy(
-            () => table(DynamicViewEntity).toArray() as Promise<DynamicViewEntity[]>,
+            () => table(DynamicViewEntity).toArray(),
             { invalidateWith: [DynamicViewEntity] });
 
         sb.include(DynamicViewSelectorEntity)
@@ -54,7 +54,7 @@ export namespace DynamicViewLogic {
             .withQuery();
 
         dynamicViewSelectorsLazy = sb.globalLazy(
-            () => table(DynamicViewSelectorEntity).toArray() as Promise<DynamicViewSelectorEntity[]>,
+            () => table(DynamicViewSelectorEntity).toArray(),
             { invalidateWith: [DynamicViewSelectorEntity] });
 
         sb.include(DynamicViewOverrideEntity)
@@ -63,7 +63,7 @@ export namespace DynamicViewLogic {
             .withQuery();
 
         dynamicViewOverridesLazy = sb.globalLazy(
-            () => table(DynamicViewOverrideEntity).toArray() as Promise<DynamicViewOverrideEntity[]>,
+            () => table(DynamicViewOverrideEntity).toArray(),
             { invalidateWith: [DynamicViewOverrideEntity] });
 
         // Three `preDeleteSqlSync` handlers on TypeEntity: deleting a type takes its views with it.

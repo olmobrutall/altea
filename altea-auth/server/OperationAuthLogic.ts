@@ -332,7 +332,7 @@ export namespace OperationAuthLogic {
 
     async function loadRules(): Promise<Map<string, Map<PrimaryKey | string, WithConditions<OperationAllowed>>>> {
         const caches = await TypeLogic.caches();
-        const rows = (await table(RuleOperationEntity).toArray() as RuleOperationEntity[]).filter(r => !isLegacyPartRule(r.type.id, caches));
+        const rows = (await table(RuleOperationEntity).toArray()).filter(r => !isLegacyPartRule(r.type.id, caches));
         const symbolById = new Map((await SymbolLogic.cache(TypeConditionSymbol)).symbols().map(s => [String(s.id), s]));
         const map = new Map<string, Map<PrimaryKey | string, WithConditions<OperationAllowed>>>();
         for (const row of rows) {
@@ -403,7 +403,7 @@ export namespace OperationAuthLogic {
     // applicable to the type with the role's effective `allowed` + inherited `allowedBase` (each a full
     // WithConditionsModel), plus the type's registered `availableConditions`.
     export async function getOperationRulePack(typeName: string, roleId: PrimaryKey): Promise<OperationRulePack> {
-        const role = await table(RoleEntity).filter(r => r.id == roleId).singleOrNull() as RoleEntity | null;
+        const role = await table(RoleEntity).filter(r => r.id == roleId).singleOrNull();
         if (role == null)
             throw new Error(`Role '${roleId}' not found`);
         const roleKey = role.toLite().key();
@@ -435,12 +435,12 @@ export namespace OperationAuthLogic {
     // a value equal to its base is redundant (delete the explicit rule); else upsert the fallback + owned
     // condition rows. Then invalidate.
     export async function setOperationRulePack(pack: OperationRulePack): Promise<void> {
-        const role = await table(RoleEntity).filter(r => r.id == pack.role.id).singleOrNull() as RoleEntity | null;
+        const role = await table(RoleEntity).filter(r => r.id == pack.role.id).singleOrNull();
         if (role == null)
             throw new Error(`Role '${pack.role.id}' not found`);
         const roleLite = role.toLite();
         const symbolById = new Map((await SymbolLogic.cache(TypeConditionSymbol)).symbols().map(s => [String(s.id), s]));
-        const current = await table(RuleOperationEntity).filter(ro => ro.role == roleLite && ro.type == pack.type).toArray() as RuleOperationEntity[];
+        const current = await table(RuleOperationEntity).filter(ro => ro.role == roleLite && ro.type == pack.type).toArray();
         const currentByOp = new Map(current.map(ro => [String(ro.operation.id), ro]));
 
         for (const r of pack.rules) {
@@ -473,11 +473,11 @@ export namespace OperationAuthLogic {
 
     // ---- AuthRules XML -------------------------------------------------------------------------
     async function exportXml(ctx: AuthExportCtx): Promise<{ name: string; content: unknown }> {
-        const typeName = new Map((await table(TypeEntity).toArray() as TypeEntity[]).map(t => [String(t.id), t.cleanName]));
+        const typeName = new Map((await table(TypeEntity).toArray()).map(t => [String(t.id), t.cleanName]));
         const opKey = new Map((await SymbolLogic.cache(OperationSymbol)).symbols().map(s => [String(s.id), s.key]));
         const condKey = new Map((await SymbolLogic.cache(TypeConditionSymbol)).symbols().map(s => [String(s.id), s.key]));
         const rules = await rulesLazy.value();
-        const stored = await table(RuleOperationEntity).toArray() as RuleOperationEntity[];
+        const stored = await table(RuleOperationEntity).toArray();
         const byRole = groupByRole(stored.filter(r =>
             !rules.getAllowed(r.operation.id!, r.type.id!, r.role.key()).equals(rules.getAllowedBase(r.operation.id!, r.type.id!, r.role.key()))));
         return {
@@ -517,7 +517,7 @@ export namespace OperationAuthLogic {
             rootName: "Operations",
             elementName: "Operation",
             resourceName: "Operation Type",
-            stored: (await table(RuleOperationEntity).toArray() as RuleOperationEntity[]).filter(r => !isLegacyPartRule(r.type.id, caches)),
+            stored: (await table(RuleOperationEntity).toArray()).filter(r => !isLegacyPartRule(r.type.id, caches)),
             storedKey: r => (opKey.get(String(r.operation.id)) ?? String(r.operation.id)) + "/" + (caches.idToEntity(r.type.id)?.cleanName ?? String(r.type.id)),
             toResource: s => {
                 const operation = symbols.get(ctx.replacements.apply(operationReplacementKey, s.slice(0, s.indexOf("/"))));

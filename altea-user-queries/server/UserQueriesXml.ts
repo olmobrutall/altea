@@ -23,7 +23,7 @@ export function registerUserQueryXml(): void {
     UserAssetsImporter.register<UserQueryEntity>({
         elementName: "UserQuery",
         create: () => new UserQueryEntity(),
-        load: async guid => (await table(UserQueryEntity).filter(u => u.id == guid).toArray() as UserQueryEntity[])[0],
+        load: async guid => (await table(UserQueryEntity).filter(u => u.id == guid).toArray())[0],
         save: async uq => { await uq.save(); },
         toXml,
         fromXml,

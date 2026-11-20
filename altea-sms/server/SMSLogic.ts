@@ -155,7 +155,7 @@ export namespace SMSLogic {
             .withQuery();
 
         smsTemplatesLazy = sb.globalLazy(
-            () => table(SMSTemplateEntity).toArray() as Promise<SMSTemplateEntity[]>,
+            () => table(SMSTemplateEntity).toArray(),
             { invalidateWith: [SMSTemplateEntity] });
 
         if (options.models !== false)

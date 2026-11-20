@@ -72,7 +72,7 @@ export namespace PropertyRouteLogic {
         sb.schema.synchronizing.push(synchronizeProperties);
 
         propertiesFromLite = sb.globalLazy(
-            async () => new Map((await table(PropertyRouteEntity).toArray() as PropertyRouteEntity[])
+            async () => new Map((await table(PropertyRouteEntity).toArray())
                 .map(pr => [pr.toLite().key(), pr])),
             { invalidateWith: [PropertyRouteEntity] });
 

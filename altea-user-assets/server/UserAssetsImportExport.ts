@@ -425,7 +425,7 @@ export namespace UserAssetsImporter {
     export const database: ImportDatabase = {
         typeCaches: () => TypeLogic.caches(),
         symbols: () => SymbolLogic.allCaches(),
-        roles: async () => new Map((await table(RoleEntity).toArray() as RoleEntity[]).map(r => [r.name, r.toLite() as Lite<RoleEntity>])),
+        roles: async () => new Map((await table(RoleEntity).toArray()).map(r => [r.name, r.toLite() as Lite<RoleEntity>])),
         toStrings: lites => toStrings(lites),
         withSameToString: async lite => {
             const name = lite.toString();
@@ -777,8 +777,8 @@ const typeEntityCache = new Map<string, TypeEntity>();
 export async function warmUserAssetCaches(): Promise<void> {
     queryEntityCache.clear();
     typeEntityCache.clear();
-    for (const q of await table(QueryEntity).toArray() as QueryEntity[])
+    for (const q of await table(QueryEntity).toArray())
         queryEntityCache.set(q.key, q);
-    for (const t of await table(TypeEntity).toArray() as TypeEntity[])
+    for (const t of await table(TypeEntity).toArray())
         typeEntityCache.set(t.cleanName, t);
 }

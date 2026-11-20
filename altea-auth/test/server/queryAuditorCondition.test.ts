@@ -23,7 +23,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
     beforeAll(() => start());
 
     async function targets(): Promise<{ pub: Lite<SampleEntity>; conf: Lite<SampleEntity> }> {
-        const rows = await table(SampleEntity).filter(s => s.name == "PublicSample" || s.name == "ConfidentialSample").toArray() as SampleEntity[];
+        const rows = await table(SampleEntity).filter(s => s.name == "PublicSample" || s.name == "ConfidentialSample").toArray();
         return {
             pub: rows.find(r => r.name === "PublicSample")!.toLite(),
             conf: rows.find(r => r.name === "ConfidentialSample")!.toLite(),
@@ -31,7 +31,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
     }
 
     async function logId(action: string): Promise<number> {
-        const log = await table(SampleLogEntity).filter(l => l.action == action).single() as SampleLogEntity;
+        const log = await table(SampleLogEntity).filter(l => l.action == action).single();
         return log.id as number;
     }
 
@@ -72,8 +72,8 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
     // The caller pinned the ROW itself (a lite), so the target comes from that row.
     test("pinning the row itself reads the target from it", async () => {
         const r = await role(Roles.LogReader);
-        const pub = await table(SampleLogEntity).filter(l => l.action == "log-public").single() as SampleLogEntity;
-        const conf = await table(SampleLogEntity).filter(l => l.action == "log-confidential").single() as SampleLogEntity;
+        const pub = await table(SampleLogEntity).filter(l => l.action == "log-public").single();
+        const conf = await table(SampleLogEntity).filter(l => l.action == "log-confidential").single();
         const pubLite = pub.toLite(), confLite = conf.toLite();
 
         const allowed = await asRole(r, () => table(SampleLogEntity).filter(l => l.is(pubLite)).toArray()) as SampleLogEntity[];
@@ -111,8 +111,8 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
     // what keeps the synchronous `inTypeCondition` able to answer for an auditor condition at all.
     test("the per-instance path answers from the row's own target", async () => {
         const r = await role(Roles.LogReader);
-        const pub = await table(SampleLogEntity).filter(l => l.action == "log-public").single() as SampleLogEntity;
-        const conf = await table(SampleLogEntity).filter(l => l.action == "log-confidential").single() as SampleLogEntity;
+        const pub = await table(SampleLogEntity).filter(l => l.action == "log-public").single();
+        const conf = await table(SampleLogEntity).filter(l => l.action == "log-confidential").single();
 
         await asRole(r, async () => {
             await TypeConditionLogic.fillTypeConditions([pub, conf]);

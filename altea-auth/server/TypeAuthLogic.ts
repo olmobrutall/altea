@@ -721,7 +721,7 @@ export namespace TypeAuthLogic {
     // Build the raw per-role rules from the DB (the GlobalLazy factory — caching/invalidation is the lazy's job).
     async function loadRules(): Promise<Map<string, Map<PrimaryKey, WithConditions<TypeAllowed>>>> {
         const caches = await TypeLogic.caches();
-        const rows = (await table(RuleTypeEntity).toArray() as RuleTypeEntity[]).filter(r => !isLegacyPartRule(r.resource.id, caches));
+        const rows = (await table(RuleTypeEntity).toArray()).filter(r => !isLegacyPartRule(r.resource.id, caches));
         // id -> the shared (interned) TypeConditionSymbol, to resolve each condition row's Lite reference.
         const symbolById = new Map((await SymbolLogic.cache(TypeConditionSymbol)).symbols().map(s => [String(s.id), s]));
         const map = new Map<string, Map<PrimaryKey, WithConditions<TypeAllowed>>>();
@@ -904,7 +904,7 @@ export namespace TypeAuthLogic {
     // `availableConditions` the type registered (so the UI can offer them). The resource Lite carries the
     // clean name as its toStr for display.
     export async function getTypeRulePack(roleId: PrimaryKey): Promise<TypeRulePack> {
-        const role = await table(RoleEntity).filter(r => r.id == roleId).singleOrNull() as RoleEntity | null;
+        const role = await table(RoleEntity).filter(r => r.id == roleId).singleOrNull();
         if (role == null)
             throw new Error(`Role '${roleId}' not found`);
         const roleKey = role.toLite().key();
@@ -914,7 +914,7 @@ export namespace TypeAuthLogic {
         const availableByType = new Map<PrimaryKey, TypeConditionSymbol[]>(
             TypeConditionLogic.types().map(ctor => [caches.typeToId(ctor), TypeConditionLogic.conditionsFor(ctor)]));
         const rules: TypeAllowedRule[] = [];
-        for (const t of await table(TypeEntity).toArray() as TypeEntity[]) {
+        for (const t of await table(TypeEntity).toArray()) {
             // Hide Parts (they inherit their owner — see PartOwnership) and enum side-tables. A SharedPart
             // is NOT a partRootCtor key, so it stays visible with its own manual rules.
             const ctor = caches.tryGetType(t.id);
@@ -965,12 +965,12 @@ export namespace TypeAuthLogic {
     // invalidate the cache. The condition rows (RuleTypeConditionEntity + its symbol junction) are owned,
     // so replacing the array orphan-deletes the old rows and inserts the new on save.
     export async function setTypeRulePack(pack: TypeRulePack): Promise<void> {
-        const role = await table(RoleEntity).filter(r => r.id == pack.role.id).singleOrNull() as RoleEntity | null;
+        const role = await table(RoleEntity).filter(r => r.id == pack.role.id).singleOrNull();
         if (role == null)
             throw new Error(`Role '${pack.role.id}' not found`);
         const roleLite = role.toLite();
         const symbolById = new Map((await SymbolLogic.cache(TypeConditionSymbol)).symbols().map(s => [String(s.id), s]));
-        const current = await table(RuleTypeEntity).filter(rt => rt.role == roleLite).toArray() as RuleTypeEntity[];
+        const current = await table(RuleTypeEntity).filter(rt => rt.role == roleLite).toArray();
         const currentByType = new Map(current.map(rt => [String(rt.resource.id), rt]));
 
         for (const r of pack.rules) {
@@ -997,11 +997,11 @@ export namespace TypeAuthLogic {
 
     // ---- AuthRules XML ------------------------------------------------------------------------
     async function exportXml(ctx: AuthExportCtx): Promise<{ name: string; content: unknown }> {
-        const typeName = new Map((await table(TypeEntity).toArray() as TypeEntity[]).map(t => [String(t.id), t.cleanName]));
+        const typeName = new Map((await table(TypeEntity).toArray()).map(t => [String(t.id), t.cleanName]));
         const condKey = new Map((await SymbolLogic.cache(TypeConditionSymbol)).symbols().map(s => [String(s.id), s.key]));
         const caches = await TypeLogic.caches();
         const rules = await rulesLazy.value();
-        const stored = await table(RuleTypeEntity).toArray() as RuleTypeEntity[];
+        const stored = await table(RuleTypeEntity).toArray();
         const byRole = groupByRole(stored.filter(r =>
             !rules.getAllowed(r.resource.id!, caches, r.role.key()).equals(rules.getAllowedBase(r.resource.id!, caches, r.role.key()))));
         return {
@@ -1037,7 +1037,7 @@ export namespace TypeAuthLogic {
             rootName: "Types",
             elementName: "Type",
             resourceName: TypeEntity.niceName(),
-            stored: (await table(RuleTypeEntity).toArray() as RuleTypeEntity[]).filter(r => !isLegacyPartRule(r.resource.id, caches)),
+            stored: (await table(RuleTypeEntity).toArray()).filter(r => !isLegacyPartRule(r.resource.id, caches)),
             storedKey: r => caches.idToEntity(r.resource.id)?.cleanName ?? String(r.resource.id),
             toResource: s => {
                 const name = ctx.replacements.apply(typeReplacementKey, s);

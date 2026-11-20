@@ -507,7 +507,7 @@ export namespace PredictorLogic {
         const id = published.id;
         await ExecutionMode.global(async () => {
             const others = await table(PredictorEntity)
-                .filter(p => p.publication!.key == key && p.id != id).toArray() as PredictorEntity[];
+                .filter(p => p.publication!.key == key && p.id != id).toArray();
             for (const other of others) {
                 other.publication = null;
                 await Transaction.forceNew(async () => { await other.save(); });

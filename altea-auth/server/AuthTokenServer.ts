@@ -193,7 +193,7 @@ export namespace AuthTokenServer {
 
     // Re-read the user, re-check active/name/password, re-issue the token.
     async function refreshToken(oldToken: TokenPayload): Promise<{ newToken: string; userWithClaims: UserWithClaims }> {
-        const user = await table(UserEntity).filter(u => u.id == oldToken.u).singleOrNull() as UserEntity | null;
+        const user = await table(UserEntity).filter(u => u.id == oldToken.u).singleOrNull();
         if (user == null)
             throw new AuthenticationException(LoginAuthMessage.TheUserIsNotLongerInTheDatabase.niceToString());
         if (user.state !== UserState.Active)

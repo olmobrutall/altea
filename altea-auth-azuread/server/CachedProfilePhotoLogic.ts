@@ -90,7 +90,7 @@ export namespace CachedProfilePhotoLogic {
                     return row;
                 }
 
-                const user = await table(UserEntity).filter(u => u.externalId == oid).singleOrNull() as UserEntity | null;
+                const user = await table(UserEntity).filter(u => u.externalId == oid).singleOrNull();
                 if (user == null)
                     throw new Error(`No user with ExternalId '${oid}'`);
 
@@ -118,7 +118,7 @@ export namespace CachedProfilePhotoLogic {
         const px = toInt(size);
         return table(CachedProfilePhotoEntity)
             .filter(a => a.user.entity.externalId == oid && a.size == px)
-            .singleOrNull() as Promise<CachedProfilePhotoEntity | null>;
+            .singleOrNull();
     }
 
     function isStale(row: CachedProfilePhotoEntity): boolean {

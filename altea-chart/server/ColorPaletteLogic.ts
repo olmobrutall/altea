@@ -37,7 +37,7 @@ export namespace ColorPaletteLogic {
             .withQuery();
 
         // Signum's GlobalLazy over all color palettes, invalidated on any ColorPaletteEntity change.
-        colorPaletteLazy = sb.globalLazy(() => table(ColorPaletteEntity).toArray() as Promise<ColorPaletteEntity[]>,
+        colorPaletteLazy = sb.globalLazy(() => table(ColorPaletteEntity).toArray(),
             { invalidateWith: [ColorPaletteEntity] });
 
         if (sb.webBuilder)

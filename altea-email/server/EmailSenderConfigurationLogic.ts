@@ -71,7 +71,7 @@ export namespace EmailSenderConfigurationLogic {
             .withQuery();
 
         emailSenderCache = sb.globalLazy(
-            () => table(EmailSenderConfigurationEntity).toArray() as Promise<EmailSenderConfigurationEntity[]>,
+            () => table(EmailSenderConfigurationEntity).toArray(),
             { invalidateWith: [EmailSenderConfigurationEntity] });
 
         // The SMTP service's own "fold the typed-in password into the stored one" step. Registered here

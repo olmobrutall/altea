@@ -52,7 +52,7 @@ export namespace SMSProcessLogic {
 
             const messages = await table(SMSMessageEntity)
                 .filter(m => m.sendPackage!.is(pack) && m.state == SMSMessageState.Created)
-                .toArray() as SMSMessageEntity[];
+                .toArray();
 
             await ep.forEach(messages, m => m.destinationNumber,
                 async m => { await Operations.execute(m, SMSMessageOperation.Send); },
@@ -68,7 +68,7 @@ export namespace SMSProcessLogic {
 
             const messages = await table(SMSMessageEntity)
                 .filter(m => m.updatePackage!.is(pack) && m.state == SMSMessageState.Sent && m.updatePackageProcessed == false)
-                .toArray() as SMSMessageEntity[];
+                .toArray();
 
             await ep.forEach(messages, m => m.destinationNumber,
                 async m => { await Operations.execute(m, SMSMessageOperation.UpdateStatus); },

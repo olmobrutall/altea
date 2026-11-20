@@ -53,9 +53,9 @@ async function createWriterRole(): Promise<RoleEntity> {
 
 async function dropWriterRole(): Promise<void> {
     await AuthLogic.withDisabled(() => Transaction.create(async () => {
-        const roles = await table(RoleEntity).filter(r => r.name == WriterName).toArray() as RoleEntity[];
+        const roles = await table(RoleEntity).filter(r => r.name == WriterName).toArray();
         for (const r of roles) {
-            const rules = await table(RuleTypeEntity).filter(rt => rt.role.is(r)).toArray() as RuleTypeEntity[];
+            const rules = await table(RuleTypeEntity).filter(rt => rt.role.is(r)).toArray();
             await deleteList(rules);
             await deleteList([r]);
         }
@@ -103,7 +103,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             await newRow("fz-old", 5).save();
             TypeAuthLogic.isGloballyReadOnly = t => t === SampleEntity;
             await assert.rejects(asRole(writer, async () => {
-                const s = await table(SampleEntity).filter(x => x.name == "fz-old").single() as SampleEntity;
+                const s = await table(SampleEntity).filter(x => x.name == "fz-old").single();
                 s.value = toInt(7);
                 await s.save();
             }), UnauthorizedAccessException);
@@ -132,7 +132,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
         test("is not writable for isAllowedFor, but readable; the same row without the hook is writable", async () => {
             await newRow("fz-ro-ask", 5).save();
             await asRole(writer, async () => {
-                const s = await table(SampleEntity).filter(x => x.name == "fz-ro-ask").single() as SampleEntity;
+                const s = await table(SampleEntity).filter(x => x.name == "fz-ro-ask").single();
                 assert.equal(await TypeAuthLogic.isAllowedFor(s, TypeAllowedBasic.Write, false), true);
 
                 TypeAuthLogic.isEntityReadOnly = e => e instanceof SampleEntity && e.name.startsWith("fz-ro");

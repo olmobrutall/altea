@@ -71,7 +71,7 @@ export namespace DynamicApiLogic {
 
         const { result } = await StartParameters.withIgnoredDatabaseMismatches(async () =>
             await ExecutionMode.global(async () =>
-                await table(DynamicApiEntity).toArray() as DynamicApiEntity[]));
+                await table(DynamicApiEntity).toArray()));
 
         return result;
     }
