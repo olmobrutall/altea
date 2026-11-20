@@ -122,9 +122,8 @@ export namespace TokenMigrationLogic {
     export async function fireTokenSynchronizing(ctx: TokenSyncContext): Promise<void> {
         const run = async (): Promise<void> => {
             for (const { name, handler } of tokenSynchronizing) {
-                SafeConsole.writeColor(Color.white, name);
+                SafeConsole.writeLineColor(Color.white, name);
                 await handler(ctx);
-                SafeConsole.writeLine();
             }
         };
         if (UserHolder.current() == null)

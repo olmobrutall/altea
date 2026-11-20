@@ -606,8 +606,8 @@ export namespace QueryTokenSynchronizer {
      *
      * Two things the prompt does that a plain rename prompt would not, both because a token read out of
      * ANOTHER framework's database arrives wholesale wrong:
-     *  - the header names the ORIGINAL token and the query it belongs to, not the current position (which
-     *    at the query root is an empty line).
+     *  - the header names the ORIGINAL token, not the current position (which at the query root is an empty
+     *    line); the asset and its query are the DelayedConsole lines above it.
      *  - the sub-token whose key is closest to the segment that failed is offered as the `[Enter]`
      *    default, the way `Replacements.selectInteractive` offers its best match. An earlier version
      *    delegated the whole LIST to that prompt, which asked "'X' has been renamed?" — the wrong
@@ -634,6 +634,7 @@ export namespace QueryTokenSynchronizer {
         // `null` is "at the query root".
         let current = token;
         let startingIndex = 0;
+        let firstScreen = true;
 
         for (;;) {
             const subTokens = (current ?? rootTokenOf(queryName)).subTokens(options);
@@ -647,11 +648,14 @@ export namespace QueryTokenSynchronizer {
             const best = wanted == null ? undefined : bestMatch(wanted, subTokens);
 
             // Both tokens start at column 2 — the one that FAILED above the one being built, so the two
-            // spellings line up and the difference is visible at a glance.
-            SafeConsole.writeLine();
+            // spellings line up and the difference is visible at a glance. A blank line only separates one
+            // screen from the next; the first follows its section header directly.
+            if (!firstScreen)
+                SafeConsole.writeLine();
+            firstScreen = false;
             SafeConsole.write("  ");
             SafeConsole.writeColor(Color.darkRed, original);
-            SafeConsole.writeLine(`${remainingText}${Color.darkGray(`   does not resolve in query '${queryKey}' — pick its replacement:`)}`);
+            SafeConsole.writeLine(remainingText);
             SafeConsole.write("  ");
             SafeConsole.writeColor(Color.cyan, current == null ? queryKey : current.fullKey());
             SafeConsole.writeLine(current == null ? Color.darkGray("   (the query root)") : "");
