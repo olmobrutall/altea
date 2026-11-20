@@ -234,6 +234,13 @@ but calls `TokenSyncUtils.syncFilters` / `syncColumns` / `syncOrders` / `syncFil
 because the rows are `@part` rows over a shared `QueryFilterBaseEntity` rather than embeddeds in four
 unrelated MLists.
 
+Each position takes Signum's TWO option sets: its `ParseData` options decide whether a stored token is
+broken (Signum only enters `FixToken` on a `ParseException`), and the narrower set it passes `FixToken`
+is what the picker offers (`TokenPass.parseOptions` / `fixOptions`). The removal / regenerate flags, the
+pass order, Skip being recorded and Regenerate being carried out are each subscriber's Signum ones.
+altea's one addition is on a chart: a column-bound parameter reset by `FixParameters` counts as a change,
+so it is saved; Signum mutates it without marking the chart touched.
+
 A value fix RE-RUNS the value check (Signum's `goto retry`). Two things keep that loop finite where
 Signum's relies on the developer:
 - a list value (`IsIn` / `IsNotIn`) is validated item by item, as Signum's `FilterValueConverter` does;

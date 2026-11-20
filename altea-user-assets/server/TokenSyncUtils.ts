@@ -2,8 +2,10 @@ import { SafeConsole, Color } from "@altea/altea/server/safeConsole";
 import { SubTokensOptions } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
 import type { QueryName } from "@altea/altea/data/dynamicQuery/queryUtils";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
-import { FilterOperation, type FilterOperationKeys } from "@altea/altea/data/dynamicQueries";
+import { FilterOperation, OrderType, type FilterOperationKeys } from "@altea/altea/data/dynamicQueries";
 import { Enum } from "@altea/altea/data/enum";
+import type { Entity } from "@altea/altea/data/entity";
+import type { IUserAssetEntity } from "../data/UserAssets";
 import { QueryTokenEmbedded, type QueryFilterBaseEntity } from "../data/Queries";
 import { QueryTokenSynchronizer } from "./QueryTokenSynchronizer";
 import type { TokenSyncContext } from "./TokenSyncContext";
@@ -13,7 +15,19 @@ import type { TokenSyncContext } from "./TokenSyncContext";
 // not "Continue". Rows are spliced IN PLACE, so the saver's snapshot diff sees a removal.
 
 /** `Continue` when the asset may go on to its next pass; otherwise what was decided for the whole asset. */
-export type SyncResult = "Continue" | "SkipEntity" | "DeleteEntity";
+export type SyncResult = "Continue" | "SkipEntity" | "DeleteEntity" | "RegenerateEntity";
+
+/** How one position of an asset is checked and repaired — the arguments of Signum's `FixToken` there. */
+export interface TokenPass {
+    /** Signum's `ParseData` options for the position: a token that resolves with them is left alone. */
+    parseOptions: SubTokensOptions;
+    /** What the picker offers once it does not. */
+    fixOptions: SubTokensOptions;
+    allowRemoveToken: boolean;
+    allowReGenerate: boolean;
+    /** Printed after the token. Filters and orders print their operation / direction when it is omitted. */
+    remainingText?: string | null;
+}
 
 export interface TokenRepair {
     fix(token: QueryTokenEmbedded): void;
@@ -22,35 +36,26 @@ export interface TokenRepair {
 
 export namespace TokenSyncUtils {
 
-    /** Grouping is what makes an aggregate legal in a token. */
-    export function tokenOptions(groupResults: boolean): SubTokensOptions {
-        return groupResults
-            ? SubTokensOptions.CanElement | SubTokensOptions.CanAggregate
-            : SubTokensOptions.CanElement;
-    }
-
-    export function columnOptions(options: SubTokensOptions): SubTokensOptions {
-        return options | SubTokensOptions.CanManual | SubTokensOptions.CanToArray
-            | SubTokensOptions.CanSnippet | SubTokensOptions.CanOperation;
-    }
-
-    /** One stored token. Removal is the caller's to define: a chart column clears its slot rather than dropping it. */
     export async function syncToken(
         ctx: TokenSyncContext,
         queryName: QueryName,
         token: QueryTokenEmbedded,
-        options: SubTokensOptions,
-        remainingText: string | null,
+        pass: TokenPass,
         repair: TokenRepair,
     ): Promise<SyncResult> {
-        const fixed = await QueryTokenSynchronizer.fixTokenEmbedded(ctx, token, queryName, options,
-            { remainingText, allowRemoveToken: true, allowReGenerate: false });
+        const fixed = await QueryTokenSynchronizer.fixTokenEmbedded(ctx, token, queryName, pass.fixOptions, {
+            parseOptions: pass.parseOptions,
+            remainingText: pass.remainingText,
+            allowRemoveToken: pass.allowRemoveToken,
+            allowReGenerate: pass.allowReGenerate,
+        });
 
         switch (fixed.result) {
             case "Fix": repair.fix(fixed.token!); return "Continue";
             case "RemoveToken": repair.remove(); return "Continue";
             case "SkipEntity": return "SkipEntity";
             case "DeleteEntity": return "DeleteEntity";
+            case "RegenerateEntity": return "RegenerateEntity";
             default: return "Continue";
         }
     }
@@ -59,15 +64,15 @@ export namespace TokenSyncUtils {
         ctx: TokenSyncContext,
         queryName: QueryName,
         filters: F[],
-        options: SubTokensOptions,
+        pass: TokenPass,
         changes: string[],
     ): Promise<SyncResult> {
         for (const filter of [...filters]) {
             if (filter.token == null)
                 continue; // a GROUP row carries no token of its own
 
-            const r = await syncToken(ctx, queryName, filter.token, options | SubTokensOptions.CanAnyAll,
-                filterText(filter), {
+            const r = await syncToken(ctx, queryName, filter.token,
+                { ...pass, remainingText: pass.remainingText !== undefined ? pass.remainingText : filterText(filter) }, {
                     fix: t => { filter.token = t; changes.push("filter -> " + t.tokenString); },
                     remove: () => { removeFrom(filters, filter); changes.push("filter removed"); },
                 });
@@ -77,7 +82,10 @@ export namespace TokenSyncUtils {
         return "Continue";
     }
 
-    /** A column and its summary token; a broken summary is CLEARED, since it is an extra on the column. */
+    /**
+     * A column and its summary token. A broken summary is CLEARED, since it is an extra on the column; it is
+     * parsed with the column's options plus aggregates, as Signum's QueryColumnEmbedded.ParseData does.
+     */
     export async function syncColumns<C extends {
         token: QueryTokenEmbedded;
         displayName: string | null;
@@ -86,13 +94,14 @@ export namespace TokenSyncUtils {
         ctx: TokenSyncContext,
         queryName: QueryName,
         columns: C[],
-        options: SubTokensOptions,
+        pass: TokenPass,
+        summaryFixOptions: SubTokensOptions,
         changes: string[],
     ): Promise<SyncResult> {
         for (const col of [...columns]) {
             const label = col.displayName != null && col.displayName !== "" ? ` '${col.displayName}'` : null;
 
-            let r = await syncToken(ctx, queryName, col.token, columnOptions(options), label, {
+            let r = await syncToken(ctx, queryName, col.token, { ...pass, remainingText: label }, {
                 fix: t => { col.token = t; changes.push("column -> " + t.tokenString); },
                 remove: () => { removeFrom(columns, col); changes.push("column removed"); },
             });
@@ -100,11 +109,15 @@ export namespace TokenSyncUtils {
                 return r;
 
             if (col.summaryToken != null) {
-                r = await syncToken(ctx, queryName, col.summaryToken, options | SubTokensOptions.CanAggregate,
-                    label == null ? null : label + " (Summary)", {
-                        fix: t => { col.summaryToken = t; changes.push("summary -> " + t.tokenString); },
-                        remove: () => { col.summaryToken = null; changes.push("summary token removed"); },
-                    });
+                r = await syncToken(ctx, queryName, col.summaryToken, {
+                    ...pass,
+                    parseOptions: pass.parseOptions | SubTokensOptions.CanAggregate,
+                    fixOptions: summaryFixOptions,
+                    remainingText: label == null ? null : label + " (Summary)",
+                }, {
+                    fix: t => { col.summaryToken = t; changes.push("summary -> " + t.tokenString); },
+                    remove: () => { col.summaryToken = null; changes.push("summary token removed"); },
+                });
                 if (r !== "Continue")
                     return r;
             }
@@ -112,15 +125,19 @@ export namespace TokenSyncUtils {
         return "Continue";
     }
 
-    export async function syncOrders<O extends { token: QueryTokenEmbedded }>(
+    export async function syncOrders<O extends { token: QueryTokenEmbedded; orderType: OrderType }>(
         ctx: TokenSyncContext,
         queryName: QueryName,
         orders: O[],
-        options: SubTokensOptions,
+        pass: TokenPass,
         changes: string[],
     ): Promise<SyncResult> {
         for (const ord of [...orders]) {
-            const r = await syncToken(ctx, queryName, ord.token, options, null, {
+            const r = await syncToken(ctx, queryName, ord.token, {
+                ...pass,
+                remainingText: pass.remainingText !== undefined ? pass.remainingText
+                    : " " + Enum.toName(OrderType, ord.orderType),
+            }, {
                 fix: t => { ord.token = t; changes.push("order -> " + t.tokenString); },
                 remove: () => { removeFrom(orders, ord); changes.push("order removed"); },
             });
@@ -133,13 +150,14 @@ export namespace TokenSyncUtils {
     /**
      * The filter VALUES: a token can resolve while its value no longer means anything (a Lite whose type
      * was renamed, an enum member that is gone). Every repair re-runs the check, as Signum's `goto retry`.
+     * `parseOptions` are the filters' own, which give the token whose type the value is checked against.
      */
     export async function syncFilterValues<F extends QueryFilterBaseEntity>(
         ctx: TokenSyncContext,
         queryKey: string,
         queryName: QueryName,
         filters: F[],
-        options: SubTokensOptions,
+        parseOptions: SubTokensOptions,
         changes: string[],
     ): Promise<SyncResult> {
         for (const item of [...filters]) {
@@ -148,7 +166,7 @@ export namespace TokenSyncUtils {
 
             let resolvedToken;
             try {
-                resolvedToken = QueryLogic.getToken(queryName, item.token.tokenString, options | SubTokensOptions.CanAnyAll);
+                resolvedToken = QueryLogic.getToken(queryName, item.token.tokenString, parseOptions);
             } catch {
                 continue; // the token itself is still broken; nothing to say about its value
             }
@@ -221,6 +239,27 @@ export namespace TokenSyncUtils {
             }
         }
         return "Continue";
+    }
+
+    /** Signum's `Skip*`: the decision is recorded so Apply leaves the asset alone; Apply itself does nothing. */
+    export function skipEntity(ctx: TokenSyncContext, entity: IUserAssetEntity): void {
+        if (ctx.mode === "Record")
+            ctx.addUserAssetAction(entity, "Skip");
+    }
+
+    /**
+     * The Apply half of Signum's `Regenerate*`, which saves a template built from the model's default over
+     * the stored one (same id). Here the fresh template's fields are copied onto the RETRIEVED one, so the
+     * saver's snapshot diff drops the old collection rows instead of leaving them behind.
+     */
+    export function overwriteWith<T extends Entity>(target: T, source: T): void {
+        const skip = new Set(["id", "isNew", "rowVersion", "_snapshot"]);
+        for (const key of Object.keys(source)) {
+            const value = (source as Record<string, unknown>)[key];
+            if (skip.has(key) || value === undefined)
+                continue;
+            (target as Record<string, unknown>)[key] = value;
+        }
     }
 
     /** Prints what was changed on one asset, the way the runner shows it for review. */

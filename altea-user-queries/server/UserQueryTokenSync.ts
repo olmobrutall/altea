@@ -7,7 +7,8 @@ import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { TokenMigrationLogic } from "@altea/altea-user-assets/server/TokenMigrationLogic";
 import { TokenSyncUtils } from "@altea/altea-user-assets/server/TokenSyncUtils";
 import type { TokenSyncContext } from "@altea/altea-user-assets/server/TokenSyncContext";
-import { PaginationMode } from "@altea/altea/data/dynamicQueries";
+import { PaginationMode, SystemTimeMode } from "@altea/altea/data/dynamicQueries";
+import { SubTokensOptions } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
 import { toInt } from "@altea/altea/data/basics";
 import { UserQueryEntity } from "../data/UserQuery";
 
@@ -58,15 +59,38 @@ export namespace UserQueryTokenSync {
             }
 
             const changes: string[] = [];
-            const options = TokenSyncUtils.tokenOptions(uq.groupResults);
 
-            let r = await TokenSyncUtils.syncFilters(ctx, queryName, uq.filters, options, changes);
-            if (r === "Continue") r = await TokenSyncUtils.syncColumns(ctx, queryName, uq.columns, options, changes);
-            if (r === "Continue") r = await TokenSyncUtils.syncOrders(ctx, queryName, uq.orders, options, changes);
-            if (r === "Continue") r = await TokenSyncUtils.syncFilterValues(ctx, uq.query.key, queryName, uq.filters, options, changes);
+            // Signum's UserQueryEntity.ParseData decides what is broken; ProcessUserQuery's `options` is what
+            // the picker offers.
+            const canAggregate = uq.groupResults ? SubTokensOptions.CanAggregate : 0;
+            const canTimeSeries = uq.systemTime?.mode === SystemTimeMode.TimeSeries ? SubTokensOptions.CanTimeSeries : 0;
+            const options = SubTokensOptions.CanElement | canAggregate;
 
-            if (r === "SkipEntity")
+            const filterParse = SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement | canAggregate | canTimeSeries;
+            const removable = { allowRemoveToken: true, allowReGenerate: false };
+
+            let r = await TokenSyncUtils.syncFilters(ctx, queryName, uq.filters,
+                { parseOptions: filterParse, fixOptions: options | SubTokensOptions.CanAnyAll, ...removable }, changes);
+            if (r === "Continue") r = await TokenSyncUtils.syncColumns(ctx, queryName, uq.columns, {
+                parseOptions: SubTokensOptions.CanElement | SubTokensOptions.CanSnippet | SubTokensOptions.CanToArray
+                    | (canAggregate !== 0 ? canAggregate : SubTokensOptions.CanOperation | SubTokensOptions.CanManual)
+                    | canTimeSeries,
+                fixOptions: options | SubTokensOptions.CanManual | SubTokensOptions.CanToArray
+                    | SubTokensOptions.CanSnippet | SubTokensOptions.CanOperation,
+                ...removable,
+            }, options | SubTokensOptions.CanAggregate, changes);
+            if (r === "Continue") r = await TokenSyncUtils.syncOrders(ctx, queryName, uq.orders, {
+                parseOptions: SubTokensOptions.CanElement | SubTokensOptions.CanSnippet | canAggregate,
+                fixOptions: options,
+                ...removable,
+            }, changes);
+            if (r === "Continue") r = await TokenSyncUtils.syncFilterValues(ctx, uq.query.key, queryName, uq.filters, filterParse, changes);
+
+            // A UserQuery has no default to regenerate from, so the picker never offers it.
+            if (r === "SkipEntity" || r === "RegenerateEntity") {
+                TokenSyncUtils.skipEntity(ctx, uq);
                 return;
+            }
 
             if (r === "DeleteEntity") {
                 await deleteUserQuery(ctx, uq);

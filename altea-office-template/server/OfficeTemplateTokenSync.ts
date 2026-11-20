@@ -6,7 +6,8 @@ import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { StringDistance } from "@altea/altea/server/sync/stringDistance";
 import { TokenMigrationLogic } from "@altea/altea-user-assets/server/TokenMigrationLogic";
-import { TokenSyncUtils } from "@altea/altea-user-assets/server/TokenSyncUtils";
+import { TokenSyncUtils, type SyncResult, type TokenPass } from "@altea/altea-user-assets/server/TokenSyncUtils";
+import { SubTokensOptions } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
 import type { TokenSyncContext } from "@altea/altea-user-assets/server/TokenSyncContext";
 import { TextTemplateParser } from "@altea/altea-templating/server/TextTemplateParser";
 import {
@@ -28,16 +29,13 @@ import type { Type, BaseEntity } from "@altea/altea/data/entity";
 //
 // SCOPE — all three halves, in Signum's order:
 //
-//  1. the stored QUERY tokens: the filters and the orders;
-//  2. the DOCUMENT, where `@[Customer.Name]` / `@foreach[Details]` live inside the .docx/.pptx/.xlsx
+//  1. the DOCUMENT, where `@[Customer.Name]` / `@foreach[Details]` live inside the .docx/.pptx/.xlsx
 //     bytes — the same `TemplateSynchronizationContext` @altea/altea-templating drives over text, walked
 //     over a different tree (`OfficeTemplateNodes`' own `synchronize` per node);
+//  2. the stored QUERY tokens (filters, orders, filter values), when the template has a query;
 //  3. the FILE NAME, which is itself a text template.
 //
-// (2) and (3) take a context EACH, as Signum does: the document pass may throw a TemplateSyncException
-// that abandons the template, and the file name is asked about afterwards regardless.
-//
-// A template whose `query` is null is MODEL-only, so it has no query tokens to repair.
+// (1) and (3) take a context EACH, as Signum does.
 
 export namespace OfficeTemplateTokenSync {
     export let avoidSynchronizeTokens = false;
@@ -65,6 +63,8 @@ export namespace OfficeTemplateTokenSync {
                 try {
                     if (known === "Delete")
                         await deleteTemplate(ctx, ot);
+                    else if (known === "Regenerate")
+                        await regenerateTemplate(ctx, ot);
                 } catch (e) {
                     ctx.logError(ot, e);
                 }
@@ -80,45 +80,43 @@ export namespace OfficeTemplateTokenSync {
                 return;
             }
 
-            let touched = false;
-
-            if (ot.query != null) {
-                const changes: string[] = [];
-                const options = TokenSyncUtils.tokenOptions(false);
-
-                let r = await TokenSyncUtils.syncFilters(ctx, queryName!, ot.filters, options, changes);
-                if (r === "Continue") r = await TokenSyncUtils.syncOrders(ctx, queryName!, ot.orders, options, changes);
-                if (r === "Continue") r = await TokenSyncUtils.syncFilterValues(ctx, ot.query.key, queryName!, ot.filters, options, changes);
-
-                if (r === "SkipEntity")
-                    return;
-
-                if (r === "DeleteEntity") {
-                    await deleteTemplate(ctx, ot);
-                    return;
-                }
-
-                TokenSyncUtils.reportChanges(changes);
-                touched = changes.length > 0;
-            }
-
+            const changes: string[] = [];
             const modelType = ot.model == null ? undefined : OfficeModelLogic.toType(ot.model);
 
-            // (2) the DOCUMENT pass.
+            // (1) the DOCUMENT.
             try {
                 if (await synchronizeDocument(ctx, ot, queryName, modelType))
-                    touched = true;
+                    changes.push("document tokens rewritten");
             } catch (e) {
                 if (!(e instanceof TemplateSyncException))
                     throw e;
+                await abandon(ctx, ot, e.result as SyncResult);
+                return;
+            }
 
-                if (e.result === "DeleteEntity") {
-                    await deleteTemplate(ctx, ot);
+            // (2) the QUERY tokens. Signum's OfficeTemplateEntity.ParseData decides what is broken;
+            // ProcessWordTemplate offers CanElement only, never removes, and regenerates when there is a model.
+            if (ot.query != null && queryName != null) {
+                const canAggregate = ot.groupResults ? SubTokensOptions.CanAggregate : 0;
+                const filterParse = SubTokensOptions.CanElement | SubTokensOptions.CanNested | canAggregate | SubTokensOptions.CanAnyAll;
+                const pass = (parseOptions: SubTokensOptions, remainingText: string): TokenPass => ({
+                    parseOptions,
+                    fixOptions: SubTokensOptions.CanElement,
+                    allowRemoveToken: false,
+                    allowReGenerate: ot.model != null,
+                    remainingText,
+                });
+
+                let r = await TokenSyncUtils.syncFilters(ctx, queryName, ot.filters, pass(filterParse, " Filters"), changes);
+                if (r === "Continue") r = await TokenSyncUtils.syncOrders(ctx, queryName, ot.orders,
+                    pass(SubTokensOptions.CanElement | SubTokensOptions.CanNested | canAggregate, " Orders"), changes);
+                if (r === "Continue") r = await TokenSyncUtils.syncFilterValues(ctx, ot.query.key, queryName, ot.filters,
+                    filterParse, changes);
+
+                if (r !== "Continue") {
+                    await abandon(ctx, ot, r);
                     return;
                 }
-                // SkipEntity, and RegenerateEntity — which reseeds a template from its model's DEFAULT
-                // document, an office-module operation nothing here can do, so it is treated as Skip.
-                return;
             }
 
             // (3) the FILE NAME, itself a text template.
@@ -127,23 +125,30 @@ export namespace OfficeTemplateTokenSync {
                 const newFileName = await TextTemplateParser.synchronize(ot.fileName, sc);
                 if (newFileName != ot.fileName) {
                     ot.fileName = newFileName!;
-                    touched = true;
+                    changes.push("FileName -> " + newFileName);
                 }
             } catch (e) {
                 if (!(e instanceof TemplateSyncException))
                     throw e;
-
-                if (e.result === "DeleteEntity") {
-                    await deleteTemplate(ctx, ot);
-                    return;
-                }
+                await abandon(ctx, ot, e.result as SyncResult);
                 return;
             }
 
-            if (touched && ctx.mode === "Apply")
+            TokenSyncUtils.reportChanges(changes);
+
+            if (changes.length > 0 && ctx.mode === "Apply")
                 await ExecutionMode.global(() => Transaction.forceNew(async () => { await ot.save(); }));
         } catch (e) {
             ctx.logError(ot, e);
+        }
+    }
+
+    async function abandon(ctx: TokenSyncContext, ot: OfficeTemplateEntity, r: SyncResult): Promise<void> {
+        switch (r) {
+            case "SkipEntity": TokenSyncUtils.skipEntity(ctx, ot); return;
+            case "DeleteEntity": await deleteTemplate(ctx, ot); return;
+            case "RegenerateEntity": await regenerateTemplate(ctx, ot); return;
+            default: throw new Error(`Unexpected ${r}`);
         }
     }
 
@@ -200,10 +205,39 @@ export namespace OfficeTemplateTokenSync {
         return true;
     }
 
+    /** Signum's DeleteWordTemplateAndFile: the document goes with the template. */
     async function deleteTemplate(ctx: TokenSyncContext, ot: OfficeTemplateEntity): Promise<void> {
         if (ctx.mode === "Record")
             ctx.addUserAssetAction(ot, "Delete");
         else
-            await ExecutionMode.global(() => Transaction.forceNew(async () => { await ot.delete(); }));
+            await ExecutionMode.global(() => Transaction.forceNew(async () => {
+                const file = ot.template;
+                await ot.delete();
+                await file.delete();
+            }));
+    }
+
+    /**
+     * Signum's RegenerateWordTemplateAndFile: the model's default DOCUMENT replaces this template's bytes and
+     * file name, in the same file row; the template's other fields stay.
+     */
+    async function regenerateTemplate(ctx: TokenSyncContext, ot: OfficeTemplateEntity): Promise<void> {
+        if (ctx.mode === "Record") {
+            ctx.addUserAssetAction(ot, "Regenerate");
+            return;
+        }
+
+        const model = ot.model;
+        if (model == null || !OfficeModelLogic.hasDefaultTemplateConstructor(model))
+            return;
+
+        const fresh = await OfficeModelLogic.createDefaultTemplateInternal(model);
+        await ExecutionMode.global(() => Transaction.forceNew(async () => {
+            const file = ot.template;
+            file.allowChange = true;
+            file.binaryFile = fresh.template.binaryFile;
+            file.fileName = fresh.template.fileName;
+            await ot.save();
+        }));
     }
 }

@@ -6,8 +6,7 @@ import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { SubTokensOptions } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
 import { TokenMigrationLogic } from "@altea/altea-user-assets/server/TokenMigrationLogic";
-import { TokenSyncUtils } from "@altea/altea-user-assets/server/TokenSyncUtils";
-import { QueryTokenSynchronizer } from "@altea/altea-user-assets/server/QueryTokenSynchronizer";
+import { TokenSyncUtils, type SyncResult, type TokenPass } from "@altea/altea-user-assets/server/TokenSyncUtils";
 import type { TokenSyncContext } from "@altea/altea-user-assets/server/TokenSyncContext";
 import { StringDistance } from "@altea/altea/server/sync/stringDistance";
 import { TextTemplateParser } from "@altea/altea-templating/server/TextTemplateParser";
@@ -18,19 +17,9 @@ import { EmailTemplateEntity } from "../data/EmailTemplate";
 import { EmailModelLogic } from "./EmailModelLogic";
 
 // The EmailTemplate half of Signum's `TokenMigrationLogic.TokenSynchronizing` subscription
-// (EmailTemplateLogic.TokenMigration_Sync / ProcessEmailTemplate).
-//
-// SCOPE — BOTH halves, in this order:
-//
-//  1. the stored QUERY tokens: the filters, the orders, and the `from` address token;
-//  2. the BODY TEXT of each message, where `@[Customer.Name]` / `@foreach[Details]` live — Signum's
-//     `TextTemplateParser.Synchronize` over a `TemplateSynchronizationContext`.
-//
-// ONE context spans every message, as Signum has it, so a decision answered for the first culture is not
-// asked again for the rest.
-//
-// A template whose `query` is null is MODEL-only (its data comes from a code-declared model, not a
-// query), so it has no query tokens to repair at all.
+// (EmailTemplateLogic.TokenMigration_Sync / ProcessEmailTemplate), in Signum's order: the query tokens
+// (from, recipients, filters, orders, filter values) when the template has a query, then the BODY TEXT
+// of each message, which a model-only template has too.
 
 export namespace EmailTemplateTokenSync {
     /** Signum's `AvoidSynchronizeTokens` — a host with thousands of templates can opt out. */
@@ -59,9 +48,8 @@ export namespace EmailTemplateTokenSync {
                 try {
                     if (known === "Delete")
                         await deleteTemplate(ctx, et);
-                    // Skip / Regenerate: Signum's Regenerate reseeds a template from its model's default
-                    // text, which is a template-module operation rather than a token decision; nothing
-                    // here can do it, so it is treated as Skip.
+                    else if (known === "Regenerate")
+                        await regenerateTemplate(ctx, et);
                 } catch (e) {
                     ctx.logError(et, e);
                 }
@@ -70,86 +58,97 @@ export namespace EmailTemplateTokenSync {
         }
 
         try {
-            if (et.query == null)
-                return; // model-only (see the header)
-
-            const queryName = QueryLogic.tryToQueryName(et.query.key);
-            if (queryName == null) {
+            const queryName = et.query == null ? undefined : QueryLogic.tryToQueryName(et.query.key);
+            if (et.query != null && queryName == null) {
                 SafeConsole.writeLineColor(Color.darkRed,
                     `  EmailTemplate '${et.name}': query '${et.query.key}' no longer exists`);
                 return;
             }
 
             const changes: string[] = [];
-            const options = TokenSyncUtils.tokenOptions(false);
 
-            let r = await TokenSyncUtils.syncFilters(ctx, queryName, et.filters, options, changes);
-            if (r === "Continue") r = await TokenSyncUtils.syncOrders(ctx, queryName, et.orders, options, changes);
-            if (r === "Continue") r = await TokenSyncUtils.syncFilterValues(ctx, et.query.key, queryName, et.filters, options, changes);
+            if (et.query != null && queryName != null) {
+                // Signum's EmailTemplateEntity.ParseData decides what is broken; ProcessEmailTemplate offers
+                // CanElement only, never removes, and regenerates when there is a model to regenerate from.
+                const canAggregate = et.groupResults ? SubTokensOptions.CanAggregate : 0;
+                const filterParse = SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement | canAggregate;
+                const pass = (parseOptions: SubTokensOptions, remainingText: string): TokenPass => ({
+                    parseOptions,
+                    fixOptions: SubTokensOptions.CanElement,
+                    allowRemoveToken: false,
+                    allowReGenerate: et.model != null,
+                    remainingText,
+                });
 
-            if (r === "SkipEntity")
-                return;
+                let r: SyncResult = "Continue";
 
-            if (r === "DeleteEntity") {
-                await deleteTemplate(ctx, et);
+                const from = et.from;
+                if (from?.token != null)
+                    r = await TokenSyncUtils.syncToken(ctx, queryName, from.token, pass(SubTokensOptions.CanElement, " From"), {
+                        fix: t => { from.token = t; changes.push("From -> " + t.tokenString); },
+                        remove: () => { from.token = null; changes.push("From removed"); },
+                    });
+
+                for (const rec of [...et.recipients]) {
+                    if (r !== "Continue")
+                        break;
+                    if (rec.token == null)
+                        continue;
+                    r = await TokenSyncUtils.syncToken(ctx, queryName, rec.token, pass(SubTokensOptions.CanElement, " Recipient"), {
+                        fix: t => { rec.token = t; changes.push("recipient -> " + t.tokenString); },
+                        remove: () => { et.recipients.splice(et.recipients.indexOf(rec), 1); changes.push("recipient removed"); },
+                    });
+                }
+
+                if (r === "Continue") r = await TokenSyncUtils.syncFilters(ctx, queryName, et.filters,
+                    pass(filterParse, " Filters"), changes);
+                if (r === "Continue") r = await TokenSyncUtils.syncOrders(ctx, queryName, et.orders,
+                    pass(SubTokensOptions.CanElement | canAggregate, " Orders"), changes);
+                if (r === "Continue") r = await TokenSyncUtils.syncFilterValues(ctx, et.query.key, queryName, et.filters,
+                    filterParse, changes);
+
+                if (r !== "Continue") {
+                    await abandon(ctx, et, r);
+                    return;
+                }
+            }
+
+            // The BODY-TEXT pass: Signum's `TextTemplateParser.Synchronize` over each message's Subject and
+            // Text, with a context per message.
+            let bodyTouched = false;
+            try {
+                const modelType = et.model == null ? undefined : EmailModelLogic.toType(et.model);
+                for (const m of et.messages) {
+                    const sc = new TemplateSynchronizationContext(et, ctx, new StringDistance(), queryName, modelType);
+
+                    const newSubject = await TextTemplateParser.synchronize(m.subject, sc);
+                    if (newSubject != m.subject) { m.subject = newSubject!; bodyTouched = true; changes.push("message subject updated"); }
+
+                    const newText = await TextTemplateParser.synchronize(m.text, sc);
+                    if (newText != m.text) { m.text = newText!; bodyTouched = true; changes.push("message text updated"); }
+                }
+            } catch (e) {
+                if (!(e instanceof TemplateSyncException))
+                    throw e;
+                await abandon(ctx, et, e.result as SyncResult);
                 return;
             }
 
             TokenSyncUtils.reportChanges(changes);
 
-            let touched = changes.length > 0;
-
-            // Signum's `et.From.Token` pass. `allowRemoveToken: false` — the token IS the from address
-            // when `addressSource` is QueryToken, so removing it would leave the template with no sender.
-            if (et.from?.token != null) {
-                const fixed = await QueryTokenSynchronizer.fixTokenEmbedded(ctx, et.from.token, queryName,
-                    SubTokensOptions.CanElement,
-                    { remainingText: " From", allowRemoveToken: false, allowReGenerate: et.model != null });
-
-                if (fixed.result === "Fix") {
-                    et.from.token = fixed.token;
-                    touched = true;
-                } else if (fixed.result === "SkipEntity") {
-                    return;
-                } else if (fixed.result === "DeleteEntity") {
-                    await deleteTemplate(ctx, et);
-                    return;
-                }
-            }
-
-            // The BODY-TEXT pass, per message (one per culture): Signum's `TextTemplateParser.Synchronize`
-            // over each Subject and Text. ONE context for the whole template, as Signum has it, so a
-            // decision answered for the first culture is not asked again for the rest.
-            try {
-                const sc = new TemplateSynchronizationContext(et, ctx, new StringDistance(), queryName,
-                    et.model == null ? undefined : EmailModelLogic.toType(et.model));
-
-                for (const m of et.messages) {
-                    const newSubject = await TextTemplateParser.synchronize(m.subject, sc);
-                    if (newSubject != m.subject) { m.subject = newSubject!; touched = true; }
-
-                    const newText = await TextTemplateParser.synchronize(m.text, sc);
-                    if (newText != m.text) { m.text = newText!; touched = true; }
-                }
-            } catch (e) {
-                if (!(e instanceof TemplateSyncException))
-                    throw e;
-
-                // Signum maps these three the same way the filter walk above does.
-                if (e.result === "DeleteEntity") {
-                    await deleteTemplate(ctx, et);
-                    return;
-                }
-                // SkipEntity, and RegenerateEntity — which reseeds a template from its model's default
-                // text, a template-module operation nothing here can do (see the note in the Apply
-                // branch above), so it is treated as Skip.
-                return;
-            }
-
-            if (touched && ctx.mode === "Apply")
+            if ((changes.length > 0 || bodyTouched) && ctx.mode === "Apply")
                 await ExecutionMode.global(() => Transaction.forceNew(async () => { await et.save(); }));
         } catch (e) {
             ctx.logError(et, e);
+        }
+    }
+
+    async function abandon(ctx: TokenSyncContext, et: EmailTemplateEntity, r: SyncResult): Promise<void> {
+        switch (r) {
+            case "SkipEntity": TokenSyncUtils.skipEntity(ctx, et); return;
+            case "DeleteEntity": await deleteTemplate(ctx, et); return;
+            case "RegenerateEntity": await regenerateTemplate(ctx, et); return;
+            default: throw new Error(`Unexpected ${r}`);
         }
     }
 
@@ -158,5 +157,22 @@ export namespace EmailTemplateTokenSync {
             ctx.addUserAssetAction(et, "Delete");
         else
             await ExecutionMode.global(() => Transaction.forceNew(async () => { await et.delete(); }));
+    }
+
+    /** Signum's RegenerateEmailTemplate: the model's default template, saved over this one. */
+    async function regenerateTemplate(ctx: TokenSyncContext, et: EmailTemplateEntity): Promise<void> {
+        if (ctx.mode === "Record") {
+            ctx.addUserAssetAction(et, "Regenerate");
+            return;
+        }
+
+        const model = et.model;
+        if (model == null)
+            return;
+
+        await ExecutionMode.global(() => Transaction.forceNew(async () => {
+            TokenSyncUtils.overwriteWith(et, await EmailModelLogic.createDefaultTemplateInternal(model));
+            await et.save();
+        }));
     }
 }

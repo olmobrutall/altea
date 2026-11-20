@@ -46,6 +46,11 @@ export interface FixTokenOptions {
     allowReGenerate: boolean;
     /** Open the picker even when the token resolves — "Fix Token Instead" on a token that is fine as stored. */
     forceChange?: boolean;
+    /**
+     * What decides that a stored token is broken — Signum's `ParseData` options, which are often wider than
+     * the ones the picker then offers. Defaults to the picker's.
+     */
+    parseOptions?: SubTokensOptions;
 }
 
 export namespace QueryTokenSynchronizer {
@@ -96,7 +101,7 @@ export namespace QueryTokenSynchronizer {
         opts: FixTokenOptions,
     ): Promise<{ result: FixTokenResult; token: QueryTokenEmbedded | null }> {
         // See the header: altea discovers staleness rather than reading a flag.
-        if (resolves(token.tokenString, queryName, options))
+        if (resolves(token.tokenString, queryName, opts.parseOptions ?? options))
             return { result: "Nothing", token };
 
         const fixed = await fixToken(ctx, token.tokenString, queryName, options, opts);
