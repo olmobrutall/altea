@@ -617,6 +617,15 @@ export namespace AuthLogic {
             return existing.toLite() as Lite<RoleEntity>;
 
         return await withDisabled(() => ExecutionMode.global(async () => {
+            // The graph reads COMMITTED state (globalLazy → Transaction.forceNew) and resets only after the
+            // real commit, so a merge role created earlier in THIS transaction — a sync assigning the same
+            // role combination to several users — is not in it yet, and inserting again violates
+            // UIX_Role_Name. Re-check in the current transaction before inserting (only on a cache miss).
+            // Signum's `newRoles` dictionary covers the same case for its one bulk caller.
+            const inTransaction = await table(RoleEntity).filter(r => r.name == name).map(r => r.toLite()).firstOrNull();
+            if (inTransaction != null)
+                return inTransaction;
+
             const created = RoleEntity.create({
                 name,
                 mergeStrategy: MergeStrategy.Union,

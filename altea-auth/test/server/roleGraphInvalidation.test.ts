@@ -1,4 +1,4 @@
-import { describe, test, beforeAll } from "vitest";
+import { describe, test, beforeAll, onTestFinished } from "vitest";
 import assert from "node:assert/strict";
 import { Transaction } from "@altea/altea/server/connection/transaction";
 import { MergeStrategy, RoleEntity } from "@altea/altea-auth/data/Role";
@@ -33,5 +33,38 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
 
         const after = await AuthLogic.roleGraph();
         assert.ok(![...after.rolesByKey.values()].some(r => r.name === name), "the deleted role left the graph");
+    });
+
+    // A sync assigns the same role combination to several users in ONE transaction: the second request for
+    // the merge role must find the one the first created (not yet committed, so not in the graph) instead of
+    // inserting a duplicate into UIX_Role_Name.
+    test("the same trivial merge twice in one transaction is one role", async () => {
+        // Production semantics: the graph reloads from COMMITTED state (setup turns on read-your-writes for
+        // the other suites, which would hide exactly this bug).
+        const connector = await start();
+        const readUncommitted = connector.schema.globalLazyReadUncommitted;
+        connector.schema.globalLazyReadUncommitted = false;
+        AuthLogic.invalidateRoles();
+        onTestFinished(() => { connector.schema.globalLazyReadUncommitted = readUncommitted; AuthLogic.invalidateRoles(); });
+
+        const stamp = Date.now();
+        const a = RoleEntity.create({ name: "AuthTest_MergeA_" + stamp, mergeStrategy: MergeStrategy.Union, isTrivialMerge: false, description: null, inheritsFrom: [] });
+        const b = RoleEntity.create({ name: "AuthTest_MergeB_" + stamp, mergeStrategy: MergeStrategy.Union, isTrivialMerge: false, description: null, inheritsFrom: [] });
+        await Transaction.create(async () => { await a.save(); await b.save(); });
+
+        const rollback = new Error("rollback");
+        try {
+            await Transaction.create(async () => {
+                const first = await AuthLogic.getOrCreateTrivialMergeRole([a.toLite(), b.toLite()]);
+                const second = await AuthLogic.getOrCreateTrivialMergeRole([b.toLite(), a.toLite()]);
+                assert.ok(first.is(second), "the second call reuses the merge role created in this transaction");
+                throw rollback;
+            });
+        } catch (e) {
+            if (e !== rollback)
+                throw e;
+        } finally {
+            await Transaction.create(async () => { await a.delete(); await b.delete(); });
+        }
     });
 });
