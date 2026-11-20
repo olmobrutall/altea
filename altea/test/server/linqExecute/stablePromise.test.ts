@@ -187,8 +187,7 @@ describe("stable promises — the mechanism", () => {
     test("a factory awaiting its own lazy reports the cycle instead of hanging", async () => {
         // eslint-disable-next-line prefer-const
         let lazy: ResetLazy<number[]>;
-        lazy = new ResetLazy<number[]>(async () => { await Promise.resolve(); return await lazy.value(); });
-        lazy.name = "Selfish";
+        lazy = new ResetLazy<number[]>(async () => { await Promise.resolve(); return await lazy.value(); }, undefined, "Selfish");
 
         await assert.rejects(() => lazy.value(), (e: Error) => /ResetLazy "Selfish" depends on itself.*Selfish → Selfish/.test(e.message));
     });

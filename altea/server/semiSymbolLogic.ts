@@ -60,7 +60,7 @@ export namespace SemiSymbolLogic {
                 ctor,
                 getSemiSymbols,
                 // Global mode, as Signum's `sb.GlobalLazy` loads it — an authorization gate must not run on the load.
-                lazy: Object.assign(new ResetLazy<Map<string, T>>(() => ExecutionMode.global(() => buildCache(ctor))), { name: ctor.name }),
+                lazy: new ResetLazy<Map<string, T>>(() => ExecutionMode.global(() => buildCache(ctor)), undefined, ctor.name),
             } as SemiSymbolTypeLogic<SemiSymbol>);
 
         sb.schema.generating.push(schema => generateSemiSymbols(schema, ctor));

@@ -84,8 +84,7 @@ export namespace GlobalLazy {
             // transaction so a test sees its own uncommitted writes — Signum's `Transaction.InTestTransaction
             // ? null : Transaction.ForceNew()`.
             (options?.schema?.globalLazyReadUncommitted ? Transaction.create : Transaction.forceNew)(factory)),
-            options?.runtimeType);
-        lazy.name = options?.name;
+            options?.runtimeType, options?.name);
         registered.add(lazy as ResetLazy<unknown>);
         return lazy;
     }

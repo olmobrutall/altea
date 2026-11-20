@@ -172,8 +172,7 @@ export class TypeLogic {
     static start(schema: Schema): void {
         // Global mode, as Signum's `sb.GlobalLazy` loads it: the load reads TypeEntity, and an authorization gate
         // on that read would itself ask for these caches — a lazy waiting on its own load.
-        schema.typeCaches = new ResetLazy<TypeCaches>(() => ExecutionMode.global(() => buildCaches(schema)));
-        schema.typeCaches.name = "TypeCaches";
+        schema.typeCaches = new ResetLazy<TypeCaches>(() => ExecutionMode.global(() => buildCaches(schema)), undefined, "TypeCaches");
 
         if (!schema.generating.includes(generateTypeEntities))
             schema.generating.push(generateTypeEntities);

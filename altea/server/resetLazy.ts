@@ -65,16 +65,16 @@ export class ResetLazy<T> implements IResetLazy {
     invalidations = 0;
     sumLoadTime = 0;
 
-    // Signum's `ResetLazyStats.Type` — a label for the statistics panel (the cached type's name, or
-    // whatever the registrar passes). Purely descriptive.
-    name?: string;
-
     // `runtimeType` — the DECLARED type of the value — is what makes this cache readable from inside a QUERY
     // through `.$v`. It is not needed to be stable: every ResetLazy is (see `settled`), which is what lets
     // synchronous engine code demand one mid-bind. See server/stablePromise.ts.
+    //
+    // `name` is Signum's `ResetLazyStats.Type` — a label for the statistics panel and for a
+    // ResetLazyCycleError (the cached type's name, or whatever the registrar passes). Purely descriptive.
     constructor(
         private readonly valueFactory: () => Promise<T>,
         private readonly runtimeType?: () => RuntimeType,
+        public name?: string,
     ) { }
 
     // The cached value, resolved once and reused until `reset()`. Concurrent callers share the
