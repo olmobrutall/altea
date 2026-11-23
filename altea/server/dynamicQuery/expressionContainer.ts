@@ -15,6 +15,7 @@ import { LocalizableMessage } from "../../data/utils/localization";
 import { expressionKeyOf } from "../../data/lambdaMembers";
 import { enumNameOf } from "../../data/registration";
 import { Enum } from "../../data/enum";
+import { isStablePromise, stableValue } from "../stablePromise";
 
 // The SERVER-side registration of a cross-entity expression (Signum's ExtensionInfo). Holds the
 // un-serializable bits — the quoted `lambda` and its provenance `meta` — that only the server needs
@@ -111,14 +112,15 @@ export class ExpressionContainer {
      * (Signum's `enumMessage.ToString()`), and a key's text is its `toString()`, as Signum's: a stored
      * column must mean the same thing in every environment, and ids differ between them.
      *
-     * `getKeys` is SYNCHRONOUS — a token is resolved while a query is parsed — so it reads a cache that is
-     * already warm (a lazy loaded at start-up, read with `valueOrUndefined`).
+     * `getKeys` may answer ASYNCHRONOUSLY — typically a global lazy's `value()`, as Signum's reads its
+     * ResetLazy — and the children are then listed through the async sub-token path (`getSubTokens`,
+     * `QueryLogic.getTokenAsync`). The synchronous path (`subTokens`, `getToken`) sees them once loaded.
      */
     registerWithParameter<E extends BaseEntity, K, V>(
         sourceType: Type<E>,
         keyType: Function | object | "string" | "number",
         lambda: Quoted<(source: E, key: K) => V>,
-        getKeys: (parent: QueryToken) => readonly K[],
+        getKeys: (parent: QueryToken) => readonly K[] | Promise<readonly K[]>,
         caption: LocalizableMessage | IndexerOptions<K>,
     ): RegisteredIndexer {
         const opts: IndexerOptions<K> = caption instanceof LocalizableMessage
@@ -133,7 +135,7 @@ export class ExpressionContainer {
         const reg: RegisteredIndexer = {
             sourceType, prefix: opts.prefix, niceName: opts.niceName ?? (() => opts.prefix),
             resultType: body.type, implementations: opts.implementations ?? autoImplementations(elementType),
-            keyRuntimeType, lambda, getKeys: getKeys as (parent: QueryToken) => readonly unknown[],
+            keyRuntimeType, lambda, getKeys: getKeys as (parent: QueryToken) => readonly unknown[] | Promise<readonly unknown[]>,
             keyText: (opts.keyText as ((k: unknown) => string) | undefined) ?? defaultKeyText(keyRuntimeType),
             keyNiceName: (opts.keyNiceName as ((k: unknown) => string) | undefined) ?? (opts.keyText as ((k: unknown) => string) | undefined) ?? defaultKeyNiceName(keyRuntimeType),
             autoExpand: opts.autoExpand ?? false,
@@ -154,12 +156,45 @@ export class ExpressionContainer {
         return out;
     }
 
-    /** The server's listing of a container's children (the indexer-keys provider). */
+    /** The server's SYNCHRONOUS listing of a container's children (the indexer-keys provider): the keys an
+     *  asynchronous `getKeys` has already loaded, none while it is still loading — the async listing
+     *  ({@link indexerKeysAsync}, through `getSubTokens`) is the one that waits for them. */
     indexerKeys(container: IndexerContainerToken): IndexerKey[] {
         const reg = container.info.serverInfo as RegisteredIndexer | undefined;
         if (reg == undefined)
             return [];
-        return reg.getKeys(container.parent!).map(k => ({ key: reg.keyText(k), niceName: reg.keyNiceName(k), value: k }));
+        const keys = reg.getKeys(container.parent!);
+        if (!(keys instanceof Promise))
+            return this.toKeys(reg, reg.lastKeys = keys);
+        if (isStablePromise(keys) && keys.resolvedValue != null)
+            return this.toKeys(reg, reg.lastKeys = stableValue(keys) as readonly unknown[]);
+        // Still loading (the first time, or reloading after the cache was invalidated): the keys loaded
+        // last, refreshed when this load settles.
+        void keys.then(k => { reg.lastKeys = k; }, () => { });
+        return this.toKeys(reg, reg.lastKeys ?? []);
+    }
+
+    /**
+     * Load the keys of every registration whose `getKeys` does not depend on its parent token (it takes no
+     * argument) — at schema initialization, so the synchronous listing has them before anything is served.
+     */
+    async preloadIndexerKeys(): Promise<void> {
+        for (const byPrefix of this.indexers.values())
+            for (const reg of byPrefix.values())
+                if (reg.getKeys.length === 0)
+                    reg.lastKeys = await (reg.getKeys as () => readonly unknown[] | Promise<readonly unknown[]>)();
+    }
+
+    /** The children of a container, waiting for an asynchronous `getKeys`. */
+    async indexerKeysAsync(container: IndexerContainerToken): Promise<IndexerKey[]> {
+        const reg = container.info.serverInfo as RegisteredIndexer | undefined;
+        if (reg == undefined)
+            return [];
+        return this.toKeys(reg, reg.lastKeys = await reg.getKeys(container.parent!));
+    }
+
+    private toKeys(reg: RegisteredIndexer, keys: readonly unknown[]): IndexerKey[] {
+        return keys.map(k => ({ key: reg.keyText(k), niceName: reg.keyNiceName(k), value: k }));
     }
 
     // The body with the source replaced by the parent and the key by a constant — Signum's
@@ -355,7 +390,9 @@ interface RegisteredIndexer {
     readonly implementations?: Implementations;
     readonly keyRuntimeType: RuntimeType;
     readonly lambda: unknown; // Quoted<(source, key) => result>
-    readonly getKeys: (parent: QueryToken) => readonly unknown[];
+    readonly getKeys: (parent: QueryToken) => readonly unknown[] | Promise<readonly unknown[]>;
+    /** The keys last listed — what the synchronous listing answers while an asynchronous `getKeys` reloads. */
+    lastKeys?: readonly unknown[];
     readonly keyText: (key: unknown) => string;
     readonly keyNiceName: (key: unknown) => string;
     readonly autoExpand: boolean;

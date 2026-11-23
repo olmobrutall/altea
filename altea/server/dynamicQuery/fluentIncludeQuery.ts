@@ -34,7 +34,7 @@ declare module "../schema/fluentInclude" {
         // Signum's WithExpressionWithParameter: an expression from this entity T with a PARAMETER — a
         // `[Prefix]` container whose children are one per key `getKeys` lists (see
         // ExpressionContainer.registerWithParameter).
-        withExpressionWithParameter<K, V>(keyType: Function | object | "string" | "number", lambda: Quoted<(source: T, key: K) => V>, getKeys: (parent: QueryToken) => readonly K[], caption: LocalizableMessage | IndexerOptions<K>): this;
+        withExpressionWithParameter<K, V>(keyType: Function | object | "string" | "number", lambda: Quoted<(source: T, key: K) => V>, getKeys: (parent: QueryToken) => readonly K[] | Promise<readonly K[]>, caption: LocalizableMessage | IndexerOptions<K>): this;
     }
 }
 
@@ -69,7 +69,15 @@ FluentInclude.prototype.withExpressionFrom = function <T extends Entity, F exten
     return this;
 };
 
-FluentInclude.prototype.withExpressionWithParameter = function <T extends Entity, K, V>(this: FluentInclude<T>, keyType: Function | object | "string" | "number", lambda: Quoted<(source: T, key: K) => V>, getKeys: (parent: QueryToken) => readonly K[], caption: LocalizableMessage | IndexerOptions<K>): FluentInclude<T> {
+// The schemas whose initialization already preloads the asynchronous keys (one hook per schema).
+const preloadRegistered = new WeakSet<object>();
+
+FluentInclude.prototype.withExpressionWithParameter = function <T extends Entity, K, V>(this: FluentInclude<T>, keyType: Function | object | "string" | "number", lambda: Quoted<(source: T, key: K) => V>, getKeys: (parent: QueryToken) => readonly K[] | Promise<readonly K[]>, caption: LocalizableMessage | IndexerOptions<K>): FluentInclude<T> {
     QueryLogic.expressions.registerWithParameter(this.type, keyType, lambda, getKeys, caption);
+    // Keys that load asynchronously are loaded once at initialization, so the synchronous token path has them.
+    if (!preloadRegistered.has(this.schemaBuilder.schema)) {
+        preloadRegistered.add(this.schemaBuilder.schema);
+        this.schemaBuilder.schema.initializing.push(() => QueryLogic.expressions.preloadIndexerKeys());
+    }
     return this;
 };

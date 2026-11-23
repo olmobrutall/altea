@@ -12,7 +12,7 @@ import { Entity } from "../data/entity";
 import { QueryEntity } from "../data/queryEntity";
 import { Temporal, Decimal } from "../data/basics";
 import { Enum } from "../data/enum";
-import { SubTokensOptionsAll, IndexerContainerToken } from "../data/dynamicQuery/tokens";
+import { SubTokensOptionsAll, IndexerContainerToken, getSubTokens } from "../data/dynamicQuery/tokens";
 import { AggregateToken } from "../data/dynamicQuery/tokens/aggregateToken";
 import { serializeServerToken, type ServerTokenJson } from "../data/dynamicQuery/tokenSerializer";
 import type { QueryName } from "../data/dynamicQuery/queryUtils";
@@ -69,6 +69,7 @@ export namespace QueryServer {
             { params: CustomType<{ queryKey: string }>(), req: CustomType<WireQueryRequest>(), res: CustomType<WireResultTable>() },
             async (req, res) => {
                 const wire = await req.jsonTyped() as WireQueryRequest;
+                await warmTokens(resolveQueryName(wire.queryKey), requestTokenStrings(wire));
                 const request = parseQueryRequest(wire);
                 // Query authorization (Signum's AssertQueryAllowed, fullScreen:false → blocks only None).
                 await QueryLogic.assertQueryAllowedHook?.(request.queryName, false);
@@ -88,10 +89,10 @@ export namespace QueryServer {
                 const wire = await req.jsonTyped() as { token: string };
                 const queryName = resolveQueryName(req.params.queryKey);
                 await QueryLogic.assertQueryAllowedHook?.(queryName, false);
-                const container = QueryLogic.getToken(queryName, wire.token, SubTokensOptionsAll);
+                const container = await QueryLogic.getTokenAsync(queryName, wire.token, SubTokensOptionsAll);
                 if (!(container instanceof IndexerContainerToken))
                     throw new Error(`'${wire.token}' is not an expression-with-parameter container`);
-                res.jsonTyped(container.subTokens(SubTokensOptionsAll).map(serializeServerToken));
+                res.jsonTyped((await getSubTokens(container, SubTokensOptionsAll)).map(serializeServerToken));
             });
 
         // POST /api/query/lites/:queryKey and /api/query/entities/:queryKey — the rows of a query as lites, or
@@ -143,6 +144,7 @@ export namespace QueryServer {
                 const wire = await req.jsonTyped() as WireQueryValueRequest;
                 const queryName = resolveQueryName(wire.queryKey);
                 await QueryLogic.assertQueryAllowedHook?.(queryName, false);
+                await warmTokens(queryName, [...filterTokenStrings(wire.filters ?? []), wire.valueToken]);
                 const token = (s: string): QueryToken => QueryLogic.getToken(queryName, s, SubTokensOptionsAll);
                 const filters = (wire.filters ?? []).map(f => parseFilter(token, f));
 
@@ -185,6 +187,7 @@ export namespace QueryServer {
 async function queryLites(wire: WireQueryEntitiesRequest, cancellation: AbortSignal | undefined): Promise<Lite<Entity>[]> {
     const queryName = resolveQueryName(wire.queryKey);
     await QueryLogic.assertQueryAllowedHook?.(queryName, false);
+    await warmTokens(queryName, [...filterTokenStrings(wire.filters ?? []), ...(wire.orders ?? []).map(o => o.token)]);
     const token = (s: string): QueryToken => QueryLogic.getToken(queryName, s, SubTokensOptionsAll);
     const request = new QueryRequest(queryName,
         (wire.filters ?? []).map(f => parseFilter(token, f)),
@@ -329,6 +332,35 @@ function parseBound(value: string | undefined, name: string): Temporal.PlainDate
     if (value == undefined || value === "")
         throw new Error(`SystemTime.${name} is required for this mode`);
     return /[Zz]$|[+-]dd:?dd$/.test(value) ? Temporal.Instant.from(value) : Temporal.PlainDateTime.from(value);
+}
+
+/**
+ * Load what a request's tokens need ASYNCHRONOUSLY — the keys of an expression with a parameter, read from a
+ * cache (`[KeyFigure].[Budget]`) — so the synchronous parse that follows finds them: once its promise has
+ * settled, the synchronous listing sees the keys. A token that does not resolve is left for that parse to
+ * report.
+ */
+async function warmTokens(queryName: QueryName, tokenStrings: readonly (string | null | undefined)[]): Promise<void> {
+    for (const s of new Set(tokenStrings)) {
+        if (s == null || s === "")
+            continue;
+        try { await QueryLogic.getTokenAsync(queryName, s, SubTokensOptionsAll); }
+        catch { /* the synchronous parse reports it */ }
+    }
+}
+
+function filterTokenStrings(filters: readonly FilterRequest[]): string[] {
+    return filters.flatMap(f => "filters" in f
+        ? [...(f.token != undefined ? [f.token] : []), ...filterTokenStrings(f.filters)]
+        : [f.token]);
+}
+
+function requestTokenStrings(wire: WireQueryRequest): string[] {
+    return [
+        ...(wire.columns ?? []).map(c => c.token),
+        ...(wire.orders ?? []).map(o => o.token),
+        ...filterTokenStrings(wire.filters ?? []),
+    ];
 }
 
 function parseFilter(token: (s: string) => QueryToken, f: FilterRequest): Filter {

@@ -34,7 +34,38 @@ QueryLogic.expressions.registerWithParameter(ArtistEntity, ArtistEntity,
     () => artists,
     { prefix: "IsArtist", niceName: () => "Is artist" });
 
+// Keys that load ASYNCHRONOUSLY — a global lazy's `value()`, as BPMPortal's `[KeyFigure]` reads its cache. The test
+// releases each load by hand.
+let releaseKeys!: (keys: string[]) => void;
+let pendingKeys = new Promise<string[]>(r => { releaseKeys = r; });
+QueryLogic.expressions.registerWithParameter(ArtistEntity, "string",
+    (a: ArtistEntity, suffix: string) => a.name.endsWith(suffix),
+    () => pendingKeys,
+    { prefix: "EndsWith", niceName: () => "Ends with" });
+
 const O = SubTokensOptionsAll;
+
+describe("keys that load asynchronously", () => {
+
+    test("the async path waits for them; the sync path sees them once loaded", async () => {
+        assert.throws(() => QueryLogic.getToken(ArtistEntity, "[EndsWith].[son]", O), /not found/);
+        const resolving = QueryLogic.getTokenAsync(ArtistEntity, "[EndsWith].[son]", O);
+        releaseKeys(["son", "er"]);
+        const token = await resolving;
+        assert.ok(token instanceof ExtensionWithParameterToken);
+        assert.equal(token.fullKey(), "[EndsWith].[son]");
+        assert.equal(QueryLogic.getToken(ArtistEntity, "[EndsWith].[er]", O).fullKey(), "[EndsWith].[er]");
+    });
+
+    test("while they reload, the sync path keeps the keys it saw last", async () => {
+        pendingKeys = new Promise<string[]>(r => { releaseKeys = r; });   // the cache was invalidated
+        assert.equal(QueryLogic.getToken(ArtistEntity, "[EndsWith].[son]", O).fullKey(), "[EndsWith].[son]");
+        releaseKeys(["ing"]);
+        await pendingKeys;
+        await Promise.resolve();
+        assert.equal(QueryLogic.getToken(ArtistEntity, "[EndsWith].[ing]", O).fullKey(), "[EndsWith].[ing]");
+    });
+});
 
 describe("splitTokenKey", () => {
     test("a '.' inside brackets stays in its part", () => {

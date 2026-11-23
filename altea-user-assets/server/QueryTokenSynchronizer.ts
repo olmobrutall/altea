@@ -3,7 +3,7 @@ import { Replacements } from "@altea/altea/server/sync/synchronizer";
 import { StringDistance } from "@altea/altea/server/sync/stringDistance";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { TypeLogic, type TypeCaches } from "@altea/altea/server/typeLogic";
-import { SubTokensOptions, SubTokensOptionsAll, type QueryToken } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
+import { SubTokensOptions, SubTokensOptionsAll, getSubTokens, type QueryToken } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
 import { splitTokenKey } from "@altea/altea/data/dynamicQuery/tokens/tokenKey";
 import { cleanTypeName } from "@altea/altea/data/registration";
 import { usingLegacyPropertyPaths } from "@altea/altea/data/propertyRoute";
@@ -61,9 +61,16 @@ export namespace QueryTokenSynchronizer {
     /**
      * Resolve one segment. A null `result` means "at the query root".
      */
-    function subToken(result: QueryToken | null, queryName: QueryName, options: SubTokensOptions, part: string): QueryToken | undefined {
+    async function subToken(result: QueryToken | null, queryName: QueryName, options: SubTokensOptions, part: string): Promise<QueryToken | undefined> {
         try {
-            return (result ?? rootTokenOf(queryName)).subToken(part, options);
+            const from = result ?? rootTokenOf(queryName);
+            // Sync first; then the ASYNC sub-tokens (the children of an expression with a parameter whose
+            // keys load from a cache — `[KeyFigure].[Budget]`).
+            const direct = from.subToken(part, options);
+            if (direct != undefined)
+                return direct;
+            const all = await getSubTokens(from, options);
+            return all.find(t => t.key === part) ?? all.find(t => t.key.toLowerCase() === part.toLowerCase());
         } catch {
             // A token the current ROLE may not read throws rather than answering undefined; for a
             // migration that is the same thing as "does not resolve".
@@ -97,7 +104,7 @@ export namespace QueryTokenSynchronizer {
         opts: FixTokenOptions,
     ): Promise<{ result: FixTokenResult; token: QueryTokenEmbedded | null }> {
         // See the header: altea discovers staleness rather than reading a flag.
-        if (resolves(token.tokenString, queryName, options))
+        if (await resolves(token.tokenString, queryName, options))
             return { result: "Nothing", token };
 
         DelayedConsole.flush();
@@ -111,9 +118,9 @@ export namespace QueryTokenSynchronizer {
     }
 
     /** Whether a token string resolves against the live schema as-is. */
-    export function resolves(tokenString: string, queryName: QueryName, options: SubTokensOptions): boolean {
+    export async function resolves(tokenString: string, queryName: QueryName, options: SubTokensOptions): Promise<boolean> {
         try {
-            QueryLogic.getToken(queryName, tokenString, options);
+            await QueryLogic.getTokenAsync(queryName, tokenString, options);
             return true;
         } catch {
             return false;
@@ -133,7 +140,7 @@ export namespace QueryTokenSynchronizer {
     ): Promise<{ result: FixTokenResult; token: QueryToken | null }> {
         const remainingText = opts.remainingText ?? "";
 
-        const parsed = tryParseRememberToken(ctx, original, queryName, options, opts.allowRemoveToken);
+        const parsed = await tryParseRememberToken(ctx, original, queryName, options, opts.allowRemoveToken);
         if (parsed.found) {
             if (parsed.token == null) {
                 // Recorded as removed — only reachable when the caller allows it.
@@ -340,15 +347,15 @@ export namespace QueryTokenSynchronizer {
 
     // ---------- Internal resolution ----------
 
-    function tryParseRememberToken(
+    async function tryParseRememberToken(
         ctx: TokenSyncContext,
         tokenString: string,
         queryName: QueryName,
         options: SubTokensOptions,
         allowRemoveToken: boolean,
-    ): { found: boolean; token: QueryToken | null } {
+    ): Promise<{ found: boolean; token: QueryToken | null }> {
         const state = { token: null as QueryToken | null };
-        const found = tryResolveParts(ctx, splitToken(tokenString), 0, state, queryName, options, allowRemoveToken);
+        const found = await tryResolveParts(ctx, splitToken(tokenString), 0, state, queryName, options, allowRemoveToken);
         return { found, token: state.token };
     }
 
@@ -360,7 +367,7 @@ export namespace QueryTokenSynchronizer {
      * multi-part rename like `B.X` → `X` recorded on the parent type, `B` may still resolve on its own,
      * and advancing past it would leave the walk looking for `X` in the wrong type's bucket.
      */
-    function tryResolveParts(
+    async function tryResolveParts(
         ctx: TokenSyncContext,
         parts: string[],
         start: number,
@@ -368,7 +375,7 @@ export namespace QueryTokenSynchronizer {
         queryName: QueryName,
         options: SubTokensOptions,
         allowRemoveToken: boolean,
-    ): boolean {
+    ): Promise<boolean> {
         for (let i = start; i < parts.length; i++) {
             const part = parts[i]!;
 
@@ -449,7 +456,7 @@ export namespace QueryTokenSynchronizer {
                         const suffix = [...candParts, ...trailingParts];
 
                         const branch = { token: state.token };
-                        if (tryResolveParts(ctx, suffix, 0, branch, queryName, options, allowRemoveToken)) {
+                        if (await tryResolveParts(ctx, suffix, 0, branch, queryName, options, allowRemoveToken)) {
                             state.token = branch.token;
                             return true;
                         }
@@ -462,7 +469,7 @@ export namespace QueryTokenSynchronizer {
                 const newKeyPartCount = subParts.length - trailingOriginalParts;
 
                 for (let j = 0; j < newKeyPartCount; j++) {
-                    const next = subToken(state.token, queryName, options, subParts[j]!);
+                    const next = await subToken(state.token, queryName, options, subParts[j]!);
                     if (next == null)
                         return false;
                     state.token = next;
@@ -473,7 +480,7 @@ export namespace QueryTokenSynchronizer {
             }
 
             // No recorded rename — try the live schema directly.
-            const direct = subToken(state.token, queryName, options, part);
+            const direct = await subToken(state.token, queryName, options, part);
             if (direct != null) {
                 state.token = direct;
                 continue;
@@ -483,8 +490,8 @@ export namespace QueryTokenSynchronizer {
             // ("Name") against a query whose column is under Entity (a row MODEL, whose `Entity` member
             // is the row identity — the only shape in altea that has one).
             if (state.token == null) {
-                const entity = subToken(null, queryName, options, "Entity");
-                const viaEntity = entity == null ? undefined : subToken(entity, queryName, options, part);
+                const entity = await subToken(null, queryName, options, "Entity");
+                const viaEntity = entity == null ? undefined : await subToken(entity, queryName, options, part);
                 if (viaEntity != null) {
                     state.token = viaEntity;
                     continue;
@@ -507,10 +514,10 @@ export namespace QueryTokenSynchronizer {
                 const sel = auto({
                     replacementKey: "QueryToken",
                     oldValue: part,
-                    newValues: from.subTokens(options).map((a: QueryToken) => a.key),
+                    newValues: (await getSubTokens(from, options)).map((a: QueryToken) => a.key),
                 });
                 if (sel?.newValue != null) {
-                    const replaced = subToken(state.token, queryName, options, sel.newValue);
+                    const replaced = await subToken(state.token, queryName, options, sel.newValue);
                     if (replaced != null) {
                         state.token = replaced;
                         continue;
@@ -637,7 +644,7 @@ export namespace QueryTokenSynchronizer {
         let firstScreen = true;
 
         for (;;) {
-            const subTokens = (current ?? rootTokenOf(queryName)).subTokens(options);
+            const subTokens = await getSubTokens(current ?? rootTokenOf(queryName), options);
 
             // The segment being replaced: the original's part at this depth, since a rename is almost
             // always one segment for one segment. Past the original's own length it is the LAST part: the
@@ -724,7 +731,7 @@ export namespace QueryTokenSynchronizer {
 
             // A whole token, confirmed at once.
             if (raw !== "") {
-                const parsed = tryGetToken(raw, queryName, options);
+                const parsed = await tryGetToken(raw, queryName, options);
                 if (parsed != null)
                     return { action: "Confirm", token: parsed };
             }
@@ -757,9 +764,9 @@ export namespace QueryTokenSynchronizer {
     }
 
     /** `QueryLogic.getToken` as a try-parse. */
-    function tryGetToken(tokenString: string, queryName: QueryName, options: SubTokensOptions): QueryToken | null {
+    async function tryGetToken(tokenString: string, queryName: QueryName, options: SubTokensOptions): Promise<QueryToken | null> {
         try {
-            const token = QueryLogic.getToken(queryName, tokenString, options);
+            const token = await QueryLogic.getTokenAsync(queryName, tokenString, options);
             // The root itself is not an answer: it is where we already are.
             return token.fullKey() === "" ? null : token;
         } catch {

@@ -1,7 +1,7 @@
 import "../../data/globals"; // Array.prototype.toMap
 import { Connector } from "../connection/connector";
 import { tryGetTypeInfo } from "../../data/reflection";
-import { setImplementedByAllTypesProvider, setExtensionTokensProvider, RootToken, SubTokensOptions, stripLegacyRootPrefix, appendLegacyValueField, legacySubToken, setIndexerKeysProvider, splitTokenKey, type QueryToken } from "../../data/dynamicQuery/tokens";
+import { setImplementedByAllTypesProvider, setExtensionTokensProvider, RootToken, SubTokensOptions, stripLegacyRootPrefix, appendLegacyValueField, legacySubToken, setIndexerKeysProvider, splitTokenKey, setServerTokensProvider, getSubTokens, IndexerContainerToken, ExtensionWithParameterToken, type QueryToken } from "../../data/dynamicQuery/tokens";
 import { setBuildExtensionExpr, setBuildExtensionWithParameterExpr } from "./tokenExpressions";
 import { getKey, type QueryName } from "../../data/dynamicQuery/queryUtils";
 import { DynamicQueryContainer } from "./dynamicQueryContainer";
@@ -64,6 +64,31 @@ export namespace QueryLogic {
         // LEGACY MODE: a Signum MList element IS the value, so a stored `Telephones.Any` means altea's
         // `Telephones.Any.Telephone` — the hop through the row's `@valueField`.
         return appendLegacyValueField(token, options);
+    }
+
+    /**
+     * {@link getToken}, expanding each step through the ASYNC sub-token path (`getSubTokens`) when the
+     * synchronous one does not have it — the children of an expression with a parameter whose keys load
+     * asynchronously (`[KeyFigure].[Budget]` over a cache). Every caller already in an async context that
+     * resolves a STORED token (the token synchronizer, a user query or chart turned into a request) uses this.
+     */
+    export async function getTokenAsync(queryName: QueryName, tokenString: string, options: SubTokensOptions): Promise<QueryToken> {
+        let token: QueryToken = tryGetRootToken(queryName) ?? new RootToken(queryName);
+        for (const part of splitTokenKey(stripLegacyRootPrefix(token, tokenString, options))) {
+            const sub: QueryToken | undefined = legacySubToken(token, part, options)
+                ?? await asyncSubToken(token, part, options);
+            if (sub == undefined)
+                throw new Error(`Token '${part}' not found on '${token.fullKey()}' (query '${getKey(queryName)}')`);
+            token = sub;
+        }
+        return appendLegacyValueField(token, options);
+    }
+
+    /** One step of {@link getTokenAsync}: the sub-token `key` among the async ones (case-insensitive, as
+     *  `subToken` falls back to). */
+    async function asyncSubToken(token: QueryToken, key: string, options: SubTokensOptions): Promise<QueryToken | undefined> {
+        const all = await getSubTokens(token, options);
+        return all.find(t => t.key === key) ?? all.find(t => t.key.toLowerCase() === key.toLowerCase());
     }
 
     /** The registered query with this key, or undefined (Signum's QueryLogic.TryToQueryName). */
@@ -253,3 +278,8 @@ setExtensionTokensProvider(parent => QueryLogic.expressions.getExtensionsTokens(
 setBuildExtensionExpr((info, parentExpression) => QueryLogic.expressions.buildExtension(info, parentExpression));
 setBuildExtensionWithParameterExpr((info, key, parentExpression) => QueryLogic.expressions.buildExtensionWithParameter(info, key, parentExpression));
 setIndexerKeysProvider(container => QueryLogic.expressions.indexerKeys(container));
+// The ASYNC half on the server: the children of an expression with a parameter whose keys load
+// asynchronously (the client wires its own provider, an ajax request).
+setServerTokensProvider(async token => token instanceof IndexerContainerToken
+    ? (await QueryLogic.expressions.indexerKeysAsync(token)).map(k => new ExtensionWithParameterToken(token, k))
+    : []);
