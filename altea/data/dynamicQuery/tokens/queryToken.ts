@@ -420,8 +420,14 @@ export abstract class QueryToken {
         if (this.isAggregate())
             return [];
         // token == null in Signum ⇒ the query root: the group's row Count (queryName-anchored, no parent).
-        if (this.parent == undefined)
-            return [tokenFactories!.aggregate("Count", undefined, { queryName: this.queryName })];
+        if (this.parent == undefined) {
+            const rootAggregates = [tokenFactories!.aggregate("Count", undefined, { queryName: this.queryName })];
+            // altea's root of a full-entity query IS Signum's `Entity` column, which is groupable, so it
+            // also counts its distinct rows — Signum's `Entity.CountDistinct` (a chart's "how many requests").
+            if (this.getImplementations() != undefined)
+                rootAggregates.push(tokenFactories!.aggregate("Count", this, { distinct: true }));
+            return rootAggregates;
+        }
 
         const result: QueryToken[] = [];
         const ft = this.filterType;
