@@ -297,6 +297,34 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   - `= null` on a nullable field says nothing `undefined` doesn't.
   **Keep only the initializers Signum itself declares** — a real non-default business value (`port = 25`, `editableMessage = true`, `chunkSizeSendingEmails = 100`, `creationDate = Clock.now`). Mirroring Signum is the rule; restating a zero value is not.
 - **QueryDescription is gone.** Signum shipped a serialized query-metadata DTO (`QueryDescription` / `ColumnDescription` / `QueryTokenWithoutParent`) to the client; altea resolves query tokens from the **registered entity metadata** instead (`entities/dynamicQuery/tokens/*`), so token trees are built client-side (`Finder.getQueryRoot`). There is no DTO, no `fetchQueryDescription`, and no `/api/query/description` route — the only remaining references are comments documenting the divergence.
+- **A query's name IS its row type, and describing a query never builds it** (dynamicQueryContainer.ts,
+  dynamicQueryCore.ts). A query is registered under the type it returns, so the container hands the
+  registered name to the core as its row type (`bindRootType`); an `AutoDynamicQueryCore` no longer builds its
+  query to infer the row type from the projection. That build was not harmless: altea folds a query's
+  parameter-free calls while the query is BUILT, so describing the Inbox (its filter's IsForMe reads the
+  current user) threw "Not user logged" without a user — the terminal's token synchronizer then offered every
+  valid Inbox token for replacement. Signum never evaluates while describing either. Asserted: a core
+  declaring another row type (an auto `fromEntity`, a manual core) is refused when it is created, and a query
+  whose built element type is not its name is refused when it runs. Tests:
+  test/server/dynamicQueries/dynamicQueryContainer.test.ts.
+- **An expression with a parameter may list its keys asynchronously** (expressionContainer.ts,
+  queryLogic.ts `getTokenAsync`). Signum's keys come from a ResetLazy whose `.Value` loads synchronously;
+  altea's lazies load asynchronously, so `getKeys` may return a Promise (a lazy's `value()`) and the
+  children are listed through the async sub-token path: on the server `setServerTokensProvider` now lists an
+  `IndexerContainerToken`'s children by awaiting the keys (the client keeps its ajax provider), and
+  `QueryLogic.getTokenAsync` walks a token string expanding each step with `getSubTokens` when the
+  synchronous `subToken` misses. The token synchronizer resolves through it, and the query server warms a
+  request's tokens through it before its synchronous parse. The synchronous listing answers with the keys
+  once loaded, with the keys it listed LAST while a reload runs (after the cache was invalidated), and a
+  registration whose `getKeys` takes no argument is loaded at schema initialization. Before, BPMPortal's
+  `[KeyFigure]` listed nothing until its cache happened to be warm, and the terminal's token synchronizer
+  never saw a key (`[KeyFigure].[Budget]` was offered for replacement in five queries).
+  Tests: test/server/dynamicQueries/expressionWithParameter.test.ts ("keys that load asynchronously").
+- **The root of a full-entity query offers `CountDistinct`** (queryToken.ts `aggregateTokens`). Signum's
+  root is its groupable `Entity` column, so a chart counts distinct rows with `Entity.CountDistinct`; altea's
+  root IS that column (legacy mode drops the `Entity.` prefix of a stored token), and it offered only the
+  group `Count`. A row-model root has none (its identity is a field). It translates to COUNT(DISTINCT …).
+  Tests: test/server/dynamicQueries/queryTypes.test.ts.
 - **A query TOKEN is PascalCase and ROOTLESS, and it resolves case-insensitively.** Signum's token key is a C# property name, so `Entity.ShipAddress.City`; altea's is a TypeScript field name, and used to be the key verbatim — `shipAddress.city`. Rootless is a real divergence and stays (altea's query root IS the entity, where Signum's root token is its `Entity` COLUMN); the CASING was not a divergence at all but an inconsistency, because `QueryTokenString.tokenSequence` — what `Type.token(a => a.shipName)`, every `defaultColumns` entry and every `findOptions` builder go through — has always PascalCased. So a token the typed builder BUILT could be resolved by the client (whose `Finder.TokenCompleter` keys its cache by `fullKey().toLowerCase()`) and not by the server (whose `QueryLogic.getToken` was an exact Map lookup) — which is why altea-workflow's Inbox had to spell its tokens as camelCase literals. One spelling now, Signum's, so a stored token is the same string in both frameworks.
   - it is the KEY that changed, on the three tokens that derive one from a member: `EntityPropertyToken` (the field), `ObjectPropertyToken` (`Length`, `Year`, `DayOfWeek` — Signum's PropertyInfo names, not the binder members `length` / `year`, which the token still carries separately) and a registered EXPRESSION whose key is derived from the lambda's tail member (`deriveKeyFromQuoted`). An explicit `{ key }` at registration is honoured verbatim, and every one in the workspace was already PascalCase. Every other token key (`ToString`, `HasValue`, `Count`, `Element`, `Any`, `(Album)`, `[QuickLinks]`) was Signum's already.
   - **`QueryToken.subToken` falls back to a CASE-INSENSITIVE match**, so nothing stored has to be migrated: every token altea itself wrote before this, and every hand-written camelCase literal in the workspace, still resolves. An exact hit always wins, so two keys differing only in case (a `Notes` expression beside a `notes` field) stay distinguishable. The client resolved this way already; the server's exact-only lookup was the odd half, and a token that resolves in the browser but not on the server is the worst of both.
