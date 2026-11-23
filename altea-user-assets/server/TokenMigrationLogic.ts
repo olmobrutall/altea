@@ -8,8 +8,6 @@ import type { Replacements } from "@altea/altea/server/sync/synchronizer";
 import { TokenMigrationEntity } from "../data/TokenMigration";
 import { TokenMigrationFile } from "./TokenMigrationFile";
 import type { TokenSyncContext } from "./TokenSyncContext";
-import { UserHolder } from "@altea/altea/server/userHolder";
-import { AuthLogic } from "@altea/altea-auth/server/AuthLogic";
 
 // Port of Signum.UserAssets' TokenMigrations/TokenMigrationLogic.cs — see port/UserAssets.md.
 //
@@ -113,23 +111,11 @@ export namespace TokenMigrationLogic {
     }
 
     /** Every subscriber, in registration order, named as it runs. */
-    //
-    // Run as the SYSTEM user when nobody is signed in (the terminal). Resolving a token builds the query's
-    // description, and altea folds a query's parameter-free calls while the query is BUILT — so a query whose
-    // filter reads the current user (the Inbox's IsForMe → `represented()`) throws "Not user logged" just from
-    // being described, and every valid token of it would be offered for replacement. Signum evaluates those
-    // calls only when a query is translated, which describing never does, so its terminal needs no user.
     export async function fireTokenSynchronizing(ctx: TokenSyncContext): Promise<void> {
-        const run = async (): Promise<void> => {
-            for (const { name, handler } of tokenSynchronizing) {
-                SafeConsole.writeLineColor(Color.white, name);
-                await handler(ctx);
-            }
-        };
-        if (UserHolder.current() == null)
-            await AuthLogic.asSystemUser(run);
-        else
-            await run();
+        for (const { name, handler } of tokenSynchronizing) {
+            SafeConsole.writeLineColor(Color.white, name);
+            await handler(ctx);
+        }
     }
 
     /**

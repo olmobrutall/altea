@@ -11,7 +11,10 @@ import { SubTokensOptionsAll } from "@altea/altea/data/dynamicQuery/tokens/query
 import "@altea/altea/server/dynamicQuery/fluentIncludeQuery"; // activates FluentInclude.withQuery
 import "@altea/altea/server/dynamicQuery/tokenExpressions";
 import { MusicLogic } from "../MusicLogic";
-import { AlbumEntity } from "../../data/music";
+import { AlbumEntity, LabelEntity } from "../../data/music";
+import { DynamicQueryContainer } from "@altea/altea/server/dynamicQuery/dynamicQueryContainer";
+import { AutoDynamicQueryCore, ManualDynamicQueryCore } from "@altea/altea/server/dynamicQuery/dynamicQueryCore";
+import { table } from "@altea/altea/server/table";
 
 // DynamicQueryContainer: the registry backing QueryLogic.queries. withQuery() (parameterless)
 // registers a lazy AutoDynamicQueryCore keyed by the entity type; the container exposes the query
@@ -75,5 +78,36 @@ describe("DynamicQueryContainer", () => {
         assert.ok(rt instanceof ResultTable);
         assert.deepEqual(rt.columns.map(c => c.token.fullKey()), ["Name", "Year"]);
         assert.equal(rt.rows.length, 0);
+    });
+});
+
+// A query is registered under the type it RETURNS, so the name is the row type: an auto core takes it from
+// the registration and is DESCRIBED without being built — building folds the query's parameter-free calls,
+// and a filter reading the current user (the Inbox's IsForMe) would need a signed-in user just to be
+// described. The promise is asserted where it can be: a core declaring another type, and a query whose
+// built element type is not its name.
+describe("a query's name is its row type", () => {
+
+    test("an auto query is described without building it", () => {
+        const container = new DynamicQueryContainer();
+        container.register(AlbumEntity, () => new AutoDynamicQueryCore(() => { throw new Error("the query was built"); }));
+        assert.equal(container.getCore(AlbumEntity).getRootType(), AlbumEntity);
+        assert.equal(container.rootToken(AlbumEntity).subToken("name", O)!.fullKey(), "Name");
+    });
+
+    test("a core declaring another row type is refused", () => {
+        const container = new DynamicQueryContainer();
+        container.register(AlbumEntity, () => AutoDynamicQueryCore.fromEntity(LabelEntity));
+        assert.throws(() => container.getCore(AlbumEntity), /declares the row type 'LabelEntity'/);
+        container.register(LabelEntity, () => new ManualDynamicQueryCore(AlbumEntity, () => Promise.reject(new Error("unused"))));
+        assert.throws(() => container.getCore(LabelEntity), /declares the row type 'AlbumEntity'/);
+    });
+
+    test("a query returning another type than its name is refused when it runs", async () => {
+        const container = new DynamicQueryContainer();
+        container.register(AlbumEntity, () => new AutoDynamicQueryCore(() => table(LabelEntity)));
+        const request = new QueryRequest(AlbumEntity, [], [], [], new Pagination.Firsts(10));
+        await assert.rejects(Connector.withConnector(fake, () => container.executeQueryAsync(request)),
+            /The query 'AlbumEntity' returns 'LabelEntity'/);
     });
 });

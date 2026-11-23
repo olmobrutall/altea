@@ -46,18 +46,24 @@ class FakeConnector extends Connector {
 const fake = new FakeConnector();
 
 // ---- Type 2: a filtered full-entity query (manually registered) ---------------------------------
+// A query is registered under the type it RETURNS, so a filtered query projects into its own row model.
 @reflect
-class RecentAlbumModel extends ModelEntity { }
+class RecentAlbumModel extends ModelEntity {
+    entity: AlbumEntity = null!;
+    name: string = "";
+    year: int = toInt(0);
+}
 
 const RECENT = RecentAlbumModel;
-QueryLogic.queries.register(RECENT, () => new AutoDynamicQueryCore(() => table(AlbumEntity).filter(a => a.year > 1990)));
+QueryLogic.queries.register(RECENT, () => new AutoDynamicQueryCore(() => table(AlbumEntity).filter(a => a.year > 1990)
+    .map(a => RecentAlbumModel.create({ entity: a, name: a.name, year: a.year }))));
 
-describe("Type 2 — manual auto query (filtered, full entity)", () => {
-    test("the shape/root type is inferred from the query's element type", () => {
-        assert.equal(QueryLogic.queries.getCore(RECENT).getRootType(), AlbumEntity);
+describe("Type 2 — manual auto query (filtered)", () => {
+    test("the shape/root type is the registered name — the query is not built to find it", () => {
+        assert.equal(QueryLogic.queries.getCore(RECENT).getRootType(), RecentAlbumModel);
         const root = QueryLogic.getRootToken(RECENT);
         assert.equal(root.fullKey(), "");
-        assert.equal(root.isEntity(), true);
+        assert.ok(root.subToken("name", O) != undefined);
     });
 
     test("executeQueryAsync runs the FILTERED source (WHERE reaches the SQL)", async () => {
@@ -134,10 +140,12 @@ describe("Type 2 — manual auto query (projected ModelEntity)", () => {
 
 // ---- Type 3: a manual imperative query ----------------------------------------------------------
 @reflect
-class ManualAlbumModel extends ModelEntity { }
+class ManualAlbumModel extends ModelEntity {
+    name: string = "";
+}
 
 const MANUALQ = ManualAlbumModel;
-QueryLogic.queries.register(MANUALQ, () => new ManualDynamicQueryCore(AlbumEntity, async (request) => {
+QueryLogic.queries.register(MANUALQ, () => new ManualDynamicQueryCore(ManualAlbumModel, async (request) => {
     // Hand-build a ResultTable: one value column for each requested column, three fixed rows.
     const cols = request.columns.map(c => new ResultColumn(c.token, ["x", "y", "z"]));
     return new ResultTable(cols, 3, request.pagination);
@@ -145,7 +153,7 @@ QueryLogic.queries.register(MANUALQ, () => new ManualDynamicQueryCore(AlbumEntit
 
 describe("Type 3 — manual imperative query", () => {
     test("shape type comes from the declared model; the executor builds the ResultTable directly", async () => {
-        assert.equal(QueryLogic.queries.getCore(MANUALQ).getRootType(), AlbumEntity);
+        assert.equal(QueryLogic.queries.getCore(MANUALQ).getRootType(), ManualAlbumModel);
         const root = QueryLogic.getRootToken(MANUALQ);
         const request = new QueryRequest(MANUALQ, [], [], [new Column(root.subToken("name", O)!)], new Pagination.All());
         const rt = await QueryLogic.queries.executeQueryAsync(request);
@@ -153,5 +161,29 @@ describe("Type 3 — manual imperative query", () => {
         assert.equal(rt.totalElements, 3);
         assert.equal(rt.rows.length, 3);
         assert.equal(rt.rows[0].getValue(root.subToken("name", O)!), "x");
+    });
+});
+
+// ---- The root of a full-entity query is Signum's `Entity` column --------------------------------
+// Signum's query root is its groupable `Entity` column, so a chart counts distinct rows with
+// `Entity.CountDistinct`; altea's root IS that column (the `Entity.` prefix is dropped when a stored token is
+// read), so it offers `CountDistinct` itself. A row-model root has no such column: its identity is a field.
+describe("CountDistinct on the root of a full-entity query", () => {
+    test("offered on an entity root, not on a row model's", () => {
+        const root = QueryLogic.getRootToken(AlbumEntity);
+        const cd = root.subToken("CountDistinct", O);
+        assert.ok(cd != undefined);
+        assert.equal(cd.fullKey(), "CountDistinct");
+        assert.equal(QueryLogic.getRootToken(AlbumInfoRowModel).subToken("CountDistinct", O), undefined);
+    });
+
+    test("a grouped request counts the distinct rows in SQL", async () => {
+        const root = QueryLogic.getRootToken(AlbumEntity);
+        const request = new QueryRequest(AlbumEntity, [], [],
+            [new Column(root.subToken("year", O)!), new Column(root.subToken("CountDistinct", O)!)],
+            new Pagination.All(), true);
+        await Connector.withConnector(fake, () => QueryLogic.queries.executeQueryAsync(request));
+        assert.match(fake.lastSql, /count\(distinct /);
+        assert.match(fake.lastSql, /group by/);
     });
 });

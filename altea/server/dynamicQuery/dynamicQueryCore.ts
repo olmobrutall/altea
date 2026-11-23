@@ -13,8 +13,12 @@ import { RootToken, rowEntityToken } from "../../data/dynamicQuery/tokens";
 // from reflection + the MetadataVisitor); the container mints the entity-root token from that type.
 export interface DynamicQueryCore {
     // The reflected shape type (the query's row): a full entity for auto queries, a ModelEntity for
-    // custom projections. The token tree roots on it (key "").
+    // custom projections. The token tree roots on it (key ""). It is always the query's NAME — a query is
+    // registered under the type it returns (see DynamicQueryContainer.register).
     getRootType(): Type<BaseEntity>;
+    // Called once by the container with the registered query name, which IS the row type. A core that
+    // declares its own row type must declare that one.
+    bindRootType?(queryName: Type<BaseEntity>): void;
     // `signal` is the caller's cancellation token (Signum's trailing `CancellationToken`). Optional on
     // both sides: a core that ignores it simply runs to completion, as every core did before.
     executeQueryAsync(request: QueryRequest, signal?: AbortSignal): Promise<ResultTable>;
@@ -45,19 +49,34 @@ export class AutoDynamicQueryCore implements DynamicQueryCore {
         return new AutoDynamicQueryCore(() => table(rootType), rootType);
     }
 
+    // The row type comes from the REGISTRATION, never from building the query: describing a query (its
+    // tokens, for the search page or the token synchronizer) must not build it, because building folds
+    // the query's parameter-free calls — and a filter that reads the current user (the Inbox's IsForMe)
+    // would then need a signed-in user just to be described. Signum describes without evaluating too.
+    bindRootType(queryName: Type<BaseEntity>): void {
+        if (this._rootType != null && this._rootType !== queryName)
+            throw new Error(`The query '${queryName.name}' declares the row type '${this._rootType.name}': a query is registered under the type it returns.`);
+        this._rootType = queryName;
+    }
+
     getRootType(): Type<BaseEntity> {
-        // For a manual Type-2 query the shape is inferred from the factory's element type (building the
-        // query AST is cheap — it does not execute). Cached after first use.
-        return this._rootType ??= shapeCtorOf(this.getQuery().elementType);
+        if (this._rootType == null)
+            throw new Error("An AutoDynamicQueryCore gets its row type from its registration (QueryLogic.queries.register).");
+        return this._rootType;
     }
 
     // Signum's ExecuteQueryAsync: seed the context off the query (the row root "") → AllQuery
     // Operations → ToResultTable.
     async executeQueryAsync(request: QueryRequest, signal?: AbortSignal): Promise<ResultTable> {
         this.addEntityColumn(request);
+        const query = this.getQuery();
+        // The registration's promise, checked where the query is built anyway: it returns its name's type.
+        const shape = shapeCtorOf(query.elementType);
+        if (shape !== this.getRootType())
+            throw new Error(`The query '${this.getRootType().name}' returns '${shape.name}': a query is registered under the type it returns.`);
         // Row-level security (EntityEvents.queryFilter) is applied by the LINQ binder for EVERY query — a
         // dynamic query's `table(T)` source is filtered there too — so nothing extra is needed here.
-        const result = await this.getQuery().toDQueryable().allQueryOperationsAsync(request, false, signal);
+        const result = await query.toDQueryable().allQueryOperationsAsync(request, false, signal);
         const resultTable = result.toResultTable(request.columns, request.pagination);
         // A `MatchSnippet` column selected the TEXT; the excerpt around the searched words is computed
         // here, over the fetched rows (Signum computes it in the LINQ projector, equally in-process).

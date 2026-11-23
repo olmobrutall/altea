@@ -4,6 +4,7 @@ import { SystemTime } from "../systemTime";
 import { Connector } from "../connection/connector";
 import { RootToken, type QueryToken } from "../../data/dynamicQuery/tokens";
 import type { DynamicQueryCore } from "./dynamicQueryCore";
+import type { BaseEntity, Type } from "../../data/entity";
 import { getKey, type QueryName } from "../../data/dynamicQuery/queryUtils";
 import { resolveCleanType } from "../../data/registration";
 import { SmartSearchLogic } from "./smartSearch";
@@ -42,7 +43,18 @@ export class DynamicQueryContainer {
         const b = this.buckets.get(getKey(queryName));
         if (b == undefined)
             return undefined;
-        return b.core ??= b.lazyCore();
+        return b.core ??= DynamicQueryContainer.bound(b.lazyCore(), b.queryName);
+    }
+
+    // A query is registered under the type it RETURNS: the name is the row type, which the core takes from
+    // here (an auto core never builds its query to find it out) and which a core declaring its own must match.
+    private static bound(core: DynamicQueryCore, queryName: QueryName): DynamicQueryCore {
+        const rowType = queryName as Type<BaseEntity>;
+        if (core.bindRootType != null)
+            core.bindRootType(rowType);
+        else if (core.getRootType() !== rowType)
+            throw new Error(`The query '${getKey(queryName)}' declares the row type '${core.getRootType().name}': a query is registered under the type it returns.`);
+        return core;
     }
 
     getCore(queryName: QueryName): DynamicQueryCore {
