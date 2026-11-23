@@ -1,7 +1,7 @@
 
 import type { Quoted } from "quote-transformer/quoted";
 import { EmbeddedEntity, Entity, type Type } from "../data/entity";
-import type { IQuery, IOrderedQuery } from "../data/iquery";
+import type { IQuery, IOrderedQuery, TemporalValue } from "../data/iquery";
 import { Connector } from "./connection/connector";
 import { CallExpression, ConstantExpression, Expression, LambdaExpression, type MethodExpander, PropertyExpression } from "./linq/expressions";
 import type { EntityEvents } from "./schema/entityEvents";
@@ -305,6 +305,7 @@ export class Query<T> implements IQuery<T> {
 
     min(): Promise<T & (number | string | boolean | null | undefined)>;
     min<V extends (number | string | boolean | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;
+    min<V extends (TemporalValue | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;
     @lambdaTypeForParam(0, ot => [(ot as ArrayType).elementType])
     @resultType((ot, selType) => selType ? (selType as FunctionType).returnType : (ot as ArrayType).elementType)
     min(valueSelector?: Quoted<(element: T) => unknown>): Promise<unknown> {
@@ -320,6 +321,7 @@ export class Query<T> implements IQuery<T> {
 
     max(): Promise<T & (number | string | boolean | null | undefined)>;
     max<V extends (number | string | boolean | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;
+    max<V extends (TemporalValue | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;
     @lambdaTypeForParam(0, ot => [(ot as ArrayType).elementType])
     @resultType((ot, selType) => selType ? (selType as FunctionType).returnType : (ot as ArrayType).elementType)
     max(valueSelector?: Quoted<(element: T) => unknown>): Promise<unknown> {

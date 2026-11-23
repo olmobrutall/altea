@@ -1,5 +1,9 @@
 import type { Quoted } from "quote-transformer/quoted";
 import type { Decimal } from "decimal.js";
+import type { Temporal } from "temporal-polyfill";
+
+/** A date/time value an aggregate MIN / MAX may select (Signum's `Max(ca => ca.DoneDate)`): SQL orders them. */
+export type TemporalValue = Temporal.PlainDateTime | Temporal.PlainDate | Temporal.PlainTime | Temporal.Instant | Temporal.ZonedDateTime;
 
 // Shared, server-agnostic query surface. Lives in entities/ so entity classes
 // can *declare* navigation methods that return IQuery<T> (e.g. via same-module
@@ -22,9 +26,11 @@ export interface IQuery<T> {
 
     min(): Promise<T & (number | string | boolean | null | undefined)>;
     min<V extends (number | string | boolean | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;
+    min<V extends (TemporalValue | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;
 
     max(): Promise<T & (number | string | boolean | null | undefined)>;
     max<V extends (number | string | boolean | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;
+    max<V extends (TemporalValue | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;
 
     sum(): Promise<T & (number | null | undefined)>;
     sum<V extends (number | null | undefined)>(valueSelector: Quoted<(element: T) => V>): Promise<V>;
