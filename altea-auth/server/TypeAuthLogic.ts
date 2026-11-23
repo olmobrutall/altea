@@ -1,5 +1,6 @@
 import "@altea/altea/server"; // Entity.save()/delete()
 import "@altea/altea/server/dynamicQuery/fluentIncludeQuery"; // withQuery
+import { AsyncLocalStorage } from "node:async_hooks";
 import { SchemaBuilder } from "@altea/altea/server/schema";
 import { isOwnedPart } from "@altea/altea/data/propertyRoute";
 import { ResetLazy } from "@altea/altea/server/resetLazy";
@@ -439,6 +440,8 @@ export namespace TypeAuthLogic {
     // uses is normally filled already (retrievedFromCache), else isAllowedFor fills it, as Signum's
     // InTypeCondition does.
     function authQueryFilterHook(ctx: QueryFilterOptions): QueryFilterResult | undefined {
+        if (isQueryFilterDisabled())
+            return undefined;
         const rk = AuthLogic.currentRoleKey();
         if (rk == null || !AuthLogic.isEnabled())
             return undefined;
@@ -462,6 +465,8 @@ export namespace TypeAuthLogic {
     // or the root reduces to "all" → no filter.
     function partAuthQueryFilterHook(rootCtor: Type<Entity>, chain: readonly string[]) {
         return (ctx: QueryFilterOptions): LambdaExpression | undefined => {
+            if (isQueryFilterDisabled())
+                return undefined;
             const rk = AuthLogic.currentRoleKey();
             if (rk == null || !AuthLogic.isEnabled())
                 return undefined;
@@ -638,6 +643,19 @@ export namespace TypeAuthLogic {
      */
     export function inSave(): boolean {
         return TypeConditionLogic.isInSave();
+    }
+
+    // Signum's `using (TypeAuthLogic.DisableQueryFilter())`: `fn` runs without the Read type-auth row filter
+    // (TypeAuthLogic_FilterQuery returns null), for every query it binds — sub-queries and the dynamic query's
+    // own filters / orders included. Only the row filter: the save gate and isAllowedFor still apply, and
+    // other queryFilters (isolation) are untouched. Unlike `.disableQueryFilter()` on a query, which drops
+    // every queryFilter under that one source. Backed by an AsyncLocalStorage, so it holds across awaits.
+    const queryFilterDisabledStorage = new AsyncLocalStorage<boolean>();
+    export function withQueryFilterDisabled<R>(fn: () => R): R {
+        return queryFilterDisabledStorage.run(true, fn);
+    }
+    export function isQueryFilterDisabled(): boolean {
+        return queryFilterDisabledStorage.getStore() === true;
     }
 
     // Signum's AssertAllowed(ids, Write), per (type, role). `before`: the rows as committed, retrieved

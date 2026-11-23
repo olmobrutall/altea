@@ -6,6 +6,7 @@ import { toInt } from "@altea/altea/data/basics";
 import { UserHolder } from "@altea/altea/server/userHolder";
 import { UserWithClaims } from "@altea/altea/data/security";
 import { TypeConditionLogic } from "@altea/altea-auth/server/TypeConditionLogic";
+import { TypeAuthLogic } from "@altea/altea-auth/server/TypeAuthLogic";
 import { UserEntity } from "@altea/altea-auth/data/User";
 import { RoleEntity } from "@altea/altea-auth/data/Role";
 import { SampleEntity, SampleTypeCondition } from "../data/sample";
@@ -76,6 +77,26 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             await seed();
             assert.deepEqual(await asRoleWanting(restricted, "pq-lo", names), ["pq-lo"]);
             assert.deepEqual(await asRoleWanting(restricted, "pq-hi", names), ["pq-hi"]);
+        });
+    });
+
+    // Signum's `using (TypeAuthLogic.DisableQueryFilter())`: every query in the scope, sub-queries included,
+    // reads without the Read row filter; outside it the filter is back.
+    test("withQueryFilterDisabled reads without the row filter", async () => {
+        await Transaction.noCommit(async () => {
+            await seed();
+            assert.deepEqual(await asRole(restricted, names), [], "both rows are confidential: not [Public]");
+
+            const inScope = await asRole(restricted, () => TypeAuthLogic.withQueryFilterDisabled(async () => ({
+                names: await names(),
+                // a sub-query over the same type, bound inside the scope too
+                counts: await table(SampleEntity).filter(s => s.name.startsWith("pq-"))
+                    .map(s => table(SampleEntity).filter(o => o.name.startsWith("pq-")).count().$v).toArray(),
+            })));
+            assert.deepEqual(inScope.names, ["pq-hi", "pq-lo"]);
+            assert.deepEqual(inScope.counts, [2, 2]);
+
+            assert.deepEqual(await asRole(restricted, names), [], "the scope ended");
         });
     });
 

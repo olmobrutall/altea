@@ -154,6 +154,17 @@ Expression spliced onto every query of that type.
 > the retrieval SELECT as an additional binding and cached per entity in a WeakMap that `inTypeCondition`
 > reads.
 
+**`TypeAuthLogic.withQueryFilterDisabled(fn)`** is Signum's `using (TypeAuthLogic.DisableQueryFilter())`:
+every query bound inside `fn` (sub-queries, a dynamic query's own filters and orders) gets no Read row
+filter — `authQueryFilterHook` and the standalone-part hook return nothing, as `TypeAuthLogic_FilterQuery`
+returns null. The C# `IDisposable` over a thread variable becomes a callback over an `AsyncLocalStorage`
+(like `AuthLogic.withDisabled`), so the scope holds across awaits. It turns off only the type-auth row
+filter: the save gate and `isAllowedFor` still apply, and other queryFilters (isolation) stay. That is the
+difference from `query.disableQueryFilter()`, which drops every queryFilter, but only under that one
+source. Signum's internal uses (AssertAllowed, IsAllowedFor's `InDB`, TypeConditionLogic's in-DB value)
+have their own altea mechanisms and do not go through it; the first caller is an app's manual query
+(BPMPortal's AllProjects).
+
 ### The query auditor
 
 `registerWhenAlreadyFilteringBy` answers "you may read these rows BECAUSE you asked for them in a way that
