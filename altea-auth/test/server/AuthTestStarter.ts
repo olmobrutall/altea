@@ -14,7 +14,10 @@ import { TypeConditionLogic } from "@altea/altea-auth/server/TypeConditionLogic"
 import { FilterQueryArgs } from "@altea/altea/server/schema/filterQueryArgs";
 import { TypeAllowedBasic, OperationAllowed, PropertyAllowed } from "@altea/altea-auth/data/Rules";
 import { PropertyRoute } from "@altea/altea/data/propertyRoute";
-import { SampleEntity, SampleLogEntity, SampleOperation, SampleTypeCondition, SampleLogTypeCondition } from "../data/sample";
+import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
+import { AutoDynamicQueryCore } from "@altea/altea/server/dynamicQuery/dynamicQueryCore";
+import { table } from "@altea/altea/server/table";
+import { SampleEntity, SampleLogEntity, SampleOperation, SampleTypeCondition, SampleLogTypeCondition, SampleListRowModel } from "../data/sample";
 
 // Builds the connector + registers the sample domain and the FULL authorization stack — in the same order
 // as eastwind's Starter, so the tests exercise the engines exactly as the app wires them. No web builder
@@ -50,6 +53,9 @@ export namespace AuthTestStarter {
             .withSave(SampleOperation.Save)
             .withDelete(SampleOperation.Delete)
             .withQuery();
+        // A row-model query over Sample: no table of its own, its Entity column is the row's `entity`.
+        QueryLogic.queries.register(SampleListRowModel, () => new AutoDynamicQueryCore(
+            () => table(SampleEntity).map(s => SampleListRowModel.create({ entity: s.toLite(), name: s.name })), SampleListRowModel));
         // Delete must never just follow the type: a role gets it only from an explicit rule.
         OperationAuthLogic.setMaxAutomaticUpgrade(SampleOperation.Delete, OperationAllowed.None);
         // …and `value` must never just follow the type either.

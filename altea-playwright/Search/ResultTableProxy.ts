@@ -132,8 +132,12 @@ export class ResultTableProxy<T extends BaseEntity> {
      * selection checkbox in front of it, so the link was missed entirely on a search control that does not
      * allow selection, and matched the wrong cell on one with a combined first column.
      */
-    entityLink(rowIndex: number): Locator {
-        return this.row(rowIndex).locator("td:not([data-column-index]) a.sf-line-button.sf-view, a.sf-entity-link").first();
+    entityLink(rowIndex: number): Locator;
+    /** By the entity the row shows: Signum's `EntityLinkAsync(lite, subRowIndex)`. */
+    entityLink(lite: Lite<Entity> | Entity, subRowIndex?: number): Locator;
+    entityLink(row: number | Lite<Entity> | Entity, subRowIndex?: number): Locator {
+        const rowLocator = typeof row == "number" ? this.row(row) : this.rowOf(row, subRowIndex);
+        return rowLocator.locator("td:not([data-column-index]) a.sf-line-button.sf-view, a.sf-entity-link").first();
     }
 
     /**

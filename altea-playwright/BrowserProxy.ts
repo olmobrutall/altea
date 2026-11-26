@@ -118,6 +118,20 @@ export class BrowserProxy {
         await waitFor(async () => await this.currentUser() != null, `'${userName}' to be logged in`);
     }
 
+    /**
+     * Signum's `GetCultureFromDropdownAsync`: the culture the UI is showing, from the navbar's culture dropdown.
+     * A test builds its expected texts in that culture (`CultureInfo.withCultures(culture, …)`), so they match
+     * whatever language the browser ended up in.
+     */
+    async cultureFromDropdown(): Promise<string> {
+        const cultureDropdown = this.page.locator(".sf-culture-dropdown").first();
+        await waitVisible(cultureDropdown);
+        const culture = await cultureDropdown.getAttribute("data-culture");
+        if (!culture)
+            throw new Error("Unable to find culture in .sf-culture-dropdown");
+        return culture;
+    }
+
     /** Signum's `LogoutAsync`. */
     async logout(): Promise<void> {
         await this.loginDropdown.click();

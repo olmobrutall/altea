@@ -1,0 +1,25 @@
+{
+  "name": "@altea/altea-playwright-workflow",
+  "version": "0.0.1",
+  "description": "Playwright page objects for altea-workflow's case frames (ported from Signum.Playwright.Workflow)",
+  "type": "module",
+  "exports": {
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tspc -b"
+  },
+  "keywords": [],
+  "author": "Olmo del Corral",
+  "license": "MIT",
+  "dependencies": {
+    "@altea/altea": "workspace:*",
+    "@altea/altea-playwright": "workspace:*",
+    "@altea/altea-workflow": "workspace:*",
+    "playwright": "1.64.1",
+    "quote-transformer": "workspace:*"
+  }
+}

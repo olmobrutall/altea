@@ -9,7 +9,7 @@ import { QueryAuthLogic } from "@altea/altea-auth/server/QueryAuthLogic";
 import { TypeAllowedBasic } from "@altea/altea-auth/data/Rules";
 import type { PrimaryKey } from "@altea/altea/data/entity";
 import type { RoleEntity } from "@altea/altea-auth/data/Role";
-import { SampleEntity, SampleOperation } from "../data/sample";
+import { SampleEntity, SampleOperation, SampleListRowModel } from "../data/sample";
 import { start, hasDb, asRole, role, Roles } from "./setup";
 
 // Server-side authorization tests, run against the seeded role/rule fixture (see setup.ts). Each case
@@ -100,6 +100,17 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
         });
         test("Sales: no permission, so the query (no rule) is None although its type is readable", async () => {
             assert.equal(await asRole(sales, canQuery), false);
+        });
+
+        // Signum's QueryCache.GetDefault reads the query's ENTITY implementations, not its row type: a row-model
+        // query (Inbox) follows the type of its Entity column. The row type has no table, so it used to be None.
+        const canQueryRows = (): Promise<boolean> => QueryAuthLogic.isQueryAllowed(SampleListRowModel, false);
+        test("OpUpgrade / OpUpgradeChild: a row-model query follows the readability of its Entity column's type", async () => {
+            assert.equal(await asRole(await role(Roles.OpUpgrade), canQueryRows), true);
+            assert.equal(await asRole(await role(Roles.OpUpgradeChild), canQueryRows), true);
+        });
+        test("Sales: no permission, so the row-model query is None too", async () => {
+            assert.equal(await asRole(sales, canQueryRows), false);
         });
     });
 

@@ -1,5 +1,5 @@
-import { init } from "@altea/altea/data/reflection";
-import { Entity } from "@altea/altea/data/entity";
+import { init, reflect } from "@altea/altea/data/reflection";
+import { Entity, ModelEntity } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
 import { entity, part, uniqueIndex, quoted, backReference, implementedByAll } from "@altea/altea/data/decorators";
 import { stringLengthValidator } from "@altea/altea/data/validators";
@@ -33,6 +33,14 @@ export class SampleEntity extends Entity {
     toString(): string {
         return this.name;
     }
+}
+
+// The row of a query with no table of its own (a manual / projected query, as altea-workflow's Inbox): its
+// Entity column is `entity`, so a role's default for the query follows SampleEntity's readability.
+@reflect
+export class SampleListRowModel extends ModelEntity {
+    entity: Lite<SampleEntity>;
+    name: string;
 }
 
 // A Part of SampleEntity (array/back-reference). Hidden from the Type-Auth grid; inherits Sample's rules.

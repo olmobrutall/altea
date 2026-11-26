@@ -3,7 +3,8 @@ import "@altea/altea/server/dynamicQuery/fluentIncludeQuery"; // withQuery
 import { SchemaBuilder } from "@altea/altea/server/schema";
 import { ResetLazy } from "@altea/altea/server/resetLazy";
 import { table } from "@altea/altea/server/table";
-import { Entity, type PrimaryKey } from "@altea/altea/data/entity";
+import { Entity, type BaseEntity, type PrimaryKey, type Type } from "@altea/altea/data/entity";
+import { PropertyRoute } from "@altea/altea/data/propertyRoute";
 import { QueryEntity } from "@altea/altea/data/queryEntity";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { getKey, type QueryName } from "@altea/altea/data/dynamicQuery/queryUtils";
@@ -42,6 +43,9 @@ const mergeQuery = (strategy: MergeStrategy, baseValues: QueryAllowed[]): QueryA
 
 // Port of Signum's QueryCache: raw per-role query rules + role graph + the captured type-rule cache (a
 // query follows its entity type's readability) + the merged memo, folded synchronously.
+/** What a query's Entity column may hold: type ids, "all" for ImplementedByAll, undefined for none. */
+type QueryEntityTypes = PrimaryKey[] | "all" | undefined;
+
 class QueryRulesCache {
     private readonly computed = new Map<string, Map<string, QueryAllowed>>();
     constructor(
@@ -51,15 +55,20 @@ class QueryRulesCache {
         private readonly autoUpgradeAllowed: (roleKey: string) => boolean,
     ) { }
 
-    // Signum's GetDefault: Allow when the role can read the query's entity type.
-    private fromType(rootTypeId: PrimaryKey | undefined, caches: TypeCaches, roleKey: string): QueryAllowed {
-        return rootTypeId != null && maxBound(this.typeCache.getAllowed(rootTypeId, caches, roleKey), true) >= TypeAllowedBasic.Read
+    // Signum's GetDefault: `GetEntityImplementations(query).AllCanRead(…)`, Allow when the role can read EVERY
+    // type the query's Entity column may hold (ImplementedByAll counts as readable).
+    private fromType(entityTypes: QueryEntityTypes, caches: TypeCaches, roleKey: string): QueryAllowed {
+        if (entityTypes == null)
+            return QueryAllowed.None;
+        if (entityTypes === "all")
+            return QueryAllowed.Allow;
+        return entityTypes.every(tid => maxBound(this.typeCache.getAllowed(tid, caches, roleKey), true) >= TypeAllowedBasic.Read)
             ? QueryAllowed.Allow
             : QueryAllowed.None;
     }
 
     // Signum's GetDefaultValue: the value of a role with no rule and no base role.
-    private queryDefault(queryId: PrimaryKey, rootTypeId: PrimaryKey | undefined, caches: TypeCaches, roleKey: string): QueryAllowed {
+    private queryDefault(queryId: PrimaryKey, rootTypeId: QueryEntityTypes, caches: TypeCaches, roleKey: string): QueryAllowed {
         if (this.graph.getDefaultAllowed(roleKey))
             return QueryAllowed.Allow;
         if (!this.autoUpgradeAllowed(roleKey))
@@ -69,7 +78,7 @@ class QueryRulesCache {
         return maxUp != null && maxUp <= def ? maxUp : def;
     }
 
-    getAllowed(queryId: PrimaryKey, rootTid: PrimaryKey | undefined, caches: TypeCaches, roleKey: string): QueryAllowed {
+    getAllowed(queryId: PrimaryKey, rootTid: QueryEntityTypes, caches: TypeCaches, roleKey: string): QueryAllowed {
         let inner = this.computed.get(roleKey);
         if (inner == null)
             this.computed.set(roleKey, inner = new Map());
@@ -82,7 +91,7 @@ class QueryRulesCache {
         return result;
     }
 
-    getAllowedBase(queryId: PrimaryKey, rootTid: PrimaryKey | undefined, caches: TypeCaches, roleKey: string): QueryAllowed {
+    getAllowedBase(queryId: PrimaryKey, rootTid: QueryEntityTypes, caches: TypeCaches, roleKey: string): QueryAllowed {
         const parents = [...this.graph.relatedTo(roleKey)];
         if (parents.length === 0)
             return this.queryDefault(queryId, rootTid, caches, roleKey);
@@ -190,12 +199,37 @@ export namespace QueryAuthLogic {
         return map;
     }
 
-    // The entity-type discriminator id of a query's root type, or undefined for a non-entity query.
-    function rootTypeId(queryName: QueryName, caches: TypeCaches): PrimaryKey | undefined {
+    /**
+     * Signum's `QueryLogic.Queries.GetEntityImplementations(queryName)`: the type ids the query's Entity column
+     * may hold. An entity query's Entity column is its root type. A row-model query (Inbox, a manual query) has
+     * no table of its own: its Entity column is the row's `entity` property, as Signum's DefaultImplementations
+     * reads the row's `Entity` property. Undefined when there is no core or no Entity column.
+     */
+    function rootTypeId(queryName: QueryName, caches: TypeCaches): QueryEntityTypes {
         const core = QueryLogic.queries.tryGetCore(queryName);
         if (core == null)
-            return undefined; // a non-entity query has no root type
-        return caches.tryTypeToId(core.getRootType());
+            return undefined;
+        const root = core.getRootType();
+        const rootId = caches.tryTypeToId(root);
+        if (rootId != null)
+            return [rootId];
+
+        const entityRoute = tryEntityRoute(root);
+        const implementations = entityRoute?.tryGetImplementations();
+        if (implementations == null)
+            return undefined;
+        if (implementations.isByAll)
+            return "all";
+        const ids = implementations.types.map(t => caches.tryTypeToId(t));
+        return ids.every(id => id != null) ? ids as PrimaryKey[] : undefined;
+    }
+
+    function tryEntityRoute(rowType: Type<BaseEntity>): PropertyRoute | undefined {
+        try {
+            return PropertyRoute.root(rowType).add("entity");
+        } catch {
+            return undefined;
+        }
     }
 
     /** The current role's allowance for a query. No current role (anonymous / auth off) → Allow. */
@@ -236,7 +270,7 @@ export namespace QueryAuthLogic {
         const rank = (v: QueryAllowed): number => v === QueryAllowed.None ? 0 : v === QueryAllowed.EmbeddedOnly ? 1 : 2;
         let min = 2, max = 0, any = false;
         for (const qn of QueryLogic.getTypeQueries(ctor)) {
-            const r = rank(rules.getAllowed(QueryLogic.getQueryEntity(qn).id, typeId, caches, roleKey));
+            const r = rank(rules.getAllowed(QueryLogic.getQueryEntity(qn).id, [typeId], caches, roleKey));
             if (r < min) min = r;
             if (r > max) max = r;
             any = true;
@@ -259,8 +293,8 @@ export namespace QueryAuthLogic {
             const qe = QueryLogic.getQueryEntity(qn);
             rules.push(QueryAllowedRule.create({
                 resource: QueryEntity.newLite(qe.id, getKey(qn)),
-                allowed: cache.getAllowed(qe.id, typeId, caches, roleKey),        // all queries here root on this type
-                allowedBase: cache.getAllowedBase(qe.id, typeId, caches, roleKey),
+                allowed: cache.getAllowed(qe.id, [typeId], caches, roleKey),        // all queries here root on this type
+                allowedBase: cache.getAllowedBase(qe.id, [typeId], caches, roleKey),
                 coerced: QueryAllowed.Allow,
             }));
         }
@@ -309,7 +343,7 @@ export namespace QueryAuthLogic {
     async function exportXml(ctx: AuthExportCtx): Promise<{ name: string; content: unknown }> {
         const queryKey = new Map((await table(QueryEntity).toArray()).map(q => [String(q.id), q.key]));
         const caches = await TypeLogic.caches();
-        const rootTid = (qk: string): PrimaryKey | undefined => {
+        const rootTid = (qk: string): QueryEntityTypes => {
             const qn = QueryLogic.tryGetQueryNameByKey(qk);
             return qn != null ? rootTypeId(qn, caches) : undefined;
         };

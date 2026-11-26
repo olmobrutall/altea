@@ -19,7 +19,8 @@ import {
     RefreshMode, ColumnOptionsMode, PaginationMode, OrderType, CombineRows,
     SystemTimeMode, SystemTimeJoinMode, TimeSeriesUnit,
 } from "@altea/altea/data/dynamicQueries";
-import { UserQueryEntity, UserQueryLite } from "../data/UserQuery";
+import { UserQueryEntity, UserQueryLite, UserQueryPermission } from "../data/UserQuery";
+import { AuthClient } from "@altea/altea-auth/client/AuthClient";
 import { UserAssetClient } from "@altea/altea-user-assets/client/UserAssetClient";
 import { SearchControlLoaded } from "@altea/altea/client/SearchControl/SearchControlLoaded";
 import UserQueryMenu from "./UserQueryMenu";
@@ -59,9 +60,11 @@ export namespace UserQueryClient {
             }));
 
         // Global quick-link: on any entity, offer the user queries scoped to that entity type — each opens
-        // the saved query filtered by the current entity (Signum's registerGlobalQuickLink). Server-gated by
-        // ViewUserQuery (altea has no client permission primitive — the /forEntityType route enforces it).
-        QuickLinkClient.registerGlobalQuickLink(entityType =>
+        // the saved query filtered by the current entity (Signum's registerGlobalQuickLink). Only for a user with
+        // ViewUserQuery, as Signum registers it: the /forEntityType route refuses everyone else, and that refusal
+        // reached the user as an error modal on every entity they opened. Checked per call rather than at start,
+        // because the modules start before anyone is logged in.
+        QuickLinkClient.registerGlobalQuickLink(entityType => !AuthClient.isPermissionAuthorized(UserQueryPermission.ViewUserQuery) ? Promise.resolve([]) :
             API.forEntityType(entityType).then(uqs => uqs.map(uq =>
                 new QuickLinkAction(uq.key(), () => uq.toString(), async ctx => {
                     const uqe = await Navigator.API.fetch(uq);
@@ -100,6 +103,7 @@ export namespace UserQueryClient {
         // The UserQuery menu in the SearchControl toolbar (Signum's ButtonBarQuery.onButtonBarElements).
         Finder.ButtonBarQuery.onButtonBarElements().push(ctx => {
             const isHidden = !ctx.searchControl.props.showBarExtension ||
+                !AuthClient.isPermissionAuthorized(UserQueryPermission.ViewUserQuery) ||
                 !(ctx.searchControl.props.showBarExtensionOption?.showUserQuery ?? ctx.searchControl.props.largeToolbarButtons);
             return { button: <UserQueryMenu searchControl={ctx.searchControl} isHidden={isHidden} /> };
         });

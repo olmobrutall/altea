@@ -1,0 +1,18 @@
+{
+    // ONE layer, as @altea/altea-playwright: node-side test support. It references altea-workflow's DATA
+    // layer for CaseMainEntity, which is all a case frame's type parameter needs.
+    "extends": "../altea/presets/base.json",
+    "compilerOptions": {
+        "rootDir": ".",
+        "outDir": "./dist",
+        "tsBuildInfoFile": "./dist/.tsbuildinfo",
+        "types": ["node"]
+    },
+    "include": ["**/*.ts"],
+    "exclude": ["dist/**", "node_modules/**"],
+    "references": [
+        { "path": "../altea/tsconfig.data.json" },
+        { "path": "../altea-workflow/tsconfig.data.json" },
+        { "path": "../altea-playwright/tsconfig.json" }
+    ]
+}
