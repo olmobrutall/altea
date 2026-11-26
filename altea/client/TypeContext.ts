@@ -736,6 +736,21 @@ export class TypeContext<T> extends StyleContext {
     return cut < 0 ? path : path.substring(cut + 1);
   }
 
+  /**
+   * The line's WHOLE property string from its root (`OverallProgress.Status`) — what Signum's
+   * `data-property-path` carried. Rendered beside `propertyPath` as `data-property-route`, for the lines a
+   * view reaches THROUGH an embedded it never renders as a line of its own (`ctx.subCtx(p => p.a.b)`): there
+   * is no `a` element for altea-playwright's per-step narrowing to enter, and two such lines may share their
+   * last member (`overallProgress.progress` / `lastOverallProgress.progress`), so only the whole path tells
+   * them apart. A `@part` row's lines keep the owner's path (`KeyFiguresStates/Element.Status`).
+   */
+  get propertyRoutePath(): string | undefined {
+    const pr = this.propertyRoute;
+    if (pr == null || pr.propertyRouteType == PropertyRouteType.Root)
+      return undefined;
+    return pr.propertyString();
+  }
+
 }
 
 export interface ButtonsContext {
