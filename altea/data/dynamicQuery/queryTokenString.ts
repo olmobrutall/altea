@@ -17,10 +17,13 @@ import type {
   FilterConditionOption, FilterGroupOption, FilterOption, OrderOption, ColumnOption,
   ExtraFilterConditionOptions, ExtraFilterGroupOptions, ColumnDisplayOptions,
 } from './queryOptions';
+import type { IQuery } from '../iquery';
 
 // The element type of a collection token (Signum stripped MListElement here; altea has no
 // MListElement — a `@part` collection is a plain array — so it is simply the array element).
-type ArrayElement<A> = A extends (infer E)[] ? E : never;
+type ArrayElement<A> = A extends (infer E)[] ? E :
+  A extends IQuery<(infer F)> ? F :
+  never;
 
 /**
  * What a token over a lambda's result `S` holds. An expression member that yields ONE row reached by a
