@@ -626,6 +626,32 @@ export class ModelValueProvider extends ValueProviderBase {
 
 // ---- NiceNameValueProvider (`@[n:Order.State]`) ---------------------------------------------------------
 
+// Signum's `[ExportNiceNames(typeof(X), "Alias")]` on a model: `@[n:Alias.Member]` prints the nice name of a
+// member of X, an enum or a message container. Inherited by subclasses of the model.
+const exportedNiceNames = new Map<Function, Map<string, object>>();
+
+export function exportNiceNames(modelType: Function, alias: string, container: object): void {
+    let aliases = exportedNiceNames.get(modelType);
+    if (aliases == undefined)
+        exportedNiceNames.set(modelType, aliases = new Map());
+    aliases.set(alias, container);
+}
+
+function exportedNiceName(modelType: ModelClass | undefined, alias: string, member: string): (() => string) | undefined {
+    for (let t: Function | null = modelType ?? null; t != null && t !== Function.prototype; t = Object.getPrototypeOf(t) as Function | null) {
+        const container = exportedNiceNames.get(t)?.get(alias) as Record<string, unknown> | undefined;
+        if (container == undefined || !(member in container))
+            continue;
+
+        const value = container[member];
+        if (value != null && typeof (value as { niceToString?: unknown }).niceToString === "function")
+            return () => (value as { niceToString(): string }).niceToString();
+
+        return () => Enum.niceName(container as never, value as never);
+    }
+    return undefined;
+}
+
 /** Print a TRANSLATED name rather than a value: a type's nice name, a
  *  property's nice name, or an enum member's nice name.
  *
@@ -637,6 +663,12 @@ export class NiceNameValueProvider extends ValueProviderBase {
     constructor(private readonly fieldOrMessageChain: string, modelType: ModelClass | undefined, tp: ITemplateParser) {
         super();
         const parts = fieldOrMessageChain.split(".");
+
+        const exported = parts.length === 2 ? exportedNiceName(modelType, parts[0], parts[1]) : undefined;
+        if (exported != undefined) {
+            this.resolved = exported;
+            return;
+        }
 
         // The chain's ROOT: a member of the model, or a registered type name.
         let currentType: Type<BaseEntity> | undefined;
