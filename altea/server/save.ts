@@ -24,6 +24,7 @@ import {
 import { SqlPreCommand, SqlPreCommandSimple, SqlPreCommandPostgresDoBlock, Spacing, type SqlParameter } from './sync/sqlPreCommand';
 import { table as tableQuery } from './table';
 import type { Quoted } from 'quote-transformer/quoted';
+import { CultureInfo } from '../data/utils/cultureInfo';
 
 // Low-level, single-row persistence: the SQL that writes ONE entity's row. The
 // graph orchestration (ordering, cascade of owned child rows, change detection,
@@ -471,7 +472,7 @@ export function collectAssignments(table: Table, entity: Entity, forbidden: Forb
     // Pre-saving (Signum's SetToStrField): materialise the display string into the
     // ToStr column so queries can read it without running the JS toString().
     if (table.toStrColumn != null)
-        out.push({ column: table.toStrColumn, value: entity.toString() });
+        out.push({ column: table.toStrColumn, value: toStrValue(entity) });
 
     return out;
 }
@@ -740,4 +741,10 @@ function buildUpdate(
 
     const sql = `UPDATE ${tableName} SET\n${sets}\nWHERE ${where};`;
     return new SqlPreCommandSimple(sql, params);
+}
+
+/** Signum's SetToStrField under Schema.ForceCultureInfo: only the UI culture is forced, CurrentCulture stays. */
+function toStrValue(entity: BaseEntity): string {
+    const force = Connector.current().schema.forceCultureInfo;
+    return force == null ? entity.toString() : CultureInfo.withUICulture(force, () => entity.toString());
 }

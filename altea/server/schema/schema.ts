@@ -65,6 +65,9 @@ export class Schema {
     /** Signum's Schema.Version: the application's version, set by its starter and stamped on every logged exception. */
     version: string | undefined;
 
+    /** Signum's Schema.ForceCultureInfo: when set, the ToStr column is computed under this UI culture, so it does not depend on the culture of the request that saved the entity. */
+    forceCultureInfo: string | undefined;
+
     private machineNameValue: string | undefined;
 
     /**
