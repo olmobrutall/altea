@@ -1,7 +1,7 @@
 // Ported from Signum.React/Lines/EnumCheckboxList.tsx — copy-and-fix. altea divergences:
-//  - Signum's MList<V> is a plain `V[]` (MListElement is gone — a collection is the sustaining array of
-//    elements), so each element IS the value: `mle.element` → the value, `newMListElement(val)` → `val`,
-//    and the Signum.Entities MList imports are dropped.
+//  - Signum's MList<V> is either a plain `V[]` (each element IS the value) or `@part` rows carrying the
+//    enum on their `@valueField` (the row is created / removed per checkbox); the Signum.Entities MList
+//    imports are dropped.
 //  - the element VALUE is the enum's ordinal, not its member name (EnumSerializer: name on the wire,
 //    ordinal in memory), so the options are resolved off `ctx.memberType.getEnum()` exactly as EnumLine
 //    does, and the label goes through `Enum.niceName`. Signum read `TypeInfo.members`, whose keys are
@@ -11,6 +11,7 @@
 import * as React from 'react'
 import { classes } from '../../data/globals'
 import { Enum } from '../../data/enum'
+import type { FieldInfo } from '../../data/reflection'
 import { mlistItemContext, TypeContext } from '../TypeContext'
 import { genericMemo, LineBaseController, useController } from '../Lines/LineBase'
 import type { LineBaseProps } from '../Lines/LineBase'
@@ -19,6 +20,8 @@ import { GroupHeader } from './GroupHeader'
 import type { HeaderType } from './GroupHeader'
 import type { JSX } from 'react'
 
+// The collection is either a plain `V[]` (a model's field) or an entity's `@part` rows wrapping the enum
+// on their `@valueField` (a persisted Signum MList<enum>); `ctx.value` holds whichever it is.
 export interface EnumCheckboxListProps<V extends string | number> extends LineBaseProps<V[]> {
   data?: V[];
   columnCount?: number;
@@ -34,23 +37,45 @@ export class EnumCheckboxListController<V extends string | number> extends LineB
     p.columnWidth = 200;
     // ALTEA: the type facet comes from ctx.memberType (Signum's line `p.type`); for a collection line
     // that's the element (enum) type.
-    const enumObj = p.ctx.memberType?.getEnum();
+    const enumObj = this.getEnumObject(p);
     if (enumObj != null)
       p.data = Enum.values(enumObj as Record<string, string | number>).map(n => (enumObj as any)[n] as V);
   }
 
+  getValueField(p: EnumCheckboxListProps<V> = this.props): FieldInfo | undefined {
+    const mt = p.ctx.memberType;
+    if (mt == null || mt.getEnum() != null)
+      return undefined;
+    return mt.typeInfo().valueField ?? undefined;
+  }
+
+  getEnumObject(p: EnumCheckboxListProps<V> = this.props): Record<string, string | number> | undefined {
+    return (p.ctx.memberType?.getEnum() ?? this.getValueField(p)?.getEnum()) as Record<string, string | number> | undefined;
+  }
+
+  getElementValue(element: unknown): V {
+    const vf = this.getValueField();
+    return (vf ? (element as any)[vf.name] : element) as V;
+  }
+
   handleOnChange = (event: React.ChangeEvent<HTMLInputElement>, val: V): void => {
 
-    var list = this.props.ctx.value;
-    var toRemove = list.filter(v => v == val)
+    var list = this.props.ctx.value as unknown[];
+    var toRemove = list.filter(e => this.getElementValue(e) == val)
 
     if (toRemove.length) {
-      toRemove.forEach(v => list.remove(v));
-      this.setValue(list);
+      toRemove.forEach(e => list.remove(e));
+      this.setValue(list as V[]);
     }
     else {
-      list.push(val);
-      this.setValue(list);
+      const vf = this.getValueField();
+      if (vf == null)
+        list.push(val);
+      else {
+        const ctor = this.props.ctx.memberType!.getFunction() as unknown as { create(v: object): unknown };
+        list.push(ctor.create({ [vf.name]: val }));
+      }
+      this.setValue(list as V[]);
     }
   }
 
@@ -83,7 +108,9 @@ export const EnumCheckboxList: <V extends string | number>(props: EnumCheckboxLi
 
       var data = [...p.data];
 
-      p.ctx.value.forEach(val => {
+      const values = (p.ctx.value as unknown[]).map(e => c.getElementValue(e));
+
+      values.forEach(val => {
         if (!data.some(d => d == val))
           data.insertAt(0, val)
       });
@@ -92,7 +119,7 @@ export const EnumCheckboxList: <V extends string | number>(props: EnumCheckboxLi
       const fi = p.ctx.propertyRoute?.fieldInfo;
       const requiredIndicator = fi != null && !fi.isNullable && !ariaAtts['aria-readonly'];
 
-      const enumObj = p.ctx.memberType!.getEnum() as Record<string, string | number>;
+      const enumObj = c.getEnumObject()!;
 
       var listCtx = mlistItemContext(p.ctx);
 
@@ -100,9 +127,9 @@ export const EnumCheckboxList: <V extends string | number>(props: EnumCheckboxLi
         <div className="sf-checkbox-elements" style={getColumnStyle()}>
           {data.map((val, i) => {
             var controlId = React.useId();
-            var ectx = listCtx.firstOrNull(ec => ec.value == val);
+            var ectx = listCtx.firstOrNull(ec => c.getElementValue(ec.value) == val);
             var oldCtx = p.ctx.previousVersion == null || p.ctx.previousVersion.value == null ? null :
-              listCtx.firstOrNull(el => el.previousVersion?.value == val);
+              listCtx.firstOrNull(el => el.previousVersion != null && c.getElementValue(el.previousVersion.value) == val);
 
             return (
               <label className="sf-checkbox-element" key={String(val)} htmlFor={controlId}>
@@ -110,7 +137,7 @@ export const EnumCheckboxList: <V extends string | number>(props: EnumCheckboxLi
                 <input type="checkbox"
                   id={controlId}
                   className="form-check-input"
-                  checked={p.ctx.value.some(val2 => val2 == val)}
+                  checked={values.some(val2 => val2 == val)}
                   disabled={p.ctx.readOnly}
                   name={String(val)}
                   onChange={e => c.handleOnChange(e, val)} />
