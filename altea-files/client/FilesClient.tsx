@@ -98,6 +98,10 @@ export namespace FilesClient {
         if (file instanceof Lite)
             return toAbsoluteUrl(`/api/files/downloadFile/${file.id}`);
 
+        // Signum's FileDownloader: a file the store serves publicly is fetched from there.
+        if (file instanceof FilePathEmbedded && file.fullWebPath != null)
+            return /^https?:/i.test(file.fullWebPath) ? file.fullWebPath : toAbsoluteUrl(file.fullWebPath);
+
         const kind = file instanceof FilePathEmbedded ? "downloadEmbeddedFilePath" : "downloadEmbedded";
 
         const address = file instanceof FilePathEmbedded && file.hasRouting()

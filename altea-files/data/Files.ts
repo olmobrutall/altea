@@ -132,6 +132,12 @@ export class FilePathEmbedded extends EmbeddedEntity {
     @column(false)
     propertyRoute: string | null = null;
 
+    // Signum's serialized `fullWebPath`: the PUBLIC address of a file whose store serves it directly (a static
+    // folder, a SAS link), stamped by the server next to the routing. The downloaders prefer it to the gated API
+    // route, as Signum's do — which is what lets an anonymous page show a web-download image.
+    @column(false)
+    fullWebPath: string | null = null;
+
     @format("N0")
     fileLength: long = toLong(0);
 

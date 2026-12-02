@@ -18,6 +18,7 @@ import { ReflectionServer } from "@altea/altea/server/reflectionServer";
 // order does not matter, which is what the declared-symbol default was reaching for.
 
 const fileTypes = new Map<string /*symbol key*/, IFileTypeAlgorithm>();
+const symbols = new Map<string /*symbol key*/, FileTypeSymbol>();
 
 export namespace FileTypeLogic {
 
@@ -51,6 +52,7 @@ export namespace FileTypeLogic {
             throw new Error(`FileType '${fileType.key}' is already registered`);
 
         fileTypes.set(fileType.key, algorithm);
+        symbols.set(fileType.key, fileType);
     }
 
     export function getAlgorithm(fileType: FileTypeSymbol): IFileTypeAlgorithm {
@@ -58,6 +60,22 @@ export namespace FileTypeLogic {
         if (algorithm == null)
             throw new Error(`No algorithm registered for FileType '${fileType.key}' (call FileTypeLogic.register)`);
         return algorithm;
+    }
+
+    /**
+     * The algorithm of a file type that may still be an id-only STUB — a file materialised by a query, whose
+     * `fileType` reference the retriever completes only after the row is read. Matched by key when it has one,
+     * else by the id SymbolLogic stamped on the registered symbol. Undefined when unregistered.
+     */
+    export function tryGetAlgorithm(fileType: FileTypeSymbol): IFileTypeAlgorithm | undefined {
+        if (fileType.key != null)
+            return fileTypes.get(fileType.key);
+        if (fileType.id == null)
+            return undefined;
+        for (const [key, symbol] of symbols)
+            if (symbol.id != null && String(symbol.id) == String(fileType.id))
+                return fileTypes.get(key);
+        return undefined;
     }
 
     export function isRegistered(fileType: FileTypeSymbol): boolean {

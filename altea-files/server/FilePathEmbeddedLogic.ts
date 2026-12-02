@@ -45,10 +45,12 @@ export namespace FilePathEmbeddedLogic {
         FileTypeLogic.start(sb);
 
         // Read path: any FilePathEmbedded, at any route, learns where it sits as it is projected.
-        sb.schema.embeddedRoutePositions.set(FilePathEmbedded, (fp: FilePathEmbedded, position) =>
+        sb.schema.embeddedRoutePositions.set(FilePathEmbedded, (fp: FilePathEmbedded, position) => {
             // `entityId` is a string because that is what the URL carries; the download route parses it back
             // with the owning type's own `parseId` (int / long / uuid).
-            fp.setRouting(position.rootType, position.entityId == null ? null : String(position.entityId), position.propertyRoute));
+            fp.setRouting(position.rootType, position.entityId == null ? null : String(position.entityId), position.propertyRoute);
+            stampFullWebPath(fp);
+        });
 
         sb.schema.initializing.push(() => {
             for (const [ctor, routes] of filePathRoutesByType(sb.schema)) {
@@ -131,6 +133,13 @@ function registerSaveHook(sb: SchemaBuilder, ctor: Type<Entity>, routes: FieldRo
 // no id until now, which is exactly why this runs on `saved` and not `preSaving`. Safe to write here: the
 // saver re-baselines the entity afterwards, and the routing fields are `@column(false)` anyway, so they are
 // outside change tracking.
+// Signum's FilesServer `RegisterFilePathEmbeddedProperty("fullWebPath", fpe => fpe.FullWebPath())`.
+function stampFullWebPath(fp: FilePathEmbedded): void {
+    fp.fullWebPath = fp.fileType != null && fp.suffix != null
+        ? FileTypeLogic.tryGetAlgorithm(fp.fileType)?.fullWebPath(fp) ?? null
+        : null;
+}
+
 function registerRoutingHooks(sb: SchemaBuilder, ctor: Type<Entity>, routes: FieldRoute[]): void {
     const rootType = cleanTypeName(ctor);
 
@@ -141,7 +150,10 @@ function registerRoutingHooks(sb: SchemaBuilder, ctor: Type<Entity>, routes: Fie
                 // `entityId` is a string because that is what the URL carries; the download route parses it
                 // back with the owning type's own `parseId` (int / long / uuid). The URL's `route=` is the
                 // field names alone, as the binder's RoutePosition spells it (mixin fields are inlined).
+            {
                 value.setRouting(rootType, entity.id == null ? null : String(entity.id), route.fieldPath.join("."));
+                stampFullWebPath(value);
+            }
         }
     });
 }
