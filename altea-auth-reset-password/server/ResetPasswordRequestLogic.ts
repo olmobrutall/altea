@@ -54,7 +54,7 @@ export class ResetPasswordRequestEmail extends EmailModel<ResetPasswordRequestEn
     }
 
     override getRecipients(): EmailOwnerRecipientData[] {
-        return [{ ownerData: EmailLogic.ownerDataOfEntity(this.entity.user), kind: EmailRecipientKind.To }];
+        return [{ ownerData: this.entity.user.emailOwnerData(), kind: EmailRecipientKind.To }];
     }
 }
 
@@ -65,7 +65,7 @@ export class UserLockedMail extends EmailModel<UserEntity> {
     }
 
     override getRecipients(): EmailOwnerRecipientData[] {
-        return [{ ownerData: EmailLogic.ownerDataOfEntity(this.entity), kind: EmailRecipientKind.To }];
+        return [{ ownerData: this.entity.emailOwnerData(), kind: EmailRecipientKind.To }];
     }
 }
 

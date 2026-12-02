@@ -316,6 +316,9 @@ function assign<T extends ValueProviderBase>(vp: T, variable: string | undefined
 /** The token STRING plus (once it resolves) the QueryToken behind it. */
 export class ParsedToken {
     queryToken: QueryToken | undefined;
+    /** What `tokenString` resolved to when parsed: while `queryToken` is still that, the text is written
+     *  back as it was typed (`Entity.Name` stays `Entity.Name`, not the rootless `Name`). */
+    private parsedQueryToken: QueryToken | undefined;
 
     constructor(public tokenString: string, public readonly queryName: QueryName) { }
 
@@ -350,7 +353,7 @@ export class ParsedToken {
         }
 
         try {
-            result.queryToken = QueryLogic.getToken(queryName, tokenString, options);
+            result.queryToken = result.parsedQueryToken = QueryLogic.getToken(queryName, tokenString, options);
         } catch (e) {
             addError(false, errorCtx + (e as Error).message);
         }
@@ -375,7 +378,7 @@ export class ParsedToken {
     }
 
     stringify(variables: ScopedDictionary<ValueProviderBase>): string {
-        return this.queryToken == undefined ? this.tokenString
+        return this.queryToken == undefined || this.queryToken === this.parsedQueryToken ? this.tokenString
             : this.simplifyToken(variables, this.queryToken.fullKey());
     }
 

@@ -2,7 +2,8 @@ import { init } from "@altea/altea/data/reflection";
 import { Entity } from "@altea/altea/data/entity";
 import { Lite, LiteImp, registerCustomLite } from "@altea/altea/data/lite";
 import type { PrimaryKey } from "@altea/altea/data/entity";
-import { entity, column, uniqueIndex, avoidAttachToUniqueIndexes, quoted, serialize } from "@altea/altea/data/decorators";
+import { entity, column, uniqueIndex, avoidAttachToUniqueIndexes, quoted, serialize, legacyPropertyRoute } from "@altea/altea/data/decorators";
+import { EmailOwnerData } from "@altea/altea/data/emailOwnerData";
 import { stringLengthValidator, emailValidator, validate } from "@altea/altea/data/validators";
 import { Temporal, type int, toInt } from "@altea/altea/data/basics";
 import type { ExecuteSymbol, DeleteSymbol, ConstructSymbol } from "@altea/altea/data/operations";
@@ -73,9 +74,7 @@ export class UserEntity extends Entity implements IUserEntity, IEmailOwnerEntity
     @emailValidator()
     email: string | null = null;
 
-    // The user's preferred locale. It is what an email or an
-    // alert addressed to them is rendered in (see EmailLogic's `registerEmailOwner(UserEntity, …)`), and
-    // null means "use the application default".
+    // The locale an email or alert addressed to this user is rendered in; null means the application default.
     cultureInfo: CultureInfoEntity | null = null;
 
     disabledOn: Temporal.PlainDateTime | null = null;
@@ -112,6 +111,17 @@ export class UserEntity extends Entity implements IUserEntity, IEmailOwnerEntity
     @quoted
     toString(): string {
         return this.userName;
+    }
+
+    @legacyPropertyRoute @quoted
+    emailOwnerData(): EmailOwnerData {
+        return EmailOwnerData.create({
+            owner: this.toLite(),
+            email: this.email,
+            displayName: this.userName,
+            cultureInfo: this.cultureInfo,
+            externalId: this.externalId,
+        });
     }
 
     /**

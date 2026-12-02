@@ -124,7 +124,7 @@ derives from the DTO instead of restating it.
   SOURCE type first, because that is where the button appears.
 - **An operation's owning type is its first constructor argument**, standing in for the erased generic.
 - **A module registers what a module owns; the app registers only what only the app knows.** Skills,
-  e-mail owners, default templates and a module's own file stores belong to the module; credentials, the
+  default templates and a module's own file stores belong to the module; credentials, the
   file-store backend and the app's entity domains belong to the app.
 - **Symbol tables are seeded through a THUNK**, evaluated when the table is generated / synchronized /
   loaded — so registration order rarely matters, and `OperationLogic.start` may be called first.

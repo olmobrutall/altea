@@ -938,8 +938,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     optional one.
   - `AgentLogic.start` registers the ten skills the module SHIPS (Signum's `SkillCode` base constructor
     auto-registers, so its apps never list them); the app supplies only the skill TREE.
-  - `EmailLogic.start` registers the USER as an email owner (Signum declares `UserEntity.EmailOwnerData` in
-    Signum.Authorization) and `EmailMasterTemplateLogic` ships a neutral default master template.
+  - `EmailMasterTemplateLogic` ships a neutral default master template.
   - the cloud file stores own their CONNECTION (`AzureBlobStorage` / `S3Storage`: cached client, container /
     bucket naming); the app picks the backend and supplies credentials, which is where Signum keeps them
     (`azureStorageConnectionString` is a `Starter.Start` parameter, never a configuration member).

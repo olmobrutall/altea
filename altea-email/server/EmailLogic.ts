@@ -13,19 +13,16 @@ import { Entity, type Type } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { BigStringEmbedded } from "@altea/altea/data/bigString";
-import { cultureNameOf } from "@altea/altea/data/cultureInfoEntity";
 import { Temporal, type uuid } from "@altea/altea/data/basics";
 import { ExceptionLogic } from "@altea/altea/server/exceptionLogic";
 import { FileTypeLogic } from "@altea/altea-files/server/FileTypeLogic";
-import { PropertyRouteLogic } from "@altea/altea/server/propertyRouteLogic";
-import { UserEntity } from "@altea/altea-auth/data/User";
 import { FilePathEmbeddedLogic } from "@altea/altea-files/server/FilePathEmbeddedLogic";
 import type { IFileTypeAlgorithm } from "@altea/altea-files/server/FileTypeAlgorithm";
 import { FileTypeSymbol } from "@altea/altea-files/data/Files";
 import {
     AsyncEmailSenderPermission, EmailConfigurationEmbedded, EmailFileType, EmailMessageMessage,
-    type EmailOwnerData, type IEmailOwnerEntity,
 } from "../data/Email";
+import { EmailOwnerData, type IEmailOwnerEntity } from "@altea/altea/data/emailOwnerData";
 import {
     EmailMessageEntity, EmailMessageEntity_Attachment, EmailMessageEntity_Recipient, EmailMessageOperation,
     EmailMessageState,
@@ -58,8 +55,6 @@ import type { BaseEntity } from "@altea/altea/data/entity";
 //  - `GetAllTypes` reads the `target` implementations: altea's `target` is `@implementedByAll`, so the DISTINCT
 //    target types actually stored are queried, which is Signum's own "hacky" byAll branch.
 //  - `SendMailAsync` keeps Signum's `Transaction.PostRealCommit` wake-up through `Transaction.onPostRealCommit`.
-//  - EmailOwnerData: a From / Recipient token yields a Lite (or an email string), and `registerEmailOwner`
-//    says how to read an owner type's address (see data/Email.ts's header for why).
 
 export namespace EmailLogic {
 
@@ -103,9 +98,6 @@ export namespace EmailLogic {
     // Signum's `EmailSenders` Polymorphic, keyed by the service entity's constructor.
     type SenderFactory = (service: EmailServiceEntity, config: EmailSenderConfigurationEntity) => EmailSenderBase;
     const emailSenders = new Map<Type<Entity>, SenderFactory>();
-
-    // altea-only (see the header): how to read an EmailOwnerData off an owner entity.
-    const emailOwners = new Map<Type<Entity>, (entity: Entity) => EmailOwnerData>();
 
     export function start(sb: SchemaBuilder, options: {
         /** The app's mail settings, as a thunk returning the configuration cache's promise. */
@@ -175,25 +167,6 @@ export namespace EmailLogic {
         // Signum's `PermissionLogic.RegisterPermissions(AsyncEmailSenderPermission.ViewAsyncEmailSenderPanel)`.
         PermissionLogic.registerPermissions(AsyncEmailSenderPermission.ViewAsyncEmailSenderPanel);
 
-        // The USER is an email owner out of the box. Signum gets this for free: `UserEntity.EmailOwnerData`
-        // is an [AutoExpressionField] declared in Signum.Authorization, so any app can address a user in a
-        // template. altea resolves owners through a registry instead (see the header), so the equivalent is
-        // registering it HERE — this module already depends on altea-auth — rather than making every app
-        // repeat it. An app with its OWN owner types adds them with `registerEmailOwner`.
-        // LEGACY MODE: Signum's EmailOwnerData is a PROPERTY of the user, so a Signum database has a route
-        // for it (and property rules may point at it). altea reads owners through the registry, so the
-        // route is declared here to keep that row.
-        if (sb.settings.legacyMode)
-            PropertyRouteLogic.extraSyncRoutes.push(ctor => ctor === UserEntity ? ["EmailOwnerData"] : []);
-
-        registerEmailOwner(UserEntity, u => ({
-            owner: u.toLite(),
-            email: u.email,
-            displayName: u.userName,
-            culture: cultureNameOf(u.cultureInfo) ?? null,
-            externalId: u.externalId,
-        }));
-
         registerEmailSender(SmtpEmailServiceEntity, (service, config) => new SmtpSender(config, service as SmtpEmailServiceEntity));
 
         // Signum's PreSaving + SetCalculateHash: the de-duplication hash is derived, so fill it on save.
@@ -220,17 +193,13 @@ export namespace EmailLogic {
         emailSenders.set(serviceType, factory);
     }
 
-    /** altea-only: how to read an EmailOwnerData off one owner ENTITY type (see the header). Register the
-     *  types a From / Recipient token can yield — e.g. `registerEmailOwner(CustomerEntity, c => ({ … }))`. */
-    export function registerEmailOwner<T extends Entity>(ownerType: Type<T>, read: (entity: T) => EmailOwnerData): void {
-        emailOwners.set(ownerType as Type<Entity>, read as (entity: Entity) => EmailOwnerData);
-    }
-
-    /** Turn whatever a From / Recipient token yielded into an EmailOwnerData: a Lite / Entity of a registered
-     *  owner type, or a plain email STRING. */
+    /** Whatever a From / Recipient token yielded, as an EmailOwnerData: the owner data itself (a token
+     *  ending in `EmailOwnerData`), an email owner as a Lite or an entity, or a plain email STRING. */
     export async function ownerDataOf(value: unknown): Promise<EmailOwnerData> {
+        if (value instanceof EmailOwnerData)
+            return value;
         if (typeof value === "string")
-            return { owner: null, email: value, displayName: null, culture: null, externalId: null };
+            return EmailOwnerData.fromAddress(value);
 
         const entity = value instanceof Lite
             ? await value.retrieve()
@@ -239,18 +208,12 @@ export namespace EmailLogic {
         return ownerDataOfEntity(entity);
     }
 
-    /** The SYNCHRONOUS half of `ownerDataOf`: read an already-LOADED owner entity through its registered
-     *  reader. Split out because an EmailModel's `getRecipients()` is synchronous (Signum's is an
-     *  in-memory expression over an entity already in hand — `SendTo(Entity.User.EmailOwnerData)`). */
+    /** The SYNCHRONOUS half of `ownerDataOf`, for an owner entity already loaded. */
     export function ownerDataOfEntity(entity: Entity): EmailOwnerData {
-        for (let ctor: Function | null = entity.constructor; ctor != null; ctor = Object.getPrototypeOf(ctor) as Function | null) {
-            const read = emailOwners.get(ctor as Type<Entity>);
-            if (read != null)
-                return read(entity);
-        }
-
-        throw new Error(`No email owner is registered for '${entity.constructor.name}'`
-            + " — call EmailLogic.registerEmailOwner(TheEntity, e => ({ email, displayName, … })).");
+        const owner = entity as Partial<IEmailOwnerEntity>;
+        if (typeof owner.emailOwnerData !== "function")
+            throw new Error(`'${entity.getType().name}' is not an email owner: it does not implement IEmailOwnerEntity.emailOwnerData().`);
+        return owner.emailOwnerData();
     }
 
     /** The current user as an EmailOwnerData (an `EmailAddressSource.CurrentUser` From / Recipient). */

@@ -11,6 +11,7 @@ import { PermissionSymbol } from "@altea/altea/data/permissionSymbol";
 import { UserEntity } from "@altea/altea-auth/data/User";
 import { FileTypeSymbol } from "@altea/altea-files/data/Files";
 import { CultureInfoEntity } from "@altea/altea/data/cultureInfoEntity";
+import type { EmailOwnerData, IEmailOwnerEntity } from "@altea/altea/data/emailOwnerData";
 
 // Port of Signum.Mailing's shared surface: EmailMessage.cs's address / recipient value types and enums,
 // EmailModel.cs, EmailConfiguration.cs, and the module's permissions / messages / file type. The
@@ -19,15 +20,6 @@ import { CultureInfoEntity } from "@altea/altea/data/cultureInfoEntity";
 // ← EmailMessage.ts).
 //
 // altea divergences, documented inline:
-//  - a persisted culture is a `CultureInfoEntity` row, as in Signum — the configuration's default culture
-//    and a template's per-culture message rows both reference one. `EmailOwnerData` is the exception, and
-//    only because it is not persisted at all: it stays a plain runtime SHAPE (see the next bullet), so its
-//    `culture` is the locale STRING the renderer wants rather than a row nobody stores.
-//  - `EmailOwnerData` stays a plain runtime SHAPE (not an entity): Signum made it an
-//    `[AutoExpressionField]` queryable object so ONE token (`@[Customer]`) yielded email + display name +
-//    culture at once. altea has no object-returning @quoted member, so a From / Recipient token yields
-//    either a `Lite<IEmailOwnerEntity>` (resolved through the per-type registry — see
-//    EmailLogic.registerEmailOwner) or a plain email STRING. Same templates, one extra registration.
 //  - `IEmailOwnerEntity` is a TS interface over the `Entity` CLASS (altea has no IEntity), and the
 //    `emailOwner` FK is `@implementedBy([UserEntity])` — the app widens it with
 //    `decorateField(…, implementedBy(…))` for its own owner types (the channel ScheduledTaskEntity.task uses).
@@ -35,20 +27,6 @@ import { CultureInfoEntity } from "@altea/altea/data/cultureInfoEntity";
 //    sender configuration), so their members live on the shared abstract `EmailRecipientBaseEntity` and
 //    each owner subclasses it adding only its `@backReference` (the shape @altea/altea-user-assets'
 //    QueryFilterBaseEntity established).
-
-/** Signum's IEmailOwnerEntity (Signum/Basics/EmailOwnerData.cs) — an entity that can be mailed. */
-export interface IEmailOwnerEntity extends Entity { }
-
-/** Signum's EmailOwnerData — everything a From / Recipient needs about one addressee. A plain shape (see
- *  the header): the server fills it from a Lite through EmailLogic's registry, or from a raw address. */
-export interface EmailOwnerData {
-    owner: Lite<IEmailOwnerEntity> | null;
-    email: string | null;
-    displayName: string | null;
-    /** A locale name ("en-US"); this shape is not persisted, so it holds no row (see the header). */
-    culture: string | null;
-    externalId: string | null;
-}
 
 // ---- Addresses -----------------------------------------------------------------------------------------
 
@@ -81,7 +59,7 @@ export abstract class EmailAddressEmbedded extends EmbeddedEntity {
 export class EmailFromEmbedded extends EmailAddressEmbedded {
     /** Signum's `Guid? AzureUserId` — the DIRECTORY OBJECT ID of the sending mailbox, which is what
      *  @altea/altea-mailing-microsoft-graph addresses `POST /users/{id}/sendMail` with. Filled from the
-     *  email owner's `externalId` (see fromOwnerData / EmailLogic.registerEmailOwner). A `uuid`, so the
+     *  email owner's `externalId` (see fromOwnerData). A `uuid`, so the
      *  column is one too rather than free text. */
     azureUserId: uuid | null;
 

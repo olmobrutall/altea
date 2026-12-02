@@ -48,9 +48,8 @@ import { PermissionLogic } from "@altea/altea/server/permissionLogic";
 //    it cannot express (a `$search` term is a fuzzy match, `$orderby` is refused on some fields), so
 //    re-applying them locally makes the page agree with the filter the user typed. It costs nothing — the
 //    rows are already in hand.
-//  - `As.ReplaceExpression((UserEntity u) => u.EmailOwnerData, …)` is NOT ported: altea's email-owner data
-//    comes from a registry the APPLICATION fills (`EmailLogic.registerEmailOwner`), so a module cannot — and
-//    need not — redefine it; eastwind's registration already includes `externalId`.
+//  - `As.ReplaceExpression((UserEntity u) => u.EmailOwnerData, …)` is NOT ported: it only added `ExternalId`,
+//    and altea's `UserEntity.emailOwnerData()` always carries it.
 //  - `Lite.RegisterLiteModelConstructor` is NOT ported (altea has no lite-model entity — see CLAUDE.md).
 //  - `Schema.Current.OnMetadataInvalidated += () => ADGroupsCache.Clear()` has no altea counterpart; the
 //    group cache is time-based only, and `clearADGroupsCache()` is exposed for a host that wants to drop it.
