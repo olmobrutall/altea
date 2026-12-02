@@ -22,7 +22,10 @@ import type { JSX } from 'react'
 
 // The collection is either a plain `V[]` (a model's field) or an entity's `@part` rows wrapping the enum
 // on their `@valueField` (a persisted Signum MList<enum>); `ctx.value` holds whichever it is.
-export interface EnumCheckboxListProps<V extends string | number> extends LineBaseProps<V[]> {
+/** What the line binds to: a plain `V[]`, or `@part` rows carrying the value on `element`. */
+export type EnumCheckboxListValue<V extends string | number> = V[] | { element: V }[];
+
+export interface EnumCheckboxListProps<V extends string | number> extends LineBaseProps<EnumCheckboxListValue<V>> {
   data?: V[];
   columnCount?: number;
   columnWidth?: number;
@@ -30,7 +33,7 @@ export interface EnumCheckboxListProps<V extends string | number> extends LineBa
   ref?: React.Ref<EnumCheckboxListController<V>>
 }
 
-export class EnumCheckboxListController<V extends string | number> extends LineBaseController<EnumCheckboxListProps<V>, V[]> {
+export class EnumCheckboxListController<V extends string | number> extends LineBaseController<EnumCheckboxListProps<V>, EnumCheckboxListValue<V>> {
 
   override getDefaultProps(p: EnumCheckboxListProps<V>): void {
     super.getDefaultProps(p);
@@ -65,7 +68,7 @@ export class EnumCheckboxListController<V extends string | number> extends LineB
 
     if (toRemove.length) {
       toRemove.forEach(e => list.remove(e));
-      this.setValue(list as V[]);
+      this.setValue(list as EnumCheckboxListValue<V>);
     }
     else {
       const vf = this.getValueField();
@@ -75,7 +78,7 @@ export class EnumCheckboxListController<V extends string | number> extends LineB
         const ctor = this.props.ctx.memberType!.getFunction() as unknown as { create(v: object): unknown };
         list.push(ctor.create({ [vf.name]: val }));
       }
-      this.setValue(list as V[]);
+      this.setValue(list as EnumCheckboxListValue<V>);
     }
   }
 
@@ -83,7 +86,7 @@ export class EnumCheckboxListController<V extends string | number> extends LineB
 
 export const EnumCheckboxList: <V extends string | number>(props: EnumCheckboxListProps<V>) => React.ReactNode | null =
   genericMemo(function EnumCheckboxList<V extends string | number>(props: EnumCheckboxListProps<V>) {
-    const c = useController<EnumCheckboxListController<V>, EnumCheckboxListProps<V>, V[]>(EnumCheckboxListController, props);
+    const c = useController<EnumCheckboxListController<V>, EnumCheckboxListProps<V>, EnumCheckboxListValue<V>>(EnumCheckboxListController, props);
     const p = c.props;
 
     if (c.isHidden)
@@ -91,6 +94,7 @@ export const EnumCheckboxList: <V extends string | number>(props: EnumCheckboxLi
 
     return (
       <GroupHeader className={classes("sf-checkbox-list", c.getErrorClass("border"))}
+        ctx={p.ctx}
         label={p.label}
         labelIcon={p.labelIcon}
         avoidFieldSet={p.avoidFieldSet}
@@ -121,7 +125,7 @@ export const EnumCheckboxList: <V extends string | number>(props: EnumCheckboxLi
 
       const enumObj = c.getEnumObject()!;
 
-      var listCtx = mlistItemContext(p.ctx);
+      var listCtx = mlistItemContext(p.ctx as TypeContext<unknown[]>);
 
       return (
         <div className="sf-checkbox-elements" style={getColumnStyle()}>
