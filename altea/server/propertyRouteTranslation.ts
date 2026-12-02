@@ -25,11 +25,10 @@ import type { BaseEntity } from "../data/entity";
 //    one anyway. The whole `RowId` column, its PropertyValidation, the MList primary-key parsing and the
 //    `"route;rowId"` composite key collapse. (An EMBEDDED's fields keep the owner's dotted route, as in
 //    Signum.)
-//  - **the QUERY form is not ported.** Signum swaps in a `TranslatedFieldExpression` so a query can
-//    SELECT the translated text; that needs `As.ReplaceExpression`, which altea has no counterpart for
-//    (the quote-transformer stamps expression trees at BUILD time — see CLAUDE.md on withQuoted). The
-//    in-memory resolver below is the ported half, and the client gets translations through the
-//    `<field>_translated` JSON property the serializer ships (see setTranslatedFieldProvider).
+//  - **the QUERY form is the `Translated` query token**, whose SQL is the hook @altea/altea-translations
+//    installs with `setTranslatedFieldExpressionProvider` (dynamicQuery/tokenExpressions.ts), not an
+//    `As.ReplaceExpression` swap. Entities get the `<field>_translated` JSON property the serializer
+//    ships (see setTranslatedFieldProvider).
 //  - `TranslatedField<T>(entity, e => e.Name)` / `TranslatedMList` / `TranslatedElement` are one
 //    function here — {@link translatedField} — since without MLists there is only one shape.
 export namespace PropertyRouteTranslationLogic {
@@ -52,25 +51,11 @@ export namespace PropertyRouteTranslationLogic {
         sb.schema.schemaCompleted.push(schema => {
             for (const type of schema.tables.keys())
                 for (const route of PropertyRoute.generateRoutes(type)) {
-                    const fi = route.fieldInfo;
-                    if (fi == undefined || fi.translatable == undefined || fi.translatable === false)
-                        continue;
-                    if (fi.notMapped)
-                        continue; // Signum's `[Ignore]` exclusion: nothing to translate on an unmapped field
-                    if (isTranslationDisabledByAncestor(route))
-                        continue;
-                    registerRoute(route, fi.translatable);
+                    const routeType = route.translatableRouteType();
+                    if (routeType != undefined)
+                        registerRoute(route, routeType);
                 }
         });
-    }
-
-    // Signum's `IsTranslationDisabledByAncestor`: `@translatable(false)` on an embedded switches the whole
-    // sub-tree off, however its descendants are marked.
-    function isTranslationDisabledByAncestor(route: PropertyRoute): boolean {
-        for (let pr = route.parent; pr != undefined && pr.propertyRouteType !== PropertyRouteType.Root; pr = pr.parent)
-            if (pr.propertyRouteType === PropertyRouteType.FieldOrProperty && pr.fieldInfo?.translatable === false)
-                return true;
-        return false;
     }
 
     /** Signum's `RegisterRoute` — the manual form, for a route the decorator cannot reach. */

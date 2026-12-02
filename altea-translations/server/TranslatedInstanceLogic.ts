@@ -9,7 +9,9 @@ import { CultureInfoLogic } from "@altea/altea/server/cultureInfoLogic";
 import { PropertyRouteTranslationLogic } from "@altea/altea/server/propertyRouteTranslation";
 import { TypeLogic, type TypeCaches } from "@altea/altea/server/typeLogic";
 import { TypeEntity } from "@altea/altea/data/typeEntity";
-import { Entity, type Type } from "@altea/altea/data/entity";
+import { Entity, type Type, type PrimaryKey } from "@altea/altea/data/entity";
+import type { Quoted } from "quote-transformer/quoted";
+import { setTranslatedFieldExpressionProvider } from "@altea/altea/server/dynamicQuery/tokenExpressions";
 import { Lite } from "@altea/altea/data/lite";
 import { PropertyRoute } from "@altea/altea/data/propertyRoute";
 import { PropertyRouteLogic } from "@altea/altea/server/propertyRouteLogic";
@@ -125,6 +127,18 @@ export namespace TranslatedInstanceLogic {
         };
 
         PropertyRouteTranslationLogic.installSerializerHook();
+
+        // Signum's `PropertyRouteTranslationLogic.TranslatedFieldExpression`, behind the `Translated` query
+        // token. Unlike the resolver above it does not check the original text, as in Signum.
+        setTranslatedFieldExpressionProvider(route => {
+            if (!PropertyRouteTranslationLogic.isTranslateable(route))
+                return undefined;
+            const pr = PropertyRouteLogic.propertyRouteEntitySync(route.rootType.toTypeEntity(), route.propertyString());
+            if (pr.isNew)
+                return undefined;
+            return translatedTextExpression(pr.id!, CultureInfo.currentUICulture());
+        });
+
         PropertyRouteTranslationLogic.isActivated = true;
     }
 
@@ -136,6 +150,17 @@ export namespace TranslatedInstanceLogic {
     // Signum compares originals ignoring line endings, so a CRLF/LF difference is not a stale translation.
     function normalize(text: string): string {
         return text.replace(/\r/g, "").replace(/\n/g, "");
+    }
+
+    /** The stored translation of the route row `routeId`, in `culture` or else its neutral one, or null. */
+    export function translatedTextExpression(routeId: PrimaryKey, culture: string): Quoted<(instance: Entity) => string | null> {
+        const dash = culture.indexOf("-");
+        const neutralCulture = dash > 0 ? culture.slice(0, dash) : culture;
+        return instance => table(TranslatedInstanceEntity)
+            .filter(ti => ti.instance.is(instance) && ti.propertyRoute.id == routeId && ti.rowId == null
+                && (ti.culture.name == culture || ti.culture.name == neutralCulture))
+            .orderByDescending(ti => ti.culture.name.length)
+            .firstOrNull().$v?.translatedText ?? null;
     }
 
     /**

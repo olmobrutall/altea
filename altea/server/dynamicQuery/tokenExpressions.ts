@@ -16,7 +16,7 @@ import {
 import type { Filter, Order, Pagination } from "./requests";
 import { Entity } from "../../data/entity";
 import { TypeEntity } from "../../data/typeEntity";
-import { PropertyRouteType } from "../../data/propertyRoute";
+import { PropertyRouteType, type PropertyRoute } from "../../data/propertyRoute";
 import { RuntimeType, ClassType, LiteType, ArrayType, LiteralType, TsVectorType, TsQueryType } from "../runtimeTypes";
 import { Connector } from "../connection/connector";
 import { PgVectorSearch, SqlVectorSearch } from "../vectorSearch";
@@ -29,7 +29,7 @@ import {
     AggregateToken, AggregateFunction, ExtensionToken,
     ManualContainerToken, ManualToken,
     OperationsContainerToken, OperationToken,
-    IndexerContainerToken, ExtensionWithParameterToken,
+    IndexerContainerToken, ExtensionWithParameterToken, TranslatedToken, entityCtorOf,
 } from "../../data/dynamicQuery/tokens";
 import type { Quoted } from "quote-transformer/quoted";
 import { ExpressionVisitor } from "../linq/visitors/ExpressionVisitor";
@@ -638,4 +638,36 @@ OperationToken.prototype.buildExpressionInternal = function (context: BuildExpre
         operationKey: new ConstantExpression(this.operation.operationKey, LiteralType.string),
         canExecute,
     });
+};
+
+// ---- Translated (Signum's TranslatedToken) ----------------------------------------------------
+
+/**
+ * The translation of `route` for the row it is rooted at, in the current UI culture, or null — Signum's
+ * `PropertyRouteTranslationLogic.TranslatedFieldExpression` minus the fallback, which the token adds.
+ * Set by @altea/altea-translations. Answering undefined means "nothing can be stored for this route".
+ */
+export type TranslatedFieldExpressionProvider = (route: PropertyRoute) => Quoted<(instance: any) => string | null> | undefined;
+
+let translatedFieldExpression: TranslatedFieldExpressionProvider | undefined;
+export function setTranslatedFieldExpressionProvider(fn: TranslatedFieldExpressionProvider | undefined): void {
+    translatedFieldExpression = fn;
+}
+
+// Without the translations module there is nothing to translate WITH, so the token is its parent.
+TranslatedToken.prototype.buildExpressionInternal = function (context: BuildExpressionContext): Expression {
+    const fallback = this.parent!.buildExpression(context);
+    const route = this.getPropertyRoute();
+    const lambda = route == undefined ? undefined : translatedFieldExpression?.(route);
+    if (lambda == undefined)
+        return fallback;
+
+    let rootToken: QueryToken | undefined = this.parent;
+    while (rootToken != undefined && entityCtorOf(rootToken.type) !== route!.rootType)
+        rootToken = rootToken.parent;
+    if (rootToken == undefined)
+        throw new Error(`Unable to find the ${route!.rootType.name} token that '${this.fullKey()}' is translated for`);
+
+    const instance = extractEntity(rootToken.buildExpression(context), false);
+    return new BinaryExpression("??", inlineQuotedLambda(lambda, instance), fallback);
 };
