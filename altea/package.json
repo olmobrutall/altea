@@ -67,6 +67,7 @@
     "quote-transformer": "workspace:*",
     "react": "^19.0.0",
     "react-bootstrap": "^2.10.10",
+    "react-dom": "^19.0.0",
     "react-router": "^8.3.0",
     "react-widgets-up": "^6.0.14",
     "temporal-polyfill": "^0.3.2",
@@ -79,6 +80,7 @@
     "@types/pg": "^8.20.0",
     "@types/pg-copy-streams": "^1.2.5",
     "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
     "@types/ws": "^8.18.1",
     "vitest": "^5.0.0"
   },

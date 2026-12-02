@@ -316,8 +316,24 @@ export class CodeFile {
         }, `${packageName} not found in any dependencies section`);
     }
 
+    /** Remove a dependency from every section; if it was a section's LAST entry, the comma it leaves dangling goes too. */
     removeNpmPackage(packageName: string): void {
-        this.removeAllLines(l => new RegExp(`^\\s*"${escapeRegex(packageName)}"\\s*:`).test(l));
+        const regex = new RegExp(`^\\s*"${escapeRegex(packageName)}"\\s*:`);
+        if (!this.lines.some(l => regex.test(l))) {
+            this.warning(`${packageName} not found in any dependencies section`);
+            return;
+        }
+        this.processLines(lines => {
+            let removed = 0;
+            for (let i = lines.length - 1; i >= 0; i--) {
+                if (!regex.test(lines[i])) continue;
+                lines.splice(i, 1);
+                removed++;
+                if (i > 0 && i < lines.length && /^\s*\}/.test(lines[i]) && lines[i - 1].trimEnd().endsWith(","))
+                    lines[i - 1] = lines[i - 1].trimEnd().slice(0, -1);
+            }
+            return removed > 0;
+        });
     }
 
     /** Add a dependency, keeping the section's formatting — inserted after the last entry of the section. */
