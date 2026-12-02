@@ -1,5 +1,6 @@
 import "@altea/altea/server";
 import { type FluentOperations } from "@altea/altea/server/fluentOperations";
+import { PropertyRouteLogic } from "@altea/altea/server/propertyRouteLogic";
 import "@altea/altea/server/dynamicQuery/fluentIncludeQuery";
 import type { SchemaBuilder } from "@altea/altea/server/schema";
 import type { ResetLazy } from "@altea/altea/server/resetLazy";
@@ -108,6 +109,11 @@ export namespace OfficeTemplateLogic {
         sb.include(OfficeTemplateEntity)
             .withOperations(registerOfficeTemplateOperations)
             .withQuery();
+
+        // LEGACY MODE: Signum's WordTemplate has routes for its [Ignore]d DisableValidation and for the two
+        // symbols under their Word names, and property rules may point at them.
+        if (sb.settings.legacyMode)
+            PropertyRouteLogic.extraSyncRoutes.push(ctor => ctor === OfficeTemplateEntity ? ["DisableValidation", "WordConverter", "WordTransformer"] : []);
 
         // The two property validations. They are DECLARED on the entity's fields (see
         // officeTemplateValidations) and implemented here, because both need server-only machinery. The

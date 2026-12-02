@@ -153,6 +153,9 @@ export namespace EmailLogic {
             // The one query the async sender runs on every wake-up: state = ReadyToSend, ordered by
             // creation date. Without this it is a scan of the whole message log.
             .withIndex(m => [m.state, m.creationDate])
+            // Signum's two filtered indexes, which a Signum-generated database already has.
+            .withIndex(m => m.creationDate, m => m.state == EmailMessageState.ReadyToSend)
+            .withIndex(m => m.processIdentifier, m => m.state == EmailMessageState.RecruitedForSending)
             .withStateMachine(m => m.state, registerEmailMessageOperations)
             .withQuery();
 
