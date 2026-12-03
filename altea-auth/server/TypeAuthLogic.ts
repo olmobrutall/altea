@@ -929,8 +929,14 @@ export namespace TypeAuthLogic {
         // typeId -> the symbols registered for that type (only types with conditions appear).
         const caches = await TypeLogic.caches();
         const cache = await rulesLazy.value();
-        const availableByType = new Map<PrimaryKey, TypeConditionSymbol[]>(
-            TypeConditionLogic.types().map(ctor => [caches.typeToId(ctor), TypeConditionLogic.conditionsFor(ctor)]));
+        // A type can carry conditions without having a table (e.g. a dashboard part the app's implementedBy
+        // leaves out, like SeparatorPartEntity under legacy mode) — it has no TypeEntity row, so skip it.
+        const availableByType = new Map<PrimaryKey, TypeConditionSymbol[]>();
+        for (const ctor of TypeConditionLogic.types()) {
+            const typeId = caches.tryTypeToId(ctor);
+            if (typeId != null)
+                availableByType.set(typeId, TypeConditionLogic.conditionsFor(ctor));
+        }
         const rules: TypeAllowedRule[] = [];
         for (const t of await table(TypeEntity).toArray()) {
             // Hide Parts (they inherit their owner — see PartOwnership) and enum side-tables. A SharedPart
