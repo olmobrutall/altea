@@ -25,9 +25,7 @@ import { TypeEntity } from "@altea/altea/data/typeEntity";
 import { cleanTypeName, getLocation } from "@altea/altea/data/registration";
 import type { Lite } from "@altea/altea/data/lite";
 import { Entity } from "@altea/altea/data/entity";
-import type { PrimaryKey, Type } from "@altea/altea/data/entity";
-import { resolveCleanType } from "@altea/altea/data/registration";
-import { toInt } from "@altea/altea/data/basics";
+import type { PrimaryKey, Type } from "@altea/altea/data/entity";import { toInt } from "@altea/altea/data/basics";
 import { AuthLogic, RoleGraph } from "./AuthLogic";
 import { MergeStrategy, RoleEntity } from "../data/Role";
 import {
@@ -396,21 +394,17 @@ export namespace TypeAuthLogic {
      *  in the Type-Auth grid. Returns [ownerCleanName, ...partCleanNames],
      *  parts ordered by ownership DEPTH then name, so a per-type dimension drill-in (property/operation/
      *  query) can render one rule table per type in the SAME modal (storage stays per-type). A type that
-     *  owns no parts returns just [ownerCleanName]. */
-    export function ownedPartClosure(ownerTypeName: string): string[] {
+     *  owns no parts returns just [ownerCleanName]. Parts without a table (e.g. an app's legacy-mode MList
+     *  element) are left out: they have no type id, hence no rules to edit. */
+    export function ownedPartClosure(ownerTypeName: string, caches: TypeCaches): string[] {
         const parts: { name: string; depth: number }[] = [];
         for (const [partCtor, rootCtor] of partRootCtor) {
-            if (cleanTypeName(rootCtor) !== ownerTypeName)
+            if (cleanTypeName(rootCtor) !== ownerTypeName || caches.tryTypeToId(partCtor) == null)
                 continue;
             parts.push({ name: cleanTypeName(partCtor), depth: partChains.get(partCtor)?.length ?? 1 });
         }
         parts.sort((a, b) => a.depth - b.depth || a.name.localeCompare(b.name));
         return [ownerTypeName, ...parts.map(p => p.name)];
-    }
-
-    function hasTable(cleanName: string, caches: TypeCaches): boolean {
-        const ctor = resolveCleanType(cleanName);
-        return ctor != null && caches.tryTypeToId(ctor) != null;
     }
 
     // A Part's inherited allowance = its root owner's, COLLAPSED to a condition-free scalar (the role's best
@@ -953,8 +947,7 @@ export namespace TypeAuthLogic {
             // The owner + its associated parts (altea-only; [owner, ...parts]). The min/max coloring folds
             // over the WHOLE closure, not just the main entity, so a row's summary reflects the parts a
             // drill-in would edit too (matching the modal that opens on click).
-            // Parts without a table (e.g. an app's legacy-mode MList element) have no type id, hence no rules.
-            const closure = ownedPartClosure(t.cleanName).filter((name, i) => i === 0 || hasTable(name, caches));
+            const closure = ownedPartClosure(t.cleanName, caches);
             const summary = async (fn: SummaryFn | undefined, slice?: readonly TypeConditionSymbol[]): Promise<DimensionSummaryModel> => {
                 if (fn == null)
                     return DimensionSummaryModel.create({ min: toInt(-1), max: toInt(-1) });
