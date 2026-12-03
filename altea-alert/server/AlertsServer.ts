@@ -2,6 +2,7 @@ import { CustomType, type WebBuilder } from "@altea/altea/server/webApi";
 import type { SchemaBuilder } from "@altea/altea/server/schema";
 import { WebSocketHub, type HubConnection } from "@altea/altea/server/webSocketHub";
 import { table } from "@altea/altea/server/table";
+import type { Query } from "@altea/altea/server/query";
 import { UserHolder } from "@altea/altea/server/userHolder";
 import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { Transaction } from "@altea/altea/server/connection/transaction";
@@ -154,11 +155,11 @@ export namespace AlertsServer {
             });
     }
 
-    async function notifyOnCommitQuery(query: { toArray(): Promise<unknown[]> }): Promise<void> {
+    async function notifyOnCommitQuery(query: Query<AlertEntity>): Promise<void> {
         // Signum: `alerts.Where(a => a.Recipient != null && a.State == Saved).Select(a => a.Recipient).Distinct()`.
-        const rows = await (query as unknown as {
-            filter(f: (a: AlertEntity) => boolean): { toArray(): Promise<AlertEntity[]> };
-        }).filter(a => a.recipient != null && a.state == AlertState.Saved).toArray();
+        // Typed as Query so `filter` sees its Quoted<> parameter: the quote-transformer only stamps a lambda
+        // whose target type is Quoted, and an unstamped one throws at run time.
+        const rows = await query.filter(a => a.recipient != null && a.state == AlertState.Saved).toArray();
 
         const byKey = new Map<string, Lite<UserEntity>>();
         for (const a of rows)
