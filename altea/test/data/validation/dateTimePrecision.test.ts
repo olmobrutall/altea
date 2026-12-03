@@ -114,4 +114,11 @@ describe("DateTimePrecisionValidator", () => {
         assert.equal(groupable("toTheSecond"), false);
         assert.equal(groupable("undeclared"), false);
     });
+
+    test("a date-part start of any DateTime is groupable", () => {
+        // Signum's DatePartStartToken.IsGroupable => true: MonthStart buckets a timestamp a chart groups by.
+        const monthStart = (field: string) => new RootToken(DtpSample).subToken(field, O)!.subToken("MonthStart", O)!.isGroupable;
+        assert.equal(monthStart("undeclared"), true);
+        assert.equal(monthStart("toTheSecond"), true);
+    });
 });

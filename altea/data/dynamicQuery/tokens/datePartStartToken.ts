@@ -74,6 +74,9 @@ export class DatePartStartToken extends QueryToken {
     getImplementations(): Implementations | undefined { return undefined; }
     getPropertyRoute(): PropertyRoute | undefined { return this._parent.getPropertyRoute(); }
     isAllowed(): string | null { return this._parent.isAllowed(); }
+    // Signum's `IsGroupable => true`: a truncated date is a bucket key even when its parent is a timestamp
+    // (which the base rule only groups at Days precision) — the whole point of `MonthStart` in a chart.
+    override get isGroupable(): boolean { return true; }
 
     // Signum returns none: the truncated value is a leaf. Without this the token would re-expose the
     // whole date family off itself, so `MonthStart.MonthStart.MonthStart` would be a legal token.
