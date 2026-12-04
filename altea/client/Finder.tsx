@@ -2511,10 +2511,13 @@ export namespace Finder {
       function parsePinnedFilter(str: string): PinnedFilter {
         var parts = str.split("~");
         var col = parts[1];
+        // A pinned filter with a colSpan but no column is written "~.1~" (and older links carry "NaN.1"):
+        // a part that is not a number is no column, not NaN.
+        const intOrUndefined = (s: string) => { const n = parseInt(s); return isNaN(n) ? undefined : n; };
         return ({
           label: unscapeTildes(parts[0]),
-          column: col.length ? (col.includes(".") ? parseInt(col.before(".")) : parseInt(col)) : undefined,
-          colSpan: col.length && col.includes(".") ? parseInt(col.after(".")) : undefined,
+          column: col.includes(".") ? intOrUndefined(col.before(".")) : intOrUndefined(col),
+          colSpan: col.includes(".") ? intOrUndefined(col.after(".")) : undefined,
           row: parts[2].length ? parseInt(parts[2]) : undefined,
           active: parseInt(parts[3]) == 0 ? undefined : PinnedFilterActive[parseInt(parts[3])] as PinnedFilterActiveKeys,
           splitValue: parseInt(parts[4]) == 0 ? undefined : Boolean(parseInt(parts[4])),
