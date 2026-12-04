@@ -203,26 +203,7 @@ export namespace AlertsServer {
         // A browser WebSocket cannot send `Authorization`, so the token rides the first frame and is
         // validated through the SAME authenticator chain an HTTP request uses (see webSocketHub.ts). This
         // replaces Signum's `Login(tokenString)` hub method, which trusts whatever the client passes.
-        h.authenticate = async token => {
-            if (token == null || token === "")
-                throw new Error("AlertsHub: no authentication token");
-
-            const fakeReq = {
-                header: (name: string) => name.toLowerCase() === "authorization" ? `Bearer ${token}` : undefined,
-                hasQuery: () => false,
-                // A WebSocket upgrade carries no query string here — the token is the first FRAME, so no
-                // authenticator in the chain can authenticate on a query parameter over this transport.
-                query: () => [],
-            };
-            const fakeRes = { setHeader: () => { /* a socket cannot carry New_Token */ } };
-
-            for (const authenticator of AuthTokenServer.authenticators) {
-                const user = await Transaction.forceNew(() => authenticator(fakeReq, fakeRes));
-                if (user != null)
-                    return user;
-            }
-            throw new Error("AlertsHub: the token did not resolve to a user");
-        };
+        h.authenticate = token => AuthTokenServer.authenticateSocketToken(token);
 
         h.onError = (e, context) => {
             void ExecutionMode.global(() => Transaction.forceNew(() => ExceptionLogic.logException(e, ex => {

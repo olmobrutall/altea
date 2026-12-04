@@ -99,8 +99,11 @@ export namespace AuthTokenServer {
         if (token == null || token === "")
             throw new Error("No authentication token");
 
+        // Answer on `authHeader`, not a fixed "Authorization": behind integrated Windows sign-in
+        // (prepareForWindowsAuthentication) the token authenticator reads "Altea_Authorization", and the
+        // fixed name made every socket login fail.
         const request = {
-            header: (name: string) => name.toLowerCase() === "authorization" ? `Bearer ${token}` : undefined,
+            header: (name: string) => name.toLowerCase() === authHeader.toLowerCase() ? `Bearer ${token}` : undefined,
             hasQuery: () => false,
             query: () => [],
         };
