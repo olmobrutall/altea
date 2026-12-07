@@ -1337,8 +1337,15 @@ export namespace CaseActivityLogic {
             execute: async (c, args) => {
                 const avoidRecompose = (args[0] as boolean | undefined) ?? false;
 
-                for (const sc of await CaseQueries.subCases(c).filter(a => a.finishDate == null).toArray())
+                for (const sc of await CaseQueries.subCases(c).filter(a => a.finishDate == null).toArray()) {
+                    // Signum's EntityCache: a sub-case decomposed over the SAME main entity (an approval step
+                    // on the request itself) must cancel that instance, not a second copy it retrieved. The
+                    // copy would be cancelled and saved first, leaving `c.mainEntity` with stale ticks — a
+                    // ConcurrencyException on `c.save()` below.
+                    if (sc.mainEntity.is(c.mainEntity))
+                        sc.mainEntity = c.mainEntity;
                     await Operations.execute(sc, CaseOperation.Cancel, true);
+                }
 
                 const currentActivities = await CaseQueries.caseActivities(c).filter(a => a.doneBy == null).toArray();
                 const me = UserHolder.currentUserLite() as Lite<UserEntity> | null;
