@@ -51,9 +51,8 @@ export interface SerializationAuth {
     // Run on a response value before it is serialized, at the same async boundary. `access` must answer
     // synchronously, but what it reads may still have to come from the database: Signum's InTypeCondition
     // loads a missing type-condition value on demand (FillTypeConditions), which a synchronous walk in
-    // Node cannot. This is where that load happens instead, for the whole response at once. It calls
-    // `write` itself, so what it loads can be scoped to the writing of this one response.
-    prepare?(value: unknown, write: () => void): Promise<void>;
+    // Node cannot. This is where that load happens instead, for the whole response at once.
+    prepare?(value: unknown): Promise<void>;
 }
 let _serAuth: SerializationAuth | undefined;
 export function setSerializationAuth(auth: SerializationAuth | undefined): void { _serAuth = auth; }
@@ -118,14 +117,8 @@ export function propertyWriteAccess(route: PropertyRoute, meta: unknown, context
 export function resolveSerializationAuthContext(): Promise<unknown> { return _serAuth?.resolveContext?.() ?? Promise.resolve(undefined); }
 /** True when the installed auth wants to see a response value before it is serialized. */
 export function hasSerializationAuthPrepare(): boolean { return _serAuth?.prepare != null; }
-/** Lets the installed auth load what its synchronous `access` will read for `value`, then runs `write`
- *  (see SerializationAuth.prepare). Without one, just runs `write`. */
-export async function prepareSerializationAuth(value: unknown, write: () => void): Promise<void> {
-    if (_serAuth?.prepare != null)
-        await _serAuth.prepare(value, write);
-    else
-        write();
-}
+/** Lets the installed auth load what its synchronous `access` will read for `value` (see SerializationAuth.prepare). */
+export function prepareSerializationAuth(value: unknown): Promise<void> { return _serAuth?.prepare?.(value) ?? Promise.resolve(); }
 
 // The field route for `name` off `ownerRoute`, or undefined if it can't be built (never gate then).
 function fieldRouteOf(ownerRoute: PropertyRoute | undefined, name: string): PropertyRoute | undefined {

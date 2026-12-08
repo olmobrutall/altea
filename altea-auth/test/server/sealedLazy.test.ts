@@ -28,8 +28,10 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
     });
 
     // Signum writes a filled value onto the shared entity, so the first user answers for everybody after.
-    test("a sealed entity keeps its condition values per user", async () => {
-        const sample = Object.freeze(SampleEntity.create({ name: "sealed-sample", secret: "s", value: toInt(1) }));
+    // Any shared instance, sealed or not: the values are kept per user.
+    test.each([["sealed", true], ["not sealed", false]])("a %s entity keeps its condition values per user", async (_label, sealed) => {
+        const created = SampleEntity.create({ name: "shared-sample", secret: "s", value: toInt(1) });
+        const sample = sealed ? Object.freeze(created) : created;
         const as = (id: number, fn: () => void) =>
             UserHolder.withUser(new UserWithClaims(UserEntity.newLite(toInt(id), "u" + id), {}), async () => fn());
 

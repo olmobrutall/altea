@@ -255,7 +255,8 @@ export class WebBuilder {
                     return send(obj);
                 ctx.pendingResponse = (async () => {
                     await ServerReadOnlyLogic.evaluate(obj);
-                    await prepareSerializationAuth(obj, () => send(obj));
+                    await prepareSerializationAuth(obj);
+                    send(obj);
                 })();
             };
             // Flat ModelState body (field → message), NO `exceptionType` — the exact shape the client's

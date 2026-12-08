@@ -242,11 +242,7 @@ export namespace PropertyAuthLogic {
                 ({ cache: await rulesLazy.value(), caches: await TypeLogic.caches() }),
             // `access` reads each root's DB-only type conditions synchronously. Signum's InTypeCondition
             // loads a missing value on demand; here it is loaded for the whole response before the walk.
-            // The values loaded for this response live only while it is written (see inResponseScope).
-            prepare: (value, write) => TypeConditionLogic.inResponseScope(async () => {
-                await TypeAuthLogic.fillMissingTypeConditions(exploreModifiables(responseRoots(value)));
-                write();
-            }),
+            prepare: value => TypeAuthLogic.fillMissingTypeConditions(exploreModifiables(responseRoots(value))),
         });
         // The WRITE gate: make the retrieve implicit in the request deserializer. When the body carries an
         // existing (id) + modified root entity, load its DB original and overlay the incoming changes onto

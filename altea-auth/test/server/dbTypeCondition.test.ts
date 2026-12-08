@@ -54,14 +54,16 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             // additional binding stamped during projection (NOT the saved ones, whose cache the no-role save
             // path never fills). Read as a role whose rules name the condition: the binding exists only where
             // authorization applies and the role uses the condition.
-            const rows = await asRole(highValueReader, () =>
-                table(SampleEntity).filter(s => s.name == "retr-hi" || s.name == "retr-lo").toArray()) as SampleEntity[];
-            const hi = rows.find(r => r.name === "retr-hi")!;
-            const lo = rows.find(r => r.name === "retr-lo")!;
+            // The values are the retrieving user's, so they are read as that user.
+            await asRole(highValueReader, async () => {
+                const rows = await table(SampleEntity).filter(s => s.name == "retr-hi" || s.name == "retr-lo").toArray() as SampleEntity[];
+                const hi = rows.find(r => r.name === "retr-hi")!;
+                const lo = rows.find(r => r.name === "retr-lo")!;
 
-            assert.ok(TypeConditionLogic.typeConditionsOf(hi) != null, "cache populated on retrieve, no explicit fill");
-            assert.equal(TypeConditionLogic.inTypeCondition(hi, SampleTypeCondition.HighValue), true, "value 7 > 0");
-            assert.equal(TypeConditionLogic.inTypeCondition(lo, SampleTypeCondition.HighValue), false, "value 0 not > 0");
+                assert.ok(TypeConditionLogic.typeConditionsOf(hi) != null, "cache populated on retrieve, no explicit fill");
+                assert.equal(TypeConditionLogic.inTypeCondition(hi, SampleTypeCondition.HighValue), true, "value 7 > 0");
+                assert.equal(TypeConditionLogic.inTypeCondition(lo, SampleTypeCondition.HighValue), false, "value 0 not > 0");
+            });
         });
     });
 
@@ -99,16 +101,12 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             await asRole(highValueReader, async () => {
                 const response = { entity: hi, extra: [hi] };
                 const authContext = await resolveSerializationAuthContext();
-                let written = false;
-                await prepareSerializationAuth(response, () => {
-                    assert.equal(TypeConditionLogic.inTypeCondition(hi, SampleTypeCondition.HighValue), true, "filled by prepare");
-                    assert.doesNotThrow(() => Serializer.stringify(response, { authContext }));
-                    written = true;
-                });
-                assert.ok(written);
+                await prepareSerializationAuth(response);
+                assert.equal(TypeConditionLogic.inTypeCondition(hi, SampleTypeCondition.HighValue), true, "filled by prepare");
+                assert.doesNotThrow(() => Serializer.stringify(response, { authContext }));
             });
-            // A value loaded for one user's response must not stay on an instance another request may share.
-            assert.equal(TypeConditionLogic.typeConditionsOf(hi), undefined, "nothing left behind after the response");
+            // Kept for the user it was filled for, and only for that user (here: no user at all).
+            assert.equal(TypeConditionLogic.typeConditionsOf(hi), undefined, "another user sees none of it");
         });
     });
 
@@ -116,9 +114,10 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
         await Transaction.noCommit(async () => {
             const e = SampleEntity.create({ name: "ser-super", secret: "s", value: toInt(5) });
             await e.save();
-            await asRole(await role(Roles.Super), () => prepareSerializationAuth(e, () => {
+            await asRole(await role(Roles.Super), async () => {
+                await prepareSerializationAuth(e);
                 assert.equal(TypeConditionLogic.typeConditionsOf(e), undefined, "no query for a role that does not need it");
-            }));
+            });
         });
     });
 });
