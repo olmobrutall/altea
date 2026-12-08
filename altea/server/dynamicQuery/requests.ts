@@ -532,7 +532,7 @@ export class QueryRequest {
     }
 
     // Signum's QueryRequest.Multiplications: the collection-element tokens reachable from all
-    // referenced tokens (drives DQueryable.SelectMany).
+    // referenced tokens (drives DQueryable.SelectMany). An element under a ToArray stays in its sub-query.
     multiplications(): CollectionElementToken[] {
         const all: QueryToken[] = [
             ...this.columns.map(c => c.token),
@@ -541,7 +541,7 @@ export class QueryRequest {
         ];
         const seen = new Map<string, CollectionElementToken>();
         for (const t of all)
-            for (let p: QueryToken | undefined = t; p != undefined; p = p.parent)
+            for (let p: QueryToken | undefined = t.hasToArray() ?? t; p != undefined; p = p.parent)
                 if (p instanceof CollectionElementToken)
                     seen.set(p.fullKey(), p);
         return [...seen.values()].sort((a, b) => a.fullKey().length - b.fullKey().length);

@@ -60,7 +60,7 @@ function cellToStr(cell: any): string {
 }
 
 // Result-cell formatters (Signum's FinderRules.initFormatRules — altea's adapted set). The LAST applicable
-// rule wins (getCellFormatter uses .last), so "Default" is first and "ToArray" is last.
+// rule wins (getCellFormatter uses .last), so "Default" is first and "Collection" is last.
 //
 // Wire value shapes (the client JSON.parses the ResultTable — no typed decode, see Services.ajaxPost):
 //   numbers  → JS number      booleans → boolean      strings → string
@@ -283,13 +283,6 @@ export function initFormatRules(): Finder.FormatRule[] {
           return cellToStr(cell);
         return cell.map(x => cellToStr(x)).join(", ");
       }, false),
-    },
-    // A ToArray cell is the server's STRING_AGG text, whatever the leaf's type (Signum sent the element
-    // array), so the leaf's own rule — an EntityLink for a lite — cannot format it.
-    {
-      name: "ToArray",
-      isApplicable: qt => qt.hasToArray() != null && qt.filterType != "String",
-      formatter: () => new Finder.CellFormatter((cell: unknown) => cell == null ? "" : cellToStr(cell), false),
     },
     // NOT PORTED (Signum rules that depend on infrastructure altea doesn't have yet — kept here as a
     // checklist rather than silently dropped):

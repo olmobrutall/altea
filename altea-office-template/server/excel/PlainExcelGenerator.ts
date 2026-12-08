@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { QueryRequest, Column } from "@altea/altea/server/dynamicQuery/requests";
 import type { ResultTable } from "@altea/altea/server/dynamicQuery/resultTable";
-import { CollectionToArrayToken } from "@altea/altea/data/dynamicQuery/tokens/collectionToArrayToken";
 import { OxmlPackage, RelationshipTypes } from "../oxml/OxmlPackage";
 import { OxmlElement, OxmlText } from "../oxml/OxmlElement";
 import { htmlToText } from "@altea/altea-html-editor/server/HtmlToPlainText";
@@ -127,7 +126,7 @@ export namespace PlainExcelGenerator {
 
                 // A collection-to-array column holds an ARRAY: Signum joins it with the separator its
                 // token asked for, and wraps the cell when that separator is a line break.
-                const toArray = c.token instanceof CollectionToArrayToken ? c.token : undefined;
+                const toArray = c.token.hasToArray();
                 const commaSeparated = toArray?.toArrayType === "SeparatedByComma"
                     || toArray?.toArrayType === "SeparatedByCommaDistinct";
                 const value = toArray != undefined && Array.isArray(raw)

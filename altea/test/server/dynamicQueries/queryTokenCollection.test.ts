@@ -147,14 +147,14 @@ describe("collection tokens bind to SQL", () => {
         assert.match(sql, /name/);
     });
 
-    test("songs.SeparatedByComma.name → STRING_AGG of the song names over the album's songs", () => {
+    test("songs.SeparatedByComma.name → an array of the song names, from a child sub-query", () => {
         const nameToArray = tok("songs.SeparatedByComma.name");
         const q = table(AlbumEntity);
-        const sql = Connector.withConnector(fake, () => {
+        const { type, sql } = Connector.withConnector(fake, () => {
             const dq = q.toDQueryable().select([nameToArray]);
-            return fmt(dq.bindProjection());
+            return { type: dq.context.replacements.get(nameToArray.fullKey())!.getExpression().type, sql: fmt(dq.bindProjection()) };
         });
-        assert.match(sql, /string_agg/); // collapsed to one delimited-string cell
-        assert.match(sql, /song/);
+        assert.ok(type instanceof ArrayType, String(type));
+        assert.doesNotMatch(sql, /string_agg/);
     });
 });

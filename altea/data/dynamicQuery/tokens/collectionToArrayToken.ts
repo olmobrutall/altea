@@ -6,8 +6,7 @@ import { Enum } from "../../enum";
 import { registerEnum } from "../../registration";
 import { QueryTokenMessage } from "../../dynamicQueries";
 
-// Signum's `CollectionToArrayType` (DynamicQuery/Tokens/CollectionToArrayToken.cs): aggregate a
-// collection's navigated values into a single delimited STRING (SQL STRING_AGG), optionally DISTINCT.
+// Signum's `CollectionToArrayType` (DynamicQuery/Tokens/CollectionToArrayToken.cs).
 export enum CollectionToArrayType {
     SeparatedByComma = "SeparatedByComma",
     SeparatedByCommaDistinct = "SeparatedByCommaDistinct",
@@ -26,14 +25,13 @@ export function toArrayDistinct(t: CollectionToArrayType): boolean {
     return t === CollectionToArrayType.SeparatedByCommaDistinct || t === CollectionToArrayType.SeparatedByNewLineDistinct;
 }
 
-// Port of Signum's `CollectionToArrayToken`: a sub-token on a collection that COLLAPSES it into one
-// string cell (unlike CollectionElementToken, which multiplies rows). It exposes the element's
-// sub-tokens for navigation (`songs.SeparatedByComma.name`), but its value is the navigated leaf
-// aggregated with STRING_AGG. Its own BuildExpression THROWS — the DQueryable select layer detects a
-// token with a CollectionToArray ancestor (`hasToArray()`) and builds
-// `collection.map(e => leaf)[.distinct()].join(separator)`. (Signum's MList RowId/RowOrder branch is
-// intentionally not ported — altea models MList as part-entities.)
+// Port of Signum's `CollectionToArrayToken`: collapses a collection into ONE cell holding the array of
+// the navigated leaf's values (`songs.SeparatedByComma.name`), where CollectionElementToken multiplies
+// rows. DQueryable builds the sub-query for every token under it (`hasToArray()`); the separator only
+// applies where the array is displayed.
 export class CollectionToArrayToken extends QueryToken {
+    static maxToArrayValues = 100;
+
     private readonly elementType: TypeReference;
 
     constructor(private readonly _parent: QueryToken, public readonly toArrayType: CollectionToArrayType) {
