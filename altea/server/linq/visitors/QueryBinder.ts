@@ -1547,15 +1547,20 @@ export class QueryBinder extends ExpressionVisitor {
                 const narrowed = this.narrowReference(expr, targetCtor as Type<Entity>);
                 if (narrowed != null)
                     return narrowed;
-                // A cast to a type the @implementedBy does not list can never match a row
-                // (Signum's TypeAs yields a null constant): a null-id entity of the target, so
-                // navigating it reads null instead of dispatching the member onto every
-                // implementation (which fails with "Field '…' not found").
-                const refTable = this.schema.tryTable(targetCtor as any);
-                if (refTable != null)
-                    return new EntityExpression(new ClassType(targetCtor), refTable,
-                        new PrimaryKeyExpression(new SqlConstantExpression(null, LiteralType.null)),
-                        undefined, undefined, undefined, false);
+                // A cast to a type none of the @implementedBy's implementations is (or derives
+                // from) can never match a row (Signum's EntityCasting): a null-id entity of the
+                // target, so navigating it reads null instead of dispatching the member onto every
+                // implementation (which fails with "Field '…' not found"). An abstract target has
+                // no table to bind a null-id entity to: an EMPTY @implementedBy reads every member
+                // as null instead.
+                if (expr instanceof ImplementedByExpression) {
+                    const refTable = this.schema.tryTable(targetCtor as any);
+                    return refTable != null
+                        ? new EntityExpression(new ClassType(targetCtor), refTable,
+                            new PrimaryKeyExpression(new SqlConstantExpression(null, LiteralType.null)),
+                            undefined, undefined, undefined, false)
+                        : new ImplementedByExpression(new ClassType(targetCtor), expr.strategy, new Map());
+                }
             }
             // Lite downcast (`x as Lite<T>`): narrow the lite's *reference* the same way,
             // then rewrap as a lite of T. Rows whose type isn't T get a null id (the
@@ -1589,15 +1594,28 @@ export class QueryBinder extends ExpressionVisitor {
         return expr;
     }
 
-    // Narrow a polymorphic reference (IB / IBA) to a single concrete implementation
-    // (Signum's cast lowering). IB → the matching implementation's EntityExpression, whose
-    // own FK column is already null for non-matching rows (undefined when `targetCtor` isn't
-    // one of the implementations → the cast stays a no-op). IBA → a typed EntityExpression
+    // Narrow a polymorphic reference (IB / IBA) to the implementations a cast to `targetCtor`
+    // keeps (Signum's EntityCasting). IB → the implementations that ARE `targetCtor` or derive
+    // from it (`x as AbstractBase`): one → its EntityExpression, whose own FK column is already
+    // null for non-matching rows; several → an @implementedBy over just those (all of them → the
+    // reference unchanged); none → undefined (the caller binds a reference that reads null).
+    // IBA → a typed EntityExpression
     // reading the shared id column, but guarded by the type discriminator so a row of another
     // type nulls out (a bare id read would join a same-id row of the target table).
-    private narrowReference(ref: ImplementedByExpression | ImplementedByAllExpression, targetCtor: Type<Entity>): EntityExpression | undefined {
-        if (ref instanceof ImplementedByExpression)
-            return ref.implementations.get(targetCtor);
+    private narrowReference(ref: ImplementedByExpression | ImplementedByAllExpression, targetCtor: Type<Entity>): EntityExpression | ImplementedByExpression | undefined {
+        if (ref instanceof ImplementedByExpression) {
+            const exact = ref.implementations.get(targetCtor);
+            if (exact != null)
+                return exact;
+            const matching = [...ref.implementations].filter(([ctor]) => ctor.prototype instanceof targetCtor);
+            if (matching.length === 0)
+                return undefined;
+            if (matching.length === 1)
+                return matching[0][1];
+            if (matching.length === ref.implementations.size)
+                return ref;
+            return new ImplementedByExpression(new ClassType(targetCtor), ref.strategy, new Map(matching));
+        }
         const refTable = this.schema.table(targetCtor);
         const rawId = ref.ids.get(this.pkTypeOf(targetCtor)) ?? [...ref.ids.values()][0];
         // CASE WHEN <type column> = typeof(targetCtor) THEN <id> ELSE NULL END

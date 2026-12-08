@@ -14,7 +14,7 @@ import { Connector } from "@altea/altea/server/connection/connector";
 import { MusicLogic } from "../MusicLogic";
 import { TypeLogic } from "@altea/altea/server/typeLogic";
 import { seedTypeCachesForTest } from "../seedTypeCaches";
-import { AlbumEntity, LabelEntity, SongEmbedded, ArtistEntity, NoteWithDateEntity, BandEntity } from "../../data/music";
+import { AlbumEntity, LabelEntity, SongEmbedded, ArtistEntity, NoteWithDateEntity, BandEntity, AwardEntity } from "../../data/music";
 import { View, Entity } from "@altea/altea/data/entity";
 
 // A connector that returns canned rows instead of hitting a database, so the
@@ -421,6 +421,23 @@ describe("ImplementedBy / ImplementedByAll (SmartEqualizer)", () => {
     // "Field '…' not found" while dispatching the member onto every implementation.
     test("cast to a type outside @implementedBy navigates to null", () => {
         const proj = bind(table(AlbumEntity).map(a => ((a.author as Entity) as LabelEntity).country.id));
+        const { sql } = QueryFormatter.format(proj.select, false);
+        assert.doesNotMatch(sql, /Artist|Band/i);
+    });
+
+    // (x as AbstractBase) keeps every implementation that derives from the base, so a member
+    // the base declares navigates each of them (Signum's EntityCasting).
+    test("cast to an abstract base keeps the implementations deriving from it", () => {
+        const proj = bind(table(BandEntity).map(b => (b.lastAward as AwardEntity).category));
+        const { sql } = QueryFormatter.format(proj.select, false);
+        assert.match(sql, /Grammy/i);
+        assert.match(sql, /AmericanMusic/i);
+    });
+
+    // (x as AbstractBase) where no implementation derives from the base: the base has no table
+    // to bind a null-id entity to, so it binds to an empty @implementedBy and reads null.
+    test("cast to an abstract base no implementation derives from navigates to null", () => {
+        const proj = bind(table(AlbumEntity).map(a => ((a.author as Entity) as AwardEntity).category));
         const { sql } = QueryFormatter.format(proj.select, false);
         assert.doesNotMatch(sql, /Artist|Band/i);
     });
