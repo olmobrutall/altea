@@ -15,7 +15,7 @@ import { MusicLogic } from "../MusicLogic";
 import { TypeLogic } from "@altea/altea/server/typeLogic";
 import { seedTypeCachesForTest } from "../seedTypeCaches";
 import { AlbumEntity, LabelEntity, SongEmbedded, ArtistEntity, NoteWithDateEntity, BandEntity } from "../../data/music";
-import { View } from "@altea/altea/data/entity";
+import { View, Entity } from "@altea/altea/data/entity";
 
 // A connector that returns canned rows instead of hitting a database, so the
 // full format→execute→project pipeline can be tested offline.
@@ -414,6 +414,15 @@ describe("ImplementedBy / ImplementedByAll (SmartEqualizer)", () => {
         const proj = bind(table(AlbumEntity).map(a => (a.author as ArtistEntity).name));
         const { sql } = QueryFormatter.format(proj.select, false);
         assert.match(sql, /LEFT OUTER JOIN/i);
+    });
+
+    // (x as T) where T is NOT one of the @implementedBy's implementations can never match:
+    // it binds to a null-id T, so navigating a field of T reads null instead of throwing
+    // "Field '…' not found" while dispatching the member onto every implementation.
+    test("cast to a type outside @implementedBy navigates to null", () => {
+        const proj = bind(table(AlbumEntity).map(a => ((a.author as Entity) as LabelEntity).country.id));
+        const { sql } = QueryFormatter.format(proj.select, false);
+        assert.doesNotMatch(sql, /Artist|Band/i);
     });
 });
 

@@ -1547,6 +1547,15 @@ export class QueryBinder extends ExpressionVisitor {
                 const narrowed = this.narrowReference(expr, targetCtor as Type<Entity>);
                 if (narrowed != null)
                     return narrowed;
+                // A cast to a type the @implementedBy does not list can never match a row
+                // (Signum's TypeAs yields a null constant): a null-id entity of the target, so
+                // navigating it reads null instead of dispatching the member onto every
+                // implementation (which fails with "Field '…' not found").
+                const refTable = this.schema.tryTable(targetCtor as any);
+                if (refTable != null)
+                    return new EntityExpression(new ClassType(targetCtor), refTable,
+                        new PrimaryKeyExpression(new SqlConstantExpression(null, LiteralType.null)),
+                        undefined, undefined, undefined, false);
             }
             // Lite downcast (`x as Lite<T>`): narrow the lite's *reference* the same way,
             // then rewrap as a lite of T. Rows whose type isn't T get a null id (the
