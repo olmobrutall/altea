@@ -5,6 +5,7 @@ import { Lite, LiteImp } from "../../data/lite";
 import type { TypeCaches } from "../typeLogic";
 import { Connector } from "../connection/connector";
 import { getCacheController } from "../cache";
+import { recordRetrieved } from "../sealing";
 
 // Post-retrieve authorization seam (Signum's `EntityEventsGlobal.Retrieved`). Each gate gets the full set
 // of freshly-materialised entities AFTER a query completes and may `throw` (e.g. UnauthorizedAccessException)
@@ -98,6 +99,7 @@ export class Retriever {
             this.requests.get(ctor.name)?.ids.delete(String(id));
             populate(e);
             cleanModified(e);
+            recordRetrieved(e);   // sealed if a global lazy is loading (see server/sealing)
         }
         return e;
     }

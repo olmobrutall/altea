@@ -16,6 +16,8 @@ import { LiteralType, ClassType, quotedFunction, type RuntimeType } from "@altea
 import type { FilterQueryArgs } from "@altea/altea/server/schema/filterQueryArgs";
 import { filterAuditor, isEqualsConstant } from "./QueryAuditorVisitor";
 import { quotedReadsPromiseMarker } from "@altea/altea/server/stablePromise";
+import { UserHolder } from "@altea/altea/server/userHolder";
+import { isSealed } from "@altea/altea/server/sealing";
 
 // Port of Signum.Authorization's Rules/TypeConditionLogic.cs — see port/Auth.md.
 //
@@ -372,17 +374,33 @@ export namespace TypeConditionLogic {
     // read for the next user. What the retrieve put on the instance is still read through it.
     const responseScope = new AsyncLocalStorage<WeakMap<Entity, Map<TypeConditionSymbol, boolean>>>();
 
-    function cacheOf(): WeakMap<Entity, Map<TypeConditionSymbol, boolean>> {
-        return saveScope.getStore() ?? responseScope.getStore() ?? conditionCache;
+    // A SEALED entity (a global lazy's, see @altea/altea/server/sealing) is shared by every request. Signum
+    // still writes the values onto it (`_TypeConditions` is a plain field, outside the sealed state), so the
+    // first user to have it filled answers for everybody after. Here its values are kept PER USER instead —
+    // a condition like CurrentUser is about the user asking — and die with the instance like the rest.
+    const sealedCaches = new Map<string, WeakMap<Entity, Map<TypeConditionSymbol, boolean>>>();
+
+    function permanentFor(entity: Entity): WeakMap<Entity, Map<TypeConditionSymbol, boolean>> {
+        if (!isSealed(entity))
+            return conditionCache;
+        const user = UserHolder.currentUserLite()?.key() ?? "";
+        let perUser = sealedCaches.get(user);
+        if (perUser == null)
+            sealedCaches.set(user, perUser = new WeakMap());
+        return perUser;
+    }
+
+    function cacheOf(entity: Entity): WeakMap<Entity, Map<TypeConditionSymbol, boolean>> {
+        return saveScope.getStore() ?? responseScope.getStore() ?? permanentFor(entity);
     }
 
     // The values for `entity` as the current scope sees them: its own first, then what the retrieve put on
     // the instance (outside a save, whose answers deliberately stand apart).
     function cachedFor(entity: Entity): Map<TypeConditionSymbol, boolean> | undefined {
-        const own = cacheOf().get(entity);
+        const own = cacheOf(entity).get(entity);
         if (own != null || saveScope.getStore() != null)
             return own;
-        return conditionCache.get(entity);
+        return permanentFor(entity).get(entity);
     }
 
     /**
@@ -412,7 +430,7 @@ export namespace TypeConditionLogic {
      *  the SELECT and the projector calls this per row); `fillTypeConditions` writes the same cache for the
      *  save path / entities not read through the ORM. Read back synchronously by `inTypeCondition`. */
     export function setCached(entity: Entity, typeCondition: TypeConditionSymbol, value: boolean): void {
-        const cache = cacheOf();
+        const cache = cacheOf(entity);
         let m = cache.get(entity);
         if (m == null) { m = new Map(); cache.set(entity, m); }
         m.set(typeCondition, value);
@@ -435,8 +453,9 @@ export namespace TypeConditionLogic {
             return;
         // IDEMPOTENT: an entity is filled for ALL its DB-only conditions at once, so a
         // cached entity is skipped — lets the retrieve/save integration fill once and later callers reuse.
-        const cache = cacheOf();
         const need = entities.filter(e => cachedFor(e) == null);
+        // Each entity's store, chosen NOW: the scope and the user are this caller's, whatever the awaits below do.
+        const stores = new Map<Entity, WeakMap<Entity, Map<TypeConditionSymbol, boolean>>>(need.map(e => [e, cacheOf(e)]));
         if (need.length === 0)
             return;
         const ids = need.map(e => e.id!);
@@ -444,6 +463,7 @@ export namespace TypeConditionLogic {
         // security on the fill query itself, and — since it runs ungated + projects ids only (no entity
         // materialisation) — the retrieve batch-hook can't recurse into it.
         const setCachedValue = (e: T, tc: TypeConditionSymbol, value: boolean): void => {
+            const cache = stores.get(e)!;
             let m = cache.get(e);
             if (m == null) { m = new Map(); cache.set(e, m); }
             m.set(tc, value);

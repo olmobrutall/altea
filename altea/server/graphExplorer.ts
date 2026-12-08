@@ -5,6 +5,7 @@ import { forEachField, collectChildren, isModifiedSelf } from '../data/changes';
 import { entityIntegrityCheck, entityIntegrityCheckAsync, IntegrityCheckException } from '../data/validation';
 import type { IntegrityCheck, IntegrityCheckEnvironment } from '../data/validation';
 import { DirectedGraph } from './directedGraph';
+import { isSealed, sealedError } from './sealing';
 
 // Port of Signum's GraphExplorer (Entities/Reflection/GraphExplorer.cs).
 //
@@ -131,6 +132,9 @@ export function propagateModifications(reachable: Set<BaseEntity>): Set<Entity> 
         const child = stack.pop()!;
         for (const parent of parents.get(child) ?? [])
             if (!modified.has(parent)) {
+                // Signum's Propagate sets Modified on it, which a Sealed entity refuses.
+                if (isSealed(parent))
+                    throw sealedError(parent);
                 modified.add(parent);
                 stack.push(parent);
             }
