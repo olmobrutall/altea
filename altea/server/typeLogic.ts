@@ -362,7 +362,7 @@ function deleteImplementedByAllRowsOfType(type: TypeEntity): SqlPreCommand | und
 function typedTables(schema: Schema): [Type<Entity>, Table][] {
     const entries: [Type<Entity>, Table][] = [];
     for (const [type, table] of schema.tables)
-        if (typeof type === "function" && !(table.legacyMode && table.isMListRow))
+        if (typeof type === "function" && table.hasTypeRow)
             entries.push([type, table]);
     return entries;
 }

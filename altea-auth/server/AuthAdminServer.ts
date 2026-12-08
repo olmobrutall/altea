@@ -1,7 +1,6 @@
 import { WebBuilder, CustomType, attachmentDisposition } from "@altea/altea/server/webApi";
 import { AuthImportExport } from "./AuthImportExport";
 import { TypeAuthLogic } from "./TypeAuthLogic";
-import { TypeLogic } from "@altea/altea/server/typeLogic";
 import { PermissionAuthLogic } from "./PermissionAuthLogic";
 import { OperationAuthLogic } from "./OperationAuthLogic";
 import { QueryAuthLogic } from "./QueryAuthLogic";
@@ -105,8 +104,8 @@ export namespace AuthAdminServer {
         // hidden from the Type-Auth grid. A type owning no parts returns just [itself].
         ws.get("/api/authAdmin/partClosure/:typeName",
             { params: CustomType<{ typeName: string }>(), res: CustomType<string[]>() },
-            async (req, res) => {
-                res.json(TypeAuthLogic.ownedPartClosure(req.params.typeName, await TypeLogic.caches()));
+            (req, res) => {
+                res.json(TypeAuthLogic.ownedPartClosure(req.params.typeName));
             });
 
         // Export ALL auth rules as a Southwind-style AuthRules.xml download (the AuthAdminController

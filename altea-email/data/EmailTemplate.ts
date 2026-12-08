@@ -101,7 +101,7 @@ export interface IAttachmentGeneratorEntity extends Entity { }
 //
 // altea divergence: a "SharedPart", not a plain "Part": BOTH an EmailTemplate and an EmailMasterTemplate can
 // hold image attachments, and an altea Part may have exactly ONE owner (its auth rules are inherited from that
-// owner — see altea-auth's PartOwnership). A SharedPart appears in the Type-Auth grid in its own right and
+// owner — see altea's schema/partOwnership). A SharedPart appears in the Type-Auth grid in its own right and
 // gets its rules defined explicitly, which is the correct reading for a type two owners share.
 @entity("SharedPart", "Master")
 export class ImageAttachmentEntity extends Entity implements IAttachmentGeneratorEntity {

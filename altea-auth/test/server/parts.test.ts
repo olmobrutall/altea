@@ -5,7 +5,7 @@ import { TypeLogic } from "@altea/altea/server/typeLogic";
 import type { PrimaryKey, Type, Entity } from "@altea/altea/data/entity";
 import type { RoleEntity } from "@altea/altea-auth/data/Role";
 import { TypeAuthLogic } from "@altea/altea-auth/server/TypeAuthLogic";
-import { partRoots, type PartEdge } from "@altea/altea-auth/server/PartOwnership";
+import { partRoots, type PartEdge } from "@altea/altea/server/schema/partOwnership";
 import { TypeAllowedBasic } from "@altea/altea-auth/data/Rules";
 import { SampleEntity, SamplePanelEntity, SampleWidgetEntity } from "../data/sample";
 import { start, hasDb, role, asRole, Roles } from "./setup";
