@@ -72,6 +72,7 @@ export default class CaseFlowViewerComponent
             height: 500,
             additionalModules: [connectionIcons, searchPad],
         });
+        BpmnUtils.ignoreKeysOutsideDiagram(this.viewer, () => this.divArea);
         this.configureModules();
         if (this.props.diagramXML && this.props.diagramXML.trim() !== "") {
             this.viewer.on("element.dblclick", 1500, this.handleElementDoubleClick as (obj: BPMN.Event) => void);

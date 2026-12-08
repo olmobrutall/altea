@@ -48,3 +48,18 @@ export function findDecisionStyle(con: BPMN.Connection, entities: WorkflowEntiti
 
     return option?.style;
 }
+
+/**
+ * diagram-js binds its shortcuts to the whole document and only spares an input, a textarea or a
+ * contenteditable — so an editor beside the diagram that types into anything else (Monaco's EditContext
+ * <div>) loses "c", "h", Ctrl+Z… to it. Keys aimed at neither the bare page nor the diagram are left alone.
+ */
+export function ignoreKeysOutsideDiagram(diagram: { on(event: string, priority: number, callback: (obj: BPMN.Event) => void): void },
+    container: () => HTMLElement): void {
+    diagram.on("keyboard.keydown", 10000, e => {
+        const target = (e as unknown as { keyEvent: KeyboardEvent }).keyEvent.target;
+        if (target === document.body || target instanceof Node && container().contains(target))
+            return undefined;
+        return false;
+    });
+}

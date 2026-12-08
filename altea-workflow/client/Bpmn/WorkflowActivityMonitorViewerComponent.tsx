@@ -46,6 +46,7 @@ export default class WorkflowActivityMonitorViewerComponent
             height: 1000,
             additionalModules: [searchPad],
         });
+        BpmnUtils.ignoreKeysOutsideDiagram(this.viewer, () => this.divArea);
         this.configureModules(this.props);
         this.viewer.on("element.dblclick", 1500, this.handleElementDoubleClick as (obj: BPMN.Event) => void);
         this.viewer.importXML(this.props.workflowModel.diagramXml, this.handleOnModelError);
