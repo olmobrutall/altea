@@ -350,7 +350,7 @@ export namespace TypeConditionLogic {
                     `\`async\` — then it is filled and cached like a DB-only condition.`);
             return answer;
         }
-        const cached = cacheOf().get(entity);
+        const cached = cachedFor(entity);
         if (cached == null || !cached.has(typeCondition))
             throw new Error(
                 `TypeCondition ${typeCondition.key} has no synchronous in-memory predicate for ${entity.constructor.name} ` +
@@ -366,8 +366,32 @@ export namespace TypeConditionLogic {
     // condition may answer differently in a save, and that answer must not outlive the save on the entity.
     const saveScope = new AsyncLocalStorage<WeakMap<Entity, Map<TypeConditionSymbol, boolean>>>();
 
+    // A response's scope (see inResponseScope). The values filled while writing ONE response go here and
+    // die with it: the instance may outlive the request — an entity a lazy or a cache object holds — and a
+    // condition like CurrentUser answers for the user who asked, so a value kept on the instance would be
+    // read for the next user. What the retrieve put on the instance is still read through it.
+    const responseScope = new AsyncLocalStorage<WeakMap<Entity, Map<TypeConditionSymbol, boolean>>>();
+
     function cacheOf(): WeakMap<Entity, Map<TypeConditionSymbol, boolean>> {
-        return saveScope.getStore() ?? conditionCache;
+        return saveScope.getStore() ?? responseScope.getStore() ?? conditionCache;
+    }
+
+    // The values for `entity` as the current scope sees them: its own first, then what the retrieve put on
+    // the instance (outside a save, whose answers deliberately stand apart).
+    function cachedFor(entity: Entity): Map<TypeConditionSymbol, boolean> | undefined {
+        const own = cacheOf().get(entity);
+        if (own != null || saveScope.getStore() != null)
+            return own;
+        return conditionCache.get(entity);
+    }
+
+    /**
+     * Run `fn` — fill the conditions a response needs, then write it — with condition values that last only
+     * as long as `fn`. Signum keeps them on the entity (`_TypeConditions`); here an instance can be shared
+     * across requests, so a value one user's response loaded must not stay behind for another.
+     */
+    export function inResponseScope<R>(fn: () => R): R {
+        return responseScope.run(new WeakMap(), fn);
     }
 
     export function isInSave(): boolean {
@@ -380,7 +404,7 @@ export namespace TypeConditionLogic {
 
     /** The cached DB-eval results for an entity, or undefined. */
     export function typeConditionsOf(entity: Entity): ReadonlyMap<TypeConditionSymbol, boolean> | undefined {
-        return cacheOf().get(entity);
+        return cachedFor(entity);
     }
 
     /** Cache one DB-eval boolean for an entity. The
@@ -412,7 +436,7 @@ export namespace TypeConditionLogic {
         // IDEMPOTENT: an entity is filled for ALL its DB-only conditions at once, so a
         // cached entity is skipped — lets the retrieve/save integration fill once and later callers reuse.
         const cache = cacheOf();
-        const need = entities.filter(e => cache.get(e) == null);
+        const need = entities.filter(e => cachedFor(e) == null);
         if (need.length === 0)
             return;
         const ids = need.map(e => e.id!);

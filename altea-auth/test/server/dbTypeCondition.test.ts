@@ -6,6 +6,7 @@ import { toInt } from "@altea/altea/data/basics";
 import { TypeConditionLogic } from "@altea/altea-auth/server/TypeConditionLogic";
 import type { RoleEntity } from "@altea/altea-auth/data/Role";
 import { SampleEntity, SampleTypeCondition } from "../data/sample";
+import { Serializer, resolveSerializationAuthContext, prepareSerializationAuth } from "@altea/altea/data/serializer";
 import { start, hasDb, asRole, role, Roles, createHighValueReader, dropHighValueReader } from "./setup";
 
 const ReaderName = "AuthTest_HighValueReader_Db";
@@ -73,6 +74,51 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
                 table(SampleEntity).filter(s => s.name == "retr-super").toArray()) as SampleEntity[];
             assert.equal(rows.length, 1);
             assert.equal(TypeConditionLogic.typeConditionsOf(rows[0]!), undefined, "no condition was bound for this role");
+        });
+    });
+});
+
+// Signum's InTypeCondition loads a missing value on demand (FillTypeConditions). The serializer here is
+// synchronous, so the response is filled before it is written: an entity read in global mode or saved
+// earlier in the request has no value yet, and property auth used to throw while serializing it.
+describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable")("serializing an entity with no condition values yet", () => {
+
+    let highValueReader: RoleEntity;
+    beforeAll(async () => {
+        await start();
+        highValueReader = await createHighValueReader(ReaderName + "_Ser");
+    });
+    afterAll(() => dropHighValueReader(ReaderName + "_Ser"));
+
+    test("prepare fills the response's stored entities, so the synchronous serializer can read them", async () => {
+        await Transaction.noCommit(async () => {
+            const hi = SampleEntity.create({ name: "ser-hi", secret: "s", value: toInt(5) });
+            await hi.save();
+            assert.equal(TypeConditionLogic.typeConditionsOf(hi), undefined, "saved, never retrieved: nothing cached");
+
+            await asRole(highValueReader, async () => {
+                const response = { entity: hi, extra: [hi] };
+                const authContext = await resolveSerializationAuthContext();
+                let written = false;
+                await prepareSerializationAuth(response, () => {
+                    assert.equal(TypeConditionLogic.inTypeCondition(hi, SampleTypeCondition.HighValue), true, "filled by prepare");
+                    assert.doesNotThrow(() => Serializer.stringify(response, { authContext }));
+                    written = true;
+                });
+                assert.ok(written);
+            });
+            // A value loaded for one user's response must not stay on an instance another request may share.
+            assert.equal(TypeConditionLogic.typeConditionsOf(hi), undefined, "nothing left behind after the response");
+        });
+    });
+
+    test("a role whose rules name no condition is not filled", async () => {
+        await Transaction.noCommit(async () => {
+            const e = SampleEntity.create({ name: "ser-super", secret: "s", value: toInt(5) });
+            await e.save();
+            await asRole(await role(Roles.Super), () => prepareSerializationAuth(e, () => {
+                assert.equal(TypeConditionLogic.typeConditionsOf(e), undefined, "no query for a role that does not need it");
+            }));
         });
     });
 });

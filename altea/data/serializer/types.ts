@@ -79,6 +79,9 @@ export interface DeserializationContext {
     route?: PropertyRoute;
     authMeta?: unknown;
     authContext?: unknown;   // the captured rule snapshot (DeserializeOptions.authContext), read by access
+    // True while reading the children of a NOT-modified original (EntitySerializer's descend): an embedded
+    // reached this way is applied only when it is itself marked modified, as in Signum.
+    descending?: boolean;
 }
 
 // The containing entity for a value being deserialized. `index != null` marks a part-entity

@@ -25,7 +25,7 @@ import { TypeEntity } from "@altea/altea/data/typeEntity";
 import { cleanTypeName, getLocation, resolveCleanType } from "@altea/altea/data/registration";
 import type { Lite } from "@altea/altea/data/lite";
 import { Entity } from "@altea/altea/data/entity";
-import type { PrimaryKey, Type } from "@altea/altea/data/entity";import { toInt } from "@altea/altea/data/basics";
+import type { BaseEntity, PrimaryKey, Type } from "@altea/altea/data/entity";import { toInt } from "@altea/altea/data/basics";
 import { AuthLogic, RoleGraph } from "./AuthLogic";
 import { MergeStrategy, RoleEntity } from "../data/Role";
 import {
@@ -600,6 +600,45 @@ export namespace TypeAuthLogic {
         const created = pendingOf(dic, CreatedKey);
         if (created != null && created.length > 0)
             await fillCreatedTypeConditions(created);
+    }
+
+    /**
+     * Signum's `FillTypeConditions`, for every stored entity among `modifiables` that has no condition
+     * values yet: one query per type. Signum calls it from `InTypeCondition` when a value is missing — an
+     * entity read in global mode (no retrieve binding then), or saved earlier in the request — and blocks
+     * on the query there. The serializer here is synchronous, so the response is filled before it is
+     * written (PropertyAuthLogic's `prepare`). The conditions are Signum's TypeConditionsForBinding: those
+     * the role's type rules name; an entity filled already is skipped by fillTypeConditions itself.
+     */
+    export async function fillMissingTypeConditions(modifiables: Iterable<BaseEntity>): Promise<void> {
+        if (!AuthLogic.isEnabled() || AuthLogic.currentRoleKey() == null)
+            return;
+        const byType = new Map<Type<Entity>, Entity[]>();
+        for (const m of modifiables) {
+            if (!(m instanceof Entity) || m.isNew || m.id == null)
+                continue;
+            const ctor = m.getType();
+            if (!TypeConditionLogic.hasDbOnlyConditions(ctor) || TypeConditionLogic.typeConditionsOf(m) != null)
+                continue;
+            const list = byType.get(ctor) ?? [];
+            byType.set(ctor, list);
+            list.push(m);
+        }
+        if (byType.size === 0)
+            return;
+        const caches = await TypeLogic.caches();
+        const rules = await rulesLazy.value();
+        for (const [ctor, entities] of byType) {
+            const typeId = caches.tryTypeToId(ctor);
+            if (typeId == null)
+                continue;
+            // The REGISTERED symbols, matched by key as roleUsesCondition does: a rule's symbol may be
+            // another instance of the same condition.
+            const used = rules.getAllowed(typeId, caches).conditionRules.flatMap(cr => cr.typeConditions);
+            const conditions = TypeConditionLogic.conditionsFor(ctor).filter(tc => used.some(c => c === tc || c.key === tc.key));
+            if (conditions.length > 0)
+                await TypeConditionLogic.fillTypeConditions(entities, conditions);
+        }
     }
 
     async function fillCreatedTypeConditions(created: readonly PendingWriteCheck[]): Promise<void> {

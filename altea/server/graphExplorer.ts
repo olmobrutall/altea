@@ -1,4 +1,4 @@
-import type { BaseEntity } from '../data/entity';
+import { BaseEntity } from '../data/entity';
 import { Entity, EmbeddedEntity } from '../data/entity';
 import { Lite } from '../data/lite';
 import { forEachField, collectChildren, isModifiedSelf } from '../data/changes';
@@ -35,6 +35,28 @@ import { DirectedGraph } from './directedGraph';
  * entities and through loaded/fat {@link Lite}s; collection elements are followed
  * element by element.
  */
+/**
+ * The modifiables an API response value holds: itself, or inside the arrays and plain objects (an
+ * EntityPack, a result DTO) around it. Shallow by design — it finds the ROOTS, and
+ * {@link exploreModifiables} then walks each root's own graph.
+ */
+export function responseRoots(value: unknown, depth = 0, out: BaseEntity[] = []): BaseEntity[] {
+    if (value == null || typeof value !== "object" || depth > 4)
+        return out;
+    if (value instanceof BaseEntity)
+        out.push(value);
+    else if (value instanceof Lite) {
+        const e = value.entityOrNull;
+        if (e != null)
+            out.push(e);
+    }
+    else if (Array.isArray(value))
+        value.forEach(v => responseRoots(v, depth + 1, out));
+    else if (Object.getPrototypeOf(value) === Object.prototype)
+        Object.values(value).forEach(v => responseRoots(v, depth + 1, out));
+    return out;
+}
+
 export function exploreModifiables(roots: Iterable<BaseEntity>): Set<BaseEntity> {
     const seen = new Set<BaseEntity>();
     const stack: BaseEntity[] = [];

@@ -34,6 +34,7 @@ import { setSerializationAuth, type PropertyAccess } from "@altea/altea/data/ser
 import { Serializer } from "@altea/altea/data/serializer";
 import { setRequestDeserializer } from "@altea/altea/server/webApi";
 import { ServerReadOnlyLogic } from "@altea/altea/server/serverReadOnlyLogic";
+import { exploreModifiables, responseRoots } from "@altea/altea/server/graphExplorer";
 import * as Database from "@altea/altea/server/Database";
 import { Saver } from "@altea/altea/server/saver";
 
@@ -239,6 +240,13 @@ export namespace PropertyAuthLogic {
             // world even if a rule save or a schema sync lands mid-serialization.
             resolveContext: async (): Promise<SerializationContext> =>
                 ({ cache: await rulesLazy.value(), caches: await TypeLogic.caches() }),
+            // `access` reads each root's DB-only type conditions synchronously. Signum's InTypeCondition
+            // loads a missing value on demand; here it is loaded for the whole response before the walk.
+            // The values loaded for this response live only while it is written (see inResponseScope).
+            prepare: (value, write) => TypeConditionLogic.inResponseScope(async () => {
+                await TypeAuthLogic.fillMissingTypeConditions(exploreModifiables(responseRoots(value)));
+                write();
+            }),
         });
         // The WRITE gate: make the retrieve implicit in the request deserializer. When the body carries an
         // existing (id) + modified root entity, load its DB original and overlay the incoming changes onto
@@ -249,34 +257,91 @@ export namespace PropertyAuthLogic {
         AuthLogic.registerXmlImporter(importXml);
     }
 
-    // Overlay the POSTed graph onto a retrieved original. Async — this is the ONE place the DB
-    // fetch happens for a save; handlers just call req.jsonTyped(). Falls back to a plain parse for anything
-    // that isn't an existing+modified root entity (or if the original can't be retrieved).
-    async function deserializeRequest(body: string): Promise<unknown> {
-        const node = rootEntityNode(JSON.parse(body));
-        if (node == null)
-            return Serializer.parse(body);
-        let ctor: Type<Entity>;
-        try { ctor = Entity.resolveType(node.$type); } catch { return Serializer.parse(body); }
-        if (!(ctor.prototype instanceof Entity))
-            return Serializer.parse(body); // embedded / model — not a retrievable root
-        let original: Entity;
-        try { original = await Database.retrieve(ctor, node.id); }
-        catch { return Serializer.parse(body); } // concurrently deleted / not found → build fresh
-        await ServerReadOnlyLogic.evaluate(original);
+    // Signum's EntityJsonConverter (WebAPI strategy): every EXISTING entity a request carries is the stored
+    // one, never the client's copy. Signum reads the graph top-down, hands each property its current value
+    // as `existingValue`, and calls Database.Retrieve only for an entity no loaded graph already holds —
+    // usually just the root. The codec here is synchronous, so those retrieves happen BEFORE it, batched:
+    //   1. a dry parse lists the existing entities the body names (the codec knows each node's type);
+    //   2. the first one — the root — is retrieved, and its graph supplies every sub-entity it holds;
+    //   3. the rest are retrieved, one query per type;
+    //   4. the real parse overlays modified entities onto them through the write gate and reads past the
+    //      unmodified ones (see EntitySerializer).
+    // An entity that cannot be retrieved (deleted, not readable) is built from the request, as before.
+    export async function deserializeRequest(body: string, authContext?: unknown): Promise<unknown> {
+        const named: { typeName: string; id: PrimaryKey }[] = [];
+        const seen = new Set<string>();
+        try {
+            Serializer.parse(body, {
+                resolve: (typeName, id) => {
+                    const k = originalKey(typeName, id);
+                    if (!seen.has(k)) { seen.add(k); named.push({ typeName, id }); }
+                    return undefined;
+                },
+                onWarn: () => { /* a dry run: the real parse below warns */ },
+            });
+        } catch { /* malformed: the real parse below reports it */ }
+
+        const originals = named.length === 0 ? new Map<string, Entity>() : await retrieveOriginals(named);
         return Serializer.parse(body, {
-            resolve: (tn, id) => tn === node.$type && String(id) === String(node.id) ? original : undefined,
+            authContext,
+            resolve: (typeName, id) => originals.get(originalKey(typeName, id)),
         });
     }
 
-    // The root entity being written: the body itself, or an operation request's `.entity` — but only when
-    // it is an EXISTING (id) + MODIFIED entity, so a new / unchanged root skips the DB round-trip.
-    function rootEntityNode(raw: unknown): { $type: string; id: PrimaryKey; modified?: boolean } | undefined {
-        const asNode = (o: unknown): { $type: string; id?: PrimaryKey; modified?: boolean } | undefined =>
-            o != null && typeof o === "object" && typeof (o as { $type?: unknown }).$type === "string"
-                ? (o as { $type: string; id?: PrimaryKey; modified?: boolean }) : undefined;
-        const n = asNode(raw) ?? asNode((raw as { entity?: unknown } | null)?.entity);
-        return n != null && n.id != null && n.modified === true ? (n as { $type: string; id: PrimaryKey; modified?: boolean }) : undefined;
+    function originalKey(typeName: string, id: PrimaryKey): string {
+        return typeName + "|" + String(id);
+    }
+
+    async function retrieveOriginals(named: { typeName: string; id: PrimaryKey }[]): Promise<Map<string, Entity>> {
+        const originals = new Map<string, Entity>();
+        const roots: Entity[] = [];
+        const addGraph = (retrieved: Entity[]): void => {
+            roots.push(...retrieved);
+            for (const m of exploreModifiables(retrieved))
+                if (m instanceof Entity && m.id != null) {
+                    const k = originalKey(cleanTypeName(m.getType()), m.id);
+                    if (!originals.has(k))
+                        originals.set(k, m);
+                }
+        };
+
+        // The root first: what its graph holds needs no query of its own (Signum's existingValue).
+        const [first, ...rest] = named;
+        addGraph(await retrieveSome(first!.typeName, [first!.id]));
+
+        const missing = new Map<string, PrimaryKey[]>();
+        for (const n of rest) {
+            if (originals.has(originalKey(n.typeName, n.id)))
+                continue;
+            const ids = missing.get(n.typeName) ?? [];
+            missing.set(n.typeName, ids);
+            ids.push(n.id);
+        }
+        for (const [typeName, ids] of missing)
+            addGraph(await retrieveSome(typeName, ids));
+
+        // The write gate also keeps members a server-only read-only rule protects, as for the root before.
+        await ServerReadOnlyLogic.evaluate(roots);
+        return originals;
+    }
+
+    // The stored entities of one type, as the current user may read them. Whatever cannot be retrieved is
+    // left out, and the request's copy stands in for it.
+    async function retrieveSome(typeName: string, ids: PrimaryKey[]): Promise<Entity[]> {
+        let ctor: Type<Entity>;
+        try { ctor = Entity.resolveType(typeName); } catch { return []; }
+        // A part is not a root: it is read with its owner, and stands in for Signum's MList element.
+        if (!(ctor.prototype instanceof Entity) || isOwnedPart(ctor))
+            return [];
+        try {
+            return await Database.retrieveList(ctor, ids);
+        } catch {
+            const found: Entity[] = [];
+            for (const id of ids) {
+                try { found.push(await Database.retrieve(ctor, id)); } catch { /* deleted / not readable */ }
+            }
+            return found;
+        }
     }
 
     // Serializer PropertyAllowed → the codec's access verb.
