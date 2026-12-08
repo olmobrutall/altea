@@ -594,9 +594,9 @@ export namespace TypeAuthLogic {
         });
         // Signum then FILLS the created entities' conditions (FillTypeConditionsImp over
         // TypeConditionsForBinding), so an entity saved — and never read back — still answers InTypeCondition:
-        // the response of the operation that created it serializes it, and property auth asks. The values above
-        // were computed inside the save scope and are discarded with it (a condition may answer differently in
-        // a save), so they are computed again here, OUTSIDE it, into the cache that stays on the entity.
+        // the response of the operation that created it serializes it, and property auth asks. Unlike Signum,
+        // which fills them still inside OnInSave (so a condition written `inSave() || …` is stored as true for
+        // every user), this runs OUTSIDE the save scope: the stored value is the entity's real answer.
         const created = pendingOf(dic, CreatedKey);
         if (created != null && created.length > 0)
             await fillCreatedTypeConditions(created);
@@ -686,10 +686,12 @@ export namespace TypeAuthLogic {
         return queryFilterDisabledStorage.getStore() === true;
     }
 
-    // Signum's AssertAllowed(ids, Write), per (type, role). `before`: the rows as committed, retrieved
-    // ungated; otherwise the saved instances, once their rows are known to exist. A missing row is Signum's
-    // EntityNotFoundException. The DB-only conditions are filled in one query per type, so the per-instance
-    // isAllowedFor reads cached values (inSaveScope's cache: nothing is left on the entity).
+    // Signum's AssertAllowed(ids, Write), per (type, role): asked of the DATABASE, as Signum does, with the
+    // role's rules compiled into the row filter's own predicate — no entity is loaded and nothing is stored
+    // on one, so an answer given "in save" cannot outlive the check. `before` runs on a transaction of its
+    // own (the rows as committed), otherwise in this one, with its writes. A missing row is Signum's
+    // EntityNotFoundException. A QUERY-AUDITOR condition has no caller query to audit here, so it counts as
+    // not satisfied, as the row filter counts an unresolved one.
     async function assertWritable(checks: readonly PendingWriteCheck[], before: boolean): Promise<void> {
         const groups = new Map<Type<Entity>, Map<string, Entity[]>>();
         for (const { entity, roleKey } of checks) {
@@ -702,26 +704,52 @@ export namespace TypeAuthLogic {
         }
         for (const [ctor, byRole] of groups) {
             for (const [rk, saved] of byRole) {
-                const ids = saved.map(e => e.id!);
-                let subjects: Entity[];
-                if (before)
-                    subjects = await ExecutionMode.global(() => retrieveList(ctor, ids));
-                else {
-                    const found = await ExecutionMode.global(() =>
-                        table(ctor).filter(e => ids.includes(e.id)).map(e => e.id).toArray()) as PrimaryKey[];
+                const ids = [...new Set(saved.map(e => e.id!))];
+                const caches = await TypeLogic.caches();
+                const wc = (await rulesLazy.value()).getEffectiveAllowed(caches.typeToId(ctor), caches, rk);
+                // Ungated, as Signum's `using (DisableQueryFilter())`: the READ filter must not hide a row
+                // from its own write check.
+                await ExecutionMode.global(async () => {
+                    const q = table(ctor).filter((e: Entity) => ids.includes(e.id));
+                    const found = await q.map(e => e.id).toArray() as PrimaryKey[];
                     const foundIds = new Set(found.map(String));
                     const missing = ids.filter(id => !foundIds.has(String(id)));
                     if (missing.length > 0)
                         throw new EntityNotFoundException(ctor, missing);
-                    subjects = saved;
-                }
-                if (TypeConditionLogic.hasDbOnlyConditions(ctor))
-                    await TypeConditionLogic.fillTypeConditions(subjects);
-                for (const e of subjects)
-                    if (!(await isAllowedByRules(e, TypeAllowedBasic.Write, false, rk)))
-                        throw new UnauthorizedAccessException(`Not authorized to save ${ctor.name} '${String(e.id)}' — denied by a type condition`);
+
+                    // The role's rules at the Write level as ONE predicate, the row filter's own algebra:
+                    // `TypeAuthLogic.inSave()` in a condition folds to `true` while it translates.
+                    const writable = buildAuthFilter(ctor, q.elementType, wc, TypeAllowedBasic.Write, false);
+                    if (writable === "all")
+                        return;
+                    const denied = writable === "none" ? ids : await deniedIds(ctor, ids, writable);
+                    if (denied.length > 0)
+                        throw new UnauthorizedAccessException(AuthMessage.NotAuthorizedTo0The1WithId2.niceToString(
+                            Enum.niceName(TypeAllowedBasic, TypeAllowedBasic.Write),
+                            denied.length === 1 ? ctor.niceName() : ctor.nicePluralName(),
+                            denied.map(String).join(", ")) + " — denied by a type condition");
+                });
             }
         }
+    }
+
+    // The ids among `ids` that fail `writable`: one COUNT of the failing rows, and only when there are any,
+    // one query per id to name them (the refusal is the rare path; naming is what Signum's message does).
+    async function deniedIds(ctor: Type<Entity>, ids: PrimaryKey[], writable: LambdaExpression): Promise<PrimaryKey[]> {
+        const notWritable = new LambdaExpression(writable.parameters, new UnaryExpression("!", writable.body));
+        const q = table(ctor).filter((e: Entity) => ids.includes(e.id));
+        const failing = await q.translator.execute(
+            new CallExpression(new PropertyExpression(q.expression, "count"), [notWritable], LiteralType.number)) as number;
+        if (failing === 0)
+            return [];
+        const denied: PrimaryKey[] = [];
+        for (const id of ids) {
+            const one = table(ctor).filter((e: Entity) => e.id == id);
+            const some = new CallExpression(new PropertyExpression(one.expression, "some"), [notWritable], LiteralType.boolean);
+            if (await one.translator.execute(some) === true)
+                denied.push(id);
+        }
+        return denied;
     }
 
     // Read gate: deny retrieving a type the current role cannot Read

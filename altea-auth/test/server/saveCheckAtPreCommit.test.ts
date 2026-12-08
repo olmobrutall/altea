@@ -241,13 +241,17 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
                     "reading: not in a save, value <= 100");
                 const old = await AuthLogic.withDisabled(() => retrieveByName("pc-insave-old"));
                 old.secret = "changed";
+                const created = newRow("pc-insave-new", 0);
                 await Transaction.create(async () => {
                     await old.save();
-                    await newRow("pc-insave-new", 0).save();
+                    await created.save();
                     seen.push(TypeAuthLogic.inSave());
                 });
                 seen.push(TypeAuthLogic.inSave());
                 assert.equal(TypeConditionLogic.typeConditionsOf(old), undefined, "a value cached in the check stays in the check");
+                // Signum fills a created row still inside OnInSave, so it would store `true` here.
+                assert.equal(TypeConditionLogic.inTypeCondition(created, SampleTypeCondition.HighValue), false,
+                    "the created row keeps its own answer, not the in-save one");
             });
             assert.deepEqual(seen, [false, false]);
             assert.equal(await valueInDb("pc-insave-new"), 0);

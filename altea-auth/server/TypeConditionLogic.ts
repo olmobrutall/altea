@@ -369,33 +369,28 @@ export namespace TypeConditionLogic {
     // answers and a request's instance holds just its user's; both die with the instance.
     const conditionCache = new WeakMap<Entity, Map<string, ConditionValues>>();
 
-    // Signum's TypeAuthLogic.InSave scope (exposed there). Its store is the cache used while it is open: a
-    // condition may answer differently in a save, and that answer must not outlive the save on the entity.
-    const saveScope = new AsyncLocalStorage<WeakMap<Entity, ConditionValues>>();
+    // Signum's TypeAuthLogic.InSave (exposed there): true while the pre-commit Write check runs, so a condition
+    // written `TypeAuthLogic.inSave() || …` folds to `true` as that check's query translates. Like Signum's,
+    // the check is one SQL query per type and stores nothing on an entity — so no answer given "in save" can
+    // outlive it. Values filled while it is open are therefore not kept (see `writer`).
+    const inSaveFlag = new AsyncLocalStorage<boolean>();
 
     function currentUserKey(): string {
         return UserHolder.currentUserLite()?.key() ?? "";
     }
 
-    // The values the current scope sees for `entity`: the save's own inside a save, else the current user's.
+    // The current user's values for `entity`.
     function cachedFor(entity: Entity): ConditionValues | undefined {
-        const save = saveScope.getStore();
-        if (save != null)
-            return save.get(entity);
         return conditionCache.get(entity)?.get(currentUserKey());
     }
 
-    // Where values for an entity go — the scope and the user taken NOW, so a writer used after awaits still
-    // writes for the caller that asked.
+    // Where values for an entity go — the user taken NOW, so a writer used after awaits still writes for the
+    // caller that asked. Inside a save, a fresh map nobody keeps: an "in save" answer is not the entity's.
     function writer(): (entity: Entity) => ConditionValues {
-        const save = saveScope.getStore();
+        if (isInSave())
+            return () => new Map();
         const user = currentUserKey();
         return entity => {
-            if (save != null) {
-                let m = save.get(entity);
-                if (m == null) save.set(entity, m = new Map());
-                return m;
-            }
             let perUser = conditionCache.get(entity);
             if (perUser == null) conditionCache.set(entity, perUser = new Map());
             let m = perUser.get(user);
@@ -405,11 +400,11 @@ export namespace TypeConditionLogic {
     }
 
     export function isInSave(): boolean {
-        return saveScope.getStore() != null;
+        return inSaveFlag.getStore() === true;
     }
 
     export function inSaveScope<R>(fn: () => Promise<R>): Promise<R> {
-        return isInSave() ? fn() : saveScope.run(new WeakMap(), fn);
+        return isInSave() ? fn() : inSaveFlag.run(true, fn);
     }
 
     /** The cached DB-eval results for an entity, or undefined. */
