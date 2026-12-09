@@ -1,7 +1,7 @@
 import { test, describe, beforeAll } from "vitest";
 import assert from "node:assert/strict";
 import { table } from "@altea/altea/server/table";
-import { Entity, MixinEntity } from "@altea/altea/data/entity";
+import { Entity, MixinEntity, copyMixinsFrom } from "@altea/altea/data/entity";
 import { MixinDeclarations } from "@altea/altea/data/mixinDeclarations";
 import { cleanModified, isModifiedSelf, isGraphModified } from "@altea/altea/data/changes";
 import { Temporal } from "@altea/altea/data/basics";
@@ -84,6 +84,29 @@ describe("Mixin (in memory)", () => {
 
         note.mixin(CorruptMixin).corrupt = true;
         assert.equal(isModifiedSelf(note), true);
+    });
+
+    // copyMixinsFrom copies the mixin's OWN fields only. A mixin's type info also lists the bookkeeping
+    // fields it inherits from BaseEntity; copying `_snapshot` handed the target the source's baseline, so
+    // a workflow activity saved from the designer's model forgot its stored decision-option rows and
+    // every save appended them again.
+    test("copyMixinsFrom copies mixin fields, never the target's identity or baseline", () => {
+        const stored = makeNote();
+        stored.id = "11111111-1111-1111-1111-111111111111"; stored.isNew = false; stored.rowVersion = 3n;
+        cleanModified(stored);
+        const baseline = stored._snapshot;
+
+        const model = makeNote();   // fresh: no id, isNew, `_snapshot === true`
+        model.mixin(CorruptMixin).corrupt = true;
+
+        copyMixinsFrom(stored, model);
+
+        assert.equal(stored.mixin(CorruptMixin).corrupt, true);
+        assert.equal(stored.id, "11111111-1111-1111-1111-111111111111");
+        assert.equal(stored.isNew, false);
+        assert.equal(stored.rowVersion, 3n);
+        assert.equal(stored._snapshot, baseline);
+        assert.equal(isModifiedSelf(stored), true);
     });
 });
 

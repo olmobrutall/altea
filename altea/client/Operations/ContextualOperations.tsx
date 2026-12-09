@@ -1,5 +1,6 @@
 // Ported from Signum.React/Operations/ContextualOperations.tsx — copy-and-fix. altea fixes: import
-// paths; `.EntityType`→`.entityType`, `getToString(x)`→`x.toString()`, `liteKey`→`l.key()`.
+// paths; `.EntityType`→`.entityType`, `getToString(x)`→`x.toString()`, `liteKey`→`l.key()`; an enabled
+// operation's canExecute is "" (Signum: null), so the hideOnCanExecute filter tests truthiness.
 import * as React from "react"
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { Entity } from '../../data/entity';
@@ -86,7 +87,7 @@ export namespace ContextualOperations {
         }
 
         const menuItems = contexts
-            .filter(coc => coc.canExecute == undefined || !hideOnCanExecute(coc))
+            .filter(coc => !coc.canExecute || !hideOnCanExecute(coc))
             .filter(coc => !coc.isReadonly || showOnReadonly(coc))
             .orderBy(coc => coc.settings && coc.settings.order != undefined ? coc.settings.order :
                 coc.entityOperationSettings && coc.entityOperationSettings.order != undefined ? coc.entityOperationSettings.order : 0)

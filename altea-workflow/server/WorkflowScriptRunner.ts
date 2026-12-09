@@ -143,8 +143,8 @@ export namespace WorkflowScriptRunner {
             nextPlannedExecution = null;
 
             // A fresh identifier per pass, so a row claimed by a previous pass is not picked up twice.
-            const previousIdentifier = processIdentifier;
             processIdentifier = newGuid();
+            const identifier = processIdentifier;
 
             if (!await recruitQueuedItems())
                 return;
@@ -155,7 +155,7 @@ export namespace WorkflowScriptRunner {
                 if (cancelRequested)
                     return;
 
-                const items = await pendingQuery(previousIdentifier).top(chunkSize).toArray();
+                const items = await pendingQuery(identifier).top(chunkSize).toArray();
                 queuedItems = items.length;
 
                 for (const caseActivity of items) {
@@ -186,7 +186,7 @@ export namespace WorkflowScriptRunner {
                     queuedItems--;
                 }
 
-                queuedItems = await pendingQuery(previousIdentifier).count();
+                queuedItems = await pendingQuery(identifier).count();
             }
         });
     }
@@ -211,7 +211,7 @@ export namespace WorkflowScriptRunner {
                 && ca.doneDate == null
                 && (firstDate == null || Temporal.PlainDateTime.compare(firstDate, ca.scriptExecution!.nextExecution) < 0)
                 && Temporal.PlainDateTime.compare(ca.scriptExecution!.nextExecution, now) < 0)
-            .executeUpdatePart(ca => ca.scriptExecution!, () => ({ processIdentifier: identifier })));
+            .executeUpdate(() => ({ scriptExecution: { processIdentifier: identifier } })));
 
         return queuedItems > 0;
     }
