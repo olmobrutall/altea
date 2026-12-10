@@ -124,7 +124,7 @@ export namespace AzureADLogic {
     /**
      * Ask Graph, in batches of 10,
      * whether each externally-linked user is still enabled, and AUTO-deactivate / reactivate accordingly.
-     * `AutoDeactivate` (not `Deactivate`) so an administrator can still tell the two apart.
+     * `MakeDormant` (not `Deactivate`) so an administrator can still tell the two apart.
      */
     function registerDeactivateUsersTask(): void {
         SimpleTaskLogic.register(AzureADTask.DeactivateUsers, async ctx => {
@@ -150,10 +150,10 @@ export namespace AzureADLogic {
 
                     if (u.state === UserState.Active && isEnabled !== true) {
                         ctx.writeLine(`User ${u.id} (${u.userName}) with OID ${u.externalId} has been deactivated in Azure AD`);
-                        await Operations.execute(u, UserOperation.AutoDeactivate);
+                        await Operations.execute(u, UserOperation.MakeDormant);
                     }
 
-                    if (u.state === UserState.AutoDeactivate && isEnabled === true) {
+                    if (u.state === UserState.Dormant && isEnabled === true) {
                         ctx.writeLine(`User ${u.id} (${u.userName}) with OID ${u.externalId} has been reactivated in Azure AD`);
                         await Operations.execute(u, UserOperation.Reactivate);
                     }

@@ -194,7 +194,7 @@ for sending.
   fields' own `@niceName` — there is no QueryDescription to hang `ColumnDisplayName` on. They also
   **re-apply the request's filters and orders IN MEMORY**, because Graph silently LOOSENS what it cannot
   express.
-- **the nightly sweep uses `AutoDeactivate`**, the state that means "the directory did this, not an
+- **the nightly sweep uses `MakeDormant`**, the state that means "the directory did this, not an
   administrator" — which `ADAuthorizer.updateUserInternal` reverses when the user comes back. (Signum's
   Azure sweep does the same; its Windows one uses `Deactivate`, which looks like an oversight — see the
   Windows AD note below.)

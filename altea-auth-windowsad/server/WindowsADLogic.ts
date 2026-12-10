@@ -18,7 +18,7 @@ import { PermissionLogic } from "@altea/altea/server/permissionLogic";
 // Start-up plus every directory operation: search, import a user, read a thumbnail photo, and the nightly
 // deactivate-users sweep. Every directory call goes through WindowsDirectory.
 //
-// **The sweep uses `AutoDeactivate`, not `Deactivate`** — the state that exists precisely to mean "the
+// **The sweep uses `MakeDormant`, not `Deactivate`** — the state that exists precisely to mean "the
 // directory did this, not an administrator", and which `ADAuthorizer.updateUserInternal` reverses
 // automatically when the user comes back. `Deactivate` would leave a re-enabled account stuck, since a
 // Deactivated user cannot be auto-reactivated on login. See port/AuthDirectory.md.
@@ -78,19 +78,19 @@ export namespace WindowsADLogic {
                 if (u.state === UserState.Active) {
                     if (found != null && found.enabled === false) {
                         ctx.writeLine(`User ${u.id} (${u.userName}) with SID ${u.externalId} has been deactivated in AD`);
-                        await Operations.execute(u, UserOperation.AutoDeactivate);
+                        await Operations.execute(u, UserOperation.MakeDormant);
                         return;
                     }
 
                     // Gone from AD AND with no local password: nothing left to log in with.
                     if (found == null && u.passwordHash == null) {
                         ctx.writeLine(`User ${u.id} (${u.userName}) with SID ${u.externalId} is no longer in AD`);
-                        await Operations.execute(u, UserOperation.AutoDeactivate);
+                        await Operations.execute(u, UserOperation.MakeDormant);
                     }
                     return;
                 }
 
-                if (u.state === UserState.AutoDeactivate && found != null && found.enabled === true) {
+                if (u.state === UserState.Dormant && found != null && found.enabled === true) {
                     ctx.writeLine(`User ${u.id} (${u.userName}) with SID ${u.externalId} has been reactivated in AD`);
                     await Operations.execute(u, UserOperation.Reactivate);
                 }

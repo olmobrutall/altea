@@ -68,7 +68,7 @@ export namespace AuthLogic {
     export let onRemoveUserTickets: ((user: UserEntity) => Promise<number | null>) | null = null;
 
     // Signum's `UserGraph.OnDeactivated` event: an APP's handlers, run by the Deactivate operation (only —
-    // Signum's AutoDeactivate does not raise it either) after the state is set and the tickets are revoked,
+    // Signum's MakeDormant does not raise it either) after the state is set and the tickets are revoked,
     // inside the operation's transaction.
     export const onDeactivated: ((user: UserEntity) => Promise<void> | void)[] = [];
 
@@ -301,7 +301,7 @@ export function decodeHash(stored: Uint8Array | null): Buffer | null {
     return stored == null ? null : Buffer.from(stored);
 }
 
-// The user activation state machine. Deactivate / AutoDeactivate revoke the user's remembered devices
+// The user activation state machine. Deactivate / MakeDormant revoke the user's remembered devices
 // through `onRemoveUserTickets` (see the slot). There is no "recently disabled users" cache to invalidate
 // beside it: that is an auth-TOKEN concern here — see AuthTokenServer.
 function registerUserOperations(sm: FluentStateMachine<UserEntity, UserState>): void {
@@ -342,18 +342,18 @@ function registerUserOperations(sm: FluentStateMachine<UserEntity, UserState>): 
         },
     });
 
-    sm.withExecute(UserOperation.AutoDeactivate, {
+    sm.withExecute(UserOperation.MakeDormant, {
         fromStates: [UserState.Active],
-        toStates: [UserState.AutoDeactivate],
+        toStates: [UserState.Dormant],
         execute: async u => {
             u.disabledOn = Clock.now;
-            u.state = UserState.AutoDeactivate;
+            u.state = UserState.Dormant;
             await AuthLogic.onRemoveUserTickets?.(u);
         },
     });
 
     sm.withExecute(UserOperation.Reactivate, {
-        fromStates: [UserState.Deactivated, UserState.AutoDeactivate],
+        fromStates: [UserState.Deactivated, UserState.Dormant],
         toStates: [UserState.Active],
         execute: u => {
             u.disabledOn = null;
@@ -362,7 +362,7 @@ function registerUserOperations(sm: FluentStateMachine<UserEntity, UserState>): 
     });
 
     sm.withDelete(UserOperation.Delete, {
-        fromStates: [UserState.Deactivated, UserState.AutoDeactivate, UserState.Active],
+        fromStates: [UserState.Deactivated, UserState.Dormant, UserState.Active],
         delete: u => u.delete(),
     });
 }

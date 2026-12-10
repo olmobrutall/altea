@@ -153,7 +153,7 @@ export abstract class ADAuthorizer<TConfig extends BaseADConfigurationEmbedded> 
     /** Refresh the local row from the directory identity. Async, because an override may need the database
      *  (Signum's runs synchronous queries and saves there). */
     async updateUserInternal(user: UserEntity, ctx: IAutoCreateUserContext): Promise<void> {
-        if (user.state === UserState.AutoDeactivate) {
+        if (user.state === UserState.Dormant) {
             user.state = UserState.Active;
             user.disabledOn = null;
         }

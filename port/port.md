@@ -2038,7 +2038,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     containing a `|`.
   - **`UserGraph.OnDeactivated` becomes one slot, `AuthLogic.onRemoveUserTickets`.** Signum reaches
     UserTicket two ways from the same graph — the event for `Deactivate`, a direct
-    `UserTicketLogic.RemoveTickets` inside `AutoDeactivate` — and altea's user state machine lives in
+    `UserTicketLogic.RemoveTickets` inside `MakeDormant` — and altea's user state machine lives in
     AuthLogic, so both operations call one slot the module fills. (Signum also resets its
     `RecentlyUsersDisabled` GlobalLazy there; altea has no such cache — it is an auth-TOKEN concern.)
   - the "too many tickets" sweep is Signum's `.OrderByDescending(…).Skip(Max).UnsafeDelete()`, i.e. a
@@ -2724,7 +2724,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   cast through `unknown` cannot be quoted).
 - **`AlertLogic.attendAllAlertsOf(query)`** — Signum's `AttendAllAlerts(this IQueryable<AlertEntity>)`.
 - **`AuthLogic.onDeactivated`** — Signum's `UserGraph.OnDeactivated` event: app handlers, run by Deactivate
-  only (not AutoDeactivate, as in Signum).
+  only (not MakeDormant, as in Signum).
 - **The MIME table knows `.msg` and `.rtf`** (ASP.NET's FileExtensionContentTypeProvider does), for an
   attachment whitelist naming Outlook messages or RTF.
 - **LEGACY MODE: a dashboard part content carries the owner conditions** (`DashboardLogic.

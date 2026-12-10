@@ -18,7 +18,7 @@ import type { UserTicketEntity } from "./UserTicket";
 // Port of Signum.Authorization's UserEntity.cs — see port/Auth.md.
 //
 // The application user: a login name,
-// a password hash, a role, and an activation state machine (New → Active ⇄ Deactivated/AutoDeactivate).
+// a password hash, a role, and an activation state machine (New → Active ⇄ Deactivated/Dormant).
 //
 // altea divergences, documented inline:
 //  - `byte[]? PasswordHash [DbType(Size=128)]` → a `Uint8Array | null` binary column (the "Blob" value
@@ -39,7 +39,8 @@ export enum UserState {
     New = -1,
     Active,
     Deactivated,
-    AutoDeactivate,
+    /** Exists but cannot log in: deactivated by a directory sync, or created without a login yet. Reactivated by logic, unlike Deactivated. */
+    Dormant,
 }
 Enum.markAsNotMapped(UserState, UserState.New);
 
@@ -84,7 +85,7 @@ export class UserEntity extends Entity implements IUserEntity, IEmailOwnerEntity
 
     // If disabled, the state must be a disabled one.
     @validate<UserEntity>((u) =>
-        u.disabledOn != null && u.state !== UserState.Deactivated && u.state !== UserState.AutoDeactivate
+        u.disabledOn != null && u.state !== UserState.Deactivated && u.state !== UserState.Dormant
             ? AuthAdminMessage.TheUserStateMustBeDisabled.niceToString()
             : null)
     state: UserState = UserState.New;
@@ -172,7 +173,7 @@ export namespace UserOperation {
     export const Save: ExecuteSymbol<UserEntity> = init();
     export const Reactivate: ExecuteSymbol<UserEntity> = init();
     export const Deactivate: ExecuteSymbol<UserEntity> = init();
-    export const AutoDeactivate: ExecuteSymbol<UserEntity> = init();
+    export const MakeDormant: ExecuteSymbol<UserEntity> = init();
     export const Delete: DeleteSymbol<UserEntity> = init();
 }
 

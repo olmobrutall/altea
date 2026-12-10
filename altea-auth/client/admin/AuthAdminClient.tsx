@@ -73,9 +73,9 @@ export namespace AuthAdminClient {
                     ? <span className="d-inline-flex align-items-center"><SmallProfilePhoto user={lite} className="me-1" decorative /><span>{hl.highlight(lite.toString())}</span></span>
                     : hl.highlight(lite.toString()),
             })
-            // Signum's: AutoDeactivate is the directory sync's, never a button; Deactivate / Reactivate show
+            // Signum's: MakeDormant is the directory sync's, never a button; Deactivate / Reactivate show
             // only when they can run.
-            .withEntityOperation(UserOperation.AutoDeactivate, { hideOnCanExecute: true, isVisible: () => false })
+            .withEntityOperation(UserOperation.MakeDormant, { hideOnCanExecute: true, isVisible: () => false })
             .withEntityOperation(UserOperation.Deactivate, { hideOnCanExecute: true })
             .withEntityOperation(UserOperation.Reactivate, { hideOnCanExecute: true })
             .withQuerySettings(token => ({
