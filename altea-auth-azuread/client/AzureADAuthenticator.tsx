@@ -93,7 +93,9 @@ export namespace AzureADAuthenticator {
         if (config.type === "B2C")
             msalConfig.auth.knownAuthorities = [`${config.tenantName}.b2clogin.com`];
         else if (config.type === "ExternalID")
-            msalConfig.auth.knownAuthorities = [config.tenantName!];
+            // The discovery document's issuer is GUID-based (https://{tenantId}.ciamlogin.com/{tenantId}/v2.0),
+            // and MSAL validates it against knownAuthorities too.
+            msalConfig.auth.knownAuthorities = [config.tenantName!, `${config.tenantId}.ciamlogin.com`];
 
         // Builds the client AND initializes it, which MSAL v3+ requires before any request.
         return msal.createStandardPublicClientApplication(msalConfig);
