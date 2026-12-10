@@ -39,28 +39,32 @@ export abstract class EntityButtonContainer<T extends BaseEntity> {
         return await this.lite() == null;
     }
 
-    /** Signum's `OperationButtonAsync(symbol, groupId?)`. A grouped operation lives behind its dropdown. */
-    async operationButton(operation: OperationOf<T>, groupId?: string): Promise<Locator> {
+    /**
+     * Signum's `OperationButtonAsync(symbol, groupId?, buttonIndex?)`. A grouped operation lives behind its
+     * dropdown. A form may render the same operation more than once (the button bar and again at the bottom
+     * of a long form): `buttonIndex` picks one, in document order from 0.
+     */
+    async operationButton(operation: OperationOf<T>, groupId?: string, buttonIndex?: number): Promise<Locator> {
         const key = operation.key;
 
         if (groupId != null) {
             const groupButton = this.container.locator(`#${groupId}`);
             if (await isPresent(groupButton)) {
                 await groupButton.click();
-                return this.container.locator(`a[data-operation='${key}']`);
+                return this.container.locator(`a[data-operation='${key}']`).nth(buttonIndex ?? 0);
             }
         }
 
-        return this.container.locator(`button[data-operation='${key}'], a[data-operation='${key}']`).first();
+        return this.container.locator(`button[data-operation='${key}'], a[data-operation='${key}']`).nth(buttonIndex ?? 0);
     }
 
-    async operationEnabled(operation: OperationOf<T>, groupId?: string): Promise<boolean> {
-        const button = await this.operationButton(operation, groupId);
+    async operationEnabled(operation: OperationOf<T>, groupId?: string, buttonIndex?: number): Promise<boolean> {
+        const button = await this.operationButton(operation, groupId, buttonIndex);
         return await isPresent(button) && await button.isEnabled();
     }
 
-    async operationPresent(operation: OperationOf<T>, groupId?: string): Promise<boolean> {
-        return await isPresent(await this.operationButton(operation, groupId));
+    async operationPresent(operation: OperationOf<T>, groupId?: string, buttonIndex?: number): Promise<boolean> {
+        return await isPresent(await this.operationButton(operation, groupId, buttonIndex));
     }
 
     /**
@@ -71,10 +75,10 @@ export abstract class EntityButtonContainer<T extends BaseEntity> {
      * waits on the same attribute.
      */
     async execute(operation: ExecuteSymbol<T & Entity> | DeleteSymbol<T & Entity>,
-        options?: { groupId?: string; consumeAlert?: boolean; checkValidationErrors?: boolean; timeout?: number }): Promise<void> {
+        options?: { groupId?: string; buttonIndex?: number; consumeAlert?: boolean; checkValidationErrors?: boolean; timeout?: number }): Promise<void> {
 
         await this.waitReload(async () => {
-            await (await this.operationButtonWaitVisible(operation as OperationOf<T>, options?.groupId)).click();
+            await (await this.operationButtonWaitVisible(operation as OperationOf<T>, options?.groupId, options?.buttonIndex)).click();
             if (options?.consumeAlert)
                 await closeMessageModal(this.element.page(), "yes");
         }, options?.timeout);
@@ -83,28 +87,28 @@ export abstract class EntityButtonContainer<T extends BaseEntity> {
             await this.assertNoValidationErrors();
     }
 
-    async operationButtonWaitVisible(operation: OperationOf<T>, groupId?: string): Promise<Locator> {
-        return await waitVisible(await this.operationButton(operation, groupId));
+    async operationButtonWaitVisible(operation: OperationOf<T>, groupId?: string, buttonIndex?: number): Promise<Locator> {
+        return await waitVisible(await this.operationButton(operation, groupId, buttonIndex));
     }
 
-    async operationDisabled(operation: OperationOf<T>, groupId?: string): Promise<boolean> {
-        return !await this.operationEnabled(operation, groupId);
+    async operationDisabled(operation: OperationOf<T>, groupId?: string, buttonIndex?: number): Promise<boolean> {
+        return !await this.operationEnabled(operation, groupId, buttonIndex);
     }
 
-    async operationNotPresent(operation: OperationOf<T>, groupId?: string): Promise<boolean> {
-        return !await this.operationPresent(operation, groupId);
+    async operationNotPresent(operation: OperationOf<T>, groupId?: string, buttonIndex?: number): Promise<boolean> {
+        return !await this.operationPresent(operation, groupId, buttonIndex);
     }
 
-    async operationClick(operation: OperationOf<T>, groupId?: string): Promise<void> {
-        await (await this.operationButton(operation, groupId)).click();
+    async operationClick(operation: OperationOf<T>, groupId?: string, buttonIndex?: number): Promise<void> {
+        await (await this.operationButton(operation, groupId, buttonIndex)).click();
     }
 
     /** An operation that constructs something and NAVIGATES to its page instead of opening a modal. */
     constructFromFramePage<R extends Entity>(operation: ConstructSymbol<R, From<T & Entity>>, type: Type<R>,
-        options?: { groupId?: string }): Scope<FramePageProxy<R>> {
+        options?: { groupId?: string; buttonIndex?: number }): Scope<FramePageProxy<R>> {
 
         return scope((async () => {
-            await this.operationClick(operation as OperationOf<T>, options?.groupId);
+            await this.operationClick(operation as OperationOf<T>, options?.groupId, options?.buttonIndex);
             await waitFor(async () => { try { return await this.isNew(); } catch { return false; } },
                 `the page of the entity ${operation.key} constructed`);
             const { FramePageProxy } = await import("./FramePageProxy");
@@ -132,18 +136,18 @@ export abstract class EntityButtonContainer<T extends BaseEntity> {
      *     await customer.constructFrom(OrderOperation.CreateOrderFromCustomer).scoped(async order => { … });
      */
     constructFrom<R extends Entity>(operation: ConstructSymbol<R, From<T & Entity>>, type: Type<R>,
-        options?: { groupId?: string }): Scope<FrameModalProxy<R>> {
+        options?: { groupId?: string; buttonIndex?: number }): Scope<FrameModalProxy<R>> {
 
         return scope((async () => {
-            const modal = await captureOnClick(await this.operationButton(operation as OperationOf<T>, options?.groupId));
+            const modal = await captureOnClick(await this.operationButton(operation as OperationOf<T>, options?.groupId, options?.buttonIndex));
             const { FrameModalProxy } = await import("./FrameModalProxy");
             return await FrameModalProxy.create<R>(modal, type);
         })());
     }
 
     /** Signum's `OperationClickCaptureAsync` — any operation that opens a modal, as a bare locator. */
-    async executeCapturingModal(operation: OperationOf<T>, groupId?: string): Promise<Locator> {
-        return await captureOnClick(await this.operationButton(operation, groupId));
+    async executeCapturingModal(operation: OperationOf<T>, groupId?: string, buttonIndex?: number): Promise<Locator> {
+        return await captureOnClick(await this.operationButton(operation, groupId, buttonIndex));
     }
 
     // ---- Validation --------------------------------------------------------------------------------

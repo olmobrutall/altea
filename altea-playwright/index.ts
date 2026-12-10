@@ -38,6 +38,7 @@
 //  - `ColorLineProxy`'s picker, `EntityListProxy` (altea has no EntityList line — see CLAUDE.md's
 //    altea-dynamic notes), `EnumCheckBoxListProxy`, `MultiValueLineProxy`.
 export * from "./PlaywrightExtensions";
+export * from "./TabExtensions";
 export * from "./tokens";
 export * from "./liteKeys";
 export * from "./BrowserProxy";

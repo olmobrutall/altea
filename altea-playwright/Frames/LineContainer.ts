@@ -21,6 +21,7 @@ import { EntityTabRepeaterProxy } from "../LineProxies/EntityTabRepeaterProxy";
 import { EntityTableProxy } from "../LineProxies/EntityTableProxy";
 import { EntityCheckboxListProxy } from "../LineProxies/EntityCheckboxListProxy";
 import { FileLineProxy } from "../LineProxies/FileLineProxy";
+import { MultiFileLineProxy } from "../LineProxies/MultiFileLineProxy";
 import { GuidBoxLineProxy } from "../LineProxies/GuidBoxLineProxy";
 import { HtmlEditorLineProxy } from "../LineProxies/HtmlLineProxy";
 import type { QueryName } from "@altea/altea/data/dynamicQuery/queryUtils";
@@ -190,6 +191,11 @@ export class LineContainer<T extends BaseEntity> {
     file<S>(property: Quoted<(t: T) => S>): FileLineProxy {
         const { locator, route } = this.lineLocator(property);
         return new FileLineProxy(locator, route);
+    }
+
+    multiFile<S>(property: Quoted<(t: T) => S[]>): MultiFileLineProxy {
+        const { locator, route } = this.lineLocator(property);
+        return new MultiFileLineProxy(locator, route);
     }
 
     entityLine<S extends EntityMember>(property: Quoted<(t: T) => S>): EntityLineProxy<S> {
