@@ -6,6 +6,7 @@ import { toInt } from "@altea/altea/data/basics";
 import { TypeConditionLogic } from "@altea/altea-auth/server/TypeConditionLogic";
 import type { RoleEntity } from "@altea/altea-auth/data/Role";
 import { SampleEntity, SampleTypeCondition } from "../data/sample";
+import { Serializer, resolveSerializationAuthContext, prepareSerializationAuth } from "@altea/altea/data/serializer";
 import { start, hasDb, asRole, role, Roles, createHighValueReader, dropHighValueReader } from "./setup";
 
 const ReaderName = "AuthTest_HighValueReader_Db";
@@ -53,14 +54,16 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             // additional binding stamped during projection (NOT the saved ones, whose cache the no-role save
             // path never fills). Read as a role whose rules name the condition: the binding exists only where
             // authorization applies and the role uses the condition.
-            const rows = await asRole(highValueReader, () =>
-                table(SampleEntity).filter(s => s.name == "retr-hi" || s.name == "retr-lo").toArray()) as SampleEntity[];
-            const hi = rows.find(r => r.name === "retr-hi")!;
-            const lo = rows.find(r => r.name === "retr-lo")!;
+            // The values are the retrieving user's, so they are read as that user.
+            await asRole(highValueReader, async () => {
+                const rows = await table(SampleEntity).filter(s => s.name == "retr-hi" || s.name == "retr-lo").toArray() as SampleEntity[];
+                const hi = rows.find(r => r.name === "retr-hi")!;
+                const lo = rows.find(r => r.name === "retr-lo")!;
 
-            assert.ok(TypeConditionLogic.typeConditionsOf(hi) != null, "cache populated on retrieve, no explicit fill");
-            assert.equal(TypeConditionLogic.inTypeCondition(hi, SampleTypeCondition.HighValue), true, "value 7 > 0");
-            assert.equal(TypeConditionLogic.inTypeCondition(lo, SampleTypeCondition.HighValue), false, "value 0 not > 0");
+                assert.ok(TypeConditionLogic.typeConditionsOf(hi) != null, "cache populated on retrieve, no explicit fill");
+                assert.equal(TypeConditionLogic.inTypeCondition(hi, SampleTypeCondition.HighValue), true, "value 7 > 0");
+                assert.equal(TypeConditionLogic.inTypeCondition(lo, SampleTypeCondition.HighValue), false, "value 0 not > 0");
+            });
         });
     });
 
@@ -73,6 +76,48 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
                 table(SampleEntity).filter(s => s.name == "retr-super").toArray()) as SampleEntity[];
             assert.equal(rows.length, 1);
             assert.equal(TypeConditionLogic.typeConditionsOf(rows[0]!), undefined, "no condition was bound for this role");
+        });
+    });
+});
+
+// Signum's InTypeCondition loads a missing value on demand (FillTypeConditions). The serializer here is
+// synchronous, so the response is filled before it is written: an entity read in global mode or saved
+// earlier in the request has no value yet, and property auth used to throw while serializing it.
+describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable")("serializing an entity with no condition values yet", () => {
+
+    let highValueReader: RoleEntity;
+    beforeAll(async () => {
+        await start();
+        highValueReader = await createHighValueReader(ReaderName + "_Ser");
+    });
+    afterAll(() => dropHighValueReader(ReaderName + "_Ser"));
+
+    test("prepare fills the response's stored entities, so the synchronous serializer can read them", async () => {
+        await Transaction.noCommit(async () => {
+            const hi = SampleEntity.create({ name: "ser-hi", secret: "s", value: toInt(5) });
+            await hi.save();
+            assert.equal(TypeConditionLogic.typeConditionsOf(hi), undefined, "saved, never retrieved: nothing cached");
+
+            await asRole(highValueReader, async () => {
+                const response = { entity: hi, extra: [hi] };
+                const authContext = await resolveSerializationAuthContext();
+                await prepareSerializationAuth(response);
+                assert.equal(TypeConditionLogic.inTypeCondition(hi, SampleTypeCondition.HighValue), true, "filled by prepare");
+                assert.doesNotThrow(() => Serializer.stringify(response, { authContext }));
+            });
+            // Kept for the user it was filled for, and only for that user (here: no user at all).
+            assert.equal(TypeConditionLogic.typeConditionsOf(hi), undefined, "another user sees none of it");
+        });
+    });
+
+    test("a role whose rules name no condition is not filled", async () => {
+        await Transaction.noCommit(async () => {
+            const e = SampleEntity.create({ name: "ser-super", secret: "s", value: toInt(5) });
+            await e.save();
+            await asRole(await role(Roles.Super), async () => {
+                await prepareSerializationAuth(e);
+                assert.equal(TypeConditionLogic.typeConditionsOf(e), undefined, "no query for a role that does not need it");
+            });
         });
     });
 });

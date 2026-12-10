@@ -499,12 +499,20 @@ function stepInto(ctor: Function, member: { name: string; type: MemberType }): F
     return (fi?.elementType ?? fi)?.getFunction() ?? undefined;
 }
 
-// Copy each declared mixin field's default onto a freshly-created entity. altea inlines mixin
-// fields onto the entity (mixin() returns `this`) but doesn't declare them there, so their
-// initializers (e.g. `corrupt = false`) never run on `new Entity()` — this seeds them. Only
-// declared mixin fields with a defined default are copied (never base bookkeeping props).
+/**
+ * The framework's bookkeeping fields every modifiable inherits from BaseEntity / Entity — server-assigned
+ * (`id`, `rowVersion`) or change tracking (`isNew`, `_snapshot`). They are not user data, so a field diff
+ * skips them, and a MIXIN, whose reflected fields include them by inheritance, never owns them: copying a
+ * mixin across must not carry the owner's identity or clean baseline with it.
+ */
+export const RESERVED_FIELDS: ReadonlySet<string> = new Set(['id', 'rowVersion', 'isNew', '_snapshot']);
+
 /** Signum's `CopyMixinsFrom`: the fields of every mixin declared on BOTH types are copied from `source` — how
- *  a model and its entity (a workflow node and the designer's model of it) carry the same mixin across. */
+ *  a model and its entity (a workflow node and the designer's model of it) carry the same mixin across.
+ *  Only the mixin's own fields: a mixin's type info also lists the bookkeeping fields it inherits
+ *  ({@link RESERVED_FIELDS}), and copying `_snapshot` would hand the target the SOURCE's clean baseline. A
+ *  workflow activity saved from the designer's model then lost its own (a deserialized model has none), the
+ *  saver found no prior rows to orphan, and every save appended the decision options again. */
 export function copyMixinsFrom(target: BaseEntity, source: BaseEntity): void {
     const sourceMixins = MixinDeclarations.getMixins(source.constructor as Type<BaseEntity>);
     for (const mixinCtor of MixinDeclarations.getMixins(target.constructor as Type<BaseEntity>)) {
@@ -513,11 +521,18 @@ export function copyMixinsFrom(target: BaseEntity, source: BaseEntity): void {
         const info = getTypeInfo(mixinCtor);
         if (info == null)
             continue;
-        for (const fieldName of Object.keys(info.fields))
+        for (const fieldName of Object.keys(info.fields)) {
+            if (RESERVED_FIELDS.has(fieldName))
+                continue;
             (target as unknown as Record<string, unknown>)[fieldName] = (source as unknown as Record<string, unknown>)[fieldName];
+        }
     }
 }
 
+// Copy each declared mixin field's default onto a freshly-created entity. altea inlines mixin
+// fields onto the entity (mixin() returns `this`) but doesn't declare them there, so their
+// initializers (e.g. `corrupt = false`) never run on `new Entity()` — this seeds them. Only
+// declared mixin fields with a defined default are copied (never base bookkeeping props).
 function applyMixinDefaults(instance: object, ctor: Type<BaseEntity>): void {
     for (const mixinCtor of MixinDeclarations.getMixins(ctor as Type<BaseEntity>)) {
         const info = getTypeInfo(mixinCtor);
@@ -525,6 +540,8 @@ function applyMixinDefaults(instance: object, ctor: Type<BaseEntity>): void {
             continue;
         const defaults = new (mixinCtor as new () => object)() as Record<string, unknown>;
         for (const fieldName of Object.keys(info.fields)) {
+            if (RESERVED_FIELDS.has(fieldName))
+                continue;
             if (defaults[fieldName] !== undefined)
                 (instance as Record<string, unknown>)[fieldName] = defaults[fieldName];
         }

@@ -114,7 +114,7 @@ Three providers ship with the module:
 
 | Provider | Host | Needs |
 |---|---|---|
-| `iisForwardedIdentityProvider()` (IisForwardedIdentity) | node behind IIS on the same Windows machine | nothing in node; IIS with Windows Authentication, URL Rewrite, ARR |
+| `iisForwardedIdentityProvider()` (IisForwardedIdentity) | node behind IIS on the same Windows machine | nothing in node; IIS with Windows Authentication, URL Rewrite, ARR, ASP.NET 4.x and a small managed module |
 | `kerberosNegotiateProvider({ service })` (KerberosNegotiate) | Linux | `kerberos`, an **optional peer** dependency the app adds itself; keytab, krb5.conf, SPN |
 | `sspiNegotiateProvider()` (SspiNegotiate) | a Windows workstation, development | `node-expose-sspi` (optional, Windows-only) |
 
@@ -125,38 +125,79 @@ it gets it.
 ### Integrated authentication behind IIS
 
 The Signum application runs IN IIS (`AddAuthentication(IISDefaults.AuthenticationScheme)`), and IIS does the
-Negotiate handshake. Node keeps that: IIS signs the browser in and proxies to node, adding the account
-(`{LOGON_USER}`, `DOMAIN\user`) as a request header. `iisForwardedIdentityProvider` reads it, without a SID
-(the directory supplies it when needed), and the endpoint sends no Negotiate challenge of its own
-(`challengesBrowser = false`).
+Negotiate handshake. Node keeps that: IIS signs the browser in and proxies to node (URL Rewrite + ARR), and a
+small managed module adds the account (`DOMAIN\user`) as the `X-Windows-User` request header.
+`iisForwardedIdentityProvider` reads it, without a SID (the directory supplies it when needed), and the
+endpoint sends no Negotiate challenge of its own (`challengesBrowser = false`).
+
+Verified on a Windows Server test host (2026-12-02, bpmportal). Two things the first, unverified version of
+this section got wrong:
+
+- **The header cannot come from the rewrite rule.** `<set name="HTTP_X_WINDOWS_USER" value="{LOGON_USER}" />`
+  is evaluated BEFORE authentication, so `{LOGON_USER}` is still empty: the browser is signed in, node gets an
+  empty header, and the Windows button answers "The Negotiate provider did not resolve a Windows identity".
+  The module sets the header in `PostAuthenticateRequest` — after Windows Authentication, before ARR's handler
+  forwards the request.
+- **The bearer token must move on BOTH sides.** The client's `WindowsADAuthenticator.registerWindowsAuthenticator`
+  (bpmportal: built with `VITE_WINDOWS_AUTH=true`) sends the token on `Altea_Authorization`, because the
+  browser's Negotiate exchange owns `Authorization`. The server must read it there:
+  `AuthTokenServer.prepareForWindowsAuthentication()` (bpmportal: `BPMPORTAL_WINDOWS_AUTH=true` in the
+  `.env.<environment>`). With only the client switched, every request after a sign-in arrives anonymous and
+  the login page comes straight back — for the Windows button and the login form alike.
 
 The header is a claim only IIS may make:
 
-- the rewrite rule SETS it on every request, so a value a browser sent under the same name is overwritten;
+- the module SETS it on every request — empty when the request is not authenticated — so a value a browser
+  sent under the same name never reaches node;
 - node believes it only from a LOOPBACK peer (the socket's address — never `X-Forwarded-For`), and refuses
   it, with a logged error, from any other;
 - node listens on loopback only (`HOST=127.0.0.1` for bpmportal), so nothing but IIS reaches it.
 
-IIS setup (server roles: Windows Authentication, WebSocket Protocol; modules: URL Rewrite, Application
-Request Routing with *Enable proxy* on at server level):
+IIS setup (server roles: Windows Authentication, WebSocket Protocol, ASP.NET 4.x (`Web-Asp-Net45`); modules:
+URL Rewrite, Application Request Routing with *Enable proxy* on at server level). bpmportal keeps the two
+site files in `bpmportal/scripts/iis/`:
 
 1. Site authentication: **Windows Authentication on, Anonymous off** — as the Signum site. The SPN
    `HTTP/<host name>` stays where it is for the Signum application (machine account, or the app pool
    identity with kernel-mode authentication off).
-2. Allow the server variable `HTTP_X_WINDOWS_USER` (URL Rewrite → View Server Variables → Add, or
-   `<allowedServerVariables>` in applicationHost.config).
-3. The site's web.config proxies everything to node:
+2. The site's application pool on **.NET CLR v4.0, integrated pipeline** (not "No Managed Code"): the module is
+   managed code.
+3. `App_Code/WindowsUserHeaderModule.cs` in the site folder — IIS compiles it on the first request, nothing
+   to build:
+
+   ```csharp
+   public class WindowsUserHeaderModule : IHttpModule
+   {
+       public void Init(HttpApplication application)
+       {
+           application.PostAuthenticateRequest += (sender, e) =>
+           {
+               HttpContext context = ((HttpApplication)sender).Context;
+               var identity = context.User == null ? null : context.User.Identity;
+               string name = identity != null && identity.IsAuthenticated ? identity.Name : "";
+               context.Request.Headers.Set("X-Windows-User", name);
+           };
+       }
+       public void Dispose() { }
+   }
+   ```
+
+4. The site's web.config registers the module and proxies everything to node:
 
    ```xml
    <configuration>
+     <system.web>
+       <compilation targetFramework="4.5" />
+     </system.web>
      <system.webServer>
+       <modules>
+         <!-- preCondition="": also for the requests ARR forwards, not only managed ones -->
+         <add name="WindowsUserHeader" type="WindowsUserHeaderModule" preCondition="" />
+       </modules>
        <rewrite>
          <rules>
            <rule name="node" stopProcessing="true">
              <match url="(.*)" />
-             <serverVariables>
-               <set name="HTTP_X_WINDOWS_USER" value="{LOGON_USER}" />
-             </serverVariables>
              <action type="Rewrite" url="http://127.0.0.1:3001/{R:1}" />
            </rule>
          </rules>
@@ -170,12 +211,17 @@ Request Routing with *Enable proxy* on at server level):
    </configuration>
    ```
 
-   (`maxAllowedContentLength` is the Signum site's 2 GB.)
-4. Node runs as a Windows service on the same machine with `HOST=127.0.0.1` and `PORT=3001`.
+   (`maxAllowedContentLength` is the Signum site's 2 GB.) No `allowedServerVariables` entry is needed.
+5. Node runs as a Windows service on the same machine with `HOST=127.0.0.1` and `PORT=3001`, and the server
+   half of the token switch above.
 
-Not verified here: the setup above has not been run against a real IIS. HttpPlatformHandler (IIS starting
-node itself) is an alternative to the service; its own `forwardWindowsAuthToken` passes a Windows TOKEN
-HANDLE, which needs native code to read, so the header rule above is still the way the account reaches node.
+A quick check on the server, with no browser involved:
+`Invoke-RestMethod -Method Post -UseDefaultCredentials -Uri "http://localhost:<site port>/api/auth/loginWindowsAuthentication?throwError=true"`
+answers `authenticationType: windows` and the user when the account reaches node.
+
+HttpPlatformHandler (IIS starting node itself) is an alternative to the service; its own
+`forwardWindowsAuthToken` passes a Windows TOKEN HANDLE, which needs native code to read, so the module above
+is still the way the account reaches node.
 
 ## Azure AD (Entra ID)
 

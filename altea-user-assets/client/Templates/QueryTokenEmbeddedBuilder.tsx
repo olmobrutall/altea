@@ -18,9 +18,9 @@ import { QueryTokenEmbedded } from "@altea/altea-user-assets/data/Queries";
 // here fixes all of them at once, and it belongs here because this is the only component that knows
 // both the query and the embedded.
 //
-// The resolved token is kept in local STATE rather than assigned onto the embedded: `token` is not a
-// persisted field, but writing to the entity during a render pass would still make an untouched form
-// look modified.
+// The outcome is written back onto the embedded as Signum's client does: the client-side validator
+// reports any embedded whose `token` is null as not set. `token` and `parseException` are not mapped,
+// so the snapshot ignores them and an untouched form stays unmodified.
 
 interface QueryTokenEmbeddedBuilderProps {
     ctx: TypeContext<QueryTokenEmbedded | null>;
@@ -48,15 +48,25 @@ export default function QueryTokenEmbeddedBuilder(p: QueryTokenEmbeddedBuilderPr
         }
 
         let cancelled = false;
+        const target = qte!;
         void Finder.parseSingleToken(p.queryKey, tokenString, p.subTokenOptions)
-            .then(t => { if (!cancelled) { setResolved(t); setParseError(undefined); } })
+            .then(t => {
+                if (cancelled)
+                    return;
+                target.token = t ?? null;
+                target.parseException = null;
+                setResolved(t);
+                setParseError(undefined);
+            })
             .catch((e: unknown) => {
                 if (cancelled)
                     return;
                 // A token that no longer resolves is DATA, not a crash: the query was renamed or a field
                 // removed, and the author needs to see which token broke.
+                const message = e instanceof Error ? e.message : String(e);
+                target.parseException = message;
                 setResolved(undefined);
-                setParseError(e instanceof Error ? e.message : String(e));
+                setParseError(message);
             });
 
         return () => { cancelled = true; };

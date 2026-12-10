@@ -861,7 +861,7 @@ package was being edited concurrently.
 `ContainerToggleMessage` / `ContainerTokenKey` · `NumberUnitsMessage` · `LiteMessage` ·
 `VoidEnumMessage` · `PaginationMessage.All` (duplicate of `PaginationMode.All`) ·
 `EmbeddedEntity` / `ModelEntity` / `ModifiableEntity` / `IEntity` (abstract bases nothing names;
-`ModifiableEntity` IS altea's `BaseEntity`) · `EmailOwnerData` (a plain interface here) ·
+`ModifiableEntity` IS altea's `BaseEntity`) ·
 `TypeEntity.FullClassName` (altea has `package` + `className`) ·
 `FilterOperation.GreaterThanOrEqualTo` / `LessThanOrEqualTo` (a converter artefact: `ComparisonType` is
 merged into `FilterOperation`, and altea's shorter spellings are present and translated) ·
@@ -933,7 +933,7 @@ behind it — the state this whole exercise exists to get out of.
 | `LiteMessage`, `PaginationMessage`, `VoidEnumMessage` | small vocabulary; `VoidEnumMessage` is the "-" a null enum renders as | 6 |
 
 Two more false positives found on the way: `MarkdownMessage` and `EmailOwnerData` both exist in altea —
-in `@altea/altea-markdown` and the directory-login packages respectively. That brings the confirmed
+in `@altea/altea-markdown` and `@altea/altea` (`data/emailOwnerData`) respectively. That brings the confirmed
 false-positive count to seven, which is the headline caution for every module still to be swept.
 
 ### altea-auth — swept

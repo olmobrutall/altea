@@ -1,9 +1,8 @@
 import { BaseEntity, type Type } from "../data/entity";
 import { forEachField } from "../data/changes";
 import type { FieldInfo, FieldInfoOf } from "../data/reflection";
-import { Lite } from "../data/lite";
 import { ServerReadOnly } from "../data/serverReadOnly";
-import { exploreModifiables } from "./graphExplorer";
+import { exploreModifiables, responseRoots } from "./graphExplorer";
 
 /** True when the member is read-only for this instance; `undefined` / false says nothing. May read the database. */
 export type ServerReadOnlyRule<T> = (entity: T, fi: FieldInfoOf<T>) => boolean | undefined | Promise<boolean | undefined>;
@@ -43,7 +42,7 @@ export namespace ServerReadOnlyLogic {
         if (!hasRules())
             return;
 
-        for (const m of exploreModifiables(entitiesIn(roots))) {
+        for (const m of exploreModifiables(responseRoots(roots))) {
             const rules = rulesFor(m);
             if (rules.length === 0)
                 continue;
@@ -74,21 +73,4 @@ export namespace ServerReadOnlyLogic {
         return result;
     }
 
-    /** The modifiables a response value holds: itself, or inside the arrays and plain objects (an EntityPack) around it. */
-    function entitiesIn(value: unknown, depth = 0, out: BaseEntity[] = []): BaseEntity[] {
-        if (value == null || typeof value !== "object" || depth > 4)
-            return out;
-        if (value instanceof BaseEntity)
-            out.push(value);
-        else if (value instanceof Lite) {
-            const e = value.entityOrNull;
-            if (e != null)
-                out.push(e);
-        }
-        else if (Array.isArray(value))
-            value.forEach(v => entitiesIn(v, depth + 1, out));
-        else if (Object.getPrototypeOf(value) === Object.prototype)
-            Object.values(value).forEach(v => entitiesIn(v, depth + 1, out));
-        return out;
-    }
 }

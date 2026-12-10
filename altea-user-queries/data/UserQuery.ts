@@ -30,7 +30,7 @@ import { CodeSyncMixin } from "@altea/altea-user-assets/data/AssetSync";
 // altea divergences, documented inline:
 //  - Signum's shared `MList<QueryFilterEmbedded>` / `MList<QueryColumnEmbedded>` / `MList<QueryOrderEmbedded>`
 //    (EmbeddedEntity types reused across UserQuery/UserChart/Dashboard) become altea per-owner `@part`
-//    collection rows (a Part has exactly ONE concrete owner in altea — see schemaBuilder/PartOwnership),
+//    collection rows (a Part has exactly ONE concrete owner in altea — see schema/partOwnership),
 //    so the row entities live HERE with their owner. What IS owner-agnostic stays shared in
 //    @altea/altea-user-assets: the value embeddeds (QueryTokenEmbedded, PinnedQueryFilterEmbedded) and the
 //    filter row's members (QueryFilterBaseEntity — the owner subclasses it and adds only its backReference).

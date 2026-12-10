@@ -65,6 +65,7 @@ export default class BpmnModelerComponent extends React.Component<BpmnModelerCom
             keyboard: { bindTo: document },
             additionalModules: [connectionIcons],
         });
+        BpmnUtils.ignoreKeysOutsideDiagram(this.modeler, () => this.divArea);
         this.configureModules();
         this.elementRegistry = this.modeler.get<BPMN.ElementRegistry>("elementRegistry");
         this.bpmnFactory = this.modeler.get<BPMN.BpmnFactory>("bpmnFactory");

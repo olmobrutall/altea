@@ -51,7 +51,8 @@ export function FilterBuilderEmbedded(p: FilterBuilderEmbeddedProps): React.JSX.
     const rootToken = useAPI(() => Finder.getQueryRoot(p.queryKey), [p.queryKey]);
     const filterOptions = useAPI(
         // Expressions stay the text the user typed: this EDITS the rows, it does not run them.
-        () => rootToken == null ? Promise.resolve(null) : UserAssetClient.parseFilters(rootToken, p.ctx.value, p.subTokenOptions, { keepExpressions: true }),
+        () => rootToken == null ? Promise.resolve(null) : resolveRowTokens(rootToken, p.ctx.value, p.subTokenOptions)
+            .then(() => UserAssetClient.parseFilters(rootToken, p.ctx.value, p.subTokenOptions, { keepExpressions: true })),
         [rootToken, p.ctx.value, p.subTokenOptions]);
 
     function handleFiltersChanged(newFilters: FilterOptionParsed[]): void {
@@ -173,6 +174,27 @@ export function toFilterOptionParsed(
     rootToken: QueryToken, allFilters: QueryFilterBaseEntity[], subTokenOptions: SubTokensOptions,
 ): Promise<FilterOptionParsed[]> {
     return UserAssetClient.parseFilters(rootToken, allFilters, subTokenOptions);
+}
+
+// The stored rows arrive with a token string and no token, and the client-side validator reports such a
+// row as not set; until a filter is edited the rows are never rewritten, so resolve their tokens in place
+// (`token` / `parseException` are not mapped, so this leaves the form unmodified).
+async function resolveRowTokens(rootToken: QueryToken, rows: QueryFilterBaseEntity[], subTokenOptions: SubTokensOptions): Promise<void> {
+    const completer = new Finder.TokenCompleter(rootToken);
+    for (const r of rows)
+        if (r.token?.tokenString)
+            completer.request(r.token.tokenString);
+    await completer.finished();
+    for (const r of rows) {
+        if (r.token == null || r.token.token != null || !r.token.tokenString)
+            continue;
+        try {
+            r.token.token = completer.get(r.token.tokenString, subTokenOptions);
+            r.token.parseException = null;
+        } catch (e) {
+            r.token.parseException = e instanceof Error ? e.message : String(e);
+        }
+    }
 }
 
 // Flatten a parsed filter tree into the stored, indentation-tagged rows (UserAssetClient.stringifyFilters).

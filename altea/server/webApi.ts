@@ -16,7 +16,7 @@ import express, { type Express, type Request, type Response, type RequestHandler
 import { BaseEntity, type Entity } from "../data/entity";
 import type { Lite } from "../data/lite";
 import { RuntimeType, ClassType, ArrayType, LiteType, LiteralType } from "./runtimeTypes";
-import { Serializer } from "../data/serializer";
+import { Serializer, hasSerializationAuthPrepare, prepareSerializationAuth } from "../data/serializer";
 import type { IntegrityCheck } from "../data/validation";
 import { attachHubs, type WebSocketHub } from "./webSocketHub";
 import { composeFilters, type RequestFilter, type RequestFilterContext } from "./filters/requestFilter";
@@ -248,11 +248,16 @@ export class WebBuilder {
                 return body ? Promise.resolve(_requestDeserializer(body, ctx.authContext)) : Promise.resolve(undefined);
             };
             const send = (obj: unknown) => res.type("application/json").send(Serializer.stringify(obj, { authContext: ctx.authContext }));
-            // Server-only read-only rules may read the database, so they are asked before the (sync) codec runs.
+            // Server-only read-only rules and the property-auth type conditions may read the database, so both
+            // are settled before the (sync) codec runs.
             (res as any).jsonTyped = (obj: unknown) => {
-                if (!ServerReadOnlyLogic.hasRules())
+                if (!ServerReadOnlyLogic.hasRules() && !hasSerializationAuthPrepare())
                     return send(obj);
-                ctx.pendingResponse = ServerReadOnlyLogic.evaluate(obj).then(() => { send(obj); });
+                ctx.pendingResponse = (async () => {
+                    await ServerReadOnlyLogic.evaluate(obj);
+                    await prepareSerializationAuth(obj);
+                    send(obj);
+                })();
             };
             // Flat ModelState body (field → message), NO `exceptionType` — the exact shape the client's
             // ThrowErrorFilter turns into a ValidationError. Same shape the exceptionFilter emits for a

@@ -2,6 +2,7 @@ import type { Entity, Type } from "../data/entity";
 import { ResetLazy } from "./resetLazy";
 import { ExecutionMode } from "./executionMode";
 import { Transaction } from "./connection/transaction";
+import { withSealedRetrieves } from "./sealing";
 import type { Schema } from "./schema/schema";
 import type { RuntimeType } from "./runtimeTypes";
 import type { SchemaBuilder } from "./schema/schemaBuilder";
@@ -83,7 +84,8 @@ export namespace GlobalLazy {
             // TEST-ONLY: `globalLazyReadUncommitted` nests the reload in the ambient (rolled-back)
             // transaction so a test sees its own uncommitted writes — Signum's `Transaction.InTestTransaction
             // ? null : Transaction.ForceNew()`.
-            (options?.schema?.globalLazyReadUncommitted ? Transaction.create : Transaction.forceNew)(factory)),
+            // Sealed: Signum's `new EntityCache(EntityCacheType.ForceNewSealed)` — see server/sealing.
+            (options?.schema?.globalLazyReadUncommitted ? Transaction.create : Transaction.forceNew)(() => withSealedRetrieves(factory))),
             options?.runtimeType, options?.name);
         registered.add(lazy as ResetLazy<unknown>);
         return lazy;

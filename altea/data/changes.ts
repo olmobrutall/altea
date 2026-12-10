@@ -1,6 +1,6 @@
 
 import type { BaseEntity, EntitySnapshot, PrimaryKey, Type } from './entity';
-import { Entity, EmbeddedEntity } from './entity';
+import { Entity, EmbeddedEntity, RESERVED_FIELDS } from './entity';
 import { Lite } from './lite';
 import { getTypeInfo } from './reflection';
 import type { FieldInfo } from './reflection';
@@ -47,9 +47,6 @@ import { MixinDeclarations } from './mixinDeclarations';
 // are computed separately by collectAssignments (save.ts), so listing collection
 // ids here does not affect the generated SQL.
 
-// Base/infrastructure fields that are not user data and must never participate in
-// the diff (id/rowVersion are server-assigned; isNew/_snapshot are bookkeeping).
-const RESERVED_FIELDS = new Set(['id', 'rowVersion', 'isNew', '_snapshot']);
 
 // Visits every persistent field of a modifiable — its own reflected fields plus,
 // for entities, the fields contributed by each registered mixin (mixin fields are

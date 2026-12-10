@@ -1,11 +1,13 @@
-import type { Schema } from "@altea/altea/server/schema";
-import { isOwnedPart } from "@altea/altea/data/propertyRoute";
-import { FieldReference, FieldEnum, FieldImplementedBy, FieldEntityArray } from "@altea/altea/server/schema/field";
-import type { Type, Entity } from "@altea/altea/data/entity";
+import type { Schema } from "./schema";
+import { isOwnedPart } from "../../data/propertyRoute";
+import { cleanTypeName } from "../../data/registration";
+import { FieldReference, FieldEnum, FieldImplementedBy, FieldEntityArray } from "./field";
+import type { Type, Entity } from "../../data/entity";
 
 // Ownership derivation for PART entities (altea's MList replacement). A Part is OWNED by exactly one
-// entity and, for authorization, INHERITS that owner's TypeAllowed + TypeConditions — so Parts never carry
-// their own rules and never appear in the Type-Auth grid. The owner is discovered structurally from the
+// entity: structure, read from the schema, with no policy of its own. Consumers decide what it means —
+// altea-auth makes a Part INHERIT its root's TypeAllowed + TypeConditions, so Parts never carry their own
+// rules and never appear in the Type-Auth grid. The owner is discovered structurally from the
 // schema: any field whose TARGET is a Part is an owned-part edge, in three shapes —
 //   • array / back-reference  (Parent ← Part[]):   the owner's FieldEntityArray whose childType is a Part
 //   • forward single ref       (Parent → Part):     the owner's FieldReference to a Part table
@@ -100,11 +102,6 @@ export function partRoots(edges: PartEdge[]): Map<Type<Entity>, Type<Entity>> {
     return root;
 }
 
-// part → root over the live schema (the wiring TypeAuthLogic uses at initialize).
-export function computePartRoots(schema: Schema): Map<Type<Entity>, Type<Entity>> {
-    return partRoots(partEdges(schema));
-}
-
 // part → the chain of @backReference field names to navigate from the Part UP to its non-Part root
 // (e.g. Widget → ["panel", "sample"] so `widget.panel.sample` is the root Sample). ONLY back-reference
 // Parts (array/MList children) have this; a forward / polymorphic content Part has no back-pointer, so it
@@ -141,4 +138,46 @@ export function partParentChains(schema: Schema): Map<Type<Entity>, string[]> {
         chains.set(part, chain);
     }
     return chains;
+}
+
+/**
+ * The whole ownership graph of a completed schema, derived once (`Schema.partOwnership`):
+ *  - `root(part)`: the nearest non-Part owner;
+ *  - `chain(part)`: the @backReference field names from the part up to that root (back-reference parts only);
+ *  - `parts(root)`: the parts it owns that have a TypeEntity row (`Table.hasTypeRow`), by depth then name.
+ *    In legacy mode a Signum MList row has none: it is still a part for `root`/`chain`, but nothing can be
+ *    keyed on its type id — its property routes are rooted at the owner.
+ */
+export class PartOwnership {
+    static readonly empty = new PartOwnership(new Map(), new Map(), new Map());
+
+    private constructor(
+        private readonly roots: ReadonlyMap<Type<Entity>, Type<Entity>>,
+        private readonly chains: ReadonlyMap<Type<Entity>, readonly string[]>,
+        private readonly partsByRoot: ReadonlyMap<Type<Entity>, readonly Type<Entity>[]>,
+    ) { }
+
+    static compute(schema: Schema): PartOwnership {
+        const roots = partRoots(partEdges(schema));
+        const chains = partParentChains(schema);
+        const byRoot = new Map<Type<Entity>, { ctor: Type<Entity>; name: string; depth: number }[]>();
+        for (const [part, root] of roots) {
+            if (!schema.table(part).hasTypeRow)
+                continue;
+            let list = byRoot.get(root);
+            if (list == null) byRoot.set(root, list = []);
+            list.push({ ctor: part, name: cleanTypeName(part), depth: chains.get(part)?.length ?? 1 });
+        }
+        const partsByRoot = new Map([...byRoot].map(([root, list]) => [root,
+            list.sort((a, b) => a.depth - b.depth || a.name.localeCompare(b.name)).map(p => p.ctor)] as const));
+        return new PartOwnership(roots, chains, partsByRoot);
+    }
+
+    /** Whether `ctor` is an owned part (it has a root). */
+    isPart(ctor: Function): boolean { return this.roots.has(ctor as Type<Entity>); }
+    root(part: Function): Type<Entity> | undefined { return this.roots.get(part as Type<Entity>); }
+    chain(part: Function): readonly string[] | undefined { return this.chains.get(part as Type<Entity>); }
+    /** Every back-reference part with its chain up to the root. */
+    allChains(): Iterable<[Type<Entity>, readonly string[]]> { return this.chains; }
+    parts(root: Function): readonly Type<Entity>[] { return this.partsByRoot.get(root as Type<Entity>) ?? []; }
 }

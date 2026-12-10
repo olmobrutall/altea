@@ -168,6 +168,7 @@ export class LineBaseController<P extends LineBaseProps<V>, V> {
   baseHtmlAttributes(): React.HTMLAttributes<any> {
     return {
       'data-property-path': this.props.ctx.propertyPath,
+      'data-property-route': this.props.ctx.propertyRoutePath,
       'data-changes': this.changes,
     } as any;
   }

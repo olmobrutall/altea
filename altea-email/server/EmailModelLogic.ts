@@ -26,7 +26,8 @@ import "@altea/altea/data/globals"; // Array.prototype.toMap
 import { joinRelaxed } from "@altea/altea/data/globals/joinRelaxed";
 import type { FilterRequest, OrderRequest } from "@altea/altea/data/dynamicQuery/queryRequest";
 import { MultiEntityModel, QueryModel } from "@altea/altea-templating/data/Templating";
-import { EmailModelEntity, type EmailOwnerRecipientData, type EmailOwnerData } from "../data/Email";
+import { EmailModelEntity, type EmailOwnerRecipientData } from "../data/Email";
+import type { EmailOwnerData } from "@altea/altea/data/emailOwnerData";
 import { EmailTemplateEntity, EmailTemplateOperation } from "../data/EmailTemplate";
 import { EmailMasterTemplateLogic } from "./EmailMasterTemplateLogic";
 import { modelClassName, legacyClassName } from "@altea/altea-templating/server/ValueProviders";

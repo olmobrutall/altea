@@ -19,9 +19,7 @@ import type { Lite } from "./lite";
 /** Signum's IUserEntity marker (Signum/Security/IUserEntity.cs). */
 export interface IUserEntity extends Entity { }
 
-/** Signum's IEmailOwnerEntity marker (Signum/Mailing/…); the mailing module is not ported, so this is a
- *  bare marker for now — UserEntity implements it structurally. */
-export interface IEmailOwnerEntity extends Entity { }
+export type { IEmailOwnerEntity } from "./emailOwnerData";
 
 // Signum's UserWithClaims (IUserEntity.cs): the current user plus a bag of arbitrary claims (Role,
 // Culture, ExternalId, …) filled by the FillClaims hook at login. The claims are read server-side by

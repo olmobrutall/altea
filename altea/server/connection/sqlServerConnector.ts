@@ -271,7 +271,11 @@ class SqlServerConnectionHandle implements ConnectionHandle {
             throw new Error("SQL Server: a statement was issued on a transaction that has already committed or rolled back "
                 + "— work that outlived its transaction scope (an un-awaited promise, or a promise created inside the scope and "
                 + "awaited after it).");
-        return this.tx != null ? new this.driver.Request(this.tx) : this.pool.request();
+        // Always THIS connection's driver, never `pool.request()`: that builds a Request of mssql's GLOBAL driver,
+        // which importing `mssql/msnodesqlv8` switches to ODBC for the whole process. With an ODBC main database
+        // and a tedious second one (Navision, NTLM), the tedious pool got an ODBC Request ("connection.queryRaw
+        // is not a function").
+        return this.tx != null ? new this.driver.Request(this.tx) : new this.driver.Request(this.pool);
     }
 }
 

@@ -16,6 +16,7 @@ import { LiteralType, ClassType, quotedFunction, type RuntimeType } from "@altea
 import type { FilterQueryArgs } from "@altea/altea/server/schema/filterQueryArgs";
 import { filterAuditor, isEqualsConstant } from "./QueryAuditorVisitor";
 import { quotedReadsPromiseMarker } from "@altea/altea/server/stablePromise";
+import { UserHolder } from "@altea/altea/server/userHolder";
 
 // Port of Signum.Authorization's Rules/TypeConditionLogic.cs — see port/Auth.md.
 //
@@ -350,7 +351,7 @@ export namespace TypeConditionLogic {
                     `\`async\` — then it is filled and cached like a DB-only condition.`);
             return answer;
         }
-        const cached = cacheOf().get(entity);
+        const cached = cachedFor(entity);
         if (cached == null || !cached.has(typeCondition))
             throw new Error(
                 `TypeCondition ${typeCondition.key} has no synchronous in-memory predicate for ${entity.constructor.name} ` +
@@ -358,29 +359,57 @@ export namespace TypeConditionLogic {
         return cached.get(typeCondition)!;
     }
 
-    // DB-eval results per entity, kept in a WeakMap so it doesn't
-    // pollute the reflected entity shape. Undefined until `fillTypeConditions` runs.
-    const conditionCache = new WeakMap<Entity, Map<TypeConditionSymbol, boolean>>();
+    type ConditionValues = Map<TypeConditionSymbol, boolean>;
 
-    // Signum's TypeAuthLogic.InSave scope (exposed there). Its store is the cache used while it is open: a
-    // condition may answer differently in a save, and that answer must not outlive the save on the entity.
-    const saveScope = new AsyncLocalStorage<WeakMap<Entity, Map<TypeConditionSymbol, boolean>>>();
+    // The DB-eval results, per entity AND PER USER — Signum's `_TypeConditions`, kept in a WeakMap so it
+    // does not pollute the reflected entity shape. Signum keeps one dictionary on the instance, which is
+    // right while an instance belongs to one request and wrong once it is shared (a global lazy's, one a
+    // module keeps): the first user to have it filled then answers for everybody after, and a condition
+    // like CurrentUser is about the user asking. Keyed by user, a shared instance holds each user's own
+    // answers and a request's instance holds just its user's; both die with the instance.
+    const conditionCache = new WeakMap<Entity, Map<string, ConditionValues>>();
 
-    function cacheOf(): WeakMap<Entity, Map<TypeConditionSymbol, boolean>> {
-        return saveScope.getStore() ?? conditionCache;
+    // Signum's TypeAuthLogic.InSave (exposed there): true while the pre-commit Write check runs, so a condition
+    // written `TypeAuthLogic.inSave() || …` folds to `true` as that check's query translates. Like Signum's,
+    // the check is one SQL query per type and stores nothing on an entity — so no answer given "in save" can
+    // outlive it. Values filled while it is open are therefore not kept (see `writer`).
+    const inSaveFlag = new AsyncLocalStorage<boolean>();
+
+    function currentUserKey(): string {
+        return UserHolder.currentUserLite()?.key() ?? "";
+    }
+
+    // The current user's values for `entity`.
+    function cachedFor(entity: Entity): ConditionValues | undefined {
+        return conditionCache.get(entity)?.get(currentUserKey());
+    }
+
+    // Where values for an entity go — the user taken NOW, so a writer used after awaits still writes for the
+    // caller that asked. Inside a save, a fresh map nobody keeps: an "in save" answer is not the entity's.
+    function writer(): (entity: Entity) => ConditionValues {
+        if (isInSave())
+            return () => new Map();
+        const user = currentUserKey();
+        return entity => {
+            let perUser = conditionCache.get(entity);
+            if (perUser == null) conditionCache.set(entity, perUser = new Map());
+            let m = perUser.get(user);
+            if (m == null) perUser.set(user, m = new Map());
+            return m;
+        };
     }
 
     export function isInSave(): boolean {
-        return saveScope.getStore() != null;
+        return inSaveFlag.getStore() === true;
     }
 
     export function inSaveScope<R>(fn: () => Promise<R>): Promise<R> {
-        return isInSave() ? fn() : saveScope.run(new WeakMap(), fn);
+        return isInSave() ? fn() : inSaveFlag.run(true, fn);
     }
 
     /** The cached DB-eval results for an entity, or undefined. */
     export function typeConditionsOf(entity: Entity): ReadonlyMap<TypeConditionSymbol, boolean> | undefined {
-        return cacheOf().get(entity);
+        return cachedFor(entity);
     }
 
     /** Cache one DB-eval boolean for an entity. The
@@ -388,10 +417,7 @@ export namespace TypeConditionLogic {
      *  the SELECT and the projector calls this per row); `fillTypeConditions` writes the same cache for the
      *  save path / entities not read through the ORM. Read back synchronously by `inTypeCondition`. */
     export function setCached(entity: Entity, typeCondition: TypeConditionSymbol, value: boolean): void {
-        const cache = cacheOf();
-        let m = cache.get(entity);
-        if (m == null) { m = new Map(); cache.set(entity, m); }
-        m.set(typeCondition, value);
+        writer()(entity).set(typeCondition, value);
     }
 
     // Evaluate the DB-ONLY conditions (those without an in-memory
@@ -411,8 +437,8 @@ export namespace TypeConditionLogic {
             return;
         // IDEMPOTENT: an entity is filled for ALL its DB-only conditions at once, so a
         // cached entity is skipped — lets the retrieve/save integration fill once and later callers reuse.
-        const cache = cacheOf();
-        const need = entities.filter(e => cache.get(e) == null);
+        const need = entities.filter(e => cachedFor(e) == null);
+        const valuesOf = writer();
         if (need.length === 0)
             return;
         const ids = need.map(e => e.id!);
@@ -420,9 +446,7 @@ export namespace TypeConditionLogic {
         // security on the fill query itself, and — since it runs ungated + projects ids only (no entity
         // materialisation) — the retrieve batch-hook can't recurse into it.
         const setCachedValue = (e: T, tc: TypeConditionSymbol, value: boolean): void => {
-            let m = cache.get(e);
-            if (m == null) { m = new Map(); cache.set(e, m); }
-            m.set(tc, value);
+            valuesOf(e).set(tc, value);
         };
 
         // A QUERY-AUDITOR condition has no SQL predicate; its per-instance answer is the async in-memory

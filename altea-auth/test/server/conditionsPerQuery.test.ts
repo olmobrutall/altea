@@ -106,13 +106,18 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             await seed();
             const retrieve = () => table(SampleEntity).filter(s => s.name.startsWith("pq-")).orderBy(s => s.name).toArray();
 
-            const [hi1, lo1] = await asRoleWanting(highValueReader, "pq-lo", retrieve);
-            assert.equal(TypeConditionLogic.inTypeCondition(hi1, SampleTypeCondition.HighValue), false);
-            assert.equal(TypeConditionLogic.inTypeCondition(lo1, SampleTypeCondition.HighValue), true);
+            // The values are the retrieving user's: each request reads them as that user.
+            await asRoleWanting(highValueReader, "pq-lo", async () => {
+                const [hi1, lo1] = await retrieve();
+                assert.equal(TypeConditionLogic.inTypeCondition(hi1, SampleTypeCondition.HighValue), false);
+                assert.equal(TypeConditionLogic.inTypeCondition(lo1, SampleTypeCondition.HighValue), true);
+            });
 
-            const [hi2, lo2] = await asRoleWanting(highValueReader, "pq-hi", retrieve);
-            assert.equal(TypeConditionLogic.inTypeCondition(hi2, SampleTypeCondition.HighValue), true);
-            assert.equal(TypeConditionLogic.inTypeCondition(lo2, SampleTypeCondition.HighValue), false);
+            await asRoleWanting(highValueReader, "pq-hi", async () => {
+                const [hi2, lo2] = await retrieve();
+                assert.equal(TypeConditionLogic.inTypeCondition(hi2, SampleTypeCondition.HighValue), true);
+                assert.equal(TypeConditionLogic.inTypeCondition(lo2, SampleTypeCondition.HighValue), false);
+            });
 
             const [hi3] = await retrieve();
             assert.equal(TypeConditionLogic.typeConditionsOf(hi3), undefined, "no role, no binding (Signum's ShouldSet)");

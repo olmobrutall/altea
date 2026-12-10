@@ -48,6 +48,11 @@ export interface SerializationAuth {
     // wrapper + request deserializer) resolves this ONCE, up-front, into an immutable snapshot that is then
     // passed into the sync `stringify`/`parse`. Absent ⇒ no auth (open).
     resolveContext?(): Promise<unknown>;
+    // Run on a response value before it is serialized, at the same async boundary. `access` must answer
+    // synchronously, but what it reads may still have to come from the database: Signum's InTypeCondition
+    // loads a missing type-condition value on demand (FillTypeConditions), which a synchronous walk in
+    // Node cannot. This is where that load happens instead, for the whole response at once.
+    prepare?(value: unknown): Promise<void>;
 }
 let _serAuth: SerializationAuth | undefined;
 export function setSerializationAuth(auth: SerializationAuth | undefined): void { _serAuth = auth; }
@@ -110,6 +115,10 @@ export function propertyWriteAccess(route: PropertyRoute, meta: unknown, context
  *  (de)serialization boundary and then threaded into the sync `stringify`/`parse` as `authContext`, so the
  *  synchronous `access` reads a consistent snapshot immune to concurrent invalidation. */
 export function resolveSerializationAuthContext(): Promise<unknown> { return _serAuth?.resolveContext?.() ?? Promise.resolve(undefined); }
+/** True when the installed auth wants to see a response value before it is serialized. */
+export function hasSerializationAuthPrepare(): boolean { return _serAuth?.prepare != null; }
+/** Lets the installed auth load what its synchronous `access` will read for `value` (see SerializationAuth.prepare). */
+export function prepareSerializationAuth(value: unknown): Promise<void> { return _serAuth?.prepare?.(value) ?? Promise.resolve(); }
 
 // The field route for `name` off `ownerRoute`, or undefined if it can't be built (never gate then).
 function fieldRouteOf(ownerRoute: PropertyRoute | undefined, name: string): PropertyRoute | undefined {
@@ -313,6 +322,10 @@ abstract class ModifiableSerializer implements JsonSerializer {
         // that holds it (an embedded is flattened onto that entity's row, so a collection declared inside
         // one belongs to the entity, not to the embedded — which has no id and no toLite()).
         const owner = m instanceof Entity ? m : entityOwner;
+        // APPLYING this container: what lies below it is read normally again, not as below an unmodified
+        // entity (see descend).
+        const prevDescending = dc.descending;
+        dc.descending = false;
         ServerReadOnly.setReceived(m, json.propsMeta);
         // Write gate active only when auth is installed AND we know this container's route (the entity
         // OVERLAY path onto a resolved original — see EntitySerializer.fromJson). New entities / the
@@ -360,7 +373,34 @@ abstract class ModifiableSerializer implements JsonSerializer {
         // exist, so give them their back-pointer. ONE level is enough here and the recursion would be
         // wasted: a nested modifiable is deserialized before its container, so every level binds its own
         // as the graph is built bottom-up.
+        dc.descending = prevDescending;
         bindParentsOwn(m);
+    }
+
+    /**
+     * Read a NOT-modified container's properties without assigning any of them (Signum: an unmodified
+     * entity's changed values are ignored). Each stored value is still handed to its serializer as the
+     * existing one, so a modified entity or embedded found below is overlaid in place, through the gate;
+     * whatever the serializer returns for this container itself is dropped.
+     */
+    protected descend(m: BaseEntity, json: Record<string, unknown>, dc: DeserializationContext, ownerRoute?: PropertyRoute, entityOwner?: Entity): void {
+        const target = m as unknown as Record<string, unknown>;
+        const owner = m instanceof Entity ? m : entityOwner;
+        for (const entry of this.plan) {
+            if (!Object.prototype.hasOwnProperty.call(json, entry.name)) continue;
+            const jv = json[entry.name];
+            if (jv == null || typeof jv !== "object") continue;   // a scalar holds no modifiable
+            const prevRoute = dc.route;
+            const prevDescending = dc.descending;
+            dc.route = ownerRoute != null ? fieldRouteOf(ownerRoute, entry.name) : undefined;
+            dc.descending = true;
+            try {
+                entry.serializer.fromJson(jv, dc, target[entry.name], { owner });
+            } finally {
+                dc.route = prevRoute;
+                dc.descending = prevDescending;
+            }
+        }
     }
 }
 
@@ -379,9 +419,17 @@ class EmbeddedSerializer extends ModifiableSerializer {
     }
     fromJson(json: unknown, dc: DeserializationContext, existing: unknown, slot?: Slot): unknown {
         const j = json as Record<string, unknown>;
-        const inst = (existing instanceof EmbeddedEntity && existing.constructor === this.ctor)
-            ? existing
-            : newInstance(this.ctor as Type<EmbeddedEntity>);
+        const reused = existing instanceof EmbeddedEntity && existing.constructor === this.ctor;
+        // Below a NOT-modified entity (see ModifiableSerializer.descend), an embedded follows its own flag
+        // as in Signum: modified → applied; not modified → its values are ignored and only its children read.
+        if (dc.descending === true && reused && j.modified !== true) {
+            this.descend(existing as EmbeddedEntity, j, dc, dc.route, slot?.owner);
+            return existing;
+        }
+        return this.applyEmbedded(reused ? existing as EmbeddedEntity : newInstance(this.ctor as Type<EmbeddedEntity>), j, dc, slot);
+    }
+
+    private applyEmbedded(inst: EmbeddedEntity, j: Record<string, unknown>, dc: DeserializationContext, slot?: Slot): EmbeddedEntity {
         // Continue the owner's route (set by the parent applyFields in dc.route) so the write gate applies
         // to embedded sub-properties too — but only when overlaying an existing embedded (dc.route set).
         // slot.owner is the entity holding this embedded — passed on so a collection declared INSIDE
@@ -479,6 +527,11 @@ class EntitySerializer extends ModifiableSerializer {
 
         if (original != null) {
             dc.idMap.set(key, original);
+            // Signum's `retrievedEntity.Ticks = identityInfo.Ticks`: the stored entity takes the version the
+            // CLIENT loaded, so a save over a stale copy still fails the concurrency check. Signum does it for a
+            // reused `existingValue` too: that one came out of a stored graph as well.
+            if (j.rowVersion != null)
+                original.rowVersion = BigInt(j.rowVersion as string | number);
             if (modified) {
                 // Overlay onto the DB original → the write gate applies (a changed non-writable property is
                 // rejected). Metadata is the ORIGINAL's (its type conditions), computed once per root.
@@ -494,6 +547,18 @@ class EntitySerializer extends ModifiableSerializer {
                 this.recover(original, slot);
             } else {
                 this.checkClean(j, original, dc);    // don't apply; trip the wire on mismatch
+                // Signum's EntityJsonConverter still reads every property of a NOT-modified entity: its
+                // own changes are ignored, but a modified entity or embedded below it is applied (through
+                // the write gate). Server overlay path only — the client-receive path has no `resolve`.
+                if (dc.resolve != null) {
+                    const prevMeta = dc.authMeta;
+                    const isPart = isOwnedPart(this.ctor);
+                    const ownerRoute = _serAuth == null ? undefined
+                        : isPart ? continueRoute(dc.route, this.ctor) : PropertyRoute.root(this.ctor);
+                    if (_serAuth != null && !isPart) dc.authMeta = _serAuth.getMetadata(original);
+                    this.descend(original, j, dc, ownerRoute);
+                    dc.authMeta = prevMeta;
+                }
             }
             return original;
         }

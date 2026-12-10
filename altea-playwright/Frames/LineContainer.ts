@@ -35,7 +35,8 @@ import { SearchValueLineProxy } from "../Search/SearchValueLineProxy";
 //
 // The addressing scheme is Signum's and works unchanged in altea, because altea's LineBase renders the same
 // two attributes: `data-property-path` (which line) and `data-changes` (a re-render counter — see
-// PlaywrightExtensions). A property lambda is turned into that path by altea's own PropertyRoute.addLambda,
+// PlaywrightExtensions), plus `data-property-route`, the whole path Signum's `data-property-path` held (see
+// untypedLineLocator). A property lambda is turned into that path by altea's own PropertyRoute.addLambda,
 // which reads the quote-transformer's expression tree — so `lc.textBox(a => a.shipAddress.city)` is checked
 // by the compiler AND survives minification, where Signum parses the C# expression tree for the same result.
 //
@@ -94,20 +95,39 @@ export class LineContainer<T extends BaseEntity> {
      */
     lineLocator<S>(property: Quoted<(t: T) => S>): LineLocator {
         const route = this.route.addLambda(property as never);
-
-        let locator = this.element;
-        for (const step of routeChain(this.route, route))
-            locator = locator.locator(`[data-property-path='${domPath(step)}']`).first();
-
-        return { locator, route };
+        return { locator: this.untypedLineLocator(route), route };
     }
 
-    /** Signum's `UntypedLineLocator(route)` — for a route computed at runtime. */
+    /**
+     * Signum's `UntypedLineLocator(route)` — for a route computed at runtime.
+     *
+     * A route of more than one step is ALSO matched by its whole property string (`data-property-route`,
+     * TypeContext.propertyRoutePath), which is how Signum matched every line: a view may reach a member
+     * through an embedded it never renders as a line (`ctx.subCtx(p => p.overallProgress.status)`), and
+     * then the per-step walk has no `overallProgress` element to enter. Where both match, they match the
+     * same line.
+     */
     untypedLineLocator(route: PropertyRoute): Locator {
-        let locator = this.element;
-        for (const step of routeChain(this.route, route))
-            locator = locator.locator(`[data-property-path='${domPath(step)}']`).first();
-        return locator;
+        const steps = routeChain(this.route, route);
+
+        let stepped = this.element;
+        for (const step of steps)
+            stepped = stepped.locator(`[data-property-path='${domPath(step)}']`).first();
+
+        if (steps.length < 2)
+            return stepped;
+
+        // A row container (`as(RowType)`) is rooted at the row, while the row's lines keep the owner's path
+        // (a `@part` does not re-root), so a row matches on what follows the collection's `/`. Legacy
+        // paths also write the row's `@valueField` wrapper away (PropertyRoute.isValueFieldStep): the
+        // container says `Element.Status`, the line `KeyFiguresStates/Status`.
+        const path = route.propertyString();
+        const tails = [path];
+        if (steps[0]!.fieldInfo?.isValueField === true)
+            tails.push(path.substring(path.indexOf(".") + 1));
+
+        const selector = [`[data-property-route='${path}']`, ...tails.map(t => `[data-property-route$='/${t}']`)].join(", ");
+        return this.element.locator(selector).or(stepped).first();
     }
 
     isVisible<S>(property: Quoted<(t: T) => S>): Promise<boolean> {

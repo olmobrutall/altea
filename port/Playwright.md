@@ -2,7 +2,7 @@
 
 Signum's test-support assembly for driving its React UI from xUnit, ported to the `playwright` LIBRARY (never `@playwright/test` — the suites are vitest, like every
 other suite in the workspace, which is also the shape Signum has). The DOM
-contract is identical in both frameworks — every line renders `data-property-path` + `data-changes`, every
+contract is identical in both frameworks — every line renders `data-property-path` + `data-changes` (altea adds `data-property-route`, below), every
 frame `data-main-entity` + `data-refresh-count`, every search `data-search-count` — so the selectors and
 the waiting strategies carry over unchanged. What changed is the API.
 
@@ -78,6 +78,19 @@ The cache invalidation differs. Signum posts to `api/cache/invalidateAll`, its A
 endpoint authenticated by a shared-secret hash. An altea application whose broadcast is PostgreSQL
 LISTEN/NOTIFY has no such peer endpoint, so the application-side helper uses the one a human would:
 `POST /api/cache/clear`, gated by `CachePermission.InvalidateCache` (see eastwind's `test/appStack.ts`).
+
+## Addressing a line: `data-property-path` + `data-property-route`
+
+Signum's `data-property-path` is the line's WHOLE path (`OverallProgress.Status`); altea's is only its last member
+(TypeContext.propertyPath), and `LineContainer` walks a route one step at a time, entering each step's element.
+That walk fails where a view reaches a member THROUGH an embedded it never renders as a line
+(`ctx.subCtx(p => p.overallProgress.status)` — BPMPortal's ProjectStatusReport, as Signum's), and two such lines
+can share their last member (`overallProgress.progress` / `lastOverallProgress.progress`). So every line also
+renders `data-property-route` (TypeContext.propertyRoutePath, the whole property string), and a route of more than
+one step is matched by it OR by the walk (decided 2026-11-26). A row container (`as(RowType)`) matches the tail
+after the collection's `/` — a `@part` row keeps its owner's path — and, for a `@valueField` row in legacy mode,
+the tail without the wrapper (`Element.Status` → `KeyFiguresStates/Status`). Found by BPMPortal's
+`ProjectCreateRportAsync`.
 
 ## Not ported
 

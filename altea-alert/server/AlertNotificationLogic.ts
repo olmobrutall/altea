@@ -43,7 +43,7 @@ export class AlertNotificationMail extends EmailModel<UserEntity> {
     }
 
     override getRecipients(): EmailOwnerRecipientData[] {
-        return [{ ownerData: EmailLogic.ownerDataOfEntity(this.entity), kind: EmailRecipientKind.To }];
+        return [{ ownerData: this.entity.emailOwnerData(), kind: EmailRecipientKind.To }];
     }
 }
 

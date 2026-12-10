@@ -9,6 +9,7 @@ import { synchronizeSchemasScript, synchronizeTablesScript, synchronizeEnumsScri
 import type { Replacements } from '../sync/synchronizer';
 import { SchemaAssets } from '../sync/schemaAssets';
 import { EntityEvents } from './entityEvents';
+import { PartOwnership } from './partOwnership';
 import type { Expression } from '../linq/expressions';
 import { Connector } from '../connection/connector';
 import type { Table } from './table';
@@ -129,6 +130,14 @@ export class Schema {
     // a deterministic bootstrap); an async boundary awaits `TypeLogic.ready()` to warm it, then
     // synchronous `typeToId` reads the resolved value. See typeLogic.ts.
     typeCaches!: ResetLazy<TypeCaches>;
+
+    // Who owns which part (see PartOwnership). Lazy, so an application that never reads it (no auth)
+    // never runs its multi-owner check; read it after SchemaBuilder.complete() — it is not recomputed.
+    private partOwnershipValue: PartOwnership | undefined;
+    /** The schema's part ownership, derived on first read. Throws on a multi-owner Part or a cyclic chain. */
+    get partOwnership(): PartOwnership {
+        return this.partOwnershipValue ??= PartOwnership.compute(this);
+    }
 
     // TEST-ONLY toggle. By default `globalLazy` loads its caches in an INDEPENDENT transaction
     // (Transaction.forceNew — Signum's model: caches reflect COMMITTED state). A test that mutates rule

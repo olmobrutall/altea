@@ -1,6 +1,7 @@
 import * as React from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { LinkButton } from "@altea/altea/client/Basics/LinkButton";
+import { ajaxGetRaw, saveFile } from "@altea/altea/client/Services";
 import type { Entity } from "@altea/altea/data/entity";
 import { FileEntity, FileEmbedded, FilePathEmbedded, FileMessage, toComputerSize } from "../../data/Files";
 import { FilesClient } from "../FilesClient";
@@ -59,21 +60,58 @@ export function FileDownloader(p: FileDownloaderProps): React.JSX.Element {
     if (url == null)
         return <div {...p.htmlAttributes}><span title={FileMessage.DownloadFile.niceToString()}>{children}</span></div>;
 
+    const saveAs = download === "SaveAs" || (download === "ViewOrSave" && !info?.browserView);
+
+    // A server URL needs the bearer token, which a plain navigation cannot send (→ "Not user logged"). So a
+    // click fetches the bytes through ajax and views / saves them as a blob (Signum's FileDownloader does the
+    // same). A blob URL (bytes already in hand) is left to the browser.
+    const handleClick = (e: React.MouseEvent<HTMLAnchorElement>, save: boolean): void => {
+        if (url.startsWith("blob:"))
+            return;
+        e.preventDefault();
+        if (save)
+            void ajaxGetRaw({ url, cache: "default" }).then(resp => saveFile(resp, fileName));
+        else
+            viewInNewTab(url, fileName);
+    };
+
     return (
         <div {...p.htmlAttributes}>
             {/* View (a new tab, so the browser decides how to render) — or save directly when it cannot show it. */}
             <a href={url} title={file.toString()} target="_blank" rel="noreferrer"
-                download={download === "SaveAs" || (download === "ViewOrSave" && !info?.browserView) ? fileName : undefined}>
+                download={saveAs ? fileName : undefined}
+                onClick={e => handleClick(e, saveAs)}>
                 {children}
             </a>
             {download === "ViewOrSave" &&
                 <a href={url} download={fileName} className="sf-view sf-line-button ms-1"
-                    title={FileMessage.DownloadFile.niceToString()}>
+                    title={FileMessage.DownloadFile.niceToString()}
+                    onClick={e => handleClick(e, true)}>
                     <FontAwesomeIcon icon="download" />
                 </a>
             }
         </div>
     );
+}
+
+/** Opens a server file in a new tab. The window is opened SYNCHRONOUSLY (inside the click, or the popup
+ *  blocker kills it) and pointed at a blob URL once the authenticated fetch is done. */
+function viewInNewTab(url: string, fileName: string): void {
+    const win = window.open("");
+    void ajaxGetRaw({ url, cache: "default" })
+        .then(resp => resp.blob())
+        .then(blob => {
+            // The extension's content type, so the browser renders the PDF instead of offering to save it.
+            const type = FilesClient.infoFor(fileName)?.mimeType ?? blob.type;
+            const blobUrl = URL.createObjectURL(type ? new Blob([blob], { type }) : blob);
+            if (win == null)
+                window.location.assign(blobUrl);
+            else
+                win.location.assign(blobUrl);
+        }, error => {
+            win?.close();
+            throw error;
+        });
 }
 
 /** A URL for bytes the client already holds. */

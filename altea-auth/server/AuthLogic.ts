@@ -10,6 +10,8 @@ import { UserHolder } from "@altea/altea/server/userHolder";
 import { Temporal, toInt } from "@altea/altea/data/basics";
 import { Lite } from "@altea/altea/data/lite";
 import { UserWithClaims } from "@altea/altea/data/security";
+import { EmailOwnerData } from "@altea/altea/data/emailOwnerData";
+import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { PasswordEncoding } from "@altea/altea/server/passwordEncoding";
 import { UnauthorizedAccessException } from "@altea/altea/server/exceptions";
 import { ExecutionMode } from "@altea/altea/server/executionMode";
@@ -153,6 +155,8 @@ export namespace AuthLogic {
             .withIndex(u => u.disabledOn)
             .withStateMachine(u => u.state, registerUserOperations)
             .withQuery();
+
+        QueryLogic.expressions.register(UserEntity, u => u.emailOwnerData(), { niceName: () => EmailOwnerData.niceName() });
 
         // The role graph is a globalLazy invalidated by RoleEntity. Its factory runs in
         // ExecutionMode.global, so the RoleEntity read is UNGATED — no explicit withDisabled, and no

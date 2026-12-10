@@ -22,11 +22,10 @@ import { EntityNotFoundException, UnauthorizedAccessException } from "@altea/alt
 import { Enum } from "@altea/altea/data/enum";
 import { AuthMessage } from "../data/AuthMessages";
 import { TypeEntity } from "@altea/altea/data/typeEntity";
-import { cleanTypeName, getLocation } from "@altea/altea/data/registration";
+import { cleanTypeName, getLocation, resolveCleanType } from "@altea/altea/data/registration";
 import type { Lite } from "@altea/altea/data/lite";
 import { Entity } from "@altea/altea/data/entity";
-import type { PrimaryKey, Type } from "@altea/altea/data/entity";
-import { toInt } from "@altea/altea/data/basics";
+import type { BaseEntity, PrimaryKey, Type } from "@altea/altea/data/entity";import { toInt } from "@altea/altea/data/basics";
 import { AuthLogic, RoleGraph } from "./AuthLogic";
 import { MergeStrategy, RoleEntity } from "../data/Role";
 import {
@@ -36,7 +35,7 @@ import {
     WithConditionsModel, ConditionRuleModel, typeAllowedExtensionKey,
 } from "../data/Rules";
 import { isEnumEntityType } from "@altea/altea/data/enumEntity";
-import { computePartRoots, partParentChains } from "./PartOwnership";
+import { PartOwnership } from "@altea/altea/server/schema/partOwnership";
 import { UserEntity, UserState, UserTypeCondition } from "../data/User";
 import { TypeConditionLogic } from "./TypeConditionLogic";
 import { WithConditions, ConditionRule, maxBound, minBound, maxDB, maxUI, assertHasConditions } from "./WithConditions";
@@ -79,7 +78,7 @@ export namespace TypeAuthLogic {
             if (rk == null)
                 return WithConditions.simple(TypeAllowed.Write);
             const ctor = caches.tryGetType(typeId);
-            const rootCtor = ctor != null ? partRootCtor.get(ctor) : undefined;
+            const rootCtor = ctor != null ? parts.root(ctor) : undefined;
             if (rootCtor != null)
                 return collapseToScalar(this.getAllowed(caches.typeToId(rootCtor), caches, rk));
             const getDefaultSync = (r: string): WithConditions<TypeAllowed> =>
@@ -125,7 +124,7 @@ export namespace TypeAuthLogic {
         const hook = isGloballyReadOnly;
         if (hook == null || !AuthLogic.isEnabled() || AuthLogic.currentRoleKey() == null)
             return false;
-        const root = partRootCtor.get(ctor);
+        const root = parts.root(ctor);
         return hook(ctor) || (root != null && hook(root));
     }
 
@@ -185,16 +184,11 @@ export namespace TypeAuthLogic {
                 () => markStable(TypeConditionLogic.auditQueryConditions(ctor, args))));
         return stableValue(audit) as Map<TypeConditionSymbol, LambdaExpression>;
     }
-    // Part ctor → its ROOT owner's ctor (see PartOwnership). A Part inherits the root's allowance, so it
-    // never gets its own rule and never shows in the grid. Keyed by CTOR (not typeId) because it is built at
-    // schema.initialize — which also runs BEFORE generation, when a brand-new Part type has no TypeEntity id
-    // yet; the id lookups are deferred to runtime (getAllowed), by when the caches are fully loaded.
-    let partRootCtor = new Map<Type<Entity>, Type<Entity>>();
-    // Back-reference Part ctor → the field-name chain to navigate UP to its non-Part root (e.g. Widget →
-    // ["panel", "sample"]). Installed as a queryFilter on the Part so a STANDALONE `table(Part)` query is
-    // gated by the root's TypeCondition (via-owner access never reaches this — the owner's collection
-    // projection bypasses the queryFilter marker). Only conditioned roots produce an entry.
-    let partChains = new Map<Type<Entity>, string[]>();
+    // The schema's part ownership (core altea's PartOwnership), taken at initialize. A Part inherits its
+    // root's allowance, so it never gets its own rule and never shows in the grid. Keyed by CTOR (not
+    // typeId) because initialize also runs BEFORE generation, when a brand-new Part type has no TypeEntity
+    // id yet; the id lookups are deferred to runtime (getAllowed), by when the caches are fully loaded.
+    let parts = PartOwnership.empty;
 
     // Per-dimension access-summary providers (property/operation/query), registered by each dimension
     // logic at start (they already import TypeAuthLogic, so this avoids a back-import cycle). Each returns
@@ -262,13 +256,8 @@ export namespace TypeAuthLogic {
         sb.schema.initializing.push(() => {
             for (const ctor of TypeConditionLogic.types())
                 sb.schema.entityEvents(ctor as Type<Entity>).queryFilter.push(authQueryFilterHook);
-            // Derive part → root ownership (structural — throws on a forbidden multi-owner Part).
-            partRootCtor = computePartRoots(sb.schema);
-            // Standalone-part row security: for each back-reference Part whose ROOT is conditioned, install a
-            // queryFilter that rebases the root's TypeCondition onto the Part via its back-reference chain, so
-            // a direct `table(Part)` query is restricted exactly as the root is. Only conditioned roots matter
-            // (an unconditioned root's Read is a plain scalar — no per-row predicate to rebase).
-            partChains = partParentChains(sb.schema);
+            // Part ownership (structural — throws on a forbidden multi-owner Part).
+            parts = sb.schema.partOwnership;
             // Signum's PreUnsafeDelete → OnIsWriting: a frozen type is not deleted set-based either.
             for (const ctor of sb.schema.tables.keys())
                 sb.schema.entityEvents(ctor).preUnsafeDelete.push(() => {
@@ -276,9 +265,14 @@ export namespace TypeAuthLogic {
                         throw new UnauthorizedAccessException(AuthMessage.NotAuthorizedTo01.niceToString(
                             Enum.niceName(TypeAllowedBasic, TypeAllowedBasic.Write), ctor.niceName()));
                 });
+            // Standalone-part row security: for each back-reference Part whose ROOT is conditioned, install a
+            // queryFilter that rebases the root's TypeCondition onto the Part via its back-reference chain, so
+            // a direct `table(Part)` query is restricted exactly as the root is. Only conditioned roots matter
+            // (an unconditioned root's Read is a plain scalar — no per-row predicate to rebase). Via-owner
+            // access never reaches it: the owner's collection projection bypasses the queryFilter marker.
             const conditioned = new Set(TypeConditionLogic.types());
-            for (const [partCtor, chain] of partChains) {
-                const rootCtor = partRootCtor.get(partCtor);
+            for (const [partCtor, chain] of parts.allChains()) {
+                const rootCtor = parts.root(partCtor);
                 if (rootCtor != null && conditioned.has(rootCtor) && chain.length > 0)
                     sb.schema.entityEvents(partCtor as Type<Entity>).queryFilter.push(partAuthQueryFilterHook(rootCtor, chain));
             }
@@ -388,23 +382,18 @@ export namespace TypeAuthLogic {
     /** True for a Part that inherits its owner's rules (hidden from the Type-Auth grid). */
     export function isInheritedPart(typeId: PrimaryKey, caches: TypeCaches): boolean {
         const ctor = caches.tryGetType(typeId);
-        return ctor != null && partRootCtor.has(ctor);
+        return ctor != null && parts.isPart(ctor);
     }
 
     /** The transitive owned-part closure for an OWNER type. Parts are real entities here and never appear
      *  in the Type-Auth grid. Returns [ownerCleanName, ...partCleanNames],
      *  parts ordered by ownership DEPTH then name, so a per-type dimension drill-in (property/operation/
      *  query) can render one rule table per type in the SAME modal (storage stays per-type). A type that
-     *  owns no parts returns just [ownerCleanName]. */
+     *  owns no parts returns just [ownerCleanName]. Only parts with a TypeEntity row are listed (see
+     *  PartOwnership.parts): a legacy-mode Signum MList row has no rules of its own to edit. */
     export function ownedPartClosure(ownerTypeName: string): string[] {
-        const parts: { name: string; depth: number }[] = [];
-        for (const [partCtor, rootCtor] of partRootCtor) {
-            if (cleanTypeName(rootCtor) !== ownerTypeName)
-                continue;
-            parts.push({ name: cleanTypeName(partCtor), depth: partChains.get(partCtor)?.length ?? 1 });
-        }
-        parts.sort((a, b) => a.depth - b.depth || a.name.localeCompare(b.name));
-        return [ownerTypeName, ...parts.map(p => p.name)];
+        const owner = resolveCleanType(ownerTypeName);
+        return [ownerTypeName, ...(owner != null ? parts.parts(owner) : []).map(cleanTypeName)];
     }
 
     // A Part's inherited allowance = its root owner's, COLLAPSED to a condition-free scalar (the role's best
@@ -605,12 +594,51 @@ export namespace TypeAuthLogic {
         });
         // Signum then FILLS the created entities' conditions (FillTypeConditionsImp over
         // TypeConditionsForBinding), so an entity saved — and never read back — still answers InTypeCondition:
-        // the response of the operation that created it serializes it, and property auth asks. The values above
-        // were computed inside the save scope and are discarded with it (a condition may answer differently in
-        // a save), so they are computed again here, OUTSIDE it, into the cache that stays on the entity.
+        // the response of the operation that created it serializes it, and property auth asks. Unlike Signum,
+        // which fills them still inside OnInSave (so a condition written `inSave() || …` is stored as true for
+        // every user), this runs OUTSIDE the save scope: the stored value is the entity's real answer.
         const created = pendingOf(dic, CreatedKey);
         if (created != null && created.length > 0)
             await fillCreatedTypeConditions(created);
+    }
+
+    /**
+     * Signum's `FillTypeConditions`, for every stored entity among `modifiables` that has no condition
+     * values yet: one query per type. Signum calls it from `InTypeCondition` when a value is missing — an
+     * entity read in global mode (no retrieve binding then), or saved earlier in the request — and blocks
+     * on the query there. The serializer here is synchronous, so the response is filled before it is
+     * written (PropertyAuthLogic's `prepare`). The conditions are Signum's TypeConditionsForBinding: those
+     * the role's type rules name; an entity filled already is skipped by fillTypeConditions itself.
+     */
+    export async function fillMissingTypeConditions(modifiables: Iterable<BaseEntity>): Promise<void> {
+        if (!AuthLogic.isEnabled() || AuthLogic.currentRoleKey() == null)
+            return;
+        const byType = new Map<Type<Entity>, Entity[]>();
+        for (const m of modifiables) {
+            if (!(m instanceof Entity) || m.isNew || m.id == null)
+                continue;
+            const ctor = m.getType();
+            if (!TypeConditionLogic.hasDbOnlyConditions(ctor) || TypeConditionLogic.typeConditionsOf(m) != null)
+                continue;
+            const list = byType.get(ctor) ?? [];
+            byType.set(ctor, list);
+            list.push(m);
+        }
+        if (byType.size === 0)
+            return;
+        const caches = await TypeLogic.caches();
+        const rules = await rulesLazy.value();
+        for (const [ctor, entities] of byType) {
+            const typeId = caches.tryTypeToId(ctor);
+            if (typeId == null)
+                continue;
+            // The REGISTERED symbols, matched by key as roleUsesCondition does: a rule's symbol may be
+            // another instance of the same condition.
+            const used = rules.getAllowed(typeId, caches).conditionRules.flatMap(cr => cr.typeConditions);
+            const conditions = TypeConditionLogic.conditionsFor(ctor).filter(tc => used.some(c => c === tc || c.key === tc.key));
+            if (conditions.length > 0)
+                await TypeConditionLogic.fillTypeConditions(entities, conditions);
+        }
     }
 
     async function fillCreatedTypeConditions(created: readonly PendingWriteCheck[]): Promise<void> {
@@ -658,10 +686,12 @@ export namespace TypeAuthLogic {
         return queryFilterDisabledStorage.getStore() === true;
     }
 
-    // Signum's AssertAllowed(ids, Write), per (type, role). `before`: the rows as committed, retrieved
-    // ungated; otherwise the saved instances, once their rows are known to exist. A missing row is Signum's
-    // EntityNotFoundException. The DB-only conditions are filled in one query per type, so the per-instance
-    // isAllowedFor reads cached values (inSaveScope's cache: nothing is left on the entity).
+    // Signum's AssertAllowed(ids, Write), per (type, role): asked of the DATABASE, as Signum does, with the
+    // role's rules compiled into the row filter's own predicate — no entity is loaded and nothing is stored
+    // on one, so an answer given "in save" cannot outlive the check. `before` runs on a transaction of its
+    // own (the rows as committed), otherwise in this one, with its writes. A missing row is Signum's
+    // EntityNotFoundException. A QUERY-AUDITOR condition has no caller query to audit here, so it counts as
+    // not satisfied, as the row filter counts an unresolved one.
     async function assertWritable(checks: readonly PendingWriteCheck[], before: boolean): Promise<void> {
         const groups = new Map<Type<Entity>, Map<string, Entity[]>>();
         for (const { entity, roleKey } of checks) {
@@ -674,26 +704,52 @@ export namespace TypeAuthLogic {
         }
         for (const [ctor, byRole] of groups) {
             for (const [rk, saved] of byRole) {
-                const ids = saved.map(e => e.id!);
-                let subjects: Entity[];
-                if (before)
-                    subjects = await ExecutionMode.global(() => retrieveList(ctor, ids));
-                else {
-                    const found = await ExecutionMode.global(() =>
-                        table(ctor).filter(e => ids.includes(e.id)).map(e => e.id).toArray()) as PrimaryKey[];
+                const ids = [...new Set(saved.map(e => e.id!))];
+                const caches = await TypeLogic.caches();
+                const wc = (await rulesLazy.value()).getEffectiveAllowed(caches.typeToId(ctor), caches, rk);
+                // Ungated, as Signum's `using (DisableQueryFilter())`: the READ filter must not hide a row
+                // from its own write check.
+                await ExecutionMode.global(async () => {
+                    const q = table(ctor).filter((e: Entity) => ids.includes(e.id));
+                    const found = await q.map(e => e.id).toArray() as PrimaryKey[];
                     const foundIds = new Set(found.map(String));
                     const missing = ids.filter(id => !foundIds.has(String(id)));
                     if (missing.length > 0)
                         throw new EntityNotFoundException(ctor, missing);
-                    subjects = saved;
-                }
-                if (TypeConditionLogic.hasDbOnlyConditions(ctor))
-                    await TypeConditionLogic.fillTypeConditions(subjects);
-                for (const e of subjects)
-                    if (!(await isAllowedByRules(e, TypeAllowedBasic.Write, false, rk)))
-                        throw new UnauthorizedAccessException(`Not authorized to save ${ctor.name} '${String(e.id)}' — denied by a type condition`);
+
+                    // The role's rules at the Write level as ONE predicate, the row filter's own algebra:
+                    // `TypeAuthLogic.inSave()` in a condition folds to `true` while it translates.
+                    const writable = buildAuthFilter(ctor, q.elementType, wc, TypeAllowedBasic.Write, false);
+                    if (writable === "all")
+                        return;
+                    const denied = writable === "none" ? ids : await deniedIds(ctor, ids, writable);
+                    if (denied.length > 0)
+                        throw new UnauthorizedAccessException(AuthMessage.NotAuthorizedTo0The1WithId2.niceToString(
+                            Enum.niceName(TypeAllowedBasic, TypeAllowedBasic.Write),
+                            denied.length === 1 ? ctor.niceName() : ctor.nicePluralName(),
+                            denied.map(String).join(", ")) + " — denied by a type condition");
+                });
             }
         }
+    }
+
+    // The ids among `ids` that fail `writable`: one COUNT of the failing rows, and only when there are any,
+    // one query per id to name them (the refusal is the rare path; naming is what Signum's message does).
+    async function deniedIds(ctor: Type<Entity>, ids: PrimaryKey[], writable: LambdaExpression): Promise<PrimaryKey[]> {
+        const notWritable = new LambdaExpression(writable.parameters, new UnaryExpression("!", writable.body));
+        const q = table(ctor).filter((e: Entity) => ids.includes(e.id));
+        const failing = await q.translator.execute(
+            new CallExpression(new PropertyExpression(q.expression, "count"), [notWritable], LiteralType.number)) as number;
+        if (failing === 0)
+            return [];
+        const denied: PrimaryKey[] = [];
+        for (const id of ids) {
+            const one = table(ctor).filter((e: Entity) => e.id == id);
+            const some = new CallExpression(new PropertyExpression(one.expression, "some"), [notWritable], LiteralType.boolean);
+            if (await one.translator.execute(some) === true)
+                denied.push(id);
+        }
+        return denied;
     }
 
     // Read gate: deny retrieving a type the current role cannot Read
@@ -929,14 +985,12 @@ export namespace TypeAuthLogic {
         // typeId -> the symbols registered for that type (only types with conditions appear).
         const caches = await TypeLogic.caches();
         const cache = await rulesLazy.value();
-        const availableByType = new Map<PrimaryKey, TypeConditionSymbol[]>(
-            TypeConditionLogic.types().map(ctor => [caches.typeToId(ctor), TypeConditionLogic.conditionsFor(ctor)]));
         const rules: TypeAllowedRule[] = [];
         for (const t of await table(TypeEntity).toArray()) {
             // Hide Parts (they inherit their owner — see PartOwnership) and enum side-tables. A SharedPart
-            // is NOT a partRootCtor key, so it stays visible with its own manual rules.
+            // is NOT an owned part, so it stays visible with its own manual rules.
             const ctor = caches.tryGetType(t.id);
-            if ((ctor != null && partRootCtor.has(ctor)) || isEnumEntityType(ctor))
+            if ((ctor != null && parts.isPart(ctor)) || isEnumEntityType(ctor))
                 continue;
             // The owner + its associated parts (altea-only; [owner, ...parts]). The min/max coloring folds
             // over the WHOLE closure, not just the main entity, so a row's summary reflects the parts a
@@ -966,7 +1020,9 @@ export namespace TypeAuthLogic {
                 resource: TypeEntity.newLite(t.id, t.cleanName),
                 allowed,
                 allowedBase: toModel(cache.getAllowedBase(t.id, caches, roleKey)),
-                availableConditions: (availableByType.get(t.id) ?? []).map(symbolLite),
+                // Per row, as Signum's TypeCache.ToAllowedRule: a conditioned type without a table (e.g.
+                // SeparatorPartEntity under legacy mode) has no TypeEntity row and so never comes up.
+                availableConditions: (ctor != null ? TypeConditionLogic.conditionsFor(ctor as Type<Entity>) : []).map(symbolLite),
                 ownedParts: closure.slice(1), // [owner, ...parts] → just the parts
                 propertiesSummary: await summary(summaryProviders.properties),
                 operationsSummary: await summary(summaryProviders.operations),

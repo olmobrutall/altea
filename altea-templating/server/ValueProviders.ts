@@ -8,6 +8,7 @@ import { Enum } from "@altea/altea/data/enum";
 import type { QueryName } from "@altea/altea/data/dynamicQuery/queryUtils";
 import { getKey } from "@altea/altea/data/dynamicQuery/queryUtils";
 import { SubTokensOptions, type QueryToken } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
+import { toArraySeparator } from "@altea/altea/data/dynamicQuery/tokens/collectionToArrayToken";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { FilterOperationKeys } from "@altea/altea/server/dynamicQuery/requests";
 import type { ResultColumn, ResultRow, ResultTable } from "@altea/altea/server/dynamicQuery/resultTable";
@@ -316,6 +317,9 @@ function assign<T extends ValueProviderBase>(vp: T, variable: string | undefined
 /** The token STRING plus (once it resolves) the QueryToken behind it. */
 export class ParsedToken {
     queryToken: QueryToken | undefined;
+    /** What `tokenString` resolved to when parsed: while `queryToken` is still that, the text is written
+     *  back as it was typed (`Entity.Name` stays `Entity.Name`, not the rootless `Name`). */
+    private parsedQueryToken: QueryToken | undefined;
 
     constructor(public tokenString: string, public readonly queryName: QueryName) { }
 
@@ -350,7 +354,7 @@ export class ParsedToken {
         }
 
         try {
-            result.queryToken = QueryLogic.getToken(queryName, tokenString, options);
+            result.queryToken = result.parsedQueryToken = QueryLogic.getToken(queryName, tokenString, options);
         } catch (e) {
             addError(false, errorCtx + (e as Error).message);
         }
@@ -375,7 +379,7 @@ export class ParsedToken {
     }
 
     stringify(variables: ScopedDictionary<ValueProviderBase>): string {
-        return this.queryToken == undefined ? this.tokenString
+        return this.queryToken == undefined || this.queryToken === this.parsedQueryToken ? this.tokenString
             : this.simplifyToken(variables, this.queryToken.fullKey());
     }
 
@@ -403,13 +407,10 @@ export class TokenValueProvider extends ValueProviderBase {
 
         const value = distinctSingle(qc.currentRows, qc.column(this.parsedToken.queryToken!));
 
-        // A `…ToArray` token yields the whole collection; join it. Guarded on Array, not just on null:
-        // a row can answer a SCALAR for a ToArray token (one element folded, or a stored token that no
-        // longer resolves to a collection), and calling join on it throws far away from the cause.
-        if (this.parsedToken.queryToken!.isToArray()) {
+        const cta = this.parsedToken.queryToken!.hasToArray();
+        if (cta != undefined) {
             const array = Array.isArray(value) ? value : value == null ? [] : [value];
-            const separator = this.parsedToken.queryToken!.key.includes("NewLine") ? "\n" : ", ";
-            return array.join(separator);
+            return array.join(toArraySeparator(cta.toArrayType));
         }
 
         return value;

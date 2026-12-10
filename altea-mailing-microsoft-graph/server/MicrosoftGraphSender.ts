@@ -48,7 +48,7 @@ export class MicrosoftGraphSender extends EmailSenderBase {
         if (!userId)
             throw new Error(`Cannot send through Microsoft Graph: the From address '${email.from.emailAddress}' has`
                 + " no azureUserId (the directory object id of the sending mailbox). It is filled from the email"
-                + " owner's externalId — see EmailLogic.registerEmailOwner.");
+                + " owner's externalId (its emailOwnerData()).");
 
         const { message, bigAttachments } = await this.toGraphMessage(email);
 

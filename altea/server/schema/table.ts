@@ -40,6 +40,11 @@ export class Table {
     // Ticks, no ToStr, and no row in the TypeEntity table. Kept here so a consumer outside the
     // builder (TypeLogic) can ask without re-deriving it.
     isMListRow = false;
+    /** Whether this table gets a TypeEntity row (see TypeLogic's `typedTables`): every entity table except,
+     *  in legacy mode, a stand-in for a Signum MList table. Structural, so it answers before the caches load. */
+    get hasTypeRow(): boolean {
+        return !(this.legacyMode && this.isMListRow);
+    }
     // Physical display-string column (Signum's `ToStr`), present only when the
     // entity's `toString()` is a hand-written method (not a `@quoted` expression the
     // query provider can translate). Written at save time = `entity.toString()`.

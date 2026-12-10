@@ -9,7 +9,7 @@ import { bindAndOptimize, bindOptimizeSecured, loadedTypeCaches } from "../table
 import { buildTranslateResult } from "../linq/translatorBuilder";
 import { Query } from "../query";
 import { BuildExpressionContext, ExpressionBox, buildLite } from "./tokenExpressions";
-import { QueryToken, CollectionElementToken, CollectionNestedToken, CollectionToArrayToken, toArraySeparator, toArrayDistinct, AggregateToken } from "../../data/dynamicQuery/tokens";
+import { QueryToken, CollectionElementToken, CollectionNestedToken, CollectionToArrayToken, toArrayDistinct, AggregateToken } from "../../data/dynamicQuery/tokens";
 import { Filter, Order, Column, OrderTypeKeys, Pagination, QueryRequest } from "./requests";
 import { DEnumerable, DEnumerableCount } from "./dEnumerable";
 
@@ -127,8 +127,6 @@ export class DQueryable {
     }
 
     private buildColumn(t: QueryToken, context: BuildExpressionContext): Expression {
-        // A token under a CollectionToArray ancestor is string-aggregated over the collection
-        // (Signum's BuildToArrayExpression) instead of navigated plainly.
         const cta = t.hasToArray();
         // An entity-column token (the RootToken added by AutoDynamicQuery) projects as a Lite, like
         // Signum's Entity column / BuildLiteNullifyUnwrapPrimaryKey — its buildExpression yields the
@@ -266,26 +264,36 @@ export class DQueryable {
             [new LambdaExpression([elemParam], inner)], inner.type);
     }
 
-    // Signum's BuildToArrayExpression: string-aggregate a token's value over a collection. Builds
-    // `<collection>.map(elem => <leaf over elem>)[.distinct()].join(separator)` → a STRING_AGG column.
-    // `token` is the leaf being selected; `cta` is its CollectionToArray ancestor.
+    // Signum's BuildToArrayExpression: the leaf's values over the collection, as an ARRAY sub-query
+    // (`collection[.flatMap(…)].map(leaf)[.distinct()].top(n).toArray()`); the client formats each element.
     private buildToArray(token: QueryToken, cta: CollectionToArrayToken, context: BuildExpressionContext): Expression {
-        const collection = cta.parent!.buildExpression(context);
-        const elemType = (collection.type as ArrayType).elementType as RuntimeType;
-        const elemParam = new ParameterExpression("_cta", elemType);
-        // Seed the CollectionToArray token as the element (like selectMany seeds a CollectionElement),
-        // then build the leaf against it.
-        const subCtx = new BuildExpressionContext(elemType, elemParam,
-            new Map([[cta.fullKey(), new ExpressionBox(buildLite(elemParam))]]));
-        const leaf = token.buildExpression(subCtx);
+        let query = cta.parent!.buildExpression(context);
+        let subCtx = elementContext(query, cta, context);
 
-        const mapped = new CallExpression(new PropertyExpression(collection, "map"),
-            [new LambdaExpression([elemParam], leaf)], new ArrayType(leaf.type));
-        const distincted = toArrayDistinct(cta.toArrayType)
-            ? new CallExpression(new PropertyExpression(mapped, "distinct"), [], mapped.type)
-            : mapped;
-        return new CallExpression(new PropertyExpression(distincted, "join"),
-            [new ConstantExpression(toArraySeparator(cta.toArrayType), LiteralType.string)], LiteralType.string);
+        const elements: CollectionElementToken[] = [];
+        for (let p: QueryToken | undefined = token; p != undefined && p !== cta; p = p.parent)
+            if (p instanceof CollectionElementToken)
+                elements.unshift(p);
+
+        for (const ce of elements) {
+            const collection = ce.parent!.buildExpression(subCtx);
+            query = new CallExpression(new PropertyExpression(query, "flatMap"),
+                [new LambdaExpression([subCtx.parameter], collection)], collection.type);
+            subCtx = elementContext(query, ce, context);
+        }
+
+        const body = token.buildExpression(subCtx);
+        if (body !== subCtx.parameter)
+            query = new CallExpression(new PropertyExpression(query, "map"),
+                [new LambdaExpression([subCtx.parameter], body)], new ArrayType(body.type));
+
+        if (toArrayDistinct(cta.toArrayType))
+            query = new CallExpression(new PropertyExpression(query, "distinct"), [], query.type);
+
+        query = new CallExpression(new PropertyExpression(query, "top"),
+            [new ConstantExpression(CollectionToArrayToken.maxToArrayValues, LiteralType.number)], query.type);
+
+        return new CallExpression(new PropertyExpression(query, "toArray"), [], query.type);
     }
 
     // ---- GroupBy (Signum's DQueryable.GroupBy) ------------------------------------------------
@@ -481,6 +489,14 @@ interface NestedNode {
 }
 
 // Signum's GetPredicateExpression: the AND of the filters, or undefined when none contributes a condition.
+// The context inside a collection sub-query: `token` (the collection's ToArray / Element token) is its element.
+function elementContext(collection: Expression, token: QueryToken, context: BuildExpressionContext): BuildExpressionContext {
+    const elemType = (collection.type as ArrayType).elementType as RuntimeType;
+    const param = new ParameterExpression("_" + token.key.substring(0, 1).toLowerCase(), elemType);
+    return new BuildExpressionContext(elemType, param,
+        new Map([[token.fullKey(), new ExpressionBox(buildLite(param))]]), context.filters, context.orders, context.pagination);
+}
+
 function getPredicateExpression(context: BuildExpressionContext, filters: Filter[]): LambdaExpression | undefined {
     // A filter may contribute NO predicate and still belong to the request: `SmartSearch` carries the
     // query VECTOR a `Distance` token measures against, not a condition, so its expression is a

@@ -19,9 +19,9 @@ import {
     WhenNoneFromBehaviour, WhenNoneRecipientsBehaviour,
 } from "../data/EmailTemplate";
 import {
-    EmailFromEmbedded, EmailMessageMessage, EmailRecipientKind,
-    type EmailOwnerData, type EmailOwnerRecipientData,
+    EmailFromEmbedded, EmailMessageMessage, EmailRecipientKind, type EmailOwnerRecipientData,
 } from "../data/Email";
+import { EmailOwnerData } from "@altea/altea/data/emailOwnerData";
 import {
     EmailMessageEntity, EmailMessageEntity_Attachment, EmailMessageEntity_Recipient, EmailMessageState,
 } from "../data/EmailMessage";
@@ -36,9 +36,8 @@ import type { BaseEntity } from "@altea/altea/data/entity";
 // run the template's query, work out every From × recipient-group combination, and print one message for each.
 //
 // altea divergences, documented inline:
-//  - A From / Recipient token yields a `Lite<IEmailOwnerEntity>` (or a plain email STRING) rather than
-//    Signum's queryable EmailOwnerData object — see data/Email.ts's header. `ownerDataOf` below turns either
-//    into an EmailOwnerData through EmailLogic's per-type registry.
+//  - A From / Recipient token may also end at the owner itself (a Lite) or at a plain email STRING, not
+//    only at its `EmailOwnerData`; `EmailLogic.ownerDataOf` accepts all three.
 //  - Signum's `CultureInfoUtils.ChangeBothCultures(ci)` → `CultureInfo.withCultures(locale, …)`.
 //  - `ex.Data["Template"/"Model"/"Entity"]` (the .NET exception payload) becomes a wrapped Error message.
 //  - An attachment is produced as BYTES + a name (GeneratedAttachment) and turned into a FilePathEmbedded in
@@ -81,7 +80,7 @@ export class EmailMessageBuilder {
             const config = await EmailLogic.configuration();
             const ci = this.culture
                 ?? EmailTemplateLogic.getCultureInfo?.(this.entity ?? this.model?.untypedEntity ?? null)
-                ?? recipients.find(a => a.kind === EmailRecipientKind.To)?.ownerData.culture
+                ?? recipients.find(a => a.kind === EmailRecipientKind.To)?.ownerData.cultureInfo?.name
                 ?? config.defaultCulture.name;
 
             const isHtml = this.template.messageFormat === EmailMessageFormat.HtmlComplex
@@ -248,7 +247,7 @@ export class EmailMessageBuilder {
             for (const tr of this.template.recipients.filter(a => a.addressSource !== EmailAddressSource.QueryToken)) {
                 const ownerData = tr.addressSource === EmailAddressSource.CurrentUser
                     ? await EmailLogic.currentUserOwnerData()
-                    : { owner: null, email: tr.emailAddress!, displayName: tr.displayName, culture: null, externalId: null };
+                    : EmailOwnerData.fromAddress(tr.emailAddress!, tr.displayName);
 
                 recipients.push({ ownerData, kind: tr.kind });
             }
@@ -262,7 +261,7 @@ export class EmailMessageBuilder {
                 if (r.emailOwner != null)
                     continue;
                 recipients.push({
-                    ownerData: { owner: null, email: r.emailAddress, displayName: r.displayName, culture: null, externalId: null },
+                    ownerData: EmailOwnerData.fromAddress(r.emailAddress, r.displayName),
                     kind: r.kind,
                 });
             }
@@ -370,9 +369,7 @@ export class EmailMessageBuilder {
         return QueryLogic.getToken(this.queryName!, tokenString, SubTokensOptionsAll);
     }
 
-    /** Group the rows by the OWNER a token column yields, and resolve each group's EmailOwnerData.
-     *  The column may hold a Lite / an Entity (resolved through EmailLogic's registry) or a plain email
-     *  string — see this file's header. */
+    /** Group the rows by the OWNER a token column yields, and resolve each group's EmailOwnerData. */
     private async groupOwners(rows: readonly ResultRow[], column: ResultColumn): Promise<{ ownerData: EmailOwnerData; rows: ResultRow[] }[]> {
         const byKey = new Map<string, { value: unknown; rows: ResultRow[] }>();
 
@@ -397,6 +394,8 @@ export class EmailMessageBuilder {
 
 function ownerKey(value: unknown): string {
     if (value == null) return " null";
+    // Signum's EmailOwnerData.Equals: the same owner is the same addressee.
+    if (value instanceof EmailOwnerData) return value.owner != null ? "l:" + value.owner.key() : "s:" + (value.email ?? "");
     if (value instanceof Lite) return "l:" + value.key();
     if (value instanceof Entity) return "e:" + value.toLite().key();
     return "s:" + String(value);

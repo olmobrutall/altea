@@ -91,8 +91,11 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             const hi = await asRole(highValueReader, async () => retrieve(SampleEntity, await idOf("cr-hi")));
             const lo = await asRole(highValueReader, async () => retrieve(SampleEntity, await idOf("cr-lo")));
             assert.ok(cache.completed >= 2, "served by the cache");
-            assert.equal(TypeConditionLogic.inTypeCondition(hi, SampleTypeCondition.HighValue), true);
-            assert.equal(TypeConditionLogic.inTypeCondition(lo, SampleTypeCondition.HighValue), false);
+            // The values are the retrieving user's: read them as that user.
+            await asRole(highValueReader, async () => {
+                assert.equal(TypeConditionLogic.inTypeCondition(hi, SampleTypeCondition.HighValue), true);
+                assert.equal(TypeConditionLogic.inTypeCondition(lo, SampleTypeCondition.HighValue), false);
+            });
         });
     });
 });
