@@ -76,6 +76,10 @@ export async function checkFieldsAsync(m: BaseEntity, env: IntegrityCheckEnviron
 // see api-controller-approach). Same shape as IntegrityCheck.errors, one entry per failing field.
 export interface ModelState { [prefixError: string]: string; }
 
+// Joins the independent errors of one property (one per missing upload, say), so the summary lists each on
+// its own line. A plain line break would not do: one error may span several lines.
+export const errorSeparator: string = "\n\u200B";
+
 // Thrown by the Saver when one or more modifiables fail their integrity check —
 // the port of Signum's IntegrityCheckException.
 export class IntegrityCheckException extends Error {

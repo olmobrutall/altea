@@ -140,6 +140,28 @@
     list-style: none;
 }
 
+/* A summary entry is a button that looks like its text; the highlight says it leads to the field. */
+.validaton-summary .sf-validation-entry {
+    display: block;
+    width: 100%;
+    padding: 2px 8px;
+    border: 0;
+    border-radius: var(--bs-border-radius-sm);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    white-space: pre-wrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease-in-out;
+}
+
+.validaton-summary .sf-validation-entry:hover,
+.validaton-summary .sf-validation-entry:focus-visible {
+    background-color: rgba(var(--bs-danger-rgb), 0.15);
+    text-decoration: underline;
+}
+
 /* QuickLink badges in the frame header (Signum's Frames.css .sf-quicklinks): flex so the icon + text
    center within the pill, small horizontal spacing, and NO anchor underline (they are LinkButtons). */
 .sf-quicklinks {
