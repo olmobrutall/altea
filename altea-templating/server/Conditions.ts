@@ -170,11 +170,11 @@ export class ConditionQuantifier extends ConditionBase {
     }
 
     override async synchronize(sc: TemplateSynchronizationContext, remainingText: string): Promise<void> {
-        await this.collection?.synchronize(sc, remainingText);
-
+        // Synchronizing the collection declares its parameter, so it happens inside the scope: outside, the
+        // parameter would leak and clash with a nested quantifier reusing the name.
         const scope = sc.newScope();
         try {
-            this.collection?.declare(sc.variables);
+            await this.collection?.synchronize(sc, remainingText);
             await this.body?.synchronize(sc, remainingText);
         } finally {
             scope.dispose();

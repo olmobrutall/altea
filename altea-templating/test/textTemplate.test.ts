@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import "@altea/altea/data/globals";
 import { TextTemplateParser } from "@altea/altea-templating/server/TextTemplateParser";
 import { TextTemplateParameters } from "@altea/altea-templating/server/TextTemplateParser.Nodes";
+import { TemplateSynchronizationContext } from "@altea/altea-templating/server/TemplateSync";
+import { StringDistance } from "@altea/altea/server/sync/stringDistance";
 
 // Port of Signum.Extensions.Test/TextTemplateTest.cs: text templates rendered over an in-memory model
 // (m:), so no database or query is needed.
@@ -18,6 +20,7 @@ class MeetingModel {
     isPublic = false;
     owner: GuestModel | null = null;
     guests: GuestModel[] = [];
+    owners: GuestModel[] = [];
 }
 
 function guest(name: string | null, age: number | null): GuestModel {
@@ -99,6 +102,16 @@ describe("TextTemplateTest", () => {
     test("QuantifierParameterIsScopedToTheLambda", () => {
         assert.match(errors("@if[m:guests.Any($g => $g.age > 40)]@[$g.name]@endif"), /\$g/);
         assert.equal(errors("@if[m:guests.Any($g => $g.age > 40)]yes@endif@foreach[m:guests] as $g@[$g.name]@endforeach"), "");
+    });
+
+    test("QuantifierParameterIsScopedToTheLambdaWhenSynchronizing", async () => {
+        // The same parameter name over another collection, in a nested @if and next to it
+        const template = "@if[m:guests.Any($g => $g.age>40)]@if[m:owners.Any($g => $g.age>40)]yes@endif@endif" +
+            "@if[m:guests.Any($g => $g.age>40) && m:owners.Any($g => $g.age>40)]yes@endif";
+
+        const sc = new TemplateSynchronizationContext(null!, null!, new StringDistance(), undefined, MeetingModel);
+
+        assert.equal(await TextTemplateParser.synchronize(template, sc), template);
     });
 
     test("AnyKeywordIsRejected", () => {
