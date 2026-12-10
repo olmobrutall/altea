@@ -71,6 +71,7 @@ import type { Operations } from '../Operations'
 import { useDropdownListSearchLabel } from '../Components/DropdownListSearch';
 import { FilterFieldMessage } from '../../data/searchHelpMessages';
 import './MultiPropertySetter.css';
+import { SafeSlideDownTransition } from '../Components/SafeSlideDownTransition'
 
 
 interface MultiPropertySetterModalProps extends IModalProps<boolean | undefined> {
@@ -524,7 +525,7 @@ export function PropertyPart(p: PropertyPartProps): React.ReactElement | null {
 
   return (
     <div className="sf-property-part" onKeyUp={handleKeyUp} onKeyDown={handleKeyUp}>
-      <DropdownList
+      <DropdownList popupTransition={SafeSlideDownTransition}
         {...searchLabel}
         filter="contains"
         data={subMembers}

@@ -27,6 +27,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useDropdownListSearchLabel } from '../Components/DropdownListSearch';
 import { FilterFieldMessage } from '../../data/searchHelpMessages';
 import { SearchMessage } from '../../data/uiMessages';
+import { SafeSlideDownTransition } from '../Components/SafeSlideDownTransition'
 
 interface QueryTokenBuilderProps {
   prefixQueryToken?: QueryToken | undefined;
@@ -231,7 +232,7 @@ export function QueryTokenPart(p: QueryTokenPartProps): React.ReactElement | nul
   return (
     <div className="sf-query-token-part" onKeyUp={handleKeyUp} onKeyDown={handleKeyUp}>
       {p.selectedToken || p.parentToken == null || p.defaultOpen ?
-        <DropdownList
+        <DropdownList popupTransition={SafeSlideDownTransition}
           {...searchLabel}
           disabled={p.readOnly}
           selectIcon={open && doAutoExpand ? <FontAwesomeIcon aria-hidden={true} icon="magnifying-glass" /> : undefined}

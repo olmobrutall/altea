@@ -19,6 +19,7 @@ import { FormGroup } from './FormGroup'
 import { FormControlReadonly } from './FormControlReadonly'
 import { getTimeMachineIcon } from './TimeMachineIcon'
 import { ValueBaseController, type ValueBaseProps } from './ValueBase'
+import { SafeSlideDownTransition } from '../Components/SafeSlideDownTransition'
 
 
 export interface EnumLineProps<V extends string | number | boolean | null> extends ValueBaseProps<V> {
@@ -129,7 +130,7 @@ function internalDropDownList<V extends string | number | boolean | null>(c: Enu
     return (
       <FormGroup ctx={p.ctx} error={p.error} label={p.label} labelIcon={p.labelIcon} helpText={helpText} helpTextOnTop={helpTextOnTop} htmlAttributes={{ ...c.baseHtmlAttributes(), ...p.formGroupHtmlAttributes }} labelHtmlAttributes={p.labelHtmlAttributes} ariaAttributes={ariaAtts}>
         {inputId => c.withItemGroup(
-          <DropdownList<OptionItem> {...searchLabel} className={classes(c.props.valueHtmlAttributes?.className, p.ctx.formControlClass, c.mandatoryClass, "p-0")} data={optionItems}
+          <DropdownList<OptionItem> popupTransition={SafeSlideDownTransition} {...searchLabel} className={classes(c.props.valueHtmlAttributes?.className, p.ctx.formControlClass, c.mandatoryClass, "p-0")} data={optionItems}
             id={inputId}
             onChange={(oe, md) => c.setValue(oe.value, md.originalEvent)}
             value={oi}
@@ -242,7 +243,7 @@ function internalComboBoxText<V extends string | number | boolean | null>(c: Enu
   return (
     <FormGroup ctx={p.ctx} error={p.error} label={p.label} labelIcon={p.labelIcon} helpText={helpText} helpTextOnTop={helpTextOnTop} htmlAttributes={{ ...c.baseHtmlAttributes(), ...p.formGroupHtmlAttributes }} labelHtmlAttributes={p.labelHtmlAttributes} ariaAttributes={ariaAtts}>
       {inputId => c.withItemGroup(
-        <Combobox<OptionItem>
+        <Combobox<OptionItem> popupTransition={SafeSlideDownTransition}
           id={inputId}
           className={classes(c.props.valueHtmlAttributes?.className, p.ctx.formControlClass, c.mandatoryClass)} data={optionItems}
           onChange={(e: string | OptionItem, md) => {

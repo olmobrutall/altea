@@ -28,6 +28,7 @@ import { useMounted } from '../Hooks'
 import { DropdownList } from 'react-widgets-up'
 import { getTimeMachineIcon } from './TimeMachineIcon'
 import { TextHighlighter } from '../Components/Typeahead'
+import { SafeSlideDownTransition } from '../Components/SafeSlideDownTransition'
 
 
 // ALTEA: Signum's null-safe free `is(a, b)`; altea `.is()` is an instance method, so guard the receiver.
@@ -290,7 +291,7 @@ export function EntityComboSelect<V extends Entity | Lite<Entity> | null>(p: Ent
 
   if (p.onRenderItem) {
     return (
-      <DropdownList<ResultRow>
+      <DropdownList<ResultRow> popupTransition={SafeSlideDownTransition}
         {...searchLabel}
         className={classes(ctx.formControlClass, p.mandatoryClass)} data={getOptionRows()}
         onChange={(row, e) => p.onChange(e.originalEvent, (row?.entity as AsLite<V>) ?? null)}

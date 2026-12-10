@@ -15,6 +15,7 @@ import { FormGroup } from './FormGroup';
 import { FormControlReadonly } from './FormControlReadonly';
 import { ValueBaseController, type ValueBaseProps } from './ValueBase';
 import { ariaLabelOf } from "./ariaLabel";
+import { SafeSlideDownTransition } from '../Components/SafeSlideDownTransition'
 
 
 export interface DateTimeLineProps extends ValueBaseProps<DateValue | null> {
@@ -105,7 +106,7 @@ export const DateTimeLine: (props: DateTimeLineProps) => React.ReactNode | null 
     <FormGroup ctx={p.ctx} error={p.error} label={p.label} labelIcon={p.labelIcon} helpText={helpText} helpTextOnTop={helpTextOnTop} htmlAttributes={{ ...c.baseHtmlAttributes(), ...p.formGroupHtmlAttributes }} labelHtmlAttributes={p.labelHtmlAttributes} ariaAttributes={ariaAtts}>
       {inputId => c.withItemGroup(
         <div className={classes(p.ctx.rwWidgetClass, c.mandatoryClass ? c.mandatoryClass + "-widget" : undefined, p.calendarAlignEnd && "sf-calendar-end")}>
-          <DatePicker
+          <DatePicker popupTransition={SafeSlideDownTransition}
             id={inputId}
             value={jsDate} onChange={handleDatePickerOnChange} autoFocus={Boolean(c.props.initiallyFocused)}
             valueEditFormat={options}

@@ -20,6 +20,7 @@ import { normalizeEmptyArray } from './EntityCombo'
 import { useMounted } from '../Hooks'
 import { FormGroup } from './FormGroup'
 import { classes } from '../../data/globals'
+import { SafeSlideDownTransition } from '../Components/SafeSlideDownTransition'
 
 
 // null-safe entity/lite equality (BaseEntity has no `.is`).
@@ -127,7 +128,7 @@ export function EntityMultiSelect<R extends BaseEntity>(props: EntityMultiSelect
       helpTextOnTop={helpTextOnTop}
       htmlAttributes={{ ...c.baseHtmlAttributes(), ...p.formGroupHtmlAttributes }}>
       {inputId => <div className={classes(p.ctx.rwWidgetClass, c.mandatoryClass ? c.mandatoryClass + "-widget" : undefined)}>
-        <Multiselect<any>
+        <Multiselect<any> popupTransition={SafeSlideDownTransition}
           id={inputId}
           readOnly={p.ctx.readOnly}
           dataKey={(item: any) => item instanceof BaseEntity ? getLite(c.getElementValue(item as R)).key() : (item as ResultRow).entity!.key()}
