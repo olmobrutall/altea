@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { Entity } from "@altea/altea/data/entity";
-import { ajaxGetRaw, ServiceError, type AjaxOptions } from "@altea/altea/client/Services";
+import { ajaxGetRaw, type AjaxOptions } from "@altea/altea/client/Services";
+import ErrorModal from "@altea/altea/client/Modals/ErrorModal";
 import { FileEntity, FileEmbedded, FileMessage, FilePathEmbedded } from "../../data/Files";
 import { FilesClient } from "../FilesClient";
 
@@ -28,6 +29,7 @@ export function FileImage(p: FileImageProps): React.JSX.Element {
     const { file, containerEntity, propertyRoute, rowId, placeholderSrc, ajaxOptions, ...rest } = p;
 
     const [objectUrl, setObjectUrl] = React.useState<string | undefined>(undefined);
+    const [error, setError] = React.useState<unknown>(undefined);
 
     // The bytes we already have, if any — a blob URL is synchronous, so it needs no state.
     const inMemoryUrl = React.useMemo(() => {
@@ -40,6 +42,8 @@ export function FileImage(p: FileImageProps): React.JSX.Element {
     // Otherwise fetch the stored bytes once. `cache: "default"` on purpose: the download response carries an
     // ETag + a long max-age keyed on the file's hash (FilesServer), so a revisit is a 304 or a cache hit.
     React.useEffect(() => {
+        setError(undefined);
+
         if (file == null || inMemoryUrl != null)
             return;
 
@@ -58,13 +62,8 @@ export function FileImage(p: FileImageProps): React.JSX.Element {
                 url = URL.createObjectURL(blob);
                 setObjectUrl(url);
             })
-            .catch((e: unknown) => {
-                // A file that no longer exists shows the broken image instead of an error modal.
-                if (e instanceof ServiceError && (e.httpError.exceptionType == "Status 404" || e.httpError.exceptionType == "EntityNotFoundException"))
-                    return;
-
-                throw e;
-            });
+            // Shown when the broken image is clicked, rather than as an unsolicited error modal.
+            .catch((e: unknown) => { if (!cancelled) setError(e); });
 
         return () => {
             cancelled = true;
@@ -73,6 +72,15 @@ export function FileImage(p: FileImageProps): React.JSX.Element {
             setObjectUrl(undefined);
         };
     }, [file, inMemoryUrl, containerEntity?.id, propertyRoute, rowId]);
+
+    if (error != null) {
+        return (
+            <img {...rest} alt={p.alt ?? FileMessage.FileImage.niceToString()}
+                title={String(error).split("\n")[0]}
+                style={{ ...rest.style, cursor: "pointer" }}
+                onClick={e => { e.preventDefault(); e.stopPropagation(); void ErrorModal.showErrorModal(error); }} />
+        );
+    }
 
     const src = file == null ? placeholderSrc : inMemoryUrl ?? objectUrl;
 

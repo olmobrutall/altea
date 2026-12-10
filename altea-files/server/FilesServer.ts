@@ -1,5 +1,6 @@
 import { WebBuilder, CustomType, attachmentDisposition } from "@altea/altea/server/webApi";
 import { retrieve } from "@altea/altea/server/Database";
+import { table } from "@altea/altea/server/table";
 import { Entity } from "@altea/altea/data/entity";
 import type { Type } from "@altea/altea/data/entity";
 import { FileEntity, FileEmbedded, FilePathEmbedded } from "../data/Files";
@@ -58,12 +59,17 @@ export namespace FilesServer {
 
         // The bytes of a FileEntity, addressed by the file's OWN id — unlike the embedded shapes it IS a
         // row: there is no owner to route through, and it may have several. The gate is therefore
-        // FileEntity's own type authorization, which `retrieve` applies like any other read, so a role
-        // that may not read FileEntity cannot pull bytes out by guessing ids.
+        // FileEntity's own type authorization, which the query applies like any other read, so a role
+        // that may not read FileEntity cannot pull bytes out by guessing ids. Deleted or not visible: 404.
         ws.get("/api/files/downloadFile/:fileId",
             { params: CustomType<{ fileId: string }>() },
             async (req, res) => {
-                const file = await retrieve(FileEntity, FileEntity.parseId(req.params.fileId));
+                const id = FileEntity.parseId(req.params.fileId);
+                const file = await table(FileEntity).filter(f => f.id == id).firstOrNull();
+                if (file == null) {
+                    res.status(404).end();
+                    return;
+                }
 
                 // Its hash is stored, so a revalidation costs no read of the bytes. (They came with the
                 // row here — the saving is on the RESPONSE, which is the expensive half for a file.)
