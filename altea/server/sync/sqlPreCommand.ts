@@ -2,8 +2,7 @@ import { Connector } from '../connection/connector';
 
 // A composable tree of SQL statements produced by schema generation (and, later,
 // synchronization / save). Mirrors Signum's SqlPreCommand, trimmed to what the
-// generation milestone needs: no GO-splitting, no no-transaction modes, no
-// history/versioning. A command is either a single statement (with optional
+// generation milestone needs: no GO-splitting, no history/versioning. A command is either a single statement (with optional
 // parameters) or a spaced concatenation of sub-commands.
 
 // Visual gap inserted between concatenated commands when rendered to plain SQL.
@@ -25,6 +24,16 @@ function separatorFor(spacing: Spacing): string {
         case Spacing.Double: return '\n\n';
         case Spacing.Triple: return '\n\n\n';
     }
+}
+
+// Signum's NoTransactionMode: a statement SQL Server refuses inside a user transaction (full-text and
+// vector DDL — "CREATE FULLTEXT CATALOG statement cannot be used inside a user transaction"). A script that
+// runs in ONE transaction (openSqlFileRetry / applySqlScript) lifts these out with extractNoTransaction and
+// runs them on their own, outside it: BeforeScript ones first (a catalog the main script's indexes need, a
+// full-text index dropped before its columns are), AfterScript ones last.
+export enum NoTransactionMode {
+    BeforeScript = 'BeforeScript',
+    AfterScript = 'AfterScript',
 }
 
 // A named SQL parameter. Generation DDL is parameterless, but the type is shared
@@ -142,6 +151,7 @@ export class SqlPreCommandSimple extends SqlPreCommand {
     constructor(
         public readonly sql: string,
         public readonly parameters?: SqlParameter[],
+        public readonly noTransaction?: NoTransactionMode,
     ) {
         super();
     }
@@ -174,7 +184,7 @@ export class SqlPreCommandSimple extends SqlPreCommand {
         const index = this.sql.indexOf("\n");
         return new SqlPreCommandSimple(
             index === -1 ? `${this.sql} -- ${comment}` : `${this.sql.slice(0, index)} -- ${comment}${this.sql.slice(index)}`,
-            this.parameters);
+            this.parameters, this.noTransaction);
     }
 
     // Positional parameter values, in declaration order (or undefined when none),
@@ -230,6 +240,31 @@ function flattenDoBlocks(command: SqlPreCommand, declarations: string[]): string
     if (command instanceof SqlPreCommandConcat)
         return command.commands.map(c => flattenDoBlocks(c, declarations)).join(separatorFor(command.spacing));
     return command.plainSql();
+}
+
+/**
+ * Port of Signum's ExtractNoTransaction: split `command` into the statements marked BeforeScript, the
+ * ordinary ones, and those marked AfterScript, keeping each part's order and spacing. A part with nothing
+ * in it is undefined.
+ */
+export function extractNoTransaction(command: SqlPreCommand): { before?: SqlPreCommand; main?: SqlPreCommand; after?: SqlPreCommand } {
+    if (command instanceof SqlPreCommandSimple) {
+        if (command.noTransaction === NoTransactionMode.BeforeScript)
+            return { before: command };
+        if (command.noTransaction === NoTransactionMode.AfterScript)
+            return { after: command };
+        return { main: command };
+    }
+    if (command instanceof SqlPreCommandConcat) {
+        const parts = command.commands.map(extractNoTransaction);
+        return {
+            before: SqlPreCommand.combine(command.spacing, ...parts.map(p => p.before)),
+            main: SqlPreCommand.combine(command.spacing, ...parts.map(p => p.main)),
+            after: SqlPreCommand.combine(command.spacing, ...parts.map(p => p.after)),
+        };
+    }
+    // A Postgres DO block (or anything else) is ordinary transactional SQL.
+    return { main: command };
 }
 
 // Convenience: combine an array of (possibly undefined) commands with a spacing.

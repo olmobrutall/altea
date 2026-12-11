@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { Connector } from "../connection/connector";
 import { Transaction } from "../connection/transaction";
 import { SafeConsole, Color } from "../safeConsole";
-import type { SqlPreCommand } from "./sqlPreCommand";
+import { extractNoTransaction, NoTransactionMode, type SqlPreCommand } from "./sqlPreCommand";
 
 // Port of Signum's `SqlPreCommandExtensions.OpenSqlFileRetry` (Engine/Sync/SqlPreCommand.cs) — the console
 // flow every Signum terminal uses to apply a synchronization script: SAVE it, PRINT it, say WHERE it is,
@@ -20,18 +20,60 @@ import type { SqlPreCommand } from "./sqlPreCommand";
 // moved out of @altea/altea-migrations (see server/safeConsole).
 //
 // Divergences from Signum:
-//  - no NoTransactionMode: altea's SqlPreCommand carries no such marker (the note @altea/altea-migrations'
-//    SqlMigrationRunner already makes), so this always writes ONE file and always runs it in a transaction.
+//  - NoTransactionMode is kept: statements SQL Server refuses inside a user transaction (full-text and
+//    vector DDL) are split into `<name>_BeforeScript.sql` / `<name>_AfterScript.sql`, each saved, shown and
+//    asked about on its own and run OUTSIDE the transaction; the rest stays one transactional file. Before
+//    this, they ran inside it, and the msnodesqlv8 driver does not always surface a mid-batch error — a
+//    sync reported "applied" with its full-text catalog never created.
 //  - the saved script is executed as TEXT through `Connector.executeNonQuery`, the same path a .sql
 //    migration takes. That is what makes an edit made in "open" actually take effect, and it works because
 //    `plainSql()` inlines the parameter literals.
 //  - `Process.Start(fileName) { UseShellExecute = true }` → the platform's own opener.
 
 export interface OpenSqlFileResult {
-    /** Absolute path of the saved script — always written, whatever the answer. */
+    /** Absolute path of the saved (main) script — always written, whatever the answer. When the command is
+     *  ONLY no-transaction statements, the path of the first file written. */
     readonly fileName: string;
-    /** Whether the script was executed against the database. */
+    /** Whether every part of the script was executed against the database. */
     readonly executed: boolean;
+}
+
+interface ScriptPart {
+    readonly command: SqlPreCommand;
+    readonly fileName: string;
+    /** Undefined for the main, transactional part. */
+    readonly noTransaction?: NoTransactionMode;
+}
+
+// Signum's split: the BeforeScript statements, the transactional rest, the AfterScript statements, in
+// that order, each with its own file (`Sync … _BeforeScript.sql`, like Signum's CreateAndRun).
+function scriptParts(command: SqlPreCommand, fullDirectory: string, fileName: string): ScriptPart[] {
+    const { before, main, after } = extractNoTransaction(command);
+    const named = (mode: NoTransactionMode): string => fileName.replace(/(\.[^.]*)?$/, ext => `_${mode}${ext}`);
+    const parts: ScriptPart[] = [];
+    if (before != null)
+        parts.push({ command: before, fileName: join(fullDirectory, named(NoTransactionMode.BeforeScript)), noTransaction: NoTransactionMode.BeforeScript });
+    if (main != null)
+        parts.push({ command: main, fileName: join(fullDirectory, fileName) });
+    if (after != null)
+        parts.push({ command: after, fileName: join(fullDirectory, named(NoTransactionMode.AfterScript)), noTransaction: NoTransactionMode.AfterScript });
+    return parts;
+}
+
+function mainFileName(parts: ScriptPart[]): string {
+    return (parts.find(p => p.noTransaction == null) ?? parts[0]).fileName;
+}
+
+// Runs one saved part: the main one in a single transaction (a mid-script failure rolls back, so the
+// database is never left half-migrated), a no-transaction one in autocommit.
+async function executeScriptText(script: string, noTransaction: NoTransactionMode | undefined): Promise<void> {
+    if (noTransaction != null) {
+        await Connector.current().executeNonQuery(script);
+        return;
+    }
+    await Transaction.create(async () => {
+        await Connector.current().executeNonQuery(script);
+    });
 }
 
 /**
@@ -43,18 +85,32 @@ export interface OpenSqlFileResult {
  * working directory, which puts generated SQL wherever the terminal happened to be launched from. A host
  * naming its own folder can gitignore it once (eastwind: `terminal/sync`) instead of ignoring a
  * `Sync *.sql` pattern across the whole repository.
+ *
+ * Statements marked NoTransaction get their own file and their own question, before or after the main one
+ * (Signum's OpenSqlFileRetry). Answering exit to one stops there: later parts are saved but not asked.
  */
 export async function openSqlFileRetry(command: SqlPreCommand, directory: string, fileName: string): Promise<OpenSqlFileResult> {
     const fullDirectory = resolve(directory);
     mkdirSync(fullDirectory, { recursive: true });
-    const fullFileName = join(fullDirectory, fileName);
-    writeFileSync(fullFileName, command.plainSql(), "utf8");
+    const parts = scriptParts(command, fullDirectory, fileName);
+    for (const part of parts)
+        writeFileSync(part.fileName, part.command.plainSql(), "utf8");
 
     SafeConsole.writeLineColor(Color.yellow, "There are changes!");
+    for (const part of parts) {
+        if (!await openPartRetry(part))
+            return { fileName: mainFileName(parts), executed: false };
+    }
+    return { fileName: mainFileName(parts), executed: true };
+}
+
+async function openPartRetry(part: ScriptPart): Promise<boolean> {
     SafeConsole.writeLine();
-    SafeConsole.writeLineColor(Color.darkGray, command.plainSql());
+    SafeConsole.writeLineColor(Color.darkGray, part.command.plainSql());
     SafeConsole.writeLine();
-    SafeConsole.writeLine("Script saved in:  " + fullFileName);
+    SafeConsole.writeLine("Script saved in:  " + part.fileName);
+    if (part.noTransaction != null)
+        SafeConsole.writeLineColor(Color.yellow, `It runs OUTSIDE a transaction (${part.noTransaction}).`);
     SafeConsole.writeLineColor(Color.yellow, "Check the synchronization script before running it!");
 
     // Non-interactive (a piped or CI run): the script is on disk and named above — say so and stop, rather
@@ -62,27 +118,38 @@ export async function openSqlFileRetry(command: SqlPreCommand, directory: string
     const answer = await SafeConsole.askOptions("Open or run?", "run", "open", "exit");
 
     if (answer === "open") {
-        openInShell(fullFileName);
+        openInShell(part.fileName);
         if (!await SafeConsole.ask("run now?"))
-            return { fileName: fullFileName, executed: false };
+            return false;
     } else if (answer !== "run") {
-        return { fileName: fullFileName, executed: false };
+        return false;
     }
 
-    return { fileName: fullFileName, executed: await executeRetry(fullFileName) };
+    return await executeRetry(part.fileName, part.noTransaction);
+}
+
+/**
+ * Apply `command` without asking (a terminal's `--apply`): save each part as openSqlFileRetry would,
+ * then run them in order — the BeforeScript statements, the main script in one transaction, the
+ * AfterScript statements. Throws on the first failure. Returns the files written, in execution order.
+ */
+export async function applySqlScript(command: SqlPreCommand, directory: string, fileName: string): Promise<string[]> {
+    const fullDirectory = resolve(directory);
+    mkdirSync(fullDirectory, { recursive: true });
+    const parts = scriptParts(command, fullDirectory, fileName);
+    for (const part of parts)
+        writeFileSync(part.fileName, part.command.plainSql(), "utf8");
+    for (const part of parts)
+        await executeScriptText(part.command.plainSql(), part.noTransaction);
+    return parts.map(p => p.fileName);
 }
 
 // Signum's ExecuteRetry: run the FILE (so an edit made in "open" counts), and on failure offer
 // retry / open / exit rather than losing the script.
-async function executeRetry(fullFileName: string): Promise<boolean> {
+async function executeRetry(fullFileName: string, noTransaction: NoTransactionMode | undefined): Promise<boolean> {
     for (; ;) {
         try {
-            const script = await readFile(fullFileName, "utf8");
-            // One transaction for the whole script: a mid-script failure rolls back, so the database is
-            // never left half-migrated. Postgres runs DDL transactionally; on SQL Server most DDL is too.
-            await Transaction.create(async () => {
-                await Connector.current().executeNonQuery(script);
-            });
+            await executeScriptText(await readFile(fullFileName, "utf8"), noTransaction);
             return true;
         } catch (e) {
             SafeConsole.writeLine();
