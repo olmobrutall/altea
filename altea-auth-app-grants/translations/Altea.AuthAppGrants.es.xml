@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Translations>
+  <Type Name="AppClientType" Description="Tipo de cliente">
+    <Member Name="Confidential" Description="Confidencial" />
+    <Member Name="Public" Description="Público" />
+  </Type>
+  <Type Name="AppEntity" Description="Aplicación" PluralDescription="Aplicaciones" Gender="f">
+    <Member Name="ClientId" Description="ID de cliente" />
+    <Member Name="ClientSecrets" Description="Secretos de cliente" />
+    <Member Name="ClientType" Description="Tipo de cliente" />
+    <Member Name="Description" Description="Descripción" />
+    <Member Name="Name" Description="Nombre" />
+    <Member Name="RedirectUrls" Description="URLs de redirección" />
+    <Member Name="SkipConsent" Description="Sin consentimiento" />
+    <Member Name="State" Description="Estado" />
+  </Type>
+  <Type Name="AppEntity_ClientSecret" Description="Secreto de cliente" PluralDescription="Secretos de cliente" Gender="m">
+    <Member Name="App" Description="Aplicación" />
+    <Member Name="CreationDate" Description="Fecha de creación" />
+    <Member Name="Description" Description="Descripción" />
+    <Member Name="ExpiresAt" Description="Caduca el" />
+    <Member Name="Hash" Description="Hash" />
+  </Type>
+  <Type Name="AppEntity_RedirectUrl" Description="URL de redirección" PluralDescription="URLs de redirección" Gender="f">
+    <Member Name="App" Description="Aplicación" />
+    <Member Name="Url" Description="URL" />
+  </Type>
+  <Type Name="AppGrantsMessage">
+    <Member Name="_0IsNotAValidRedirectUrl" Description="{0} no es una URL de redirección válida: absoluta, https (http solo para 127.0.0.1 o localhost), sin fragmento" />
+    <Member Name="_0RequestsAccess" Description="{0} solicita acceso" />
+    <Member Name="Access" Description="Acceso" />
+    <Member Name="Allow" Description="Permitir" />
+    <Member Name="CopyThisSecretNowItWillNotBeShownAgain" Description="Copie este secreto ahora, no se volverá a mostrar:" />
+    <Member Name="Deny" Description="Denegar" />
+    <Member Name="GenerateSecret" Description="Generar secreto" />
+    <Member Name="OAuthClient" Description="Cliente OAuth" />
+    <Member Name="PublicAppsHaveNoSecrets" Description="Las aplicaciones públicas no tienen secretos" />
+    <Member Name="TheAccessOf0HasBeenRevoked" Description="Se ha revocado el acceso de {0}" />
+    <Member Name="TheApp0IsSuspended" Description="La aplicación {0} está suspendida" />
+    <Member Name="TheSessionOf0HasExpiredLogInAgain" Description="La sesión de {0} ha caducado, inicie sesión de nuevo" />
+    <Member Name="ThisEndpointIsNotAvailableToApps" Description="Este punto de acceso no está disponible para aplicaciones" />
+  </Type>
+  <Type Name="AppOperation">
+    <Member Name="CreateGrant" Description="Crear autorización" />
+    <Member Name="Reactivate" Description="Reactivar" />
+    <Member Name="Save" Description="Guardar" />
+    <Member Name="Suspend" Description="Suspender" />
+  </Type>
+  <Type Name="AppState" Description="Estado de la aplicación">
+    <Member Name="Active" Description="Activa" />
+    <Member Name="Suspended" Description="Suspendida" />
+  </Type>
+  <Type Name="GrantEntity" Description="Autorización" PluralDescription="Autorizaciones" Gender="f">
+    <Member Name="App" Description="Aplicación" />
+    <Member Name="CreationDate" Description="Fecha de creación" />
+    <Member Name="LastLogin" Description="Último inicio de sesión" />
+    <Member Name="State" Description="Estado" />
+    <Member Name="User" Description="Usuario" />
+  </Type>
+  <Type Name="GrantMixin">
+    <Member Name="Grant" Description="Autorización" />
+  </Type>
+  <Type Name="GrantOperation">
+    <Member Name="Delete" Description="Eliminar" />
+    <Member Name="Revoke" Description="Revocar" />
+    <Member Name="Save" Description="Guardar" />
+  </Type>
+  <Type Name="GrantState" Description="Estado de la autorización">
+    <Member Name="Active" Description="Activa" />
+    <Member Name="Revoked" Description="Revocada" />
+  </Type>
+  <Type Name="UsedAuthorizationCodeEntity" Description="Código de autorización usado" PluralDescription="Códigos de autorización usados" Gender="m">
+    <Member Name="CodeId" Description="ID de código" />
+    <Member Name="UsedOn" Description="Usado el" />
+  </Type>
+</Translations>

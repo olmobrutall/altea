@@ -1,0 +1,36 @@
+{
+  "name": "@altea/altea-auth-app-grants",
+  "version": "0.0.1",
+  "description": "External Apps acting on behalf of users, with this application as their OAuth server (ported from Signum.Authorization.AppGrants)",
+  "type": "module",
+  "exports": {
+    "./client/*": {
+      "altea-server": null,
+      "types": "./dist/client/*.d.ts",
+      "default": "./dist/client/*.js"
+    },
+    "./server/*": {
+      "altea-client": null,
+      "types": "./dist/server/*.d.ts",
+      "default": "./dist/server/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tspc -b",
+    "test": "tspc -b && vitest run",
+    "test:postgres": "tspc -b && vitest run --mode postgres",
+    "test:sqlserver": "tspc -b && vitest run --mode sqlserver"
+  },
+  "keywords": [],
+  "author": "Olmo del Corral",
+  "license": "MIT",
+  "dependencies": {
+    "@altea/altea": "workspace:*",
+    "@altea/altea-auth": "workspace:*",
+    "quote-transformer": "workspace:*"
+  }
+}
