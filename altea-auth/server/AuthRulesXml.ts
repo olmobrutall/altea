@@ -284,7 +284,9 @@ export function conditionedRules<R extends ConditionedRule>(enumObj: Record<stri
             return rule.conditionRules.length === 0 ? fallback(rule) : `${fallback(rule)} + ${rule.conditionRules.length} conditions`;
         },
         async update(current: R, should: R): Promise<SqlPreCommand | undefined> {
-            const sameRows = rowsKey(current) === rowsKey(should);
+            // Rows a sync script inserted with a wrong order (all 0) are regenerated too.
+            const wellOrdered = current.conditionRules.map(cr => cr.rowOrder).orderBy(o => o).every((o, i) => o === i);
+            const sameRows = wellOrdered && rowsKey(current) === rowsKey(should);
             const sameFallback = fallback(current) === fallback(should);
             if (sameRows && sameFallback)
                 return undefined;
