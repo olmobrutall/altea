@@ -74,6 +74,8 @@
     <Member Name="UnableToDetermineIfYouCanRead0" Description="Es kann nicht festgestellt werden, ob Sie {0} lesen können" />
   </Type>
   <Type Name="AuthTokenConfigurationEmbedded" Description="Konfiguration des Authentifizierungstokens">
+    <Member Name="MaxIdleTime" Description="Maximale Inaktivität" />
+    <Member Name="MaxSessionDuration" Description="Maximale Sitzungsdauer" />
     <Member Name="RefreshAnyTokenPreviousTo" Description="Alle Token erneuern, die älter sind als" />
     <Member Name="RefreshTokenEvery" Description="Token erneuern alle" />
   </Type>
@@ -146,6 +148,7 @@
     <Member Name="UserNameMustHaveAValue" Description="Sie müssen den Benutzernamen eingeben" />
     <Member Name="WeHaveSentYouAnEmailToResetYourPassword" Description="Wir haben Ihnen eine E-Mail mit einem Link geschickt, mit dem Sie Ihr Passwort zurücksetzen können." />
     <Member Name="YouMustChangeYourPasswordBeforeContinuing" Description="Sie müssen Ihr Passwort ändern, bevor Sie fortfahren" />
+    <Member Name="YourSessionHasExpiredPleaseLogInAgain" Description="Ihre Sitzung ist abgelaufen, bitte melden Sie sich erneut an" />
   </Type>
   <Type Name="MergeStrategy" Description="Zusammenführungsstrategie">
     <Member Name="Intersection" Description="Schnittmenge" />

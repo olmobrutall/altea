@@ -1,4 +1,4 @@
-import { createHash, createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, pbkdf2Sync } from "node:crypto";
 import { Lite } from "@altea/altea/data/lite";
 import type { PrimaryKey } from "@altea/altea/data/entity";
 import { Temporal } from "@altea/altea/data/basics";
@@ -14,11 +14,12 @@ import { AuthTokenConfigurationEmbedded } from "../data/AuthToken";
 import { encodeHash } from "./AuthLogic";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { Transaction } from "@altea/altea/server/connection/transaction";
+import { UserHolder } from "@altea/altea/server/userHolder";
 
 // Port of Signum.Authorization's AuthToken/AuthTokensServer.cs — see port/Auth.md.
 //
-// An OPAQUE bearer token: a JSON payload → AES-CBC (key = MD5 of the encryption key, random IV
-// prepended) → base64. The client stores it and echoes it as `Authorization: Bearer <token>`; the server
+// An OPAQUE bearer token: a JSON payload → AES-256-GCM ([version][nonce][ciphertext][tag], key derived
+// with PBKDF2 from the encryption key) → base64. Any modified byte is rejected. The client stores it and echoes it as `Authorization: Bearer <token>`; the server
 // refreshes it periodically through a New_Token header.
 //
 // The payload is a COMPACT hand-rolled shape — user / role id + toStr + passwordHash + creationDate —
@@ -34,7 +35,8 @@ interface TokenPayload {
     r: PrimaryKey | null;   // role id
     rt: string | null;      // role toString
     ph: string | null;      // passwordHash (base64) — to detect a password change
-    c: string;              // creationDate (ISO PlainDateTime)
+    c: string;              // creationDate (ISO PlainDateTime): the last refresh, i.e. the last activity
+    s?: string;             // sessionStart (ISO PlainDateTime): the login, kept on refresh and on re-login
     cl?: string;            // the CLAIMS bag, Serializer-encoded
 }
 
@@ -87,7 +89,14 @@ export namespace AuthTokenServer {
     // now; anonymous / allow-anonymous handling lives in the AuthServer middleware (permissive).
     export const authenticators: Authenticator[] = [];
 
+    /** The claim holding the login time (ISO PlainDateTime), so `maxSessionDuration` cannot be extended by refreshing. */
+    export const sessionStartClaim = "SessionStart";
+
     let cryptoKey: Buffer | null = null;
+
+    const tokenVersion = 1;
+    const nonceSize = 12;
+    const tagSize = 16;
 
     /**
      * The user a WebSocket's first-frame token stands for — the SAME authenticator chain an HTTP request
@@ -126,7 +135,9 @@ export namespace AuthTokenServer {
         getConfiguration?: () => StablePromise<AuthTokenConfigurationEmbedded>): void {
         if (encryptionKey == null || encryptionKey === "")
             throw new Error("AuthTokenServer.start: encryptionKey is not set");
-        cryptoKey = createHash("md5").update(Buffer.from(encryptionKey, "utf8")).digest(); // 16 bytes → AES-128
+        const secret = Buffer.from(encryptionKey, "utf8");
+        // The configured key may be any string, so a real 256-bit key is derived from it, once.
+        cryptoKey = pbkdf2Sync(secret, Buffer.from("Signum.AuthToken.v1", "utf8"), 100_000, 32, "sha256");
         if (getConfiguration != null) configuration = getConfiguration;
         authenticators.push(tokenAuthenticator);
     }
@@ -142,8 +153,12 @@ export namespace AuthTokenServer {
         return user.passwordHash == null ? null : encodeHash(Buffer.from(user.passwordHash));
     }
 
-    export async function createToken(user: UserEntity): Promise<string> {
+    /** @param sessionStart  the login being continued; by default the current one of the same user, else now. */
+    export async function createToken(user: UserEntity, sessionStart?: string): Promise<string> {
         const role = user.role as Lite<RoleEntity> | null;
+        const current = UserHolder.current();
+        sessionStart ??= (current != null && current.user.is(user) ? current.claims[sessionStartClaim] as string | undefined : undefined)
+            ?? Clock.now.toString();
         const payload: TokenPayload = {
             u: user.id,
             ut: user.toString(),
@@ -151,6 +166,7 @@ export namespace AuthTokenServer {
             rt: role?.toString() ?? null,
             ph: phFingerprint(user),
             c: Clock.now.toString(),
+            s: sessionStart,
             // Every claim a module derived from the full user rides along, so
             // a LATER request — which only ever decodes this token — sees the same bag the login did.
             // Without it a claim existed for exactly one request and `EmployeeEntity.current()` answered
@@ -178,8 +194,10 @@ export namespace AuthTokenServer {
         if (Temporal.PlainDateTime.compare(now.add({ seconds: 2 }), creation) < 0)
             throw new AuthenticationException(LoginAuthMessage.InvalidTokenDate0.niceToString(token.c));
 
-        // Too old, minted before the configured cut-off, or asked for explicitly.
         const config = await configuration();
+        checkSessionLimits(token, config);
+
+        // Too old, minted before the configured cut-off, or asked for explicitly.
         const previousTo = config.refreshAnyTokenPreviousTo;
         const requiresRefresh =
             Temporal.PlainDateTime.compare(creation, await getTokenLimitDate()) < 0 ||
@@ -194,6 +212,20 @@ export namespace AuthTokenServer {
         return toUserWithClaims(token);
     };
 
+    /**
+     * A token is refreshed at most every `refreshTokenEvery`, so its creation date is the last activity
+     * (`maxIdleTime`), and its session start the login (`maxSessionDuration`).
+     */
+    export function checkSessionLimits(token: TokenPayload, config: AuthTokenConfigurationEmbedded): void {
+        const now = Clock.now;
+        const creation = Temporal.PlainDateTime.from(token.c);
+        const sessionStart = Temporal.PlainDateTime.from(token.s ?? token.c);
+
+        if (config.maxIdleTime != null && Temporal.PlainDateTime.compare(creation.add({ hours: config.maxIdleTime }), now) < 0 ||
+            config.maxSessionDuration != null && Temporal.PlainDateTime.compare(sessionStart.add({ hours: config.maxSessionDuration }), now) < 0)
+            throw new AuthenticationException(LoginAuthMessage.YourSessionHasExpiredPleaseLogInAgain.niceToString());
+    }
+
     // Re-read the user, re-check active/name/password, re-issue the token.
     async function refreshToken(oldToken: TokenPayload): Promise<{ newToken: string; userWithClaims: UserWithClaims }> {
         const user = await table(UserEntity).filter(u => u.id == oldToken.u).singleOrNull();
@@ -206,7 +238,10 @@ export namespace AuthTokenServer {
         if ((phFingerprint(user) ?? "") !== (oldToken.ph ?? ""))
             throw new AuthenticationException(LoginAuthMessage.InvalidPassword.niceToString());
 
-        return { newToken: await createToken(user), userWithClaims: await UserWithClaims.create(user) };
+        const sessionStart = oldToken.s ?? oldToken.c;
+        const userWithClaims = await UserWithClaims.create(user);
+        userWithClaims.claims[sessionStartClaim] = sessionStart;
+        return { newToken: await createToken(user, sessionStart), userWithClaims };
     }
 
     function toUserWithClaims(token: TokenPayload): UserWithClaims {
@@ -219,7 +254,7 @@ export namespace AuthTokenServer {
             ? Serializer.parse(token.cl) as Record<string, unknown>
             : token.r != null ? { Role: RoleEntity.newLite(token.r, token.rt ?? "") } : {};
 
-        return new UserWithClaims(userLite, claims);
+        return new UserWithClaims(userLite, { ...claims, [sessionStartClaim]: token.s ?? token.c });
     }
 
     export function deserializeAuthHeaderToken(authHeader: string): TokenPayload | null {
@@ -238,8 +273,7 @@ export namespace AuthTokenServer {
 
     function deserializeToken(token: string): TokenPayload {
         try {
-            const decrypted = decrypt(Buffer.from(token, "base64"));
-            return JSON.parse(decrypted.toString("utf8")) as TokenPayload;
+            return JSON.parse(decrypt(Buffer.from(token, "base64")).toString("utf8")) as TokenPayload;
         } catch {
             throw new AuthenticationException("Invalid token");
         }
@@ -247,16 +281,20 @@ export namespace AuthTokenServer {
 
     function encrypt(data: Buffer): Buffer {
         if (cryptoKey == null) throw new Error("AuthTokenServer.start was not called");
-        const iv = randomBytes(16);
-        const cipher = createCipheriv("aes-128-cbc", cryptoKey, iv);
-        return Buffer.concat([iv, cipher.update(data), cipher.final()]);
+        const nonce = randomBytes(nonceSize);
+        const cipher = createCipheriv("aes-256-gcm", cryptoKey, nonce, { authTagLength: tagSize });
+        const encrypted = Buffer.concat([cipher.update(data), cipher.final()]);
+        return Buffer.concat([Buffer.from([tokenVersion]), nonce, encrypted, cipher.getAuthTag()]);
     }
 
     function decrypt(data: Buffer): Buffer {
         if (cryptoKey == null) throw new Error("AuthTokenServer.start was not called");
-        const iv = data.subarray(0, 16);
-        const decipher = createDecipheriv("aes-128-cbc", cryptoKey, iv);
-        return Buffer.concat([decipher.update(data.subarray(16)), decipher.final()]);
+        if (data.length < 1 + nonceSize + tagSize || data[0] !== tokenVersion)
+            throw new AuthenticationException("Invalid token");
+
+        const decipher = createDecipheriv("aes-256-gcm", cryptoKey, data.subarray(1, 1 + nonceSize), { authTagLength: tagSize });
+        decipher.setAuthTag(data.subarray(data.length - tagSize));
+        return Buffer.concat([decipher.update(data.subarray(1 + nonceSize, data.length - tagSize)), decipher.final()]);
     }
 }
 
