@@ -63,7 +63,7 @@ import type { IconProp } from '@fortawesome/fontawesome-svg-core'
 import { SearchHelp } from './SearchControlVisualTips'
 import { VisualTipIcon } from '../Basics/VisualTipIcon';
 import {
-    getResotreDefaultColumnsIcon,
+    getRestoreDefaultColumnsIcon,
     getGroupByThisColumnIcon,
     getRemoveOtherColumns,
     getRemoveColumnIcon,
@@ -1398,7 +1398,7 @@ export class SearchControlLoaded extends React.Component<SearchControlLoadedProp
       }
 
       menuItems.push(<Dropdown.Item className="sf-restore-default-columns" onClick={this.handleRestoreDefaultColumn}>
-        {getResotreDefaultColumnsIcon()}&nbsp;{JavascriptMessage.restoreDefaultColumns.niceToString()}
+        {getRestoreDefaultColumnsIcon()}&nbsp;{JavascriptMessage.restoreDefaultColumns.niceToString()}
       </Dropdown.Item>);
 
       menuItems.push(<Dropdown.Divider />);

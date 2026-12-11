@@ -9,10 +9,11 @@ import type { QueryToken } from "../QueryToken";
 import type SearchControlLoaded from "./SearchControlLoaded";
 import {
     getAddFilterIcon, getEditColumnIcon, getInsertColumnIcon, getRemoveColumnIcon,
-    getGroupByThisColumnIcon, getResotreDefaultColumnsIcon,
+    getGroupByThisColumnIcon, getRestoreDefaultColumnsIcon,
 } from "./SearchControlIcons";
+import { EntityBaseController } from "../Lines/EntityBase";
 import { Enum } from "../../data/enum";
-import { SearchMessage } from "../../data/uiMessages";
+import { JavascriptMessage, SearchMessage } from "../../data/uiMessages";
 import { QueryTokenMessage, QueryTokenDateMessage, CollectionMessage, FilterOperation, OrderType } from "../../data/dynamicQueries";
 import { AggregateFunction } from "../../data/dynamicQuery/tokens/aggregateToken";
 import { CollectionElementType } from "../../data/dynamicQuery/tokens/collectionElementToken";
@@ -85,6 +86,7 @@ export function SearchHelp(p: { sc: SearchControlLoaded; injected: OverlayInject
     const distinct = [...new Map(tokens.map(t => [t.fullKey(), t])).values()];
     const doubleClick = <strong><samp style={{ whiteSpace: "nowrap" }}>{SearchHelpMessage.DoubleClick.niceToString()}</samp></strong>;
     const rightClicking = <strong><samp style={{ whiteSpace: "nowrap" }}>{SearchHelpMessage.RightClicking.niceToString()}</samp></strong>;
+    const viewIcon = <span style={{ color: "#b1bac4" }}>{EntityBaseController.getViewIcon()}</span>;
     const rightClick = <strong><samp style={{ whiteSpace: "nowrap" }}>{SearchHelpMessage.RightClick.niceToString()}</samp></strong>;
 
     return (
@@ -104,7 +106,7 @@ export function SearchHelp(p: { sc: SearchControlLoaded; injected: OverlayInject
                         .niceToString().formatHtml(
                             <strong><samp>{query}</samp></strong>,
                             <strong><samp>{type}</samp></strong>,
-                            <FontAwesomeIcon aria-hidden={true} icon="arrow-right" color="#b1bac4" />,
+                            viewIcon,
                             doubleClick)}
                 </p>}
 
@@ -143,9 +145,9 @@ export function SearchHelp(p: { sc: SearchControlLoaded; injected: OverlayInject
                 {SearchHelpMessage.YouAreNotLimitedToTheColumnsYouSeeTheDefaultColumnsCanBeChangedBy0InAColumnHeaderAndThenSelect123
                     .niceToString().formatHtml(
                         rightClicking,
-                        <span>{getInsertColumnIcon()}<em>{SearchHelpMessage.InsertColumn.niceToString()}</em></span>,
-                        <span>{getEditColumnIcon()}<em>{SearchHelpMessage.EditColumn.niceToString()}</em></span>,
-                        <span>{getRemoveColumnIcon()}<em>{SearchHelpMessage.RemoveColumn.niceToString()}</em></span>)}
+                        <span>{getInsertColumnIcon()}<em>{JavascriptMessage.insertColumn.niceToString()}</em></span>,
+                        <span>{getEditColumnIcon()}<em>{JavascriptMessage.editColumn.niceToString()}</em></span>,
+                        <span>{getRemoveColumnIcon()}<em>{JavascriptMessage.removeColumn.niceToString()}</em></span>)}
             </p>
             <p className="my-2">
                 {SearchHelpMessage.YouCanAlso0TheColumnsByDraggingAndDroppingThemToAnotherPosition
@@ -171,7 +173,7 @@ export function SearchHelp(p: { sc: SearchControlLoaded; injected: OverlayInject
                         rightClick,
                         <strong>{SearchHelpMessage.ColumnHeader.niceToString()}</strong>,
                         <span>{getAddFilterIcon()}<em>{SearchMessage.AddFilter.niceToString()}</em></span>,
-                        rightClicking,
+                        rightClick,
                         <strong>{SearchMessage.Value.niceToString()}</strong>)}
             </p>
 
@@ -180,7 +182,7 @@ export function SearchHelp(p: { sc: SearchControlLoaded; injected: OverlayInject
                 {SearchHelpMessage.YouCanGroupResultsBy0InAColumnHeaderAndSelecting1AllTheColumnsWillDisappearExceptTheSelectedOneAndAnAggregationColumnTypically2
                     .niceToString().formatHtml(
                         rightClicking,
-                        <span>{getGroupByThisColumnIcon()}<em style={{ whiteSpace: "nowrap" }}>{SearchHelpMessage.GroupByThisColumn.niceToString()}</em></span>,
+                        <span>{getGroupByThisColumnIcon()}<em style={{ whiteSpace: "nowrap" }}>{JavascriptMessage.groupByThisColumn.niceToString()}</em></span>,
                         <em>{QueryTokenHelpMessage.Count.niceToString()}</em>)}
             </p>
         </TipPopover>
@@ -206,7 +208,7 @@ export function GroupHelp(p: { injected: OverlayInjectedProps }): React.JSX.Elem
                 {SearchHelpMessage.FinallyYouCanStopGroupingBy0InAColumnHeaderAndSelect1
                     .niceToString().formatHtml(
                         <strong><samp style={{ whiteSpace: "nowrap" }}>{SearchHelpMessage.RightClicking.niceToString()}</samp></strong>,
-                        <span>{getResotreDefaultColumnsIcon()}<em style={{ whiteSpace: "nowrap" }}>{SearchHelpMessage.RestoreDefaultColumns.niceToString()}</em></span>)}
+                        <span>{getRestoreDefaultColumnsIcon()}<em style={{ whiteSpace: "nowrap" }}>{JavascriptMessage.restoreDefaultColumns.niceToString()}</em></span>)}
             </p>
         </TipPopover>
     );
@@ -221,6 +223,8 @@ export function FilterHelp(p: { queryToken: QueryToken; injected: OverlayInjecte
     // is named after that type — so there is nothing to distinguish from the query's own name.
     const isDefaultQuery = queryName === type;
     const sampleColumns = Finder.getDefaultColumns(root).slice(0, 3);
+    const samples = sampleColumns.map(c => <strong key={c.fullKey()}><samp>{c.niceName()}</samp></strong>).joinCommaHtml(", ");
+    const viewIcon = <span style={{ color: "#b1bac4" }}>{EntityBaseController.getViewIcon()}</span>;
 
     return (
         <TipPopover injected={p.injected} minWidth={400}
@@ -238,46 +242,31 @@ export function FilterHelp(p: { queryToken: QueryToken; injected: OverlayInjecte
                 <li>
                     <div className="my-2">
                         <strong>{FilterFieldMessage.Field.niceToString()}: </strong>
-                        {SearchHelpMessage.AQueryExpressionCouldBeAnyColumnOfThe.niceToString()}{" "}
-                        <strong><samp>{isDefaultQuery ? type : queryName}</samp></strong>
-                        {sampleColumns.length > 0 && <>
-                            {" ("}{SearchHelpMessage.Like.niceToString()}{" "}
-                            {sampleColumns.map(c => <strong key={c.fullKey()}><samp>{c.niceName()}</samp></strong>)
-                                .joinCommaHtml(", ")}
-                            {") "}
-                        </>}
                         {isDefaultQuery
-                            ? <>{SearchHelpMessage.OrAnyOtherFieldThatYouSeeInThe.niceToString()}{" "}
-                                <strong><samp>{type}</samp></strong>{" "}
-                                {SearchHelpMessage.WhenYouClick.niceToString()}{" "}</>
-                            : <>{SearchHelpMessage.OrAnyOtherFieldThatYouSeeInTheProjectWhenYouClick.niceToString()}{" "}</>}
-                        <FontAwesomeIcon aria-hidden={true} icon="arrow-right" color="#b1bac4" />{" "}
-                        {SearchHelpMessage.IconOrAnyRelatedEntity.niceToString()}
+                            ? SearchHelpMessage.AnyFieldOfThe0Like1AnyOtherFieldYouSeeWhenYouOpenA0WithThe2IconOrAFieldOfARelatedEntity
+                                .niceToString().formatHtml(<strong><samp>{type}</samp></strong>, samples, viewIcon)
+                            : SearchHelpMessage.AnyColumnOfTheQuery0Like1AnyFieldOfThe2YouSeeWhenYouClickThe3IconOrAFieldOfARelatedEntity
+                                .niceToString().formatHtml(<strong><samp>{queryName}</samp></strong>, samples, <strong><samp>{type}</samp></strong>, viewIcon)}
                     </div>
                     <LearnMoreAboutFieldExpressions expanded={expanded} onSetExpanded={setExpanded} showAny />
                 </li>
                 <li>
                     <div className="my-2">
                         <strong>{FilterFieldMessage.Operator.niceToString()}: </strong>
-                        {SearchHelpMessage.TheOperationThatWillBeUsedToCompareThe.niceToString()}{" "}
-                        <strong><samp>{FilterFieldMessage.Field.niceToString()}</samp></strong>{" "}
-                        {SearchHelpMessage.WithThe.niceToString()}{" "}
-                        <strong><samp>{FilterFieldMessage.Value.niceToString()}</samp></strong>,{" "}
-                        {SearchHelpMessage.Like.niceToString()}{" "}
-                        <samp>{SearchHelpMessage.EqualsDistinctGreaterThan.niceToString()}</samp>,{" "}
-                        {SearchHelpMessage.Etc.niceToString()}
+                        {SearchHelpMessage.TheOperationUsedToCompareThe0WithThe1Like2.niceToString().formatHtml(
+                            <strong><samp>{FilterFieldMessage.Field.niceToString()}</samp></strong>,
+                            <strong><samp>{FilterFieldMessage.Value.niceToString()}</samp></strong>,
+                            <samp>{(["EqualTo", "DistinctTo", "GreaterThan"] as const).map(o => filterOperation(o)).join(", ")}…</samp>)}
                     </div>
                 </li>
                 <li>
                     <div className="my-2">
                         <strong>{FilterFieldMessage.Value.niceToString()}: </strong>
-                        {SearchHelpMessage.TheValueThatWillBeComparedWithThe.niceToString()}{" "}
-                        <strong><samp>{FilterFieldMessage.Field.niceToString()}</samp></strong>,{" "}
-                        {SearchHelpMessage.TypicallyHasTheSameTypeAsTheFieldButSomeOperatorsLike.niceToString()}{" "}
-                        <strong><samp>{filterOperation("IsIn")}</samp></strong>{" "}
-                        {QueryTokenHelpMessage.And.niceToString()}{" "}
-                        <strong><samp>{filterOperation("IsNotIn")}</samp></strong>{" "}
-                        {SearchHelpMessage.AllowToSelectMultipleValues.niceToString()}
+                        {SearchHelpMessage.TheValueThe0IsComparedWithItUsuallyHasTheSameTypeAsTheFieldButSomeOperatorsLike1And2AllowSelectingMultipleValues
+                            .niceToString().formatHtml(
+                                <strong><samp>{FilterFieldMessage.Field.niceToString()}</samp></strong>,
+                                <strong><samp>{filterOperation("IsIn")}</samp></strong>,
+                                <strong><samp>{filterOperation("IsNotIn")}</samp></strong>)}
                     </div>
                 </li>
             </ul>
@@ -477,6 +466,6 @@ function collectionAnyAll(member: "Any" | "NotAny" | "All" | "NotAll"): string {
     return Enum.niceName(CollectionAnyAllType, member);
 }
 
-function filterOperation(member: "IsIn" | "IsNotIn"): string {
+function filterOperation(member: "IsIn" | "IsNotIn" | "EqualTo" | "DistinctTo" | "GreaterThan"): string {
     return Enum.niceName(FilterOperation, member);
 }
