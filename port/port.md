@@ -3027,6 +3027,6 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     refresh and on a re-login of the same user, and is exposed as the `SessionStart` claim.
     `AuthTokenConfigurationEmbedded` gains `maxSessionDuration` / `maxIdleTime` (hours), so an
     application's configuration table needs a `sync`.
-  - NOT ported: `Signum.Authorization.AppGrants` and the delegated-token hooks it adds to AuthServer /
-    AuthTokenServer / AzureAuthenticationServer (`07c1ebc13e` and the AppGrants commits). It is a new module
-    built on OpenIddict as an OAuth authorization server, so it needs a Node OAuth server decided first.
+  - **App Grants** (`07c1ebc13e` and the AppGrants commits) are the new `@altea/altea-auth-app-grants`, see
+    [AppGrants.md](AppGrants.md). The same range's AzureAD fix is in too: a token issued to another application
+    (`azp` / `appid`) no longer logs in, unless `extraValidAudiences` or `allowFullLoginFromOtherApplications` says so.
