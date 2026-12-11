@@ -48,8 +48,13 @@ export class AliasGenerator {
         return this.getUniqueAlias("s" + (this.selectAliasCount++));
     }
 
+    // Postgres reads `UPDATE t set SET …`'s alias as the SET keyword, and SET is not reserved, so it is never quoted.
+    private isUnusableAlias(alias: string): boolean {
+        return this.isPostgres && alias.toLowerCase() == "set";
+    }
+
     getUniqueAlias(baseAlias: string): Alias {
-        if (!this.usedAliases.has(baseAlias)) {
+        if (!this.isUnusableAlias(baseAlias) && !this.usedAliases.has(baseAlias)) {
             this.usedAliases.add(baseAlias);
             return Alias.named(baseAlias, this.isPostgres);
         }
