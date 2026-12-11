@@ -13,6 +13,7 @@
   "exclude": [],
   "references": [
     { "path": "./tsconfig.data.json" },
+    { "path": "./tsconfig.server.json" },
     { "path": "../altea/tsconfig.data.json" },
     { "path": "../altea/tsconfig.server.json" }
   ]

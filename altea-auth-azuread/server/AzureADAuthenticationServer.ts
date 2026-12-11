@@ -56,6 +56,23 @@ export namespace AzureADAuthenticationServer {
     /** Extra `aud` values to accept (a second app registration). */
     export let extraValidAudiences: (() => string[]) | undefined;
 
+    /**
+     * A token for this application may have been issued to another application (azp / appid). Logging in with it
+     * would give that application the user's full rights, so it is rejected unless the application is one of the
+     * `extraValidAudiences` or this is true. Applications acting on behalf of users use App Grants instead.
+     */
+    export let allowFullLoginFromOtherApplications = false;
+
+    export function checkAuthorizedParty(claims: Record<string, unknown>, applicationID: string): void {
+        const clientId = (claims["azp"] ?? claims["appid"]) as string | undefined;
+        if (clientId == null || clientId.toLowerCase() === applicationID.toLowerCase())
+            return;
+        if (extraValidAudiences?.().some(a => a.toLowerCase() === clientId.toLowerCase()))
+            return;
+        if (!allowFullLoginFromOtherApplications)
+            throw new Error(`Tokens issued to the application ${clientId} are not accepted`);
+    }
+
     export function start(ws: WebBuilder, options: { adGroups: boolean }): void {
 
         // POST /api/auth/loginWithAzureAD?adVariant=default&throwErrors=true
@@ -176,6 +193,8 @@ export namespace AzureADAuthenticationServer {
                     audience: [config.applicationID, ...(extraValidAudiences?.() ?? [])],
                     issuer: config.getIssuer(discovery.issuer),
                 });
+
+                checkAuthorizedParty(claims as Record<string, unknown>, String(config.applicationID));
 
                 const ctx = claimsContextFor(config, claims, accessToken);
                 const user = await authorizer.findOrCreateUser(ctx);
