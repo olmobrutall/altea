@@ -55,10 +55,10 @@ describe("RoleEntity trivial merge", () => {
         assert.ok(errors(r)["inheritsFrom"] != null, "no parent is not a merge either");
     });
 
-    test("its merge strategy is pinned to Union", () => {
+    test("it may be an Intersection as well as a Union", () => {
         const r = trivial();
         r.mergeStrategy = MergeStrategy.Intersection;
-        assert.ok(errors(r)["mergeStrategy"] != null);
+        assert.equal(errors(r)["mergeStrategy"], undefined);
     });
 
     test("it carries no description — nobody wrote this role", () => {

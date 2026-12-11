@@ -294,16 +294,31 @@ export namespace AuthImportExport {
                         console.log(`Moved ${updated} users from role ${role} to ${alternative}`);
                     }
 
-                    for (const tm of (await retrieveRoles()).filter(a => a.isTrivialMerge && a.inheritsFrom.some(i => i.inheritsFrom.is(roleLite)))) {
-                        const alternative = await AuthLogic.getOrCreateTrivialMergeRole(tm.inheritsFrom.map(i => i.inheritsFrom).filter(a => !a.is(roleLite)));
-                        const tmLite = tm.toLite() as Lite<RoleEntity>;
-                        if ((await usersOf(tmLite)).length > 0) {
-                            const updated = await moveUsers(tmLite, alternative);
-                            console.log(`Moved ${updated} users from role ${tm} to ${alternative}`);
+                    // Removing a parent from a Union only narrows it, but removing one from an Intersection would widen
+                    // it, so those users go to the Min User role instead.
+                    const replaceInTrivialMerges = async (oldRole: Lite<RoleEntity>, newRole: Lite<RoleEntity> | null): Promise<void> => {
+                        for (const tm of (await retrieveRoles()).filter(a => a.isTrivialMerge && a.inheritsFrom.some(i => i.inheritsFrom.is(oldRole)))) {
+                            const parents = tm.inheritsFrom.map(i => i.inheritsFrom.is(oldRole) ? newRole : i.inheritsFrom).filter((a): a is Lite<RoleEntity> => a != null);
+                            const alternative = parents.length === 0 || newRole == null && enumName(MergeStrategy, tm.mergeStrategy) === "Intersection"
+                                ? await minUserRole()
+                                : await AuthLogic.getOrCreateTrivialMergeRole(tm.mergeStrategy, parents);
+                            const tmLite = tm.toLite() as Lite<RoleEntity>;
+
+                            await replaceInTrivialMerges(tmLite, alternative);
+
+                            if ((await usersOf(tmLite)).length > 0) {
+                                const updated = await moveUsers(tmLite, alternative);
+                                console.log(`Moved ${updated} users from role ${tm} to ${alternative}`);
+                            }
+                            await tm.delete();
+                            console.log("Deleted:" + tm.toString());
                         }
-                        await tm.delete();
-                        console.log("Deleted:" + tm.toString());
-                    }
+                    };
+                    const minUserRole = async (): Promise<Lite<RoleEntity>> =>
+                        (await retrieveRoles()).find(a => !a.isTrivialMerge && enumName(MergeStrategy, a.mergeStrategy) === "Union" && a.inheritsFrom.length === 0 && !a.is(role))?.toLite() as Lite<RoleEntity> | undefined
+                        ?? (() => { throw new Error(`Unable to find alternative role to move the users of the trivial merge roles of ${role} to`); })();
+
+                    await replaceInTrivialMerges(roleLite, null);
 
                     await deleteInheritedBy(role).executeNonQuery();
                     await role.delete();
@@ -370,7 +385,7 @@ export namespace AuthImportExport {
 
             const trivialMerges: (SqlPreCommand | undefined)[] = [];
             for (const tr of (await retrieveRoles()).filter(a => a.isTrivialMerge)) {
-                const name = AuthLogic.calculateTrivialMergeName(tr.inheritsFrom.map(i => i.inheritsFrom));
+                const name = AuthLogic.calculateTrivialMergeName(tr.mergeStrategy, tr.inheritsFrom.map(i => i.inheritsFrom));
                 if (tr.name === name)
                     continue;
                 const oldName = tr.name;

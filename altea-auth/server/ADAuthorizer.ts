@@ -5,7 +5,7 @@ import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { Lite } from "@altea/altea/data/lite";
 import type { StablePromise } from "@altea/altea/server/stablePromise";
 import { UserEntity, UserState } from "../data/User";
-import { RoleEntity } from "../data/Role";
+import { MergeStrategy, RoleEntity } from "../data/Role";
 import { LoginAuthMessage } from "../data/AuthMessages";
 import { BaseADConfigurationEmbedded, ActiveDirectoryAuthorizerMessage } from "../data/BaseAD";
 import type { ExternalUser } from "../data/AuthDtos";
@@ -110,7 +110,7 @@ export abstract class ADAuthorizer<TConfig extends BaseADConfigurationEmbedded> 
                     .filter((r): r is Lite<RoleEntity> => r != null);
 
                 if (roles.length > 0)
-                    return await AuthLogic.getOrCreateTrivialMergeRole(roles);
+                    return await AuthLogic.getOrCreateTrivialMergeRole(MergeStrategy.Union, roles);
 
                 if (config.defaultRole == null && throwIfNull)
                     throw new Error("No Default Role set and no matching RoleMapping found for any group:\n"

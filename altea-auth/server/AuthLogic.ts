@@ -444,7 +444,8 @@ async function roleSaving(role: RoleEntity): Promise<void> {
             throw new Error(AuthAdminMessage._0CyclesHaveBeenFoundInTheGraphOfRolesDueToTheRelationships.niceToString(problems.length) + "\n" +
                 problems.map(e => `${rolesByKey.get(e.from)!.name} -> ${rolesByKey.get(e.to)!.name}`).join("\n"));
 
-        const problems2 = allRoles.flatMap(r => r.inheritsFrom
+        // Only trivial merge roles may inherit from trivial merge roles (an Intersection of a Union).
+        const problems2 = allRoles.filter(r => !r.isTrivialMerge).flatMap(r => r.inheritsFrom
             .filter(inh => rolesByKey.get(inh.inheritsFrom.key())?.isTrivialMerge)
             .map(inh => ({ r, inh: inh.inheritsFrom })));
         if (problems2.length > 0)
@@ -452,25 +453,11 @@ async function roleSaving(role: RoleEntity): Promise<void> {
                 .map(([r, gr]) => AuthAdminMessage.Role0InheritsFromTrivialMergeRole1.niceToString(r, gr.map(inh => inh.toString()).joinComma(CollectionMessage.And.niceToString())))
                 .join("\n"));
 
-        if (!role.isTrivialMerge) {
-            const trivialDependant = storedRoles.filter(a => a.isTrivialMerge && a.inheritsFrom.some(i => i.inheritsFrom.is(role.toLite())));
-
-            if (trivialDependant.length > 0) {
-                if (role.name !== await role.inDB(a => a.name)) {
-                    for (const item of trivialDependant) {
-                        const replaced = item.inheritsFrom.map(r => r.inheritsFrom.is(role.toLite()) ? role.toLite() : r.inheritsFrom);
-
-                        const newName = AuthLogic.calculateTrivialMergeName(replaced);
-
-                        const itemId = item.id;
-                        await table(RoleEntity).filter(a => a.id == itemId).executeUpdate(() => ({ name: newName }));
-                    }
-                }
-            }
-        }
+        if (!role.isTrivialMerge && role.name !== await role.inDB(a => a.name))
+            await renameTrivialMergeDependants(storedRoles, role.toLite() as Lite<RoleEntity>, role.name);
     }
     else {
-        if (role.inheritsFrom.length > 0) {
+        if (role.inheritsFrom.length > 0 && !role.isTrivialMerge) {
             const problems: Lite<RoleEntity>[] = [];
             for (const a of role.inheritsFrom)
                 if (a.inheritsFrom.entityOrNull?.isTrivialMerge ?? await a.inheritsFrom.inDB(r => r.isTrivialMerge))
@@ -479,6 +466,20 @@ async function roleSaving(role: RoleEntity): Promise<void> {
             if (problems.length > 0)
                 throw new Error(AuthAdminMessage.Role0InheritsFromTrivialMergeRole1.niceToString(role, problems.map(p => p.toString()).joinComma(CollectionMessage.And.niceToString())));
         }
+    }
+}
+
+// Trivial merge roles are named after their parents, so renaming a role renames the trivial roles that inherit
+// from it, transitively.
+async function renameTrivialMergeDependants(storedRoles: RoleEntity[], role: Lite<RoleEntity>, newName: string): Promise<void> {
+    for (const item of storedRoles.filter(a => a.isTrivialMerge && a.inheritsFrom.some(i => i.inheritsFrom.is(role)))) {
+        const itemName = AuthLogic.calculateTrivialMergeName(item.mergeStrategy,
+            item.inheritsFrom.map(r => r.inheritsFrom.is(role) ? newName : r.inheritsFrom.toString()));
+
+        const itemId = item.id;
+        await table(RoleEntity).filter(a => a.id == itemId).executeUpdate(() => ({ name: itemName }));
+
+        await renameTrivialMergeDependants(storedRoles, item.toLite() as Lite<RoleEntity>, itemName);
     }
 }
 
@@ -581,19 +582,12 @@ export namespace AuthLogic {
     }
 
     /**
-     * A directory user may match SEVERAL
-     * `roleMapping` entries, and a user points at exactly ONE role, so the N roles are represented by a
-     * synthetic "trivial merge" role that just inherits from all of them (Union). Idempotent: the name is
-     * derived from the flattened set, so the same set always resolves to the same role.
-     *
-     * altea divergences:
-     *  - there is no separate by-name lazy: the ONE loaded RoleGraph is scanned by name, since the role
-     *    count is small and the graph is already in memory.
-     *  - the trivial-merge NAME is computed here rather than on the isomorphic RoleEntity: it needs
-     *    `codify` (server/sync/stringHash), which is server-only.
-     *  - `withDisabled` + `ExecutionMode.global` is the whole trusted scope.
+     * A role equivalent to the Union (A + B) or Intersection (A ∩ B) of `roles`, creating a hidden trivial merge
+     * role if necessary. Trivial roles of the same strategy are flattened ((A + B) + C = A + B + C), those of the
+     * other strategy are kept as parents ((A + B) ∩ C). A trivial role is found by its strategy and parents, not
+     * by its name. Creating one invalidates the role graph: avoid calling it per request.
      */
-    export async function getOrCreateTrivialMergeRole(roles: Lite<RoleEntity>[]): Promise<Lite<RoleEntity>> {
+    export async function getOrCreateTrivialMergeRole(mergeStrategy: MergeStrategy, roles: Lite<RoleEntity>[]): Promise<Lite<RoleEntity>> {
         const distinct = dedupLites(roles);
         if (distinct.length === 0)
             throw new Error("getOrCreateTrivialMergeRole: no roles given");
@@ -602,37 +596,34 @@ export namespace AuthLogic {
 
         const graph = await roleGraph();
 
-        // Flatten: a trivial-merge role contributes the roles it inherits from, not itself — so merging
-        // {A, merge(B,C)} yields merge(A,B,C) rather than a merge of a merge.
-        const flat = dedupLites(distinct.flatMap(lite => {
-            const role = graph.rolesByKey.get(lite.key());
-            return role != null && role.isTrivialMerge
-                ? role.inheritsFrom.map(row => row.inheritsFrom)
-                : [lite];
-        }));
+        // A role created earlier in this transaction is not in the graph yet.
+        const parents = await Promise.all(distinct.map(async lite =>
+            graph.rolesByKey.get(lite.key()) ?? await withDisabled(() => lite.retrieve()) as RoleEntity));
+        const flat = dedupLites(parents.flatMap(role => role.isTrivialMerge && role.mergeStrategy === mergeStrategy
+            ? role.inheritsFrom.map(row => row.inheritsFrom)
+            : [role.toLite() as Lite<RoleEntity>]));
 
         if (flat.length === 1)
             return flat[0]!;
 
-        const name = calculateTrivialMergeName(flat);
+        const flatKeys = new Set(flat.map(l => l.key()));
+        const sameStructure = (r: RoleEntity): boolean => r.isTrivialMerge && r.mergeStrategy === mergeStrategy &&
+            r.inheritsFrom.length === flatKeys.size && r.inheritsFrom.every(i => flatKeys.has(i.inheritsFrom.key()));
 
-        const existing = [...graph.rolesByKey.values()].find(r => r.name === name);
+        const existing = [...graph.rolesByKey.values()].find(sameStructure);
         if (existing != null)
             return existing.toLite() as Lite<RoleEntity>;
 
         return await withDisabled(() => ExecutionMode.global(async () => {
-            // The graph reads COMMITTED state (globalLazy → Transaction.forceNew) and resets only after the
-            // real commit, so a merge role created earlier in THIS transaction — a sync assigning the same
-            // role combination to several users — is not in it yet, and inserting again violates
-            // UIX_Role_Name. Re-check in the current transaction before inserting (only on a cache miss).
-            // Signum's `newRoles` dictionary covers the same case for its one bulk caller.
-            const inTransaction = await table(RoleEntity).filter(r => r.name == name).map(r => r.toLite()).firstOrNull();
+            // The graph reads COMMITTED state and resets only after the real commit, so a merge role created
+            // earlier in THIS transaction is not in it yet: re-check in the current transaction before inserting.
+            const inTransaction = (await table(RoleEntity).filter(r => r.isTrivialMerge).toArray()).find(sameStructure);
             if (inTransaction != null)
-                return inTransaction;
+                return inTransaction.toLite() as Lite<RoleEntity>;
 
             const created = RoleEntity.create({
-                name,
-                mergeStrategy: MergeStrategy.Union,
+                name: calculateTrivialMergeName(mergeStrategy, flat),
+                mergeStrategy,
                 description: null,
                 isTrivialMerge: true,
                 inheritsFrom: flat.map(l => RoleEntity_InheritsFrom.create({ inheritsFrom: l })),
@@ -643,9 +634,15 @@ export namespace AuthLogic {
         }));
     }
 
-    /** A deterministic, ≤200-char name for a role set. */
-    export function calculateTrivialMergeName(roles: Lite<RoleEntity>[]): string {
-        const name = roles.map(a => a.toString()).sort().join(" + ");
+    /**
+     * A deterministic, ≤200-char name: Union "HASH: A + B", Intersection "HASH: A ∩ B". A parent that is itself
+     * a trivial merge is wrapped in parentheses.
+     */
+    export function calculateTrivialMergeName(mergeStrategy: MergeStrategy, roles: (Lite<RoleEntity> | string)[]): string {
+        const separator = mergeStrategy === MergeStrategy.Union ? " + " : " ∩ ";
+        const name = roles.map(a => a.toString())
+            .map(n => n.includes(" + ") || n.includes(" ∩ ") ? "(" + n + ")" : n)
+            .sort().join(separator);
         const full = codify(name, /* lowercase */ false) + ": " + name;
         return full.length <= 200 ? full : full.substring(0, 197) + "...";
     }
