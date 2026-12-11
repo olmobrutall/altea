@@ -223,9 +223,15 @@ export namespace OfficeTemplateTokenSync {
             }));
     }
 
+    function sameBytes(a: Uint8Array | null | undefined, b: Uint8Array | null | undefined): boolean {
+        if (a == null || b == null)
+            return a == b;
+        return a.length === b.length && a.every((x, i) => x === b[i]);
+    }
+
     /**
-     * Signum's RegenerateWordTemplateAndFile: the model's default DOCUMENT replaces this template's bytes and
-     * file name, in the same file row; the template's other fields stay.
+     * Signum's RegenerateWordTemplateAndFile: the model's default DOCUMENT replaces this template's file;
+     * the template's other fields stay.
      */
     async function regenerateTemplate(ctx: TokenSyncContext, ot: OfficeTemplateEntity): Promise<void> {
         if (ctx.mode === "Record") {
@@ -238,12 +244,15 @@ export namespace OfficeTemplateTokenSync {
             return;
 
         const fresh = await OfficeModelLogic.createDefaultTemplateInternal(model);
-        await ExecutionMode.global(() => Transaction.forceNew(async () => {
-            const file = ot.template;
-            file.allowChange = true;
-            file.binaryFile = fresh.template.binaryFile;
-            file.fileName = fresh.template.fileName;
-            await ot.save();
-        }));
+        const file = ot.template;
+        const newFile = fresh.template;
+        // The file is immutable: an unchanged one is kept, a changed one is saved as a new file.
+        if (file?.fileName !== newFile.fileName || !sameBytes(file.binaryFile, newFile.binaryFile))
+            ot.template = newFile;
+
+        if (!ot.isDirty())
+            return;
+
+        await ExecutionMode.global(() => Transaction.forceNew(() => ot.save()));
     }
 }
