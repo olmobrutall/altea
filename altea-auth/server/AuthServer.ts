@@ -105,9 +105,14 @@ export namespace AuthServer {
 
     // The authorization check (the allowAnonymous / anonymous-user
     // resolution having already run in the middleware). Runs inside the request's user scope.
-    function authorizeGate(meta: HttpMeta): void {
-        if (!meta.allowAnonymous && UserHolder.current() == null)
-            throw new AuthenticationException(LoginAuthMessage.NotUserLogged.niceToString());
+    async function authorizeGate(meta: HttpMeta): Promise<void> {
+        const current = UserHolder.current();
+        if (current == null) {
+            if (!meta.allowAnonymous)
+                throw new AuthenticationException(LoginAuthMessage.NotUserLogged.niceToString());
+            return;
+        }
+        await AuthTokenServer.validateDelegation(meta, current);
     }
 
     export function startRoutes(ws: WebBuilder): void {

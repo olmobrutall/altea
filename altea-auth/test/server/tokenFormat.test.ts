@@ -5,6 +5,10 @@ import { Clock } from "@altea/altea/data/utils/clock";
 import { toInt } from "@altea/altea/data/basics";
 import { AuthTokenServer } from "@altea/altea-auth/server/AuthTokenServer";
 import { AuthTokenConfigurationEmbedded } from "@altea/altea-auth/data/AuthToken";
+import { UserEntity } from "@altea/altea-auth/data/User";
+import { RoleEntity } from "@altea/altea-auth/data/Role";
+import { UserWithClaims } from "@altea/altea/data/security";
+import type { Lite } from "@altea/altea/data/lite";
 
 const key = "test-encryption-key";
 
@@ -56,5 +60,27 @@ describe("auth token format", () => {
         assert.throws(() => AuthTokenServer.checkSessionLimits(payload(hoursAgo(1), hoursAgo(9)) as never, config), /session has expired/);
         assert.throws(() => AuthTokenServer.checkSessionLimits(payload(hoursAgo(9)) as never, config), /session has expired/,
             "a token without a session start counts from its creation");
+    });
+
+    test("a delegated token carries its delegation and the narrowed role, and is refused without a validator", async () => {
+        const user = Object.assign(UserEntity.create({ userName: "user", role: RoleEntity.newLite(1, "Full") }), { id: 3, isNew: false });
+        const grant = RoleEntity.newLite(42, "A grant");
+        const original = AuthTokenServer.applyDelegation;
+        AuthTokenServer.applyDelegation = async (uwc, delegation) => {
+            assert.ok(delegation.is(grant));
+            uwc.claims["Role"] = RoleEntity.newLite(2, "Narrow");
+        };
+        try {
+            assert.equal(AuthTokenServer.deserializeAuthHeaderToken(await AuthTokenServer.createToken(user))?.u, 3);
+
+            const { token } = await AuthTokenServer.createTokenWithClaims(user, { delegation: grant });
+            const claims = AuthTokenServer.tokenUserWithClaims(AuthTokenServer.deserializeAuthHeaderToken(token)!).claims;
+            assert.ok((claims["Delegation"] as Lite<RoleEntity>).is(grant));
+            assert.equal((claims["Role"] as Lite<RoleEntity>).id, 2);
+
+            await assert.rejects(AuthTokenServer.validateDelegation({ verb: "get", path: "/api/x" }, new UserWithClaims(user.toLite(), claims)), /not accepted/);
+        } finally {
+            AuthTokenServer.applyDelegation = original;
+        }
     });
 });

@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes, pbkdf2Sync } from "node:crypto";
 import { Lite } from "@altea/altea/data/lite";
-import type { PrimaryKey } from "@altea/altea/data/entity";
+import type { Entity, PrimaryKey } from "@altea/altea/data/entity";
+import type { HttpMeta } from "@altea/altea/server/webApi";
 import { Temporal } from "@altea/altea/data/basics";
 import { UserWithClaims, type IUserEntity } from "@altea/altea/data/security";
 import { Serializer } from "@altea/altea/data/serializer";
@@ -29,7 +30,7 @@ import { UserHolder } from "@altea/altea/server/userHolder";
 //
 // No Deflate around the JSON (correctness-neutral); the byte format is otherwise Signum's.
 
-interface TokenPayload {
+export interface TokenPayload {
     u: PrimaryKey;          // user id
     ut: string;             // user toString
     r: PrimaryKey | null;   // role id
@@ -92,7 +93,42 @@ export namespace AuthTokenServer {
     /** The claim holding the login time (ISO PlainDateTime), so `maxSessionDuration` cannot be extended by refreshing. */
     export const sessionStartClaim = "SessionStart";
 
+    /**
+     * The claim of a token that acts through a delegation (an App Grant) instead of with the user's full rights. Kept on
+     * refresh and on re-login of the same user, so a delegated token never becomes a full one.
+     */
+    export const delegationClaim = "Delegation";
+
+    /**
+     * Narrows the claims (typically the Role) of a delegated token when it is created or refreshed. Throws
+     * AuthenticationException when the delegation is no longer valid. Required to issue delegated tokens.
+     */
+    export let applyDelegation: ((userWithClaims: UserWithClaims, delegation: Lite<Entity>, isRefresh: boolean) => Promise<void>) | undefined;
+
+    /**
+     * Checks every request made with a delegated token (revocation, allowed routes). Throws to reject it. Required
+     * to accept delegated tokens.
+     */
+    export let validateDelegatedRequest: ((meta: HttpMeta, userWithClaims: UserWithClaims, delegation: Lite<Entity>) => Promise<void>) | undefined;
+
+    /** The gate every authenticated request passes: a delegated user is checked by `validateDelegatedRequest`. */
+    export async function validateDelegation(meta: HttpMeta, userWithClaims: UserWithClaims): Promise<void> {
+        const delegation = userWithClaims.claims[delegationClaim] as Lite<Entity> | undefined;
+        if (delegation == null)
+            return;
+        if (validateDelegatedRequest == null)
+            throw new AuthenticationException("Delegated tokens are not accepted");
+        await validateDelegatedRequest(meta, userWithClaims, delegation);
+    }
+
     let cryptoKey: Buffer | null = null;
+    let keySecret: Buffer | null = null;
+
+    /** A 256-bit key for another purpose (e.g. the OAuth codes of App Grants), derived from the same encryption key. */
+    export function deriveKey(purpose: string): Buffer {
+        if (keySecret == null) throw new Error("AuthTokenServer.start was not called");
+        return pbkdf2Sync(keySecret, Buffer.from(purpose, "utf8"), 100_000, 32, "sha256");
+    }
 
     const tokenVersion = 1;
     const nonceSize = 12;
@@ -120,8 +156,10 @@ export namespace AuthTokenServer {
 
         for (const authenticator of authenticators) {
             const user = await Transaction.forceNew(() => authenticator(request as never, response as never));
-            if (user != null)
+            if (user != null) {
+                await validateDelegation({ verb: "ws", path: "/ws" }, user);
                 return user;
+            }
         }
         throw new Error("The token did not resolve to a user");
     }
@@ -136,6 +174,7 @@ export namespace AuthTokenServer {
         if (encryptionKey == null || encryptionKey === "")
             throw new Error("AuthTokenServer.start: encryptionKey is not set");
         const secret = Buffer.from(encryptionKey, "utf8");
+        keySecret = secret;
         // The configured key may be any string, so a real 256-bit key is derived from it, once.
         cryptoKey = pbkdf2Sync(secret, Buffer.from("Signum.AuthToken.v1", "utf8"), 100_000, 32, "sha256");
         if (getConfiguration != null) configuration = getConfiguration;
@@ -153,12 +192,35 @@ export namespace AuthTokenServer {
         return user.passwordHash == null ? null : encodeHash(Buffer.from(user.passwordHash));
     }
 
-    /** @param sessionStart  the login being continued; by default the current one of the same user, else now. */
-    export async function createToken(user: UserEntity, sessionStart?: string): Promise<string> {
+    export interface CreateTokenOptions {
+        /** The login being continued. By default the current session's of the same user, else now. */
+        sessionStart?: string;
+        /** Issues a delegated token. By default the current session's of the same user, so re-login never widens it. */
+        delegation?: Lite<Entity>;
+        /** A refresh of an existing token, not a login. */
+        isRefresh?: boolean;
+    }
+
+    export async function createToken(user: UserEntity, options?: CreateTokenOptions): Promise<string> {
+        return (await createTokenWithClaims(user, options)).token;
+    }
+
+    export async function createTokenWithClaims(user: UserEntity, options: CreateTokenOptions = {}): Promise<{ token: string; userWithClaims: UserWithClaims }> {
         const role = user.role as Lite<RoleEntity> | null;
         const current = UserHolder.current();
-        sessionStart ??= (current != null && current.user.is(user) ? current.claims[sessionStartClaim] as string | undefined : undefined)
-            ?? Clock.now.toString();
+        const sameUser = current != null && current.user.is(user) ? current : undefined;
+        const sessionStart = options.sessionStart ?? sameUser?.claims[sessionStartClaim] as string | undefined ?? Clock.now.toString();
+        const delegation = options.delegation ?? sameUser?.claims[delegationClaim] as Lite<Entity> | undefined;
+
+        const userWithClaims = await UserWithClaims.create(user);
+        userWithClaims.claims[sessionStartClaim] = sessionStart;
+        if (delegation != null) {
+            if (applyDelegation == null)
+                throw new AuthenticationException("Delegated tokens are not supported");
+            userWithClaims.claims[delegationClaim] = delegation;
+            await applyDelegation(userWithClaims, delegation, options.isRefresh ?? false);
+        }
+
         const payload: TokenPayload = {
             u: user.id,
             ut: user.toString(),
@@ -172,9 +234,9 @@ export namespace AuthTokenServer {
             // Without it a claim existed for exactly one request and `EmployeeEntity.current()` answered
             // null for the rest of the session. `Serializer.stringify`, not JSON: a claim is typically a
             // Lite, whose `entityType` is a CONSTRUCTOR that a plain stringify drops.
-            cl: Serializer.stringify((await UserWithClaims.create(user)).claims),
+            cl: Serializer.stringify(userWithClaims.claims),
         };
-        return serializeToken(payload);
+        return { token: serializeToken(payload), userWithClaims };
     }
 
     // Validate the bearer token, refresh if stale, resolve the user.
@@ -226,8 +288,8 @@ export namespace AuthTokenServer {
             throw new AuthenticationException(LoginAuthMessage.YourSessionHasExpiredPleaseLogInAgain.niceToString());
     }
 
-    // Re-read the user, re-check active/name/password, re-issue the token.
-    async function refreshToken(oldToken: TokenPayload): Promise<{ newToken: string; userWithClaims: UserWithClaims }> {
+    /** The token's user, re-read: still in the database, active, with the same name and password. */
+    export async function retrieveTokenUser(oldToken: TokenPayload): Promise<UserEntity> {
         const user = await table(UserEntity).filter(u => u.id == oldToken.u).singleOrNull();
         if (user == null)
             throw new AuthenticationException(LoginAuthMessage.TheUserIsNotLongerInTheDatabase.niceToString());
@@ -237,11 +299,24 @@ export namespace AuthTokenServer {
             throw new AuthenticationException(LoginAuthMessage.InvalidUsername.niceToString());
         if ((phFingerprint(user) ?? "") !== (oldToken.ph ?? ""))
             throw new AuthenticationException(LoginAuthMessage.InvalidPassword.niceToString());
+        return user;
+    }
 
-        const sessionStart = oldToken.s ?? oldToken.c;
-        const userWithClaims = await UserWithClaims.create(user);
-        userWithClaims.claims[sessionStartClaim] = sessionStart;
-        return { newToken: await createToken(user, sessionStart), userWithClaims };
+    // Re-read the user, re-check active/name/password, re-issue the token.
+    async function refreshToken(oldToken: TokenPayload): Promise<{ newToken: string; userWithClaims: UserWithClaims }> {
+        const user = await retrieveTokenUser(oldToken);
+        const old = toUserWithClaims(oldToken);
+        const { token, userWithClaims } = await createTokenWithClaims(user, {
+            sessionStart: oldToken.s ?? oldToken.c,
+            delegation: old.claims[delegationClaim] as Lite<Entity> | undefined,
+            isRefresh: true,
+        });
+        return { newToken: token, userWithClaims };
+    }
+
+    /** The user and claims a token stands for, without refreshing it. */
+    export function tokenUserWithClaims(token: TokenPayload): UserWithClaims {
+        return toUserWithClaims(token);
     }
 
     function toUserWithClaims(token: TokenPayload): UserWithClaims {
