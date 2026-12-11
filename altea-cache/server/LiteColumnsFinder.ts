@@ -122,9 +122,17 @@ class LiteColumnsFinder extends ExpressionVisitor {
         // starts at: if that one is a plain VALUE the rest is in-memory JS on the loaded value
         // (`e.name.length`, `e.date.year`), but if it is a REFERENCE or a collection the chain needs a row
         // this table must not hold — the whole reason semi-caching exists.
-        const root = this.rootMemberOfParam(node.object);
-        if (root != null) {
+        const path = this.memberPathOfParam(node.object);
+        if (path != null) {
+            const root = path[0]!;
             const field = this.fieldNamed(root);
+            // `e.ref.id` (and anything after it, `e.ref.id.toString()`) reads only the FK column the row
+            // already holds — Signum's cached lite allows `Lite.Id` for the same reason. The partial entity
+            // carries the reference as a Lite built from that column (CachedTableLite.getLite).
+            if (field instanceof FieldReference && !(field instanceof FieldEnum) && path[1] === "id") {
+                this.addField(root);
+                return node;
+            }
             if (field instanceof FieldReference || field instanceof FieldImplementedBy
                 || field instanceof FieldImplementedByAll || field instanceof FieldEntityArray)
                 throw new Error(this.unsupported(`it reads through the reference '${root}' ('${root}…${node.propertyName}')`));
@@ -135,16 +143,17 @@ class LiteColumnsFinder extends ExpressionVisitor {
         return super.visitProperty(node);
     }
 
-    // The member name a chain of property accesses starts at, when it roots at the lambda's parameter
-    // (`e.a.b.c` → "a"); undefined for anything else (a constant, a captured variable, a call result).
-    private rootMemberOfParam(node: Expression): string | undefined {
+    // The member names of a chain of property accesses, from the one on the lambda's parameter outwards
+    // (`e.a.b.c` → ["a", "b", "c"]); undefined when it does not root at the parameter (a constant, a
+    // captured variable, a call result).
+    private memberPathOfParam(node: Expression): string[] | undefined {
         let current = node;
-        let name: string | undefined;
+        const path: string[] = [];
         while (current instanceof PropertyExpression) {
-            name = current.propertyName;
+            path.unshift(current.propertyName);
             current = current.object;
         }
-        return this.isParamOrItsMixin(current) ? name : undefined;
+        return path.length > 0 && this.isParamOrItsMixin(current) ? path : undefined;
     }
 
     override visitCall(node: CallExpression): Expression {

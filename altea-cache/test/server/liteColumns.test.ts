@@ -106,6 +106,36 @@ describe("LiteColumnsFinder", () => {
         assert.equal(escapedObjectName(new ObjectName("Country", defaultSchemaName), false), "Country");
     });
 
+    test("reading a reference's id needs only its FK column (renew's UserLite photoSuffix)", () => {
+        // `e.dept == null ? null : e.dept!.id.toString()` — the shape renew's custom UserLite uses for the
+        // practice id. The id IS the FK column, so nothing is navigated.
+        class DepartmentIdLite extends LiteImp<EmployeeEntity> {
+            constructor(id: PrimaryKey, toStr: string, readonly departmentId: string | null) {
+                super(id, EmployeeEntity, toStr);
+            }
+            static isCompatible(): boolean { return false; }
+            static fromJson(json: Record<string, unknown>): Lite<EmployeeEntity> {
+                return new DepartmentIdLite(json.id as PrimaryKey, "", null);
+            }
+        }
+        registerCustomLite(EmployeeEntity, DepartmentIdLite,
+            e => new DepartmentIdLite(e.id, e.toString(), e.department == null ? null : e.department!.id.toString()), false);
+
+        const table = sb.schema.table(EmployeeEntity);
+        const plan = planLiteColumns(EmployeeEntity, table, DepartmentIdLite);
+        const deptColumn = table.fields["department"]!.field.columns()[0]!;
+        assert.ok(plan.columns.includes(deptColumn));
+        assert.ok(!plan.columns.some(c => c.referenceTable === sb.schema.table(DepartmentEntity) && c !== deptColumn));
+
+        // The partial entity CachedTableLite builds: the reference as a Lite made from the FK value.
+        const partial = new EmployeeEntity();
+        (partial as { id: PrimaryKey }).id = 3 as PrimaryKey;
+        partial.isNew = false;
+        (partial as unknown as Record<string, unknown>)["name"] = "Ada";
+        (partial as unknown as Record<string, unknown>)["department"] = new LiteImp(12 as PrimaryKey, DepartmentEntity, "");
+        assert.equal((plan.build(partial) as DepartmentIdLite).departmentId, "12");
+    });
+
     describe("refusals (loud at startup, never a silently wrong lite)", () => {
         // A second, NON-default custom lite that navigates a reference. Registering it is harmless (nothing
         // asks for it); planning it must fail.
