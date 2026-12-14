@@ -115,6 +115,11 @@ export function LoginForm(p: { ctx: LoginContext }): React.JSX.Element {
         return modelState && modelState[field];
     }
 
+    // With no password input (passwordIsUsername), a wrong password — a real user whose password is not
+    // its name, on a copied database — would be reported on a field that is not rendered, and the form
+    // would show nothing at all. It is shown under the user name instead.
+    const userNameError = error("userName") ?? (passwordIsUsername ? error("password") : undefined);
+
     return (
         <form onSubmit={handleSubmit} className="mb-4">
             <div className="row">
@@ -127,13 +132,13 @@ export function LoginForm(p: { ctx: LoginContext }): React.JSX.Element {
             </div>
             <div className="row">
                 <div className="col-md-6 offset-md-3">
-                    <div className={classes("form-group mb-3", error("userName") && "has-error")}>
+                    <div className={classes("form-group mb-3", userNameError && "has-error")}>
                         <label className="sr-only" htmlFor="userName">{LoginOptions.usernameLabel()}</label>
                         <div className="input-group mb-2 mr-sm-2 mb-sm-0">
                             <div className="input-group-text"><FontAwesomeIcon aria-hidden={true} icon="user" style={{ width: "16px" }} /></div>
                             <input type="text" className="form-control" id="userName" autoComplete="username" ref={userName} placeholder={LoginOptions.usernameLabel()} disabled={p.ctx.loading != null} />
                         </div>
-                        {error("userName") && <span className="help-block text-danger">{error("userName")}</span>}
+                        {userNameError && <span className="help-block text-danger">{userNameError}</span>}
                     </div>
                 </div>
             </div>
