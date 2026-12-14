@@ -3,7 +3,7 @@ import { table } from "@altea/altea/server/table";
 import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { ExecuteSqlScriptException } from "@altea/altea/server/sync/sqlPreCommand";
-import { TypeScriptMigrationEntity, MigrationMessage } from "../data/Migrations";
+import { TypeScriptMigrationEntity } from "../data/Migrations";
 import { MigrationLogic } from "./MigrationLogic";
 import { SafeConsole, Color } from "./SafeConsole";
 
@@ -50,7 +50,7 @@ export class TypeScriptMigrationRunner {
 
     /** Flag every step already present in TypeScriptMigrationEntity. */
     private async setExecuted(): Promise<void> {
-        SafeConsole.writeLineColor(Color.darkGray, MigrationMessage.ReadingTypeScriptMigrations.niceToString());
+        SafeConsole.writeLineColor(Color.darkGray, "Reading TypeScript migrations...");
 
         await MigrationLogic.ensureMigrationTable(TypeScriptMigrationEntity);
 
@@ -67,11 +67,11 @@ export class TypeScriptMigrationRunner {
 
         const pending = this.migrations.filter(m => !m.isExecuted);
         if (pending.length === 0) {
-            SafeConsole.writeLineColor(Color.green, MigrationMessage.AllMigrationsAreExecuted.niceToString());
+            SafeConsole.writeLineColor(Color.green, "All migrations are executed!");
             return false;
         }
 
-        if (!autoRun && !await SafeConsole.ask(MigrationMessage.RunMigrations0.niceToString(pending.length)))
+        if (!autoRun && !await SafeConsole.ask(`Run migrations (${pending.length})?`))
             return false;
 
         try {
