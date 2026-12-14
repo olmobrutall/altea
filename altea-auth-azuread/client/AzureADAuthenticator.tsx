@@ -49,8 +49,11 @@ export namespace AzureADAuthenticator {
             configs.set(v, await API.getConfig(v).catch(() => null));
         }));
 
-        if (Options.getAzureADConfig("default") == null && getCurrentADConfig() == null)
-            return; // not configured / disabled: leave the ordinary login form alone
+        // Not configured / disabled for ANY requested variant: leave the ordinary login form alone. Every
+        // variant counts, not just "default": an application with several (BPP: Bechtle and External) signs
+        // in through its own page, and still needs the silent authenticator registered below.
+        if (adVariants.every(v => Options.getAzureADConfig(v) == null) && getCurrentADConfig() == null)
+            return;
 
         LoginOptions.customLoginButtons = ctx => {
             const config = Options.getAzureADConfig("default");
