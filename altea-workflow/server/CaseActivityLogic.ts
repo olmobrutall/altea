@@ -983,6 +983,84 @@ export namespace CaseActivityLogic {
         });
     }
 
+    /** CaseActivityOperation.ResetToCaseActivity: undo everything after `ca` in its case and reopen it. */
+    async function resetToCaseActivity(ca: CaseActivityEntity): Promise<void> {
+        const caseEntity = ca.case;
+
+        // Everything that FOLLOWS the target inside THIS case must be undone. The walk stays in
+        // the same case: a subcase's first activity points back (through `previous`) at a
+        // decomposition surrogate here, so staying inside `case` never touches a subcase.
+        // Keyed by ID, not by object: each `nextActivities` call is its own retrieval, so the
+        // same row can come back as two instances and an identity Set would loop.
+        const following = new Map<string, CaseActivityEntity>();
+        const queue = await CaseQueries.nextActivities(ca).filter(a => a.case.is(caseEntity)).toArray();
+        while (queue.length > 0) {
+            const cur = queue.shift()!;
+            if (!following.has(String(cur.id))) {
+                following.set(String(cur.id), cur);
+                queue.push(...await CaseQueries.nextActivities(cur).filter(a => a.case.is(caseEntity)).toArray());
+            }
+        }
+
+        const followingIds = new Set(following.keys());
+
+        // Resetting to BEFORE a decomposition that already spawned subcases is not supported.
+        const subCases = await CaseQueries.subCases(caseEntity).toArray();
+        for (const sc of subCases) {
+            const surrogate = await CaseQueries.decompositionSurrogateActivity(sc);
+            if (followingIds.has(String(surrogate.id)))
+                throw new Error(CaseActivityMessage
+                    .ResetToCaseActivityIsNotSupportedForDecomposedCases.niceToString());
+        }
+
+        const isDecomposition = ca.workflowActivity instanceof WorkflowActivityEntity
+            && (ca.workflowActivity.type === WorkflowActivityType.DecompositionWorkflow
+                || ca.workflowActivity.type === WorkflowActivityType.CallWorkflow);
+
+        if (isDecomposition) {
+            // Only makes sense while a subcase is still open — finishing it is what recomposes.
+            const subcasesOpen = await table(CaseActivityEntity)
+                .filter(a => a.previous!.is(ca) && !a.case.is(caseEntity))
+                .map(a => a.case)
+                .some(c => c.finishDate == null);
+
+            if (!subcasesOpen)
+                throw new Error(CaseActivityMessage.ResetToCaseActivityRequiresAnOpenSubCase.niceToString());
+        }
+
+        if (following.size > 0) {
+            const ids = [...following.values()].map(a => a.id!);
+            await table(CaseNotificationEntity)
+                .filter(n => ids.includes(n.caseActivity.id!)).executeDelete();
+            await table(CaseActivityEntity).filter(a => ids.includes(a.id!)).executeDelete();
+        }
+
+        caseEntity.finishDate = null;
+        await caseEntity.save();
+
+        ca.doneBy = null;
+        ca.doneDate = null;
+        ca.doneType = null;
+        ca.doneDecision = null;
+        await ca.save();
+
+        if (!isDecomposition)
+            await insertCaseActivityNotifications(ca);
+
+        // Reopening a subcase whose parent already recomposed: reopen the decomposition surrogate as well,
+        // otherwise finishing the subcase again fails in tryToRecompose ("The DecompositionCaseActivity is
+        // already finished"). The surrogate reset applies the same rules, so it throws (and rolls everything
+        // back) if the parent already went past another decomposition.
+        if (caseEntity.parentCase != null) {
+            // Type conditions may not give access to the parent case, so this runs ungated.
+            await ExecutionMode.global(async () => {
+                const surrogate = await CaseQueries.decompositionSurrogateActivity(caseEntity);
+                if (surrogate.doneDate != null)
+                    await resetToCaseActivity(surrogate);
+            });
+        }
+    }
+
     async function decompose(caseEntity: CaseEntity, previous: CaseActivityEntity | null,
         decActivity: WorkflowActivityEntity, conn: WorkflowConnectionEntity,
         ctx: WorkflowExecuteStepContext): Promise<void> {
@@ -1706,69 +1784,7 @@ export namespace CaseActivityLogic {
         sm.withExecute(CaseActivityOperation.ResetToCaseActivity, {
             fromStates: [CaseActivityState.Done],
             toStates: [CaseActivityState.Done, CaseActivityState.Pending],
-            execute: async ca => {
-                const caseEntity = ca.case;
-
-                // Everything that FOLLOWS the target inside THIS case must be undone. The walk stays in
-                // the same case: a subcase's first activity points back (through `previous`) at a
-                // decomposition surrogate here, so staying inside `case` never touches a subcase.
-                // Keyed by ID, not by object: each `nextActivities` call is its own retrieval, so the
-                // same row can come back as two instances and an identity Set would loop.
-                const following = new Map<string, CaseActivityEntity>();
-                const queue = await CaseQueries.nextActivities(ca).filter(a => a.case.is(caseEntity)).toArray();
-                while (queue.length > 0) {
-                    const cur = queue.shift()!;
-                    if (!following.has(String(cur.id))) {
-                        following.set(String(cur.id), cur);
-                        queue.push(...await CaseQueries.nextActivities(cur).filter(a => a.case.is(caseEntity)).toArray());
-                    }
-                }
-
-                const followingIds = new Set(following.keys());
-
-                // Resetting to BEFORE a decomposition that already spawned subcases is not supported.
-                const subCases = await CaseQueries.subCases(caseEntity).toArray();
-                for (const sc of subCases) {
-                    const surrogate = await CaseQueries.decompositionSurrogateActivity(sc);
-                    if (followingIds.has(String(surrogate.id)))
-                        throw new Error(CaseActivityMessage
-                            .ResetToCaseActivityIsNotSupportedForDecomposedCases.niceToString());
-                }
-
-                const isDecomposition = ca.workflowActivity instanceof WorkflowActivityEntity
-                    && (ca.workflowActivity.type === WorkflowActivityType.DecompositionWorkflow
-                        || ca.workflowActivity.type === WorkflowActivityType.CallWorkflow);
-
-                if (isDecomposition) {
-                    // Only makes sense while a subcase is still open — finishing it is what recomposes.
-                    const subcasesOpen = await table(CaseActivityEntity)
-                        .filter(a => a.previous!.is(ca) && !a.case.is(caseEntity))
-                        .map(a => a.case)
-                        .some(c => c.finishDate == null);
-
-                    if (!subcasesOpen)
-                        throw new Error(CaseActivityMessage.ResetToCaseActivityRequiresAnOpenSubCase.niceToString());
-                }
-
-                if (following.size > 0) {
-                    const ids = [...following.values()].map(a => a.id!);
-                    await table(CaseNotificationEntity)
-                        .filter(n => ids.includes(n.caseActivity.id!)).executeDelete();
-                    await table(CaseActivityEntity).filter(a => ids.includes(a.id!)).executeDelete();
-                }
-
-                caseEntity.finishDate = null;
-                await caseEntity.save();
-
-                ca.doneBy = null;
-                ca.doneDate = null;
-                ca.doneType = null;
-                ca.doneDecision = null;
-                await ca.save();
-
-                if (!isDecomposition)
-                    await insertCaseActivityNotifications(ca);
-            },
+            execute: async ca => { await resetToCaseActivity(ca); },
         });
 
         sm.withDelete(CaseActivityOperation.Delete, {
