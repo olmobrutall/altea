@@ -17,6 +17,7 @@ import { ViewBuilder } from './viewBuilder';
 import { SafeConsole, Color } from '../safeConsole';
 import { Clock, TimeZoneMode } from '../../data/utils/clock';
 import { Temporal } from '../../data/basics';
+import { GlobalLazy } from '../globalLazy';
 
 // The name the synchronization trace prints for one pipeline step. Signum prints
 // `<DeclaringType>.<MethodName>`, which TypeScript has no counterpart for — a step is a plain function —
@@ -247,12 +248,28 @@ export class Schema {
     // pushing onto `initializing` (Signum's `Schema.Initializing +=`); the core step — loading the
     // TypeEntity id caches — is registered by `TypeLogic.start` (so Schema stays decoupled from
     // TypeLogic). Hosts call `schema.initialize()` instead of `TypeLogic.load(schema)` directly.
+    //
+    // Like Signum, it first INVALIDATES every in-memory cache: initialize is also what a host calls after
+    // running a sync script or a .sql migration, and those write the database as raw SQL, behind the
+    // entity events a cache invalidates on. Without it the next read (the next sync in the same terminal
+    // session) is served the pre-script rows.
     readonly initializing: ((schema: Schema) => void | Promise<void>)[] = [];
     async initialize(): Promise<void> {
         this.assertHostTimeZone();
 
+        this.invalidateCache();
+
         for (const h of this.initializing)
             await h(this);
+    }
+
+    // Signum's `Schema.OnInvalidateCache` + `InvalidateCache()`: drop everything held in memory that was
+    // read from the database. Seeded with the global lazies (Signum's constructor does the same);
+    // altea-cache adds `CacheLogic.forceReset`. Call it after changing the database outside the ORM.
+    readonly invalidatingCache: (() => void)[] = [() => GlobalLazy.resetAll(false)];
+    invalidateCache(): void {
+        for (const h of this.invalidatingCache)
+            h();
     }
 
     // Signum's `Schema.SchemaCompleted` — fired at the END of `SchemaBuilder.complete()`, when every

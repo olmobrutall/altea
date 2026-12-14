@@ -95,6 +95,7 @@ export namespace CacheLogic {
             sb.schema.initializing.push(() => serverBroadcast!.startIfNecessary());
         }
 
+        sb.schema.invalidatingCache.push(() => forceReset());
         GlobalLazy.onResetAll.push(() => forceReset());
 
         sb.schema.schemaCompleted.push(schemaCompleted);
