@@ -43,6 +43,10 @@ the routes. `oidc-provider` was the alternative; it brings its own sessions, int
   because `Navigator` refuses an anonymous boot graph.
 - **The user's token is posted as `altea_token`** (`signum_token` in Signum).
 - **`Grants()` expressions on App and User** are not registered; search the Grants by `App` or `User` instead.
+- **`GrantInfo.fillClaims(userWithClaims)`**, which Signum has no need of: its type conditions read
+  `AppGrantsLogic.CurrentGrant` synchronously, but altea's lazies are async and a compiled type condition can only read
+  the request's claims. `applyDelegation` calls it next to narrowing the Role, so what the Host puts there (eastwind:
+  the Grant's customer) travels in the delegated token and is refreshed with it.
 
 ## Setup
 
