@@ -1,6 +1,6 @@
 import { BaseEntity, Entity, EmbeddedEntity } from './entity';
 import type { Type, View, ViewType } from './entity';
-import type { FieldInfo } from './reflection';
+import type { FieldInfo, TranslatableRouteType } from './reflection';
 import { tryGetTypeInfo, TypeReference } from './reflection';
 import { cleanTypeName, resolveCleanType, resolveEntityType, resolveModifiableType } from './registration';
 import { getLambdaMembers } from './lambdaMembers';
@@ -632,6 +632,23 @@ export class PropertyRoute {
             if (r.propertyRouteType === PropertyRouteType.MListItems)
                 return r;
         return undefined;
+    }
+
+    /**
+     * How this route is translated per instance, from its `@translatable` metadata alone — so the client
+     * and the server agree on which routes offer a `Translated` query token. A route through a collection
+     * is never one (see PropertyRouteTranslationLogic), and `@translatable(false)` on an ancestor embedded
+     * switches its whole sub-tree off.
+     */
+    translatableRouteType(): TranslatableRouteType | undefined {
+        const fi = this.fieldInfo;
+        if (this.propertyRouteType !== PropertyRouteType.FieldOrProperty || fi == undefined || !fi.translatable
+            || fi.notMapped || fi.typeName !== "String" || this.getMListItemsRoute() != undefined)
+            return undefined;
+        for (let pr = this.parent; pr != undefined && pr.propertyRouteType !== PropertyRouteType.Root; pr = pr.parent)
+            if (pr.propertyRouteType === PropertyRouteType.FieldOrProperty && pr.fieldInfo?.translatable === false)
+                return undefined;
+        return fi.translatable;
     }
 
     // ---- Parsing (Signum's PropertyRoute.Parse) --------------------------------------------

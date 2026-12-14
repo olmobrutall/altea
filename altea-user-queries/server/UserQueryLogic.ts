@@ -72,6 +72,11 @@ export namespace UserQueryLogic {
             .withDelete(UserQueryOperation.Delete)
             .withQuery();
 
+        // LEGACY MODE: Signum includes the big-value part's table whether or not an application lists it
+        // among the dashboard's part types, so a Signum database has the table either way.
+        if (sb.settings.legacyMode)
+            sb.include(BigValuePartEntity);
+
         // Start the shared user-asset infrastructure (permission + import/export HTTP surface).
         UserAssetLogic.start(sb);
 

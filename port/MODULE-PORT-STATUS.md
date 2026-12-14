@@ -20,6 +20,7 @@ LOC = `.cs` + `.ts` + `.tsx` lines still in `old/`, as a rough size signal only.
 | Signum.Agent | `altea-agent` | 3 missing .NET substrates hand-built (`IChatClient`; 7 providers → 3 wire protocols); tools DECLARED, not reflected |
 | Signum.Alerts | `altea-alert` | AlertType is a plain Symbol (altea has no SemiSymbol); Title/Text are stored columns |
 | Signum.Authorization | `altea-auth` | UserTicket cookie login + SessionLog left as no-op seams |
+| Signum.Authorization.AppGrants | `altea-auth-app-grants` | OpenIddict → a self-contained OAuth server (`OAuthProtocol.ts`) |
 | Signum.Authorization.AzureAD | `altea-auth-azuread` | `Microsoft.Graph` → plain REST |
 | Signum.Authorization.OpenID | `altea-auth-openid` | discovery cache + `jose` over a locally fetched JWKS |
 | Signum.Authorization.ResetPassword | `altea-auth-reset-password` | |

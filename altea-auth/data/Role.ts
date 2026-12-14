@@ -21,7 +21,7 @@ import type { ExecuteSymbol, DeleteSymbol } from "@altea/altea/data/operations";
 //    cache) — they live in AuthLogic, not on the isomorphic entity.
 //  - `PreSaving` (the trivial-merge name) is an authorization-admin concern and lives in AuthLogic, where
 //    the Save operation computes the name server-side. The trivial-merge `PropertyValidation` is here,
-//    on the three fields it is about.
+//    on the fields it is about.
 
 // A plain numeric entity enum, like OrderState (the proven
 // pattern for entity enum fields that also feed the operation graph).
@@ -36,18 +36,10 @@ export class RoleEntity extends Entity {
     @stringLengthValidator({ min: 2, max: 200 })
     name: string;
 
-    // Signum's three trivial-merge PropertyValidations (RoleEntity.PropertyValidation). A TRIVIAL MERGE
-    // role is not a role anybody wrote: AuthLogic synthesises it to stand for "the union of these N
-    // roles", names it after them (the `PreSaving` below, done server-side in AuthLogic) and nothing else
-    // about it is the admin's to choose. So the three members that WOULD be theirs are pinned — and the
-    // checkbox IS rendered on the Role page (client/admin/Role.tsx), so a user can reach every one of
-    // these states by hand.
-    @validate<RoleEntity>((r, fi) => !r.isTrivialMerge || r.mergeStrategy === MergeStrategy.Union ? null
-        // Signum passes ONE argument to the two-placeholder `{0} should be {1}`, so its message ends in a
-        // literal "{1}"; both halves are filled here.
-        : ValidationMessage._0ShouldBe1.niceToString(fi.niceToString(), Enum.niceName(MergeStrategy, "Union")))
     mergeStrategy: MergeStrategy = MergeStrategy.Union;
 
+    // A trivial merge role is synthesised by AuthLogic and named after its parents; the rules below pin
+    // what would otherwise be the admin's to choose (Signum's RoleEntity.PropertyValidation).
     isTrivialMerge: boolean = false;
 
     // A merge of fewer than two roles is not a merge. Signum's message says "greater than 2" while its

@@ -10,6 +10,8 @@ import { SchemaBuilder } from "@altea/altea/server/schema";
 import type { Table } from "@altea/altea/server/schema/table";
 import { FluentInclude } from "@altea/altea/server/schema/fluentInclude";
 import { Connector } from "@altea/altea/server/connection/connector";
+import { FullTextTableIndex } from "@altea/altea/server/schema/tableIndex";
+import { extractNoTransaction, NoTransactionMode, SqlPreCommand, SqlPreCommandSimple, Spacing } from "@altea/altea/server/sync/sqlPreCommand";
 
 // Index support: automatic FK indexes, field-level @index / @uniqueIndex, class-level
 // composite @uniqueIndex(e => [..]) lambda, the fluent include().withIndex(...), and the
@@ -200,6 +202,48 @@ function uniqueOn(table: Table, field: string): any {
     const name = table.columnsFromFields([field])[0].name;
     return table.indexes.find((ix: any) => ix.unique && ix.columns.length === 1 && ix.columns[0].name === name)!;
 }
+
+// SQL Server refuses full-text DDL inside a user transaction, so — as in Signum — those statements carry a
+// NoTransactionMode and a sync script is split around them before it runs in one.
+describe("Full-text DDL outside the transaction (Signum's NoTransactionMode)", () => {
+    test("catalog BeforeScript, full-text index AfterScript, keyed by the given primary-key name", () => {
+        const { customer, sb } = build();
+        const fake = new FakeConnector(sb.schema);
+        Connector.withConnector(fake, () => {
+            const ft = new FullTextTableIndex(customer, [customer.columns[col(customer, "name")]]);
+            const create = fake.sqlBuilder.createIndex(ft) as SqlPreCommandSimple;
+            assert.equal(create.noTransaction, NoTransactionMode.AfterScript);
+            assert.match(create.sql, /KEY INDEX \[?PK_IdxCustomer\]?/);
+
+            // A table Signum created keeps Signum's PK_<schema>_<table> name: the sync passes it in.
+            const legacy = fake.sqlBuilder.createIndex(ft, "PK_dbo_IdxCustomer") as SqlPreCommandSimple;
+            assert.match(legacy.sql, /KEY INDEX \[?PK_dbo_IdxCustomer\]?/);
+
+            assert.equal((fake.sqlBuilder.createFullTextCatalog("Cat") as SqlPreCommandSimple).noTransaction, NoTransactionMode.BeforeScript);
+            assert.equal((fake.sqlBuilder.dropFullTextIndex(customer.name) as SqlPreCommandSimple).noTransaction, NoTransactionMode.BeforeScript);
+            assert.equal((fake.sqlBuilder.dropFullTextCatalog("Cat") as SqlPreCommandSimple).noTransaction, NoTransactionMode.AfterScript);
+        });
+    });
+
+    test("extractNoTransaction splits a script into before / main / after, keeping order", () => {
+        const s = (sql: string, mode?: NoTransactionMode) => new SqlPreCommandSimple(sql, undefined, mode);
+        const script = SqlPreCommand.combine(Spacing.Double,
+            s("A;"),
+            s("CATALOG;", NoTransactionMode.BeforeScript),
+            SqlPreCommand.combine(Spacing.Simple, s("B;"), s("INDEX1;", NoTransactionMode.AfterScript)),
+            s("INDEX2;", NoTransactionMode.AfterScript),
+            s("C;"))!;
+        const { before, main, after } = extractNoTransaction(script);
+        assert.equal(before?.plainSql(), "CATALOG;");
+        assert.equal(main?.plainSql(), "A;\n\nB;\n\nC;");
+        assert.equal(after?.plainSql(), "INDEX1;\n\nINDEX2;");
+
+        const plain = extractNoTransaction(s("X;"));
+        assert.equal(plain.before, undefined);
+        assert.equal(plain.after, undefined);
+        assert.equal(plain.main?.plainSql(), "X;");
+    });
+});
 
 describe("Field-level @uniqueIndex filtering (Signum's Field.GenerateUniqueIndex)", () => {
     test("a nullable STRING column excludes NULL and '' — so many rows may leave it empty", () => {

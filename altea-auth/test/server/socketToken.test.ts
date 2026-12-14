@@ -22,18 +22,18 @@ describe("authenticateSocketToken", () => {
     function stubAuthenticator(): void {
         AuthTokenServer.authenticators.splice(0);
         AuthTokenServer.authenticators.push(async req =>
-            req.header(AuthTokenServer.authHeader) === "Bearer tok" ? ({ user: "me" } as never) : undefined);
+            req.header(AuthTokenServer.authHeader) === "Bearer tok" ? ({ user: "me", claims: {} } as never) : undefined);
     }
 
     test("the default Authorization header carries the token", async () => {
         stubAuthenticator();
-        assert.deepEqual(await AuthTokenServer.authenticateSocketToken("tok"), { user: "me" });
+        assert.deepEqual(await AuthTokenServer.authenticateSocketToken("tok"), { user: "me", claims: {} });
     });
 
     test("behind Windows sign-in the token rides Altea_Authorization", async () => {
         AuthTokenServer.prepareForWindowsAuthentication();
         stubAuthenticator();
-        assert.deepEqual(await AuthTokenServer.authenticateSocketToken("tok"), { user: "me" });
+        assert.deepEqual(await AuthTokenServer.authenticateSocketToken("tok"), { user: "me", claims: {} });
     });
 
     test("a token no authenticator accepts is rejected", async () => {

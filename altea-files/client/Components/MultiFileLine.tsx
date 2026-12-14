@@ -80,6 +80,10 @@ export class MultiFileLineController<R extends BaseEntity> extends EntityListBas
     fileMember(): { path: string[]; fieldInfo: FieldInfo } {
         const rowType = this.props.ctx.memberType!;
 
+        // A bare file collection (Signum's `MList<FilePathEmbedded>` on a model): the row IS the file.
+        if (this.props.fileField == null && isFileTypeName(rowType.getTypeName()))
+            return { path: [], fieldInfo: this.props.ctx.propertyRoute!.fieldInfo! };
+
         if (this.props.fileField != null) {
             const path = this.props.fileField.split(".");
             return { path, fieldInfo: resolvePath(rowType, path) };
@@ -128,6 +132,8 @@ export class MultiFileLineController<R extends BaseEntity> extends EntityListBas
             return await this.props.createElementFromFile(file);
 
         const { path } = this.fileMember();
+        if (path.length === 0)
+            return file as unknown as R;
         if (path.length > 1)
             throw new Error("MultiFileLine: a nested 'fileField' cannot be built automatically — pass createElementFromFile");
 
@@ -287,7 +293,11 @@ export const MultiFileLine: <R extends BaseEntity>(props: MultiFileLineProps<R>)
 // ---- helpers -------------------------------------------------------------------------------------------
 
 function isFileType(fi: FieldInfo): boolean {
-    return !fi.array && (fi.getTypeName() === "FilePathEmbedded" || fi.getTypeName() === "FileEmbedded");
+    return !fi.array && isFileTypeName(fi.getTypeName());
+}
+
+function isFileTypeName(typeName: string | undefined): boolean {
+    return typeName === "FilePathEmbedded" || typeName === "FileEmbedded";
 }
 
 /** Walk a dotted member path through the reflection metadata to the FieldInfo it names. */

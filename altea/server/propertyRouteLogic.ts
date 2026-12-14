@@ -284,7 +284,18 @@ export function declaredLegacyRoutes(ctor: Type<BaseEntity>): string[] {
         const embedded = !t.array && t.is(EmbeddedEntity) ? t.getFunction() as Type<BaseEntity> | undefined : undefined;
         return embedded == undefined ? [] : declared(embedded, pr.propertyString() + ".");
     });
-    return [...own, ...ofMixins, ...ofEmbeddeds];
+    // Signum's route through an MList ELEMENT of embedded type (`Files/FileLengthString` for an
+    // `MList<FilePathEmbedded>`): altea holds the element on the `@valueField` of a `@part` row, and
+    // generateRoutes does not descend into collections, so the stored row is declared here.
+    const ofCollectionElements = PropertyRoute.generateRoutes(ctor).flatMap(pr => {
+        const t = pr.type;
+        if (!t.array)
+            return [];
+        const element = t.typeInfo().valueField;
+        const embedded = element != null && !element.array && element.is(EmbeddedEntity) ? element.getFunction() as Type<BaseEntity> | undefined : undefined;
+        return embedded == undefined ? [] : declared(embedded, pr.propertyString() + "/");
+    });
+    return [...own, ...ofMixins, ...ofEmbeddeds, ...ofCollectionElements];
 }
 
 // The SYNC mirror of PropertyRouteLogic.properties (see the header): cleanName → path → row.

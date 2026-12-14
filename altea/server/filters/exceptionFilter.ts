@@ -29,6 +29,10 @@ export let includeErrorDetails: (e: unknown) => boolean | Promise<boolean> =
     () => UserHolder.current() != null && PermissionLogic.isAuthorized(BasicPermission.ViewErrorDetails).catch(() => false);
 export let shouldLogException: (e: unknown) => boolean =
     e => !(e instanceof Error && (e.name === "AbortError" || e.name === "OperationCanceledException"));
+// Signum's ExpectsJsonResult. Every ajax call names application/json; a GET that does not is the browser
+// opening a URL itself (a file download), which gets the error as plain text instead.
+export let expectsJsonResult: (req: Request) => boolean =
+    req => req.method !== "GET" || (req.get("accept")?.includes("application/json") ?? false);
 
 // Signum's GetStatus(Type): map well-known exception kinds to HTTP status codes; everything else 500.
 // Matched with `instanceof` against the real framework exception classes (server/exceptions.ts +
@@ -97,8 +101,35 @@ async function handle(error: unknown, req: Request, res: Response): Promise<void
 
     const httpError = await logAndBuildHttpError(error, req);
 
-    // Plain JSON (not the entity Serializer): the client parses the body with JSON.parse.
-    res.status(getStatus(error)).type("application/json").send(JSON.stringify(httpError));
+    res.status(getStatus(error));
+
+    if (expectsJsonResult(req)) {
+        // Plain JSON (not the entity Serializer): the client parses the body with JSON.parse.
+        res.type("application/json").send(JSON.stringify(httpError));
+        return;
+    }
+
+    res.removeHeader("Content-Disposition");
+    res.removeHeader("Cache-Control");
+    res.type("text/plain; charset=utf-8").send(httpErrorToPlainText(httpError));
+}
+
+/** Signum's HttpError.ToPlainText: the error and its inner errors, for a response the browser shows as is. */
+export function httpErrorToPlainText(httpError: HttpError): string {
+    const lines: string[] = [];
+    for (let error: HttpError | null = httpError; error != null; error = error.innerException) {
+        if (error !== httpError)
+            lines.push("", "--- Inner Exception ---");
+
+        lines.push(`${error.exceptionType}: ${error.exceptionMessage}`);
+
+        if (error.exceptionId != null)
+            lines.push(`ExceptionId: ${error.exceptionId}`);
+
+        if (error.stackTrace != null)
+            lines.push(error.stackTrace);
+    }
+    return lines.join("\n") + "\n";
 }
 
 /**

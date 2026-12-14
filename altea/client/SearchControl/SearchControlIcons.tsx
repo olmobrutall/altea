@@ -7,7 +7,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 // Signum keeps them at the bottom of SearchControlLoaded.tsx; nothing here depends on the control, so a
 // module of their own costs nothing and is what lets the help content name them.
 
-export function getResotreDefaultColumnsIcon(): React.ReactElement {
+export function getRestoreDefaultColumnsIcon(): React.ReactElement {
   return <span className="fa-layers fa-fw icon">
     <FontAwesomeIcon aria-hidden={true} icon="table-columns" transform="left-2" color="var(--bs-secondary-color)" />
     <FontAwesomeIcon aria-hidden={true} icon="rotate-left" transform="shrink-4 up-8 right-8" color="var(--bs-body-color)" />

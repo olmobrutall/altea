@@ -464,16 +464,20 @@ export abstract class QueryToken {
 
     // Signum's StringTokens() plus the full-text pair EntityPropertyToken adds on top of it (Signum
     // splits them across two methods; altea's EntityPropertyToken has no string branch of its own, so
-    // both live here). `Translated` is still unported.
+    // both live here), and `Translated` with them.
     //
-    // Both extra tokens are keyed off the token's own PROPERTY ROUTE, which is where altea records the
-    // `@fullTextIndex` (isomorphically, on the FieldInfo) — so a synthetic string token with no route
-    // (ToString, an aggregate) offers neither, which is what Signum's `route != null` guard says too.
+    // The extra tokens are keyed off the token's own PROPERTY ROUTE, which is where altea records the
+    // `@fullTextIndex` / `@translatable` (isomorphically, on the FieldInfo) — so a synthetic string token
+    // with no route (ToString, an aggregate) offers none, which is what Signum's `route != null` guard says
+    // too. A token that only INHERITS its parent's route (`Translated` itself) is not the member either.
     protected stringTokens(options: SubTokensOptions): QueryToken[] {
         const list: QueryToken[] = [tokenFactories!.objectProperty(this, "length", TR_INT, QueryTokenMessage.Length.niceToString(), false)];
-        const fi = this.getPropertyRoute()?.fieldInfo;
-        if (fi == undefined || fi.typeName !== "String")
+        const route = this.getPropertyRoute();
+        const fi = route?.fieldInfo;
+        if (route == undefined || fi == undefined || fi.typeName !== "String" || this.parent?.getPropertyRoute() === route)
             return list;
+        if (route.translatableRouteType() != undefined)
+            list.push(tokenFactories!.translated(this));
         if (fi.hasFullTextIndex)
             list.push(tokenFactories!.fullTextRank(this));
         // Signum's HasSnippet: only a LONG text is worth excerpting (`Size == null || Size > 200`).
@@ -943,6 +947,7 @@ export interface TokenFactories {
     step(parent: QueryToken, stepSize: number): QueryToken;
     fullTextRank(parent: QueryToken): QueryToken;
     stringSnippet(parent: QueryToken): QueryToken;
+    translated(parent: QueryToken): QueryToken;
     vectorDistance(parent: QueryToken): QueryToken;
     count(parent: QueryToken): QueryToken;
     aggregate(aggregateFunction: string, parent: QueryToken | undefined, options?: { filterOperation?: string; value?: unknown; distinct?: boolean; queryName?: QueryName }): QueryToken;

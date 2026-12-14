@@ -55,8 +55,8 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
         const rollback = new Error("rollback");
         try {
             await Transaction.create(async () => {
-                const first = await AuthLogic.getOrCreateTrivialMergeRole([a.toLite(), b.toLite()]);
-                const second = await AuthLogic.getOrCreateTrivialMergeRole([b.toLite(), a.toLite()]);
+                const first = await AuthLogic.getOrCreateTrivialMergeRole(MergeStrategy.Union, [a.toLite(), b.toLite()]);
+                const second = await AuthLogic.getOrCreateTrivialMergeRole(MergeStrategy.Union, [b.toLite(), a.toLite()]);
                 assert.ok(first.is(second), "the second call reuses the merge role created in this transaction");
                 throw rollback;
             });
@@ -65,6 +65,39 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
                 throw e;
         } finally {
             await Transaction.create(async () => { await a.delete(); await b.delete(); });
+        }
+    });
+
+    test("Union and Intersection merges are different roles, and nest", async () => {
+        const stamp = Date.now();
+        const make = (n: string) => RoleEntity.create({ name: "AuthTest_" + n + "_" + stamp, mergeStrategy: MergeStrategy.Union, isTrivialMerge: false, description: null, inheritsFrom: [] });
+        const a = make("A"), b = make("B"), c = make("C");
+        await Transaction.create(async () => { await a.save(); await b.save(); await c.save(); });
+
+        const rollback = new Error("rollback");
+        try {
+            await Transaction.create(async () => {
+                const union = await AuthLogic.getOrCreateTrivialMergeRole(MergeStrategy.Union, [a.toLite(), b.toLite()]);
+                const inter = await AuthLogic.getOrCreateTrivialMergeRole(MergeStrategy.Intersection, [a.toLite(), b.toLite()]);
+                assert.ok(!union.is(inter), "the strategy is part of the identity");
+                assert.ok(inter.toString().includes(" ∩ "), inter.toString());
+
+                const nested = await AuthLogic.getOrCreateTrivialMergeRole(MergeStrategy.Intersection, [union, c.toLite()]);
+                const nestedRole = await nested.retrieve();
+                assert.deepEqual(nestedRole.inheritsFrom.map(i => i.inheritsFrom.key()).sort(), [union.key(), c.toLite().key()].sort(),
+                    "a merge of the other strategy is kept as a parent");
+                assert.ok(nestedRole.name.includes("(" + union.toString() + ")"), nestedRole.name);
+
+                const flat = await AuthLogic.getOrCreateTrivialMergeRole(MergeStrategy.Intersection, [inter, c.toLite()]);
+                const flatRole = await flat.retrieve();
+                assert.equal(flatRole.inheritsFrom.length, 3, "a merge of the same strategy is flattened");
+                throw rollback;
+            });
+        } catch (e) {
+            if (e !== rollback)
+                throw e;
+        } finally {
+            await Transaction.create(async () => { await a.delete(); await b.delete(); await c.delete(); });
         }
     });
 });

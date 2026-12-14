@@ -55,6 +55,7 @@ export const LoginAuthMessage = {
     LoginWith0: msg("Login with {0}"),
     SignInWithMicrosoft: msg("Sign in with Microsoft"),
     InvalidTokenDate0: msg("Invalid token date {0}"),
+    YourSessionHasExpiredPleaseLogInAgain: msg("Your session has expired, please log in again"),
     SignUpWithAzureB2C: msg("Sign up with Azure B2C"),
     SignInWithAzureB2C: msg("Sign in with Azure B2C"),
     LoginWithAzureB2C: msg("Login with Azure B2C"),

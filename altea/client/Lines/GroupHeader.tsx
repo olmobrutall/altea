@@ -1,8 +1,9 @@
 // Ported from Signum.React/Lines/GroupHeader.tsx — copy-paste + fix (import retargeted only).
 import * as React from 'react';
 import { classes } from '../../data/globals';
+import type { StyleContext } from '../TypeContext';
 
-export type HeaderType = "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "display-1" | "display-2" | "display-3" | "display-4" | "display-5" | "display-6" | "display-7" | "lead";
+export type HeaderType = "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "display-1" | "display-2" | "display-3" | "display-4" | "display-5" | "display-6" | "display-7" | "lead" | "label";
 
 /**
  * The level the next section heading should use. The frames render the page or dialog title as the <h1>,
@@ -16,7 +17,10 @@ export function NextHeadingLevel(p: { children: React.ReactNode }): React.ReactE
   return <HeadingLevelContext.Provider value={Math.min(level + 1, 6)}>{p.children}</HeadingLevelContext.Provider>;
 }
 
-export function Title(p: { children: React.ReactNode, type: HeaderType, id?: string }): React.ReactElement {
+export function Title(p: { children: React.ReactNode, type: HeaderType, ctx?: StyleContext, id?: string }): React.ReactElement {
+
+  if (p.type == "label")
+    return <label className={p.ctx?.labelClass} id={p.id}>{p.children}</label>;
 
   if (p.type == "lead")
     return <p className={classes("mt-3", "lead")} id={p.id}>{p.children}</p>;
@@ -39,6 +43,8 @@ export function GroupHeader(p: {
   avoidFieldSet?: boolean | HeaderType;
   children: React.ReactNode;
   className?: string;
+  /** Only used by the "label" HeaderType, to get the labelClass of the form size. */
+  ctx?: StyleContext;
   htmlAttributes?: React.HTMLAttributes<HTMLDivElement>;
   fieldsetClassName?: string
   fieldsetHtmlAttributes?: React.HTMLAttributes<HTMLFieldSetElement>
@@ -67,7 +73,7 @@ export function GroupHeader(p: {
 
     // Only a real heading opens a level for what follows it; "lead" renders a <p> and the fieldset branch
     // below renders a <legend>, and neither is a heading.
-    const rendersHeading = p.avoidFieldSet != true && p.avoidFieldSet != "lead";
+    const rendersHeading = p.avoidFieldSet != true && p.avoidFieldSet != "label" && p.avoidFieldSet != "lead";
     const hasTitle = p.avoidFieldSet != true;
 
     return (
@@ -75,7 +81,7 @@ export function GroupHeader(p: {
         role={p.role}
         {...(p.role ? groupAriaAttributes : undefined)}
         aria-labelledby={p.role && hasTitle ? titleId : undefined}>
-        {hasTitle && <Title type={p.avoidFieldSet as HeaderType} id={titleId}>{p.label}{p.labelIcon} {p.buttons}</Title>}
+        {hasTitle && <Title type={p.avoidFieldSet as HeaderType} ctx={p.ctx} id={titleId}>{p.label}{p.labelIcon} {p.buttons}</Title>}
         {rendersHeading ? <NextHeadingLevel>{p.children}</NextHeadingLevel> : p.children}
       </div>
     );

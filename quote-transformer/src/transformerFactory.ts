@@ -273,7 +273,7 @@ export default function transformerFactory(program: ts.Program, pluginConfig: Pl
           return sourceFile;
 
         const updatedNamedImports = ts.factory.updateNamedImports(importClause.namedBindings, [
-          ...importClause.namedBindings.elements,
+          ...valueSpecifiers(importClause.namedBindings),
           createExParamImportSpecifier(),
         ]);
 
@@ -795,7 +795,7 @@ export default function transformerFactory(program: ts.Program, pluginConfig: Pl
       if (nb == null || !ts.isNamedImports(nb)) return stmt;
       patched = true;
       const newEl = ts.factory.createImportSpecifier(false, undefined, ts.factory.createIdentifier('field'));
-      const newNb = ts.factory.updateNamedImports(nb, [...nb.elements, newEl]);
+      const newNb = ts.factory.updateNamedImports(nb, [...valueSpecifiers(nb), newEl]);
       const clause = stmt.importClause!;
       const newClause = ts.factory.updateImportClause(clause, clause.phaseModifier, clause.name, newNb);
       return ts.factory.updateImportDeclaration(stmt, stmt.modifiers, newClause, stmt.moduleSpecifier, stmt.attributes);
@@ -857,7 +857,7 @@ export default function transformerFactory(program: ts.Program, pluginConfig: Pl
       if (!bySpecifier && !nb.elements.some(e => anchors.has(e.name.text))) return stmt;
       patched = true;
       const newEl = ts.factory.createImportSpecifier(false, undefined, ts.factory.createIdentifier(importName));
-      const newNb = ts.factory.updateNamedImports(nb, [...nb.elements, newEl]);
+      const newNb = ts.factory.updateNamedImports(nb, [...valueSpecifiers(nb), newEl]);
       const clause = stmt.importClause!;
       const newClause = ts.factory.updateImportClause(clause, clause.phaseModifier, clause.name, newNb);
       return ts.factory.updateImportDeclaration(stmt, stmt.modifiers, newClause, stmt.moduleSpecifier, stmt.attributes);
@@ -1582,4 +1582,9 @@ export default function transformerFactory(program: ts.Program, pluginConfig: Pl
       ts.isIdentifier(name) ? name.text :
         undefined;
   }
+}
+
+// A rebuilt import is no longer elided per specifier, so an inline `type X` would reach the emitted JavaScript.
+function valueSpecifiers(nb: ts.NamedImports): ts.ImportSpecifier[] {
+  return nb.elements.filter(e => !e.isTypeOnly);
 }

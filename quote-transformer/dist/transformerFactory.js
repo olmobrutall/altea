@@ -216,7 +216,7 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
                 if (hasExParamNamedImport(importClause.namedBindings))
                     return sourceFile;
                 const updatedNamedImports = ts.factory.updateNamedImports(importClause.namedBindings, [
-                    ...importClause.namedBindings.elements,
+                    ...valueSpecifiers(importClause.namedBindings),
                     createExParamImportSpecifier(),
                 ]);
                 const updatedClause = ts.factory.updateImportClause(importClause, importClause.phaseModifier, importClause.name, updatedNamedImports);
@@ -647,7 +647,7 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
                 return stmt;
             patched = true;
             const newEl = ts.factory.createImportSpecifier(false, undefined, ts.factory.createIdentifier('field'));
-            const newNb = ts.factory.updateNamedImports(nb, [...nb.elements, newEl]);
+            const newNb = ts.factory.updateNamedImports(nb, [...valueSpecifiers(nb), newEl]);
             const clause = stmt.importClause;
             const newClause = ts.factory.updateImportClause(clause, clause.phaseModifier, clause.name, newNb);
             return ts.factory.updateImportDeclaration(stmt, stmt.modifiers, newClause, stmt.moduleSpecifier, stmt.attributes);
@@ -708,7 +708,7 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
                 return stmt;
             patched = true;
             const newEl = ts.factory.createImportSpecifier(false, undefined, ts.factory.createIdentifier(importName));
-            const newNb = ts.factory.updateNamedImports(nb, [...nb.elements, newEl]);
+            const newNb = ts.factory.updateNamedImports(nb, [...valueSpecifiers(nb), newEl]);
             const clause = stmt.importClause;
             const newClause = ts.factory.updateImportClause(clause, clause.phaseModifier, clause.name, newNb);
             return ts.factory.updateImportDeclaration(stmt, stmt.modifiers, newClause, stmt.moduleSpecifier, stmt.attributes);
@@ -1320,5 +1320,9 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
             ts.isIdentifier(name) ? name.text :
                 undefined;
     }
+}
+// A rebuilt import is no longer elided per specifier, so an inline `type X` would reach the emitted JavaScript.
+function valueSpecifiers(nb) {
+    return nb.elements.filter(e => !e.isTypeOnly);
 }
 //# sourceMappingURL=transformerFactory.js.map

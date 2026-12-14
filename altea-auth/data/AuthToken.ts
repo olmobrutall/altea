@@ -1,7 +1,7 @@
 import { reflect } from "@altea/altea/data/reflection";
 import { EmbeddedEntity } from "@altea/altea/data/entity";
 import { unit } from "@altea/altea/data/decorators";
-import { dateInPastValidator } from "@altea/altea/data/validators";
+import { dateInPastValidator, numberIsValidator, validate, ComparisonType, ValidationMessage } from "@altea/altea/data/validators";
 import { Temporal, type int, toInt } from "@altea/altea/data/basics";
 
 /**
@@ -28,4 +28,16 @@ export class AuthTokenConfigurationEmbedded extends EmbeddedEntity {
      */
     @dateInPastValidator()
     refreshAnyTokenPreviousTo: Temporal.PlainDateTime | null = null;
+
+    /** Hours after the login after which a token cannot be used or refreshed: the user has to log in again. Null: no limit. */
+    @unit("hours")
+    @numberIsValidator(ComparisonType.GreaterThan, 0)
+    maxSessionDuration: int | null;
+
+    /** Hours without any request after which a token cannot be used (a token is refreshed at most every `refreshTokenEvery`). Null: no limit. */
+    @unit("hours")
+    @numberIsValidator(ComparisonType.GreaterThan, 0)
+    @validate<AuthTokenConfigurationEmbedded>((c, fi) => c.maxIdleTime == null || c.maxIdleTime * 60 > c.refreshTokenEvery ? null
+        : ValidationMessage._0ShouldBeGreaterThan1.niceToString(fi.niceToString(), AuthTokenConfigurationEmbedded.nicePropertyName(a => a.refreshTokenEvery)))
+    maxIdleTime: int | null;
 }

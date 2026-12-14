@@ -72,6 +72,7 @@ export interface EntityListBaseProps<R extends BaseEntity> extends LineBaseProps
   fatLite?: boolean;
 
   filterRows?: (ctxs: TypeContext<R>[]) => TypeContext<R>[]; /*Not only filter, also order/skip/take*/
+  mandatoryFromFilterRows?: boolean; /*The mandatory mark is shown when filterRows leaves no rows, instead of when the whole list is empty*/
   onAddElement?: (list: R[], newRow: R) => void;
 }
 
@@ -212,6 +213,18 @@ export abstract class EntityListBaseController<P extends EntityListBaseProps<R>,
   // Convenience for line subclasses (e.g. EntityStrip autocomplete select): wrap a value + add it.
   async addValue(value: unknown): Promise<void> {
     this.addElement(await this.valueToRow(value));
+  }
+
+  override get mandatoryClass(): "sf-mandatory-warning" | "sf-mandatory" | null {
+    const p = this.props;
+    if (p.mandatoryFromFilterRows && p.filterRows && p.mandatory && p.ctx.value != null) {
+      if (this.getMListItemContext(p.ctx).length > 0)
+        return null;
+
+      return p.mandatory == "warning" ? "sf-mandatory-warning" : "sf-mandatory";
+    }
+
+    return super.mandatoryClass;
   }
 
   // ---- element contexts / list ----

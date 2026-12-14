@@ -183,6 +183,7 @@ app file wins a collision.
 | authorization | `ALTEA_AUTH_TEST_DB` | `pnpm --filter @altea/altea-auth test:postgres` |
 | cache | `ALTEA_CACHE_TEST_DB` | `pnpm --filter @altea/altea-cache test:postgres` |
 | isolation | `ALTEA_ISOLATION_TEST_DB` | `pnpm --filter @altea/altea-isolation test:postgres` |
+| translations | `ALTEA_TRANSLATIONS_TEST_DB` | `pnpm --filter @altea/altea-translations test:postgres` |
 
 First run: seed that suite's database with the matching `gen:postgres` (it cleans and regenerates it).
 Adding a DECLARED SYMBOL to a module means its suite's database needs regenerating, or every test fails on

@@ -20,7 +20,12 @@
     }
   },
   "scripts": {
-    "build": "tspc -b"
+    "build": "tspc -b",
+    "test": "tspc -b && vitest run",
+    "gen:postgres": "tspc -b && node --enable-source-maps --import @altea/altea/register.mjs --env-file=.env.postgres dist/test/server/generateEnvironment.js",
+    "gen:sqlserver": "tspc -b && node --enable-source-maps --import @altea/altea/register.mjs --env-file=.env.sqlserver dist/test/server/generateEnvironment.js",
+    "test:postgres": "tspc -b && vitest run --mode postgres",
+    "test:sqlserver": "tspc -b && vitest run --mode sqlserver"
   },
   "keywords": [],
   "author": "Olmo del Corral",

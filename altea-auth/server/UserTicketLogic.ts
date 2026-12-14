@@ -31,7 +31,7 @@ import { AuthLogic } from "./AuthLogic";
 //  - `UnsafeDelete()` → `executeDelete()`, except the "too many tickets" sweep, which does not translate
 //    see cleanExpiredTickets.
 //  - `UserGraph.OnDeactivated` has no counterpart: altea's user state machine lives in AuthLogic, and
-//    Signum's own AutoDeactivate branch bypasses that event and calls `RemoveTickets` directly anyway. So
+//    Signum's own MakeDormant branch bypasses that event and calls `RemoveTickets` directly anyway. So
 //    both operations reach `removeTickets` through one slot AuthLogic owns — filled in `start`.
 //  - `[AutoExpressionField] UserTickets()` → a `withQuoted` prototype member plus the query-token
 //    registration, the shape altea-view-log uses; hence the module augmentation below.
@@ -72,7 +72,7 @@ export namespace UserTicketLogic {
             { niceName: () => UserTicketEntity.nicePluralName() });
 
         // Signum wires this two different ways — `UserGraph.OnDeactivated += …` for Deactivate, and a
-        // direct `UserTicketLogic.RemoveTickets(u)` inside AutoDeactivate. Both mean "a user who can no
+        // direct `UserTicketLogic.RemoveTickets(u)` inside MakeDormant. Both mean "a user who can no
         // longer log in must not stay remembered on their devices", so altea has ONE slot on AuthLogic
         // that both operations call, filled here.
         AuthLogic.onRemoveUserTickets = removeTickets;

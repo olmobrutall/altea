@@ -539,9 +539,10 @@ export async function synchronizeTablesScript(replacements: Replacements): Promi
             Spacing.Simple,
             modelIndexMap(sqlBuilder, tab),
             diffIndexMap(dif),
-            (i, mix) => sqlBuilder.createIndex(mix),
+            // An existing table keeps its own primary-key name, which a full-text index is keyed by.
+            (i, mix) => sqlBuilder.createIndex(mix, dif.primaryKeyName?.name),
             undefined,
-            (i, mix, dix) => !dix.indexEquals(dif, mix, isPostgres) ? sqlBuilder.createIndex(mix) : undefined,
+            (i, mix, dix) => !dix.indexEquals(dif, mix, isPostgres) ? sqlBuilder.createIndex(mix, dif.primaryKeyName?.name) : undefined,
         ),
     );
 

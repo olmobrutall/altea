@@ -73,8 +73,8 @@ export class FrameModalProxy<T extends BaseEntity> extends EntityButtonContainer
     }
 
     /** Execute a Delete operation: the modal goes away instead of refreshing. */
-    async delete(operation: DeleteSymbol<T & Entity>, options?: { consumeAlert?: boolean; groupId?: string }): Promise<void> {
-        await this.operationClick(operation, options?.groupId);
+    async delete(operation: DeleteSymbol<T & Entity>, options?: { consumeAlert?: boolean; groupId?: string; buttonIndex?: number }): Promise<void> {
+        await this.operationClick(operation, options?.groupId, options?.buttonIndex);
         if (options?.consumeAlert !== false)
             await closeMessageModal(this.modal.page(), "yes");
 

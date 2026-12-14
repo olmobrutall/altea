@@ -101,6 +101,7 @@ export function EntityCheckboxList<R extends BaseEntity>(props: EntityCheckboxLi
 
   return (
     <GroupHeader className={classes("sf-checkbox-list", c.getErrorClass("border"))}
+      ctx={p.ctx}
       label={p.label}
       labelIcon={p.labelIcon}
       avoidFieldSet={p.avoidFieldSet}

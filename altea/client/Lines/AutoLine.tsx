@@ -27,6 +27,7 @@ import { EntityTable } from './EntityTable'
 import { EntityRepeater } from './EntityRepeater'
 import { EntityCombo } from './EntityCombo'
 import { EntityCheckboxList } from './EntityCheckboxList'
+import { EnumCheckboxList } from './EnumCheckboxList'
 import { MultiValueLine } from './MultiValueLine'
 
 export interface AutoLineProps extends LineBaseProps<any> {
@@ -86,6 +87,9 @@ export namespace AutoLine {
     //   - value collection whose value is a scalar → MultiValueLine (not ported yet);
     //   - no @valueField (owned 1-N part rows) → EntityTable / EntityRepeater (not ported yet).
     if (fi.array) {
+      if (fi.getEnum() != null)
+        return p => <EnumCheckboxList {...p as any} />;
+
       // Owned polymorphic rows (@implementedBy / @implementedByAll) have no uniform @valueField or
       // column set → per-row EntityRepeater. Checked FIRST so the single-row-type `typeInfo()` below
       // never sees a multi-type reference.
@@ -104,6 +108,8 @@ export namespace AutoLine {
             return p => <EntityCheckboxList {...p} />;
           return p => <EntityStrip {...p} />;
         }
+        if (vf.isEnum)
+          return p => <EnumCheckboxList {...p as any} />;
         return p => <MultiValueLine {...p} />;
       }
       return p => <EntityTable {...p} />;

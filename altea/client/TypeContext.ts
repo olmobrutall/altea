@@ -465,7 +465,7 @@ export class TypeContext<T> extends StyleContext {
 
   // The root entity of this context tree — the one the frame keys ModelState by. Walks up the parent
   // chain to the topmost TypeContext and returns its value when it is a BaseEntity.
-  private rootEntity(): BaseEntity | undefined {
+  rootEntity(): BaseEntity | undefined {
     let c: TypeContext<any> = this;
     while (c.parent instanceof TypeContext)
       c = c.parent;

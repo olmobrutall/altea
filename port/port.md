@@ -2037,7 +2037,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     containing a `|`.
   - **`UserGraph.OnDeactivated` becomes one slot, `AuthLogic.onRemoveUserTickets`.** Signum reaches
     UserTicket two ways from the same graph — the event for `Deactivate`, a direct
-    `UserTicketLogic.RemoveTickets` inside `AutoDeactivate` — and altea's user state machine lives in
+    `UserTicketLogic.RemoveTickets` inside `MakeDormant` — and altea's user state machine lives in
     AuthLogic, so both operations call one slot the module fills. (Signum also resets its
     `RecentlyUsersDisabled` GlobalLazy there; altea has no such cache — it is an auth-TOKEN concern.)
   - the "too many tickets" sweep is Signum's `.OrderByDescending(…).Skip(Max).UnsafeDelete()`, i.e. a
@@ -2723,7 +2723,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   cast through `unknown` cannot be quoted).
 - **`AlertLogic.attendAllAlertsOf(query)`** — Signum's `AttendAllAlerts(this IQueryable<AlertEntity>)`.
 - **`AuthLogic.onDeactivated`** — Signum's `UserGraph.OnDeactivated` event: app handlers, run by Deactivate
-  only (not AutoDeactivate, as in Signum).
+  only (not MakeDormant, as in Signum).
 - **The MIME table knows `.msg` and `.rtf`** (ASP.NET's FileExtensionContentTypeProvider does), for an
   attachment whitelist naming Outlook messages or RTF.
 - **LEGACY MODE: a dashboard part content carries the owner conditions** (`DashboardLogic.
@@ -2993,3 +2993,40 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     ported (it has no caller in Signum).
   - NOT ported: the CLIENT — `QueryTokenType.Nested` on the wire and the SearchControl's nested cells. A
     picker only offers the token when it asks for `CanNested`, which today is the template token builder.
+
+- **Signum `6b0186266a..c64e175534`, checked as a whole.** Most of the range had already landed through
+  the "(Signum parity)" commits. This pass ported what was left:
+  - `61e2b2742d`: on Postgres the alias generator never hands out `set`, which `UPDATE t set SET …` reads
+    as the keyword.
+  - `99cdcd730c`: the search help texts, with the fragmented FilterHelp sentences replaced by whole
+    templates, the column-menu labels reused from `JavascriptMessage`, and
+    `getRestoreDefaultColumnsIcon` spelled correctly (no alias for the old name).
+  - `8d5c4fa6b0` (its Word half): regenerating an office template keeps an identical file and saves a
+    changed one as a NEW row instead of lifting immutability. It saves only when something changed.
+  - `4300d5b9bf` (its import half): the auth-rules XML import regenerates condition rows whose stored
+    `rowOrder` is not 0..n-1.
+  - Deliberately different: `3720bde990` calls `handlePopupResponse` from `registerAzureADAuthenticator`,
+    while altea keeps it exported for the app entry to call first. That keeps the popup from booting the
+    application at all.
+  - N/A: `81bc46b2af` (no `IsValueHidden` / `MListElementPropertyToken`), `15eb01373c` / `f4a204148c` (no
+    `IsWriting` scope, no disposable half on `preUnsafeDelete`), `1b7d9d47a1` (the suite owns the
+    Playwright launch), and the NuGet, MSBuild and .NET-11 commits.
+
+- **Signum `c64e175534..e73a2fe8a7`**:
+  - **Trivial merge roles for Intersection, and nested** (`cf680831b9`, `ea1cf4acd1`, `f5efd2f5fb`).
+    `getOrCreateTrivialMergeRole` takes the strategy first. It flattens only parents of the same strategy,
+    and finds an existing role by strategy and parents rather than by name. A role created earlier in the
+    transaction is retrieved, as Signum's `?? a.Retrieve()`. Names use ` ∩ ` for an Intersection and wrap
+    a nested trivial parent in parentheses. Renaming a role renames its trivial dependants transitively.
+    Deleting a role on import replaces it in its trivial dependants: an Intersection loses its users to the
+    Min User role, since dropping a parent would widen it. `RoleEntity` no longer pins a trivial merge to Union. `Upgrade_20261211_TrivialMergeStrategy` adds the strategy argument to an application's calls
+    (and renames `getResotreDefaultColumnsIcon`).
+  - **AuthToken: AES-GCM and session limits** (`6b350905c3`). Tokens are AES-256-GCM, with the key derived
+    by PBKDF2 using Signum's salt. Unlike Signum (`AcceptLegacyTokens`), the old AES-128-CBC tokens are not
+    read at all: a deploy logs every open session out once. The payload's `s` is the login time: it is kept on
+    refresh and on a re-login of the same user, and is exposed as the `SessionStart` claim.
+    `AuthTokenConfigurationEmbedded` gains `maxSessionDuration` / `maxIdleTime` (hours), so an
+    application's configuration table needs a `sync`.
+  - **App Grants** (`07c1ebc13e` and the AppGrants commits) are the new `@altea/altea-auth-app-grants`, see
+    [AppGrants.md](AppGrants.md). The same range's AzureAD fix is in too: a token issued to another application
+    (`azp` / `appid`) no longer logs in, unless `extraValidAudiences` or `allowFullLoginFromOtherApplications` says so.

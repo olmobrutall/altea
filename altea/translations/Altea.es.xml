@@ -584,10 +584,9 @@
     <Member Name="YoureTryingToCloseAnEntityWithChanges" Description="Estás tratando de cerrar una entidad con cambios" />
   </Type>
   <Type Name="SearchHelpMessage">
-    <Member Name="AllowToSelectMultipleValues" Description="Permite seleccionar varios valores." />
+    <Member Name="AnyColumnOfTheQuery0Like1AnyFieldOfThe2YouSeeWhenYouClickThe3IconOrAFieldOfARelatedEntity" Description="Cualquier columna de la consulta {0} (como {1}), cualquier campo de {2} que vea al hacer clic en el icono {3}, o un campo de una entidad relacionada." />
+    <Member Name="AnyFieldOfThe0Like1AnyOtherFieldYouSeeWhenYouOpenA0WithThe2IconOrAFieldOfARelatedEntity" Description="Cualquier campo de {0} (como {1}), cualquier otro campo que vea al abrir un {0} con el icono {2}, o un campo de una entidad relacionada." />
     <Member Name="AnyNewColumnShouldEitherBeAnAggregate0OrItWillBeConsideredANewGroupKey1" Description="Cualquier columna nueva debe ser un agregado {0}, o se considerará una nueva clave de agrupación {1}." />
-    <Member Name="AQueryExpressionCouldBeAnyColumnOfThe" Description="Una expresión de consulta puede ser cualquier columna de la" />
-    <Member Name="AQueryExpressionCouldBeAnyFieldOfThe" Description="Una expresión de consulta puede ser cualquier campo de la" />
     <Member Name="Ascending" Description="Ascendente" />
     <Member Name="CanBeUsedAsTheFirstItemCountsTheNumberOfRowsOnEachGroup" Description="Se puede usar como primer elemento y cuenta el número de filas de cada grupo." />
     <Member Name="ChangeColumns" Description="Cambiar columnas" />
@@ -599,20 +598,14 @@
     <Member Name="Doing0InTheRowWillSelectTheEntityAndCloseTheModalAutomaticallyAlternativelyYouCanSelectOneEntityAndClickOK" Description="Al hacer {0} en la fila se seleccionará la entidad y se cerrará el diálogo automáticamente; también puede seleccionar una entidad y hacer clic en Aceptar." />
     <Member Name="DoubleClick" Description="doble clic" />
     <Member Name="EditColumn" Description="Editar columna" />
-    <Member Name="EqualsDistinctGreaterThan" Description="Igual, Distinto, MayorQue." />
-    <Member Name="Etc" Description="etc..." />
     <Member Name="FinallyYouCanStopGroupingBy0InAColumnHeaderAndSelect1" Description="Por último, puede dejar de agrupar haciendo {0} en una cabecera de columna y seleccionando {1}" />
     <Member Name="GroupByThisColumn" Description="Agrupar por esta columna" />
     <Member Name="GroupedBy" Description="Agrupado por" />
     <Member Name="GroupHelp" Description="Ayuda de agrupación" />
     <Member Name="GroupingResultsByOneOrMoreColumn" Description="Agrupar los resultados por una (o varias) columnas" />
-    <Member Name="IconOrAnyRelatedEntity" Description="icono) o de cualquier entidad relacionada." />
     <Member Name="InsertColumn" Description="Insertar columna" />
     <Member Name="InSql" Description="en SQL" />
-    <Member Name="Like" Description="como" />
     <Member Name="OnceGroupingYouCanFilterNormallyOrUsingAggregatesAsTheField0" Description="Una vez agrupado, puede filtrar con normalidad o usando agregados como campo ({0})." />
-    <Member Name="OrAnyOtherFieldThatYouSeeInThe" Description="o cualquier otro campo que vea en la" />
-    <Member Name="OrAnyOtherFieldThatYouSeeInTheProjectWhenYouClick" Description="o cualquier otro campo que vea en el proyecto al hacer clic en" />
     <Member Name="OrderingResults" Description="Ordenar los resultados" />
     <Member Name="Rearrange" Description="reordenar" />
     <Member Name="RemoveColumn" Description="Eliminar columna" />
@@ -624,13 +617,10 @@
     <Member Name="Shift" Description="Mayús" />
     <Member Name="The0IsVeryPowerfulButCanBeIntimidatingTakeSomeTimeToLearnHowToUseItWillBeWorthIt" Description="El {0} es muy potente, pero puede intimidar. Tómese un rato para aprender a usarlo... ¡merecerá la pena!" />
     <Member Name="TheBasics" Description="Lo básico" />
-    <Member Name="TheOperationThatWillBeUsedToCompareThe" Description="La operación que se usará para comparar el" />
-    <Member Name="TheValueThatWillBeComparedWithThe" Description="El valor que se comparará con el" />
+    <Member Name="TheOperationUsedToCompareThe0WithThe1Like2" Description="La operación usada para comparar el {0} con el {1}, como {2}." />
+    <Member Name="TheValueThe0IsComparedWithItUsuallyHasTheSameTypeAsTheFieldButSomeOperatorsLike1And2AllowSelectingMultipleValues" Description="El valor con el que se compara el {0}. Normalmente tiene el mismo tipo que el campo, pero algunos operadores como {1} y {2} permiten seleccionar varios valores." />
     <Member Name="TrickYouCan0OnA1AndChoose2ToQuicklyFilterByThisColumnEvenMoreYouCan3ToFilterByThis4Directly" Description="Truco: puede {0} sobre una {1} y elegir {2} para filtrar rápidamente por esa columna. Es más, puede {3} para filtrar directamente por este {4}." />
-    <Member Name="TypicallyHasTheSameTypeAsTheFieldButSomeOperatorsLike" Description="normalmente tiene el mismo tipo que el campo, pero algunos operadores como" />
     <Member Name="WhenInsertingTheNewColumnWillBeAddedBeforeOrAfterTheSelectedColumnDependingWhereYou0" Description="Al insertar, la nueva columna se añadirá antes o después de la columna seleccionada, según dónde {0}." />
-    <Member Name="WhenYouClick" Description="Cuando hace clic en" />
-    <Member Name="WithThe" Description="con el" />
     <Member Name="YouAreEditingAColumnLetMeExplainWhatEachFieldDoes" Description="Está editando una columna; le explico qué hace cada campo:" />
     <Member Name="YouAreNotLimitedToTheColumnsYouSeeTheDefaultColumnsCanBeChangedBy0InAColumnHeaderAndThenSelect123" Description="¡No está limitado a las columnas que ve! Las columnas por defecto se pueden cambiar haciendo {0} en una cabecera de columna y seleccionando después {1}, {2} o {3}." />
     <Member Name="YouCanAlso0TheColumnsByDraggingAndDroppingThemToAnotherPosition" Description="También puede {0} las columnas arrastrándolas y soltándolas en otra posición." />

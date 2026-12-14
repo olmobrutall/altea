@@ -7,7 +7,7 @@ import type { TableIndex } from '../schema/tableIndex';
 import { FullTextTableIndex, fullTextChangeTrackingSql, FULL_TEXT_INDEX_NAME } from '../schema/tableIndex';
 import { VectorTableIndex, pgVectorIndexMethod, pgVectorOperatorClass, sqlVectorMetric } from '../schema/tableIndex';
 import type { DiffColumn, DiffTable } from './diffModels';
-import { SqlPreCommand, SqlPreCommandSimple, SqlPreCommandWithHistory, Spacing } from './sqlPreCommand';
+import { SqlPreCommand, SqlPreCommandSimple, SqlPreCommandWithHistory, Spacing, NoTransactionMode } from './sqlPreCommand';
 import { chopHash, codify, HASH_SIZE } from './stringHash';
 import { VERSIONING_FUNCTION, VERSIONING_FUNCTION_LEGACY } from './postgres/versioning';
 
@@ -384,9 +384,9 @@ export class SqlBuilder {
     // CreateIndexBasic; clustered/partitioned/indexed-view variants are deferred). Postgres
     // and SQL Server share this shape once the default-filegroup `ON 'PRIMARY'` is dropped.
     // `index.where` is already the rendered SQL predicate (translated at registration time).
-    createIndex(index: TableIndex): SqlPreCommand {
+    createIndex(index: TableIndex, keyIndexName?: string): SqlPreCommand {
         if (index instanceof FullTextTableIndex)
-            return this.createFullTextIndex(index);
+            return this.createFullTextIndex(index, keyIndexName);
         if (index instanceof VectorTableIndex)
             return this.createVectorIndex(index);
         const name = this.sqlEscape(this.indexName(index));
@@ -413,10 +413,13 @@ export class SqlBuilder {
     //
     // SQL Server needs a FULLTEXT CATALOG object + a CREATE FULLTEXT INDEX bound to the table's PK
     // (KEY INDEX). Postgres materialises a persisted tsvector column (emitted by columnLine) and a
-    // GIN index over it. Signum marks the SQL Server statements NoTransaction (full-text DDL cannot
-    // run inside a transaction); altea executes generation/sync leaves in autocommit (each statement
-    // is its own batch), so no transaction wrapper is added — the same effect without a mode flag.
-    createFullTextIndex(index: FullTextTableIndex): SqlPreCommand {
+    // GIN index over it. The SQL Server statements are marked NoTransaction, as Signum's are: full-text
+    // DDL cannot run inside a user transaction, and a sync script is applied in one.
+    //
+    // `keyIndexName` is the name the table's primary key ACTUALLY has, when the table already exists.
+    // altea names a primary key `PK_<table>`, Signum `PK_<schema>_<table>`, so on a database Signum
+    // created the generated name is not there and SQL Server rejects the KEY INDEX.
+    createFullTextIndex(index: FullTextTableIndex, keyIndexName?: string): SqlPreCommand {
         if (this.isPostgres) {
             const name = this.sqlEscape(this.indexName(index));
             const col = this.sqlEscape(index.postgres.tsVectorColumnName);
@@ -425,7 +428,7 @@ export class SqlBuilder {
         const sqls = index.sqlServer;
         const columns = index.columns.map(c => this.sqlEscape(c.name)).join(', ');
         // The full-text index is keyed by the table's (unique) primary-key index — its name.
-        const keyIndex = this.sqlEscape(this.primaryKeyName(index.table.name.name));
+        const keyIndex = this.sqlEscape(keyIndexName ?? this.primaryKeyName(index.table.name.name));
         const options = [
             sqls.changeTracking != null ? `CHANGE_TRACKING = ${fullTextChangeTrackingSql(sqls.changeTracking)}` : undefined,
             sqls.stoplistName != null ? `STOPLIST = ${sqls.stoplistName}` : undefined,
@@ -437,18 +440,18 @@ export class SqlBuilder {
             `ON ${this.sqlEscape(sqls.catalogName)}`,
             options.length > 0 ? `WITH ${options.join(', ')}` : undefined,
         ].filter((l): l is string => l != null);
-        return new SqlPreCommandSimple(lines.join('\n') + ';');
+        return new SqlPreCommandSimple(lines.join('\n') + ';', undefined, NoTransactionMode.AfterScript);
     }
 
     // DROP FULLTEXT INDEX targets the table, not a named index (Signum's DropIndex FullTextIndex).
     dropFullTextIndex(tableName: ObjectName): SqlPreCommand {
-        return new SqlPreCommandSimple(`DROP FULLTEXT INDEX ON ${this.objectName(tableName)};`);
+        return new SqlPreCommandSimple(`DROP FULLTEXT INDEX ON ${this.objectName(tableName)};`, undefined, NoTransactionMode.BeforeScript);
     }
 
     // ---- Vector indexes (Signum's CreateIndex VectorTableIndex branch) -------
     //
     // SQL Server: CREATE VECTOR INDEX … WITH (METRIC, TYPE[, MAXDOP]) (a separate batch — vector
-    // DDL cannot run in a transaction, satisfied by altea's autocommit leaf execution). Postgres:
+    // DDL cannot run in a transaction, so it is marked NoTransaction AfterScript as in Signum). Postgres:
     // a pgvector `USING hnsw|ivfflat (col <operator_class>)` index, optionally WITH (lists = n).
     createVectorIndex(index: VectorTableIndex): SqlPreCommand {
         const name = this.sqlEscape(this.indexName(index));
@@ -467,7 +470,7 @@ export class SqlBuilder {
             `TYPE = '${ss.indexType}'`,
             ss.maxDegreeOfParallelism != null ? `MAXDOP = ${ss.maxDegreeOfParallelism}` : undefined,
         ].filter((o): o is string => o != null);
-        return new SqlPreCommandSimple(`CREATE VECTOR INDEX ${name} ON ${table}(${col}) WITH (${options.join(', ')});`);
+        return new SqlPreCommandSimple(`CREATE VECTOR INDEX ${name} ON ${table}(${col}) WITH (${options.join(', ')});`, undefined, NoTransactionMode.AfterScript);
     }
 
     // CREATE EXTENSION IF NOT EXISTS "vector" (Signum's CreateExtensionIfNotExist) — Postgres only,
@@ -478,11 +481,11 @@ export class SqlBuilder {
 
     // SQL Server FULLTEXT CATALOG management (Signum's CreateFullTextCatallog / DropFullTextCatallog).
     createFullTextCatalog(catalogName: string): SqlPreCommand {
-        return new SqlPreCommandSimple(`CREATE FULLTEXT CATALOG ${this.sqlEscape(catalogName)};`);
+        return new SqlPreCommandSimple(`CREATE FULLTEXT CATALOG ${this.sqlEscape(catalogName)};`, undefined, NoTransactionMode.BeforeScript);
     }
 
     dropFullTextCatalog(catalogName: string): SqlPreCommand {
-        return new SqlPreCommandSimple(`DROP FULLTEXT CATALOG ${this.sqlEscape(catalogName)};`);
+        return new SqlPreCommandSimple(`DROP FULLTEXT CATALOG ${this.sqlEscape(catalogName)};`, undefined, NoTransactionMode.AfterScript);
     }
 
     // ---- Constraint naming --------------------------------------------------

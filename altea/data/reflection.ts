@@ -1004,18 +1004,27 @@ export type { FileInfo } from './registration';
  * (`ToolbarMenuEntity_Element.decorateField(e => e.content, implementedBy(…))`) copies it first.
  */
 export function getOwnFieldInfo(typeInfo: TypeInfo, key: string): FieldInfo {
-    const fi = getOrCreateFieldInfo(typeInfo, key);
-    const base = typeInfo.ctor == null ? undefined : (Object.getPrototypeOf(typeInfo.ctor) as any)?.[typeInfoKey] as TypeInfo | undefined;
-    if (base?.fields[key] !== fi)
-        return fi;
-    const own = Object.assign(new FieldInfo(key), fi);
-    typeInfo.fields[key] = own;
-    return own;
+    return getOrCreateFieldInfo(typeInfo, key);
 }
 
+/**
+ * The FieldInfo a decorator on `typeInfo`'s class writes to. An inherited field is first copied (its arrays
+ * too), so a subclass that redeclares or decorates a field never changes its base or its siblings.
+ */
 export function getOrCreateFieldInfo(typeInfo: TypeInfo, key: string): FieldInfo {
     const existing = typeInfo.fields[key];
-    if (existing) return existing;
+    if (existing) {
+        const base = typeInfo.ctor == null ? undefined : (Object.getPrototypeOf(typeInfo.ctor) as any)?.[typeInfoKey] as TypeInfo | undefined;
+        if (base?.fields[key] !== existing)
+            return existing;
+        const own = Object.assign(new FieldInfo(key), existing);
+        own.validators = [...existing.validators];
+        if (existing.customLite != null)
+            own.customLite = [...existing.customLite];
+        Object.defineProperty(own, "declaringType", { value: existing.declaringType, enumerable: false, writable: true, configurable: true });
+        typeInfo.fields[key] = own;
+        return own;
+    }
     const created = new FieldInfo(key);
     // Owner is known here (inherited fields keep their declaring type). NON-ENUMERABLE on purpose: it is
     // a back-reference (FieldInfo → TypeInfo → fields → FieldInfo) that would make the field graph

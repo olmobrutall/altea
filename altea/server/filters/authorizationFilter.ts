@@ -13,14 +13,14 @@ import type { RequestFilter } from "./requestFilter";
  *
  * Undefined (no auth module installed) → no enforcement: the framework runs open.
  */
-export type AuthorizeRequest = (meta: HttpMeta) => void;
+export type AuthorizeRequest = (meta: HttpMeta) => void | Promise<void>;
 let _authorizeRequest: AuthorizeRequest | undefined;
 export function setAuthorizeRequest(fn: AuthorizeRequest | undefined): void { _authorizeRequest = fn; }
 export function getAuthorizeRequest(): AuthorizeRequest | undefined { return _authorizeRequest; }
 
 /** Deny the request unless the installed gate allows it. Secure-by-default lives in the gate, not here. */
 export const authorizationFilter: RequestFilter = async (ctx, next) => {
-    _authorizeRequest?.(ctx.meta);
+    await _authorizeRequest?.(ctx.meta);
     await next();
 };
 

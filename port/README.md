@@ -49,6 +49,7 @@ before acting on a "not ported" or "not yet" note anywhere in the tree.
 
 | Page | Module |
 | --- | --- |
+| [AppGrants.md](AppGrants.md) | `@altea/altea-auth-app-grants` |
 | [Auth.md](Auth.md) | `@altea/altea-auth` |
 | [AuthDirectory.md](AuthDirectory.md) | `@altea/altea-auth-azuread`, `@altea/altea-auth-openid`, `@altea/altea-auth-windowsad` |
 | [Cache.md](Cache.md) | `@altea/altea-cache` |

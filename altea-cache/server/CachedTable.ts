@@ -1,5 +1,5 @@
 import type { Entity, PrimaryKey, Type } from "@altea/altea/data/entity";
-import type { Lite } from "@altea/altea/data/lite";
+import { LiteImp, type Lite } from "@altea/altea/data/lite";
 import type { FieldInfo } from "@altea/altea/data/reflection";
 import { ResetLazy } from "@altea/altea/server/resetLazy";
 import type { CacheRetriever } from "@altea/altea/server/cache";
@@ -520,7 +520,17 @@ export class CachedTableLite extends CachedTableBase {
                 for (const c of ef.field.columns())
                     fieldByColumn.set(c, ef);
 
-        this.converters = this.columns.map(c => converterFor(fieldByColumn.get(c)?.fieldInfo));
+        // A plain reference column holds the FK id; the partial entity gets it as a Lite of the referenced
+        // type, so `e.ref.id` (the only access LiteColumnsFinder lets through) and a reference passed whole
+        // to a custom lite both see what a retrieved entity would carry.
+        this.converters = this.columns.map(c => {
+            const ef = fieldByColumn.get(c);
+            if (ef?.field instanceof FieldReference && !(ef.field instanceof FieldEnum)) {
+                const target = ef.field.column.referenceTable!.type as Type<Entity>;
+                return (v: unknown) => v == null ? null : new LiteImp(v as PrimaryKey, target, "");
+            }
+            return converterFor(ef?.fieldInfo);
+        });
         this.fieldOfColumn = this.columns.map(c => fieldByColumn.get(c)?.fieldInfo.name);
 
         const isPostgres = this.table.isPostgres;

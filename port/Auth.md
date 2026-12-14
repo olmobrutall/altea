@@ -46,7 +46,7 @@ configuration, `ADAuthorizer`, OIDC) lives here too and has its own page:
   `WithoutInvalidations` — so renaming or re-roling the anonymous user takes effect without a restart.
 - **`UserGraph.OnDeactivated` becomes ONE slot**, `AuthLogic.onRemoveUserTickets`. Signum reaches
   UserTicket two ways from the same graph (the event for `Deactivate`, a direct `RemoveTickets` inside
-  `AutoDeactivate`); both say the same thing, so the state machine has one code path and this module needs
+  `MakeDormant`); both say the same thing, so the state machine has one code path and this module needs
   no knowledge of tickets.
 - Counter and hash writes use `user.save()` directly, not Signum's `AllowSave` + `Execute(Save)`.
 - `retrieveUser` opens with authorization disabled, and that is not optional: a login runs with no user at
