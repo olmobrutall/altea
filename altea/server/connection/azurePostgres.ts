@@ -6,28 +6,52 @@ import { DefaultAzureCredential } from "@azure/identity";
 // 10 minutes and retried after 30 seconds.
 export namespace AzurePostgres {
 
-    // Runs first, on the parsed connection string and the config being built: it may rewrite the URL (a
-    // placeholder user → the logged-in one, say) and set any PoolConfig field. A password it sets — in the
-    // URL or in the config — replaces the Azure AD token.
-    export type Configure = (url: URL, config: PoolConfig) => void;
-
-    export function config(connectionString: string, configure?: Configure): PoolConfig {
+    // A postgres:// URL as a PoolConfig, field by field — the shape node-postgres and @azure/postgresql-auth
+    // document for a password callback. It cannot ride beside a `connectionString`: pg merges the PARSED
+    // string over the config, and parses a URL without a password as password "", which replaces the
+    // callback. The caller may adjust the result (a placeholder user → the logged-in one, say) before
+    // handing it to the connector. A key=value (libpq) string is passed through as `connectionString`.
+    export function toPoolConfig(connectionString: string): PoolConfig {
         if (!URL.canParse(connectionString))
             return { connectionString };
 
         const url = new URL(connectionString);
-        const config: PoolConfig = {};
-        configure?.(url, config);
+        const config = fromUrl(url);
+
+        if (url.password != "")
+            config.password = decodeURIComponent(url.password);
+        else if (url.hostname.endsWith(".postgres.database.azure.com"))
+            config.password = periodicToken();
+        // else: left unset, so pg falls back to PGPASSWORD / pgpass as it would for the string.
 
         // Azure only accepts TLS, and pg (unlike Npgsql's `Ssl Mode=Require` in the Signum settings) uses
-        // it only when told to. `verify-full` is what pg 8 makes of `require` anyway, minus its warning.
-        if (url.hostname.endsWith(".postgres.database.azure.com") && !url.searchParams.has("sslmode"))
-            url.searchParams.set("sslmode", "verify-full");
+        // it only when told to.
+        if (url.hostname.endsWith(".postgres.database.azure.com") && config.ssl == null)
+            config.ssl = true;
 
-        config.connectionString = url.toString();
-        if (url.password == "" && config.password == null)
-            config.password = periodicToken();
         return config;
+    }
+
+    // pg-connection-string's parse, for what such a URL carries: every query parameter as a config key, and
+    // sslmode as pg 8 reads it (disable → off, no-verify → unverified, anything else → verified).
+    function fromUrl(url: URL): PoolConfig {
+        const c: Record<string, unknown> = Object.fromEntries(url.searchParams);
+        // Only what the URL names: an absent part stays unset, so pg falls back to PGHOST / PGUSER / … .
+        if (url.hostname != "")
+            c["host"] = decodeURIComponent(url.hostname);
+        if (url.port != "")
+            c["port"] = Number(url.port);
+        const database = decodeURIComponent(url.pathname.replace(/^\//, ""));
+        if (database != "")
+            c["database"] = database;
+        if (url.username != "")
+            c["user"] = decodeURIComponent(url.username);
+
+        const sslmode = c["sslmode"];
+        delete c["sslmode"];
+        if (sslmode != null)
+            c["ssl"] = sslmode == "disable" ? false : sslmode == "no-verify" ? { rejectUnauthorized: false } : true;
+        return c as PoolConfig;
     }
 
     const refresh = 10 * 60 * 1000;
