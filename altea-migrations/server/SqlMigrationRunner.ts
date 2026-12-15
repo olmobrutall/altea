@@ -383,8 +383,10 @@ export namespace SqlMigrationRunner {
                 : mi.fileName != null && mi.isExecuted ? Color.darkGreen
                     : mi.fileName == null && mi.isExecuted ? Color.red
                         : Color.white;
-            const prefix = mi.isExecuted ? "- " : mi === current ? "->" : "  ";
-            SafeConsole.writeLineColor(color, `${prefix}${mi.version} ${mi.comment}${mi.allowOutOfOrder ? " (force)" : ""}`);
+            SafeConsole.writeColor(color, mi.isExecuted ? "- " : mi === current ? "->" : "  ");
+            SafeConsole.writeColor(color, mi.version);
+            SafeConsole.writeColor(mi.fileName == null ? Color.red : Color.gray, " " + mi.comment);
+            SafeConsole.writeLineColor(Color.darkYellow, mi.allowOutOfOrder ? " (force)" : "");
         }
         SafeConsole.writeLine();
     }
