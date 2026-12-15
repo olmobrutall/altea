@@ -52,6 +52,8 @@ import { Entity, View } from "../data/entity";
 import type { BaseEntity, Type, ViewType } from "../data/entity";
 import { TypeLogic } from "./typeLogic";
 import type { TypeEntity } from "../data/typeEntity";
+import type { TypeInfosJson } from "../data/typeInfos";
+import { buildTypeInfos } from "./typeInfos";
 
 export namespace ReflectionServer {
 
@@ -133,7 +135,23 @@ export namespace ReflectionServer {
     /** Drop every cached blob. Auth calls this whenever a rule change makes the overlay stale. */
     export function invalidateMetadataCache(): void {
         wireCache.clear();
+        typeInfosCache.clear();
         lastModified = Date.now();
+    }
+
+    // The /typeInfos document for a (culture, role), derived from that pair's blob and cached beside it —
+    // same key, same invalidation, so it can never describe a type the blob has dropped.
+    const typeInfosCache = new Map<string, Promise<TypeInfosJson>>();
+
+    export function cachedTypeInfos(culture: string): Promise<TypeInfosJson> {
+        const key = JSON.stringify([culture, _metadataCacheKey?.() ?? ""]);
+        let p = typeInfosCache.get(key);
+        if (p == undefined) {
+            p = cachedWire(culture).then(buildTypeInfos);
+            p.catch(() => { if (typeInfosCache.get(key) === p) typeInfosCache.delete(key); });
+            typeInfosCache.set(key, p);
+        }
+        return p;
     }
 
     /** How many (culture, role) payloads are currently held — for tests and the cache statistics panel. */
@@ -493,6 +511,29 @@ export namespace ReflectionServer {
                 }
 
                 res.json(await cachedWire(culture));
+            });
+
+        // GET /api/reflection/typeInfos — every readable type WITH its fields' types, for a client that does
+        // not have the application's compiled classes (altea-cli). See data/typeInfos. Anonymous like
+        // /metadata, so a client can tell it is talking to altea, and which API version, before a login;
+        // role-filtered the same way, so an anonymous caller sees what the anonymous blob shows.
+        ws.get("/api/reflection/typeInfos",
+            { res: CustomType<TypeInfosJson>(), allowAnonymous: true },
+            async (req, res) => {
+                const culture = CultureInfo.currentUICulture();
+                const etag = `W/"typeInfos.${metadataETag(culture).slice(3)}`;
+                res.setHeader("ETag", etag);
+                res.setHeader("Cache-Control", "no-cache");
+                res.setHeader("Vary", "Accept-Language, Cookie, Authorization");
+
+                const inm = req.headers?.["if-none-match"];
+                const offered = (Array.isArray(inm) ? inm.join(",") : inm ?? "").split(",").map(t => t.trim());
+                if (offered.includes(etag)) {
+                    res.status(304).end();
+                    return;
+                }
+
+                res.json(await cachedTypeInfos(culture));
             });
 
         // GET /api/reflection/cultures — the locales that have translations loaded, plus the process

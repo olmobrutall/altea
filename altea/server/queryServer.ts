@@ -15,6 +15,10 @@ import { Enum } from "../data/enum";
 import { SubTokensOptionsAll, IndexerContainerToken, getSubTokens } from "../data/dynamicQuery/tokens";
 import { AggregateToken } from "../data/dynamicQuery/tokens/aggregateToken";
 import { serializeServerToken, type ServerTokenJson } from "../data/dynamicQuery/tokenSerializer";
+import type { SubTokensOptions } from "../data/dynamicQuery/tokens/queryToken";
+import { reflectionDefaultColumns } from "../data/dynamicQuery/defaultColumns";
+import type { QueryTokensRequest, QueryTokensJson } from "../data/dynamicQuery/queryTokensWire";
+import { queryTokenToJson, requestedSubTokensToJson } from "./dynamicQuery/queryTokensJson";
 import type { QueryName } from "../data/dynamicQuery/queryUtils";
 import type { QueryToken } from "../data/dynamicQuery/tokens";
 import type {
@@ -77,7 +81,37 @@ export namespace QueryServer {
                 // aborts its fetch on every keystroke that changes a filter, and without this the superseded
                 // run keeps querying to the end for a response nobody will read.
                 const rt = await QueryLogic.queries.executeQueryAsync(request, req.cancellation);
-                res.jsonTyped(toWireResultTable(rt, wire));
+                const wireTable = toWireResultTable(rt, wire);
+                // `?includeTokens=true`: each column described, for a client that cannot build tokens
+                // (altea-cli) and needs a column's type, format and unit to print its values.
+                if (req.query?.["includeTokens"] === "true")
+                    wireTable.columnTokens = rt.columns.map(c => queryTokenToJson(c.token, { options: SubTokensOptionsAll, autoExpand: false }));
+                res.jsonTyped(wireTable);
+            });
+
+        // POST /api/query/queryTokens/:queryKey — a query's tokens DESCRIBED (data/dynamicQuery/
+        // queryTokensWire), for a client that cannot build them from compiled classes (altea-cli). The root's
+        // sub-tokens, or those of `token`; an auto-expanded one carries its own, nested.
+        ws.post("/api/query/queryTokens/:queryKey",
+            { params: CustomType<{ queryKey: string }>(), req: CustomType<QueryTokensRequest>(), res: CustomType<QueryTokensJson>() },
+            async (req, res) => {
+                const body = (await req.jsonTyped() as QueryTokensRequest | undefined) ?? {};
+                const queryName = resolveQueryName(req.params.queryKey);
+                await QueryLogic.assertQueryAllowedHook?.(queryName, false);
+                const options = (body.options ?? SubTokensOptionsAll) as SubTokensOptions;
+                const opts = { options, autoExpand: body.autoExpand ?? true };
+                const root = QueryLogic.getRootToken(queryName);
+                const token = body.token == null || body.token === ""
+                    ? root
+                    : await QueryLogic.getTokenAsync(queryName, body.token, options);
+                const result: QueryTokensJson = {
+                    queryKey: req.params.queryKey,
+                    niceName: root.niceName(),
+                    subTokens: requestedSubTokensToJson(token, opts),
+                };
+                if (token === root)
+                    result.columns = reflectionDefaultColumns(root).map(c => queryTokenToJson(c, { options, autoExpand: false }));
+                res.json(result);
             });
 
         // POST /api/query/indexerTokens/:queryKey — the children of an expression-with-parameter container
@@ -216,7 +250,7 @@ export function parseQueryRequest(wire: WireQueryRequest): QueryRequest {
     const token = (s: string): QueryToken => QueryLogic.getToken(queryName, s, opt);
 
     const columns = (wire.columns ?? []).map(c => new Column(token(c.token), c.displayName));
-    const orders = (wire.orders ?? []).map(o => new Order(token(o.token), o.orderType as OrderTypeKeys));
+    const orders = (wire.orders ?? []).map(o => new Order(assertNotCollection(token(o.token), "order by"), o.orderType as OrderTypeKeys));
     const filters = (wire.filters ?? []).map(f => parseFilter(token, f));
     const pagination = parsePagination(wire.pagination);
 
@@ -363,13 +397,25 @@ function requestTokenStrings(wire: WireQueryRequest): string[] {
     ];
 }
 
+/**
+ * A collection token itself (`Details`, not `Details.Count` or `Details.Any.Quantity`) can be SHOWN — a cell
+ * listing the rows — but not ordered or filtered by: there is no single value to compare. Without this the
+ * request reached the SQL builder and came back as a syntax error from the database.
+ */
+function assertNotCollection(t: QueryToken, use: "order by" | "filter by"): QueryToken {
+    if (t.type.array)
+        throw new Error(`Cannot ${use} '${t.fullKey()}': it is a collection. Use ${t.fullKey()}.Count, `
+            + (use === "filter by" ? `${t.fullKey()}.Any.… / .All.…` : `${t.fullKey()}.Element.…`) + " instead.");
+    return t;
+}
+
 function parseFilter(token: (s: string) => QueryToken, f: FilterRequest): Filter {
     if ("filters" in f) // FilterGroupRequest
         return new FilterGroup(
             f.groupOperation as FilterGroupOperationKeys,
             f.token != undefined ? token(f.token) : undefined,
             f.filters.map(sub => parseFilter(token, sub)));
-    const t = token(f.token);
+    const t = assertNotCollection(token(f.token), "filter by");
     const op = f.operation as FilterOperationKeys;
     return new FilterCondition(t, op, deserializeFilterValue(t, op, f.value));
 }

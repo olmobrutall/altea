@@ -9,6 +9,7 @@
 
 import type { Lite } from '../lite';
 import type { Entity } from '../entity';
+import type { QueryTokenJson } from './queryTokensWire';
 import type {
   FilterOperationKeys, FilterGroupOperationKeys, OrderTypeKeys, PaginationModeKeys,
   SystemTimeModeKeys, SystemTimeJoinModeKeys, TimeSeriesUnitKeys,
@@ -71,6 +72,8 @@ export interface ResultTable {
   rows: ResultRow[];
   pagination: Pagination
   totalElements?: number;
+  /** Only with `executeQuery?includeTokens=true`: each of `columns` described, in the same order. */
+  columnTokens?: QueryTokenJson[];
 }
 
 export interface ResultRow {

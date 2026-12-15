@@ -43,6 +43,7 @@ import {
 // have no counterpart and never will — see the CLAUDE.md bullet.
 import { completeToken, QueryToken, SubTokensOptions, type Writable } from './QueryToken';
 import { getSubTokens as generateSubTokens, SubTokensOptionsAll, setImplementedByAllTypesProvider, stripLegacyRootPrefix, appendLegacyValueField, valueFieldSubToken } from '../data/dynamicQuery/tokens/queryToken';
+import { subTokensOptionsFor, tokenNotAllowedReason } from '../data/dynamicQuery/tokenUsage';
 import { getRegisteredTypes, isEntityType } from '../data/registration';
 import { Metadata } from '../data/metadata';
 import { getKey } from '../data/dynamicQuery/queryUtils';
@@ -787,7 +788,7 @@ export namespace Finder {
   export function parseFilterOptions(fos: (FilterOption | null | undefined)[], groupResults: boolean, queryToken: QueryToken): Promise<FilterOptionParsed[]> {
 
     const completer = new TokenCompleter(queryToken);
-    var sto = SubTokensOptions.CanElement | SubTokensOptions.CanAnyAll | (groupResults ? SubTokensOptions.CanAggregate : 0);
+    var sto = subTokensOptionsFor("filter", groupResults);
 
     fos.notNull().forEach(fo => completer.requestFilter(fo));
 
@@ -801,7 +802,7 @@ export namespace Finder {
   export function parseOrderOptions(orderOptions: (OrderOption | null | undefined)[], groupResults: boolean, queryToken: QueryToken): Promise<OrderOptionParsed[]> {
 
     const completer = new TokenCompleter(queryToken);
-    var sto = SubTokensOptions.CanElement | SubTokensOptions.CanSnippet | (groupResults ? SubTokensOptions.CanAggregate : 0);
+    var sto = subTokensOptionsFor("order", groupResults);
     orderOptions.notNull().forEach(a => completer.request(a.token.toString()));
 
     return completer.finished()
@@ -814,7 +815,7 @@ export namespace Finder {
   export function parseColumnOptions(columnOptions: ColumnOption[], groupResults: boolean, queryToken: QueryToken): Promise<ColumnOptionParsed[]> {
 
     const completer = new TokenCompleter(queryToken);
-    var sto = SubTokensOptions.CanElement | SubTokensOptions.CanToArray | SubTokensOptions.CanSnippet | (groupResults ? SubTokensOptions.CanAggregate : SubTokensOptions.CanOperation | SubTokensOptions.CanManual);
+    var sto = subTokensOptionsFor("column", groupResults);
     columnOptions.forEach(a => completer.request(a.token.toString()));
     columnOptions.filter(a => a.summaryToken != null).forEach(a => completer.request(a.summaryToken!.toString()));
 
@@ -1817,19 +1818,6 @@ export namespace Finder {
     return new RootToken(ti.ctor as Type<BaseEntity>);
   }
 
-  // Which sub-token family (if any) is disallowed by `options` — the reason, or null when allowed.
-  function tokenNotAllowedReason(t: QueryToken, options: SubTokensOptions): string | null {
-    if ((options & SubTokensOptions.CanAggregate) == 0 && t.hasAggregate()) return "aggregates";
-    if ((options & SubTokensOptions.CanAnyAll) == 0 && t.hasAnyOrAll()) return "Any/All";
-    if ((options & SubTokensOptions.CanElement) == 0 && t.hasElement()) return "Element";
-    if ((options & SubTokensOptions.CanOperation) == 0 && t.hasOperation()) return "Operation";
-    if ((options & SubTokensOptions.CanToArray) == 0 && t.hasToArray()) return "ToArray";
-    if ((options & SubTokensOptions.CanSnippet) == 0 && t.hasSnippet()) return "Snippet";
-    if ((options & SubTokensOptions.CanManual) == 0 && t.hasManual()) return "Manual";
-    if ((options & SubTokensOptions.CanNested) == 0 && t.hasNested()) return "Nested";
-    if ((options & SubTokensOptions.CanTimeSeries) == 0 && t.hasTimeSeries()) return "TimeSeries";
-    return null;
-  }
 
   // Signum's `parseFilterValues` — coerce each filter's value to what its TOKEN wants. Everything that
   // reaches a FilterOption from OUTSIDE the FilterBuilder arrives as a STRING: the url
