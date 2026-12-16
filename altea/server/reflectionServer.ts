@@ -54,6 +54,7 @@ import { TypeLogic } from "./typeLogic";
 import type { TypeEntity } from "../data/typeEntity";
 import type { TypeInfosJson } from "../data/typeInfos";
 import { buildTypeInfos } from "./typeInfos";
+import { argRuntimeType, runtimeTypeToJson } from "./typeRefs";
 
 export namespace ReflectionServer {
 
@@ -632,6 +633,8 @@ function buildOperation(
     // The `[Operations].<op>` cell-operation column's eligibility, answered where the rule lives so the
     // client's locally-built token tree agrees with the server's. See OperationMetadata.canBeCellOperation.
     if (OperationLogic.isEligibleForCellOperation(op as IOperation, entityCtor)) info.canBeCellOperation = true;
+    const args = (op as IOperation).args;
+    if (args != null && args.length > 0) info.args = args.map(a => runtimeTypeToJson(argRuntimeType(a)));
     return info;
 }
 

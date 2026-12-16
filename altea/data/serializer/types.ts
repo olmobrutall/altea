@@ -45,6 +45,12 @@ export interface DeserializeOptions {
     resolve?: (typeName: string, id: PrimaryKey) => Entity | undefined | null;
     /** Overrides the default console.warn for the not-modified consistency tripwire. */
     onWarn?: (message: string) => void;
+    /**
+     * Turn the not-modified consistency tripwire into an error (IntegrityCheckException, a 400): an existing
+     * entity sent WITHOUT `modified` whose values differ from the stored ones. `?assertModified=true` on a
+     * request asks for it (altea-cli always does).
+     */
+    assertModified?: boolean;
 }
 
 // ---- Contexts --------------------------------------------------------------
@@ -73,6 +79,7 @@ export interface DeserializationContext {
     idMap: Map<string, Entity>;   // intra-payload identity, keyed "TypeName|id"
     resolve?: DeserializeOptions['resolve'];
     onWarn?: DeserializeOptions['onWarn'];
+    assertModified?: boolean;
     // Property-authorization write-gate (set only under an installed SerializationAuth, and only on the
     // entity-overlay path): `route` = current container route (per-field, like serialize); `authMeta` =
     // the resolved original's auth metadata. Undefined ⇒ no write gate.

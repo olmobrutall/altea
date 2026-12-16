@@ -43,6 +43,28 @@ export interface TypeInfoJson {
     enumValues?: EnumValueJson[];
     /** Entity / Part / Embedded / Model / RowModel. Absent for an enum. */
     fields?: Record<string, FieldInfoJson>;
+    /**
+     * The operations the role may run ON this type, by key (`OrderOperation.Ship`), INHERITED ones included
+     * (an operation registered on `Entity` applies to every entity). For a ConstructFrom this is the SOURCE
+     * type, as in the browser.
+     */
+    operations?: Record<string, OperationInfoJson>;
+}
+
+export type OperationTypeJson = "Execute" | "Delete" | "Constructor" | "ConstructorFrom" | "ConstructorFromMany";
+
+export interface OperationInfoJson {
+    niceName: string;
+    operationType: OperationTypeJson;
+    /** The type that declares it, when not this one (clean name). */
+    inheritedFrom?: string;
+    canBeNew?: boolean;
+    canBeModified?: boolean;
+    resultIsSaved?: boolean;
+    hasCanExecute?: boolean;
+    hasStates?: boolean;
+    /** The types of its extra arguments, when it declares them (found by type: see server/operationArgs). */
+    args?: TypeReferenceJson[];
 }
 
 export interface EnumValueJson {

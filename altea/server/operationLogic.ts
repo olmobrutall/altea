@@ -1,3 +1,4 @@
+import { argRuntimeType, runtimeTypeToJson } from "./typeRefs";
 import { Entity, type Type } from "../data/entity";
 import type { Lite } from "../data/lite";
 import { OperationSymbol } from "../data/operations";
@@ -88,6 +89,7 @@ export namespace OperationLogic {
         if (!replace && operations.has(operation.operationSymbol.key!))
             throw new Error(`Operation '${operation.operationSymbol.key}' has already been registered (pass replace=true to override).`);
         operation.assertIsValid();
+        assertArgsDeclaration(operation);
         const previous = operations.get(operation.operationSymbol.key!);
         if (previous != null && previous.entityType !== operation.entityType)
             operationsByType.get(previous.entityType)?.delete(operation.operationSymbol);
@@ -95,6 +97,22 @@ export namespace OperationLogic {
         let byType = operationsByType.get(operation.entityType);
         if (byType == null) operationsByType.set(operation.entityType, byType = new Set());
         byType.add(operation.operationSymbol);
+    }
+
+    /**
+     * An operation's declared argument types (graph options' `args`) must each be describable and appear
+     * once: the body finds an argument BY TYPE (server/operationArgs), so two of one type could not be told
+     * apart. Checked here, at start-up — a declaration, never a request.
+     */
+    function assertArgsDeclaration(operation: IOperation): void {
+        if (operation.args == null) return;
+        const seen = new Set<string>();
+        for (const ref of operation.args) {
+            const key = JSON.stringify(runtimeTypeToJson(argRuntimeType(ref)));
+            if (seen.has(key))
+                throw new Error(`Operation '${operation.operationSymbol.key}' declares the argument type ${key} twice; an argument is found by its type, so wrap the two in a ModelEntity`);
+            seen.add(key);
+        }
     }
 
     // Remove an operation entirely (so it can be re-registered differently, or dropped).

@@ -1,3 +1,4 @@
+import type { ArgRef } from "./typeRefs";
 import type { Quoted } from "quote-transformer/quoted";
 import type { Entity, Type } from "../data/entity";
 import { Enum } from "../data/enum";
@@ -32,6 +33,8 @@ export interface IOperation {
      * Explicit rather than derived, because a generic parameter is erased at runtime — see graph.ts.
      */
     readonly entityType: Type<Entity>;
+    /** The declared types of its extra arguments (graph options' `args`). See server/operationArgs. */
+    readonly args?: readonly ArgRef[];
     assertIsValid(): void;
 }
 

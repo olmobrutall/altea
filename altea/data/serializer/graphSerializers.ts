@@ -14,6 +14,7 @@ import type { CustomLiteClass } from '../lite';
 import { isModifiedSelf, getSnapshot, snapshotEqual } from '../changes';
 import { getTypeInfo, eachFieldInfo } from '../reflection';
 import { bindParentsOwn } from '../parentEntity';
+import { IntegrityCheckException } from '../validation';
 import type { FieldInfo } from '../reflection';
 import { resolveModifiableType, resolveEnum, cleanTypeName } from '../registration';
 import { EnumEntity } from '../enumEntity';
@@ -599,9 +600,27 @@ class EntitySerializer extends ModifiableSerializer {
         const snap = original._snapshot;
         if (snap == null || snap === true) return;   // no real baseline to compare against
         const pure = this.fromJson(json, { idMap: new Map() }, undefined) as Entity;
-        if (!snapshotEqual(getSnapshot(pure), snap)) {
-            const msg = `deserialize: ${cleanTypeName(this.ctor)} (id=${String(json.id)}) arrived without "modified" but its values differ from the resolved entity; changes were NOT applied.`;
+        // A collection row's @backReference and @rowOrder are never serialized (they are recovered from the
+        // collection that holds the row), and the isolated parse above has no collection: compare without them.
+        const recoverable = new Set(this.plan.filter(e => e.isBackReference || e.isRowOrder).map(e => e.name));
+        const strip = (s: Record<string, unknown>) => Object.fromEntries(Object.entries(s).filter(([k]) => !recoverable.has(k)));
+        const sent = strip(getSnapshot(pure) as Record<string, unknown>);
+        const stored = strip(snap as Record<string, unknown>);
+        if (!snapshotEqual(sent, stored)) {
+            const fields = Object.keys({ ...sent, ...stored })
+                .filter(k => !snapshotEqual(sent[k], stored[k]));
+            // `?assertModified=true` (altea-cli): an unflagged entity that differs is an error, not a dropped
+            // edit. A client that diffs before sending flags what it changed, so a mismatch here means the
+            // record changed on the server after it was fetched — or a client bug.
+            if (dc.assertModified)
+                throw new IntegrityCheckException([{
+                    entity: original,
+                    errors: Object.fromEntries(fields.map(f => [f, `${cleanTypeName(this.ctor)} ${String(json.id)} was sent without "modified", but '${f}' differs from the stored value. Fetch it again: it may have changed since.`])),
+                }]);
+            const msg = `deserialize: ${cleanTypeName(this.ctor)} (id=${String(json.id)}) arrived without "modified" but its values differ from the resolved entity (${fields.join(", ")}); changes were NOT applied.`;
             (dc.onWarn ?? ((m: string) => console.warn(m)))(msg);
+            // A debugger stops here, at the mismatch, with `json` and `original` in scope; without one this does nothing.
+            debugger; // eslint-disable-line no-debugger
         }
     }
 }
@@ -808,7 +827,7 @@ export const Serializer = {
      * instances. Pass `options.resolve` for the retrieve-and-apply (server) path.
      */
     parse(json: string, options?: DeserializeOptions): unknown {
-        const dc: DeserializationContext = { idMap: new Map(), resolve: options?.resolve, onWarn: options?.onWarn, authContext: options?.authContext };
+        const dc: DeserializationContext = { idMap: new Map(), resolve: options?.resolve, onWarn: options?.onWarn, authContext: options?.authContext, assertModified: options?.assertModified };
         return factory.dynamic.fromJson(JSON.parse(json), dc, undefined);
     },
 };

@@ -1,6 +1,7 @@
 import { test, describe } from "vitest";
 import assert from "node:assert/strict";
 import { Serializer } from "@altea/altea/data/serializer";
+import { IntegrityCheckException } from "@altea/altea/data/validation";
 const { stringify: serialize, parse: deserialize } = Serializer;   // local aliases for the tests
 import { Lite, LiteImp, registerCustomLite } from "@altea/altea/data/lite";
 import type { PrimaryKey } from "@altea/altea/data/entity";
@@ -348,6 +349,41 @@ describe("EntityJson", () => {
         let warned3 = false;
         deserialize(serialize(match), { resolve: () => original3, onWarn: () => { warned3 = true; } });
         assert.equal(warned3, false);
+    });
+
+    test("assertModified: an unchanged part row is not a mismatch, though its back-reference and order are not sent", () => {
+        const stored = () => {
+            const album = AlbumEntity.create({
+                name: "Alb", year: toInt(2000), author: makeArtist(2, "A"), songs: [], bonusTrack: null, state: AlbumState.Saved,
+            });
+            album.id = 3; album.isNew = false; album.rowVersion = 1n;
+            const song = AlbumEntity_Song.create({ name: "s1", duration: null, seconds: toInt(100), index: toInt(0) });
+            song.id = 30; song.isNew = false;
+            song.album = album.toLite(); song.rowOrder = toInt(4);   // what a retrieve fills in
+            album.songs = [song];
+            cleanModified(song); cleanModified(album);
+            return album;
+        };
+        const original = stored();
+        const sent = stored();
+        sent.name = "Changed";                                     // the owner is edited and flagged
+        const resolve = (t: string, id: PrimaryKey) => t === "Album" && id === 3 ? original : t === "Album_Song" && id === 30 ? original.songs[0] : undefined;
+        const applied = deserialize(serialize(sent), { resolve, assertModified: true }) as AlbumEntity;
+        assert.equal(applied.name, "Changed");
+    });
+
+    test("assertModified: an unflagged entity that differs is an IntegrityCheckException naming the field", () => {
+        const original = makeArtist(7, "Orig");
+        const clean = makeArtist(7, "Changed");                    // clean ⇒ no modified flag
+        assert.throws(
+            () => deserialize(serialize(clean), { resolve: () => original, assertModified: true }),
+            (e: unknown) => e instanceof IntegrityCheckException && "name" in e.modelState);
+        assert.equal(original.name, "Orig");
+
+        // the same payload without the switch: only the warning, which now names the field
+        let message = "";
+        deserialize(serialize(makeArtist(7, "Changed")), { resolve: () => makeArtist(7, "Orig"), onWarn: m => { message = m; } });
+        assert.match(message, /\(name\)/);
     });
 
     test("@column(false) fields serialize; @serialize(false) fields do not", () => {

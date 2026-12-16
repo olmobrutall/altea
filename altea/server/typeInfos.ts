@@ -8,7 +8,7 @@
 import type { MetadataBlobWire, TypeMetadataWire } from "../data/metadata";
 import {
     ALTEA_API_VERSION, type TypeInfosJson, type TypeInfoJson, type TypeInfoKind, type FieldInfoJson,
-    type TypeReferenceJson, type EnumValueJson,
+    type TypeReferenceJson, type EnumValueJson, type OperationInfoJson,
 } from "../data/typeInfos";
 import { getRegisteredTypes, getRegisteredEnums, cleanTypeName, enumNameOf } from "../data/registration";
 import { tryGetTypeInfo, isNotPart, type FieldInfo, type TypeReference } from "../data/reflection";
@@ -41,7 +41,10 @@ export function buildTypeInfos(blob: MetadataBlobWire): TypeInfosJson {
         const ctor = classes.get(name);
         if (ctor == null)
             continue;
-        types[cleanTypeName(ctor)] = classInfo(ctor, tm);
+        const info = classInfo(ctor, tm);
+        const ops = operationsOf(ctor, blob);
+        if (Object.keys(ops).length > 0) info.operations = ops;
+        types[cleanTypeName(ctor)] = info;
     }
 
     return { framework: "altea", apiVersion: ALTEA_API_VERSION, culture: blob.culture, types };
@@ -87,6 +90,31 @@ function classInfo(ctor: Type<BaseEntity>, tm: TypeMetadataWire): TypeInfoJson {
     }
     info.fields = fields;
     return info;
+}
+
+/**
+ * The operations on a type: its own and those of its base classes (the blob ships each under the type
+ * that declares it, and the browser walks the prototype chain the same way). The nearest declaration wins.
+ */
+function operationsOf(ctor: Type<BaseEntity>, blob: MetadataBlobWire): Record<string, OperationInfoJson> {
+    const out: Record<string, OperationInfoJson> = {};
+    for (let c: Function | null = ctor; c != null && c !== Object && c !== Function.prototype; c = Object.getPrototypeOf(c)) {
+        const ops = blob.types[c.name]?.operations;
+        if (ops == null) continue;
+        for (const [key, om] of Object.entries(ops)) {
+            if (key in out) continue;
+            const info: OperationInfoJson = { niceName: om.niceName, operationType: om.operationType };
+            if (c !== ctor) info.inheritedFrom = cleanTypeName(c as Type<BaseEntity>);
+            if (om.canBeNew) info.canBeNew = true;
+            if (om.canBeModified) info.canBeModified = true;
+            if (om.resultIsSaved) info.resultIsSaved = true;
+            if (om.hasCanExecute) info.hasCanExecute = true;
+            if (om.hasStates) info.hasStates = true;
+            if (om.args != null) info.args = om.args;
+            out[key] = info;
+        }
+    }
+    return out;
 }
 
 function fieldInfo(fi: FieldInfo): FieldInfoJson {

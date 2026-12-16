@@ -15,7 +15,7 @@
 import express, { type Express, type Request, type Response, type RequestHandler } from "express";
 import { BaseEntity, type Entity } from "../data/entity";
 import type { Lite } from "../data/lite";
-import { RuntimeType, ClassType, ArrayType, LiteType, LiteralType } from "./runtimeTypes";
+import type { RuntimeType } from "./runtimeTypes";
 import { Serializer, hasSerializationAuthPrepare, prepareSerializationAuth } from "../data/serializer";
 import type { IntegrityCheck } from "../data/validation";
 import { attachHubs, type WebSocketHub } from "./webSocketHub";
@@ -29,56 +29,11 @@ import { ServerReadOnlyLogic } from "./serverReadOnlyLogic";
 import { cultureFilter } from "./filters/cultureFilter";
 import { heavyProfilerFilter, timeTrackerFilter } from "./filters/profilerFilter";
 
-// A class reference (abstract-tolerant, so `Entity`/`BaseEntity` bases are accepted).
-type Ctor<T> = abstract new (...args: any[]) => T;
+// The type descriptors (TypeRef, ArrayOf, LiteOf, Primitive, CustomType, …) live in ./typeRefs, shared with
+// operation argument declarations; re-exported here, where endpoints have always imported them.
+export { ArrayOf, LiteOf, Primitive, CustomType, TemporalOf, EnumOf, type TypeRef, type Ref, type RefType } from "./typeRefs";
+import { resolveRef, type Ctor, type TypeRef, type Ref, type RefType } from "./typeRefs";
 
-// Phantom type + RuntimeType descriptor for a request/response payload. (De)serialization is NOT
-// here — the WebBuilder always uses altea's Serializer ("altea/json", entities/serializer). The
-// `runtimeType` is altea's canonical type (the same ClassType/ArrayType/LiteType/... used by
-// PropertyRoute + the query binder); OpenAPI schemas are DERIVED from it. `undefined` for
-// CustomType (an arbitrary TS type with no runtime representation).
-export interface TypeRef<T> {
-    readonly __t?: T; // phantom, carries T for inference/typing
-    readonly runtimeType?: RuntimeType;
-}
-
-// A descriptor is either a bare entity class or a TypeRef.
-type Ref<T> = TypeRef<T> | Ctor<T>;
-type RefType<R> = R extends TypeRef<infer T> ? T : R extends Ctor<infer T> ? T : never;
-
-function entityRef<T extends BaseEntity>(ctor: Ctor<T>): TypeRef<T> {
-    return { runtimeType: new ClassType(ctor) };
-}
-
-// A JSON graph is an ENTITY payload if described by a bare class; otherwise it's the given TypeRef.
-function resolveRef<T>(ref: Ref<T>): TypeRef<T> {
-    return typeof ref === "function"
-        ? (entityRef(ref as Ctor<BaseEntity>) as TypeRef<T>)
-        : ref;
-}
-
-// ---- Type-ref constructors -------------------------------------------------------------------
-
-export function ArrayOf<T extends BaseEntity>(ctor: Ctor<T>): TypeRef<T[]> {
-    return { runtimeType: new ArrayType(new ClassType(ctor)) };
-}
-
-export function LiteOf<T extends Entity>(ctor: Ctor<T>): TypeRef<Lite<T>> {
-    return { runtimeType: new LiteType(new ClassType(ctor)) };
-}
-
-type PrimitiveName = "bool" | "number" | "string";
-type PrimitiveType<K extends PrimitiveName> = K extends "bool" ? boolean : K extends "number" ? number : string;
-
-export function Primitive<K extends PrimitiveName>(kind: K): TypeRef<PrimitiveType<K>> {
-    const rt = kind === "bool" ? LiteralType.boolean : kind === "number" ? LiteralType.number : LiteralType.string;
-    return { runtimeType: rt };
-}
-
-// Any other type: compiles + round-trips via the Serializer, but has no RuntimeType (no swagger).
-export function CustomType<T>(): TypeRef<T> {
-    return {};
-}
 
 // ---- ws wrapper ------------------------------------------------------------------------------
 
@@ -128,8 +83,10 @@ export interface HttpMeta {
 // so read-only / hidden properties keep their stored value (the write-gate). This is where "the retrieve
 // is implicit inside the deserializer" lives: handlers just call req.jsonTyped(); the DB fetch happens
 // here, not in each route. May be async (it can await the DB).
-export type RequestDeserializer = (body: string, authContext?: unknown) => unknown | Promise<unknown>;
-let _requestDeserializer: RequestDeserializer = body => Serializer.parse(body);
+/** Per-request deserialization switches, read from the query string. `assertModified`: see DeserializeOptions. */
+export interface RequestDeserializeOptions { assertModified?: boolean }
+export type RequestDeserializer = (body: string, authContext?: unknown, options?: RequestDeserializeOptions) => unknown | Promise<unknown>;
+let _requestDeserializer: RequestDeserializer = (body, _authContext, options) => Serializer.parse(body, { assertModified: options?.assertModified });
 export function setRequestDeserializer(fn: RequestDeserializer): void { _requestDeserializer = fn; }
 
 /** A request body size: bytes, or a string `bytes` parses ("16mb"); null is unlimited (Kestrel's `MaxRequestBodySize = null`). */
@@ -245,7 +202,8 @@ export class WebBuilder {
             // serializationAuthFilter fills before the handler runs.
             (req as any).jsonTyped = () => {
                 const body = (req as { body?: string }).body;
-                return body ? Promise.resolve(_requestDeserializer(body, ctx.authContext)) : Promise.resolve(undefined);
+                const options: RequestDeserializeOptions = { assertModified: req.query?.["assertModified"] === "true" };
+                return body ? Promise.resolve(_requestDeserializer(body, ctx.authContext, options)) : Promise.resolve(undefined);
             };
             const send = (obj: unknown) => res.type("application/json").send(Serializer.stringify(obj, { authContext: ctx.authContext }));
             // Server-only read-only rules and the property-auth type conditions may read the database, so both

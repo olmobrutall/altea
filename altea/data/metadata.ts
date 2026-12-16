@@ -21,6 +21,7 @@
 // It does, however, guarantee the thing that removal relies on: an entry for EVERY type it knows, even an
 // empty one, so that a missing entry can only have come from the filter.
 
+import type { TypeReferenceJson } from "./typeInfos";
 import type { PrimaryKey } from './entity';
 // Type-only (erased at emit): data/reflection imports utils/localization, which imports THIS module, so
 // a runtime import here would close a cycle.
@@ -116,6 +117,12 @@ export interface OperationMetadata {
      * already carries only the operations the role may see — so the client's list is authorized for free.
      */
     canBeCellOperation?: boolean;
+    /**
+     * The types of the extra arguments the operation reads (graph options' `args`), for a client that has
+     * to build them: an argument is found by its type, so the types are the whole contract. Absent when
+     * the operation declares none — which says nothing about whether it reads any.
+     */
+    args?: TypeReferenceJson[];
 }
 
 /**

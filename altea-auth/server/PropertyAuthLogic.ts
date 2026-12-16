@@ -263,7 +263,7 @@ export namespace PropertyAuthLogic {
     //   4. the real parse overlays modified entities onto them through the write gate and reads past the
     //      unmodified ones (see EntitySerializer).
     // An entity that cannot be retrieved (deleted, not readable) is built from the request, as before.
-    export async function deserializeRequest(body: string, authContext?: unknown): Promise<unknown> {
+    export async function deserializeRequest(body: string, authContext?: unknown, options?: { assertModified?: boolean }): Promise<unknown> {
         const named: { typeName: string; id: PrimaryKey }[] = [];
         const seen = new Set<string>();
         try {
@@ -280,6 +280,7 @@ export namespace PropertyAuthLogic {
         const originals = named.length === 0 ? new Map<string, Entity>() : await retrieveOriginals(named);
         return Serializer.parse(body, {
             authContext,
+            assertModified: options?.assertModified,
             resolve: (typeName, id) => originals.get(originalKey(typeName, id)),
         });
     }

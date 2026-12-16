@@ -15,6 +15,8 @@ import {
 } from "./operation";
 import { OperationLogic } from "./operationLogic";
 import { HeavyProfiler } from "./profiler/heavyProfiler";
+import { OperationArgs } from "./operationArgs";
+import type { ArgRef } from "./typeRefs";
 
 // Port of Signum's Graph<T> / Graph<T, S> (Graph.cs / GraphState.cs). TS can't nest a
 // class under a generic (`Graph<T>.Execute`), so the operations are real generic classes
@@ -102,14 +104,18 @@ export interface StateSelectorOptions<T extends Entity, S> {
  */
 
 export interface ConstructOptions<T extends Entity> {
-    construct: (args: unknown[]) => T | Promise<T>;
+    /** The types of the extra arguments the body reads with `args.getArg(…)` (see server/operationArgs): a ModelEntity class or a TypeRef, each type once. Metadata for generic clients; not checked against a request. */
+    args?: readonly ArgRef[];
+    construct: (args: OperationArgs) => T | Promise<T>;
 }
 export interface ConstructOptionsWithState<T extends Entity, S> extends ConstructOptions<T>, StateSelectorOptions<T, S> {
     toStates: S[];
 }
 
 export interface ConstructFromOptions<T extends Entity, F extends Entity> {
-    construct: (from: F, args: unknown[]) => T | Promise<T>;
+    /** The types of the extra arguments the body reads with `args.getArg(…)` (see server/operationArgs): a ModelEntity class or a TypeRef, each type once. Metadata for generic clients; not checked against a request. */
+    args?: readonly ArgRef[];
+    construct: (from: F, args: OperationArgs) => T | Promise<T>;
     canConstruct?: (from: F) => string | null | Promise<string | null>;
     /** See {@link IEntityOperation.canExecuteExpression} — the QUOTED twin of `canConstruct`. */
     canExecuteExpression?: Quoted<(from: F) => string | null>;
@@ -126,7 +132,9 @@ export interface ConstructFromOptionsWithState<T extends Entity, F extends Entit
 }
 
 export interface ConstructFromManyOptions<T extends Entity, F extends Entity> {
-    construct: (lites: Lite<F>[], args: unknown[]) => T | Promise<T>;
+    /** The types of the extra arguments the body reads with `args.getArg(…)` (see server/operationArgs): a ModelEntity class or a TypeRef, each type once. Metadata for generic clients; not checked against a request. */
+    args?: readonly ArgRef[];
+    construct: (lites: Lite<F>[], args: OperationArgs) => T | Promise<T>;
     /** The constructed type; the fluent `withConstructFromMany` stamps its include's type. */
     returnType?: Type<T>;
 }
@@ -135,7 +143,9 @@ export interface ConstructFromManyOptionsWithState<T extends Entity, F extends E
 }
 
 export interface ExecuteOptions<T extends Entity> {
-    execute: (entity: T, args: unknown[]) => void | Promise<void>;
+    /** The types of the extra arguments the body reads with `args.getArg(…)` (see server/operationArgs): a ModelEntity class or a TypeRef, each type once. Metadata for generic clients; not checked against a request. */
+    args?: readonly ArgRef[];
+    execute: (entity: T, args: OperationArgs) => void | Promise<void>;
     canExecute?: (entity: T) => string | null | Promise<string | null>;
     /** See {@link IEntityOperation.canExecuteExpression} — the QUOTED twin of `canExecute`. */
     canExecuteExpression?: Quoted<(entity: T) => string | null>;
@@ -151,7 +161,9 @@ export interface ExecuteOptionsWithState<T extends Entity, S> extends ExecuteOpt
 }
 
 export interface DeleteOptions<T extends Entity> {
-    delete: (entity: T, args: unknown[]) => void | Promise<void>;
+    /** The types of the extra arguments the body reads with `args.getArg(…)` (see server/operationArgs): a ModelEntity class or a TypeRef, each type once. Metadata for generic clients; not checked against a request. */
+    args?: readonly ArgRef[];
+    delete: (entity: T, args: OperationArgs) => void | Promise<void>;
     canDelete?: (entity: T) => string | null | Promise<string | null>;
     /** See {@link IEntityOperation.canExecuteExpression} — the QUOTED twin of `canDelete`. */
     canExecuteExpression?: Quoted<(entity: T) => string | null>;
@@ -200,7 +212,7 @@ export namespace Graph {
     // Signum's Graph<T>.Construct / Graph<T,S>.Construct (result T, optional toStates).
     export class Construct<T extends Entity, S = never> implements IConstructOperation {
         readonly operationType = OperationType.Constructor;
-        construct!: (args: unknown[]) => T | Promise<T>;
+        construct!: (args: OperationArgs) => T | Promise<T>;
         toStates?: S[];
         getState?: Quoted<(entity: T) => S>;
         stateEnum?: object | null; // memoised by stateEnumOf; stamped by withStateMachine
@@ -211,7 +223,7 @@ export namespace Graph {
             // Profiler span (Signum's Graph.cs HeavyProfiler.Log). `await` so it covers the transaction.
             using _prof = HeavyProfiler.log("Construct", () => this.symbol.key);
             return await Transaction.create(async () => {
-                const result = await this.construct(args);
+                const result = await this.construct(OperationArgs.wrap(args));
                 assertToStates(this, result);
                 return result as Entity;
             });
@@ -227,7 +239,7 @@ export namespace Graph {
     // Signum's Graph<T>.ConstructFrom<F> — build T from one source F.
     export class ConstructFrom<T extends Entity, F extends Entity, S = never> implements IConstructorFromOperation {
         readonly operationType = OperationType.ConstructorFrom;
-        construct!: (from: F, args: unknown[]) => T | Promise<T>;
+        construct!: (from: F, args: OperationArgs) => T | Promise<T>;
         canConstruct?: (from: F) => string | null | Promise<string | null>;
         canExecuteExpression?: Quoted<(from: F) => string | null>;
         canBeNew = false;
@@ -262,7 +274,7 @@ export namespace Graph {
             return await Transaction.create(async () => {
                 const error = await this.onCanExecute(from);
                 if (error != null) throw new Error(error);
-                const result = await this.construct(from, args);
+                const result = await this.construct(from, OperationArgs.wrap(args));
                 assertToStates(this, result);
                 return result as Entity;
             });
@@ -278,7 +290,7 @@ export namespace Graph {
     // Signum's Graph<T>.ConstructFromMany<F> — build T from many source lites.
     export class ConstructFromMany<T extends Entity, F extends Entity, S = never> implements IConstructorFromManyOperation {
         readonly operationType = OperationType.ConstructorFromMany;
-        construct!: (lites: Lite<F>[], args: unknown[]) => T | Promise<T>;
+        construct!: (lites: Lite<F>[], args: OperationArgs) => T | Promise<T>;
         returnType?: Type<T>;
         toStates?: S[];
         getState?: Quoted<(entity: T) => S>;
@@ -290,7 +302,7 @@ export namespace Graph {
         async doConstructFromMany(lites: Lite<Entity>[], args: unknown[]): Promise<Entity> {
             using _prof = HeavyProfiler.log("ConstructFromMany", () => this.symbol.key);
             return await Transaction.create(async () => {
-                const result = await this.construct(lites as Lite<F>[], args);
+                const result = await this.construct(lites as Lite<F>[], OperationArgs.wrap(args));
                 assertToStates(this, result);
                 return result as Entity;
             });
@@ -306,7 +318,7 @@ export namespace Graph {
     // Signum's Graph<T>.Execute / Graph<T,S>.Execute.
     export class Execute<T extends Entity, S = never> implements IExecuteOperation {
         readonly operationType = OperationType.Execute;
-        execute!: (entity: T, args: unknown[]) => void | Promise<void>;
+        execute!: (entity: T, args: OperationArgs) => void | Promise<void>;
         canExecute?: (entity: T) => string | null | Promise<string | null>;
         canExecuteExpression?: Quoted<(entity: T) => string | null>;
         canBeNew = false;
@@ -346,7 +358,7 @@ export namespace Graph {
             return await Transaction.create(async () => {
                 const error = await this.onCanExecute(entity);
                 if (error != null) throw new Error(error);
-                await this.execute(entity, args);
+                await this.execute(entity, OperationArgs.wrap(args));
                 assertToStates(this, entity);
                 if (!this.avoidImplicitSave) await entity.save(); // nothing happens if already saved
                 return entity as Entity;
@@ -364,7 +376,7 @@ export namespace Graph {
     // Signum's Graph<T>.Delete / Graph<T,S>.Delete.
     export class Delete<T extends Entity, S = never> implements IDeleteOperation {
         readonly operationType = OperationType.Delete;
-        delete!: (entity: T, args: unknown[]) => void | Promise<void>;
+        delete!: (entity: T, args: OperationArgs) => void | Promise<void>;
         canDelete?: (entity: T) => string | null | Promise<string | null>;
         canExecuteExpression?: Quoted<(entity: T) => string | null>;
         readonly canBeNew = false;
@@ -396,7 +408,7 @@ export namespace Graph {
             await Transaction.create(async () => {
                 const error = await this.onCanExecute(entity);
                 if (error != null) throw new Error(error);
-                await this.delete(entity, args);
+                await this.delete(entity, OperationArgs.wrap(args));
             });
         }
         assertIsValid(): void {
