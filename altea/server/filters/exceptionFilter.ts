@@ -34,6 +34,22 @@ export let shouldLogException: (e: unknown) => boolean =
 export let expectsJsonResult: (req: Request) => boolean =
     req => req.method !== "GET" || (req.get("accept")?.includes("application/json") ?? false);
 
+// A path a module serves as an OAuth protected resource (RFC 6750): an AuthenticationException there — an
+// expired or revoked token, failing in the authenticator before routing — answers 401 with the module's
+// `WWW-Authenticate` challenge rather than the 403 below, so the client logs in again instead of giving up.
+const bearerChallenges: { path: string; challenge: (req: Request) => string }[] = [];
+
+export function registerBearerChallenge(path: string, challenge: (req: Request) => string): void {
+    bearerChallenges.push({ path, challenge });
+}
+
+function bearerChallengeFor(error: unknown, req: Request): string | undefined {
+    if (!(error instanceof AuthenticationException))
+        return undefined;
+    const entry = bearerChallenges.find(c => req.path === c.path || req.path.startsWith(c.path + "/"));
+    return entry?.challenge(req);
+}
+
 // Signum's GetStatus(Type): map well-known exception kinds to HTTP status codes; everything else 500.
 // Matched with `instanceof` against the real framework exception classes (server/exceptions.ts +
 // data/validation.ts), not by string name.
@@ -101,7 +117,10 @@ async function handle(error: unknown, req: Request, res: Response): Promise<void
 
     const httpError = await logAndBuildHttpError(error, req);
 
-    res.status(getStatus(error));
+    const challenge = bearerChallengeFor(error, req);
+    if (challenge != undefined)
+        res.setHeader("WWW-Authenticate", challenge);
+    res.status(challenge != undefined ? 401 : getStatus(error));
 
     if (expectsJsonResult(req)) {
         // Plain JSON (not the entity Serializer): the client parses the body with JSON.parse.
