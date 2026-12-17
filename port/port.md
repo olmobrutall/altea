@@ -1229,8 +1229,8 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     `[SkillProperty]` → `registerProperty` (which keeps `attributeName`, the key the client's property-editor
     registry uses). A `[UITool]` is `isUITool: true` with no `invoke`. The tool NAMES and descriptions are
     kept verbatim, because they are part of the prompt the model reads.
-  - the MCP endpoint DOES use an SDK — `@modelcontextprotocol/sdk` is the same protocol's official JS
-    implementation — but altea REFUSES an unauthenticated MCP request, where Signum leaves the policy to
+  - the MCP endpoint DOES use an SDK — `@modelcontextprotocol/server` 2.x, the same protocol's official JS
+    implementation, serving MCP 2026-07-28 statelessly — but altea REFUSES an unauthenticated MCP request, where Signum leaves the policy to
     ASP.NET and Southwind adds none. These tools construct, execute and delete entities.
   Also: `AgentSymbol` is a `SemiSymbol`, as in Signum (altea has one — see the Symbol/SemiSymbol bullet);
   `QueryDescription` is gone, so the `queryDescription` tool becomes `QueryTokens` over the
