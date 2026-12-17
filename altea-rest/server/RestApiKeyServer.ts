@@ -32,29 +32,23 @@ export namespace RestApiKeyServer {
     }
 
     export const apiKeyAuthenticator: Authenticator = async req => {
-        const fromQuery = req.query(RestApiKeyLogic.apiKeyQueryParameter);
-        const fromHeader = req.header(RestApiKeyLogic.apiKeyHeader);
-
-        const keys = [...new Set([...fromQuery, ...(fromHeader != null && fromHeader !== "" ? [fromHeader] : [])])];
-
-        if (keys.length === 0)
-            return undefined;
-
-        if (keys.length > 1)
+        if (req.query(RestApiKeyLogic.apiKeyQueryParameter).length > 0)
             throw new AuthenticationException(
-                "Request contains multiple API Keys. Please use a single API Key per request for authentication.");
+                `API keys are accepted only in the ${RestApiKeyLogic.apiKeyHeader} header, never in the URL.`);
 
-        const key = keys[0]!;
+        const key = req.header(RestApiKeyLogic.apiKeyHeader);
+        if (key == null || key === "")
+            return undefined;
 
         return await ExecutionMode.global(async () => {
             const cache = await RestApiKeyLogic.restApiKeyCache.value();
             const apiKey = cache.get(key);
             if (apiKey == null)
-                throw new AuthenticationException(`Could not authenticate with the API Key ${key}.`);
+                throw new AuthenticationException("Could not authenticate with the API Key.");
 
             const user = await table(UserEntity).filter(u => u.id == apiKey.user.id).singleOrNull();
             if (user == null)
-                throw new AuthenticationException(`The user of API Key ${key} is no longer in the database.`);
+                throw new AuthenticationException("The user of this API Key is no longer in the database.");
 
             return await UserWithClaims.create(user);
         });
@@ -87,8 +81,8 @@ export namespace RestApiKeyServer {
                 res.jsonTyped(key);
             });
 
-        // The caller has ALREADY been authenticated by the authenticator above (the key rode on this very
-        // request), so this only mints the bearer token the SPA will use from here on. `allowAnonymous`
+        // For a headless caller trading its key (in the header) for a bearer token. The caller has ALREADY
+        // been authenticated by the authenticator above, so this only mints the token. `allowAnonymous`
         // because the request carries no token yet — the gate must not reject it before the
         // authenticator's user is read back here.
         ws.get("/api/auth/loginFromApiKey",

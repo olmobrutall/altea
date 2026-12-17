@@ -1,12 +1,9 @@
 import { ajaxGet } from "@altea/altea/client/Services";
 import type { ClientBuilder } from "@altea/altea/client/ClientBuilder";
-import { QueryString } from "@altea/altea/client/QueryString";
-import { AuthClient } from "@altea/altea-auth/client/AuthClient";
-import type { LoginResponse } from "@altea/altea-auth/data/AuthDtos";
 import { RestApiKeyEntity } from "../data/Rest";
 
-// The key's editor, plus the boot-time authenticator that turns a `?apiKey=` in the address bar into a
-// logged-in session (how Swagger / an MCP client lands in the app already authenticated).
+// The key's editor. Signum's boot-time authenticator, which logged the browser in from a `?apiKey=` in the
+// address bar, is gone: altea accepts a key only in the X-ApiKey header (see port/Rest.md).
 //
 // Port of Signum.Rest's RestApiKeyClient.tsx — see port/Rest.md.
 export namespace RestApiKeyClient {
@@ -23,23 +20,6 @@ export namespace RestApiKeyClient {
             }));
     }
 
-    /**
-     * FIRST in the chain, so a `?apiKey=` wins over a stored token. Kept separate from `start` because a
-     * host may want the key ENTITY without letting an url parameter log anyone in.
-     */
-    export function registerAuthenticator(): void {
-        AuthClient.authenticators.unshift(loginFromApiKey);
-    }
-
-    export function loginFromApiKey(): Promise<AuthClient.AuthenticatedUser | undefined> {
-        const query = QueryString.parse(window.location.search) as Record<string, string>;
-
-        if (!("apiKey" in query))
-            return Promise.resolve(undefined);
-
-        return API.loginFromApiKey(query["apiKey"]!);
-    }
-
     export namespace API {
 
         export function generateRestApiKey(): Promise<string> {
@@ -48,14 +28,6 @@ export namespace RestApiKeyClient {
 
         export function getCurrentRestApiKey(): Promise<string | null> {
             return ajaxGet({ url: "/api/restApiKey/current" });
-        }
-
-        /** `avoidAuthToken`: the key IS the credential — a stale bearer token must not shadow it. */
-        export function loginFromApiKey(apiKey: string): Promise<LoginResponse> {
-            return ajaxGet({
-                url: "/api/auth/loginFromApiKey?" + QueryString.stringify({ apiKey }),
-                avoidAuthToken: true,
-            });
         }
     }
 }

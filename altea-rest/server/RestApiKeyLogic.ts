@@ -12,9 +12,13 @@ import { RestApiKeyEntity, RestApiKeyOperation } from "../data/Rest";
 // Port of Signum.Rest's RestApiKeyLogic.cs — see port/Rest.md.
 export namespace RestApiKeyLogic {
 
-    /** A caller may pass the key either way. */
-    export const apiKeyQueryParameter = "apiKey";
+    /** The ONLY place a key is accepted. */
     export const apiKeyHeader = "X-ApiKey";
+    /**
+     * Refused, and redacted from the request log: a key in a URL ends up in browser history, proxy logs and
+     * Referer headers. Signum accepted it.
+     */
+    export const apiKeyQueryParameter = "apiKey";
 
     /** apiKey → the row. Reset whenever a RestApiKey is saved, deleted or touched by set-based DML. */
     export let restApiKeyCache: ResetLazy<Map<string, RestApiKeyEntity>> = undefined!;
