@@ -127,9 +127,9 @@
     <Member Name="OpenAI" Description="OpenAI" />
   </Type>
   <Type Name="LanguageModelProviderSymbol" Description="Proveedor del modelo de lenguaje" />
-  <Type Name="SkillActivation" Description="Activación de la habilidad">
-    <Member Name="Eager" Description="Inmediata" />
-    <Member Name="Lazy" Description="Bajo demanda" />
+  <Type Name="SkillInstructions" Description="Instrucciones de la habilidad">
+    <Member Name="Inline" Description="Incluidas" />
+    <Member Name="OnDemand" Description="Bajo demanda" />
   </Type>
   <Type Name="SkillCodeEntity" Description="Código de la habilidad">
     <Member Name="ClassName" Description="Nombre de la clase" />
@@ -147,7 +147,7 @@
     <Member Name="Value" Description="Valor" />
   </Type>
   <Type Name="SkillCustomizationEntity_SubSkill" Description="Subhabilidad">
-    <Member Name="Activation" Description="Activación" />
+    <Member Name="Instructions" Description="Instrucciones" />
     <Member Name="Skill" Description="Habilidad" />
     <Member Name="SkillCustomization" Description="Personalización de la habilidad" />
   </Type>

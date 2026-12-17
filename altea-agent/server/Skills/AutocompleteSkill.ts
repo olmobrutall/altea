@@ -28,6 +28,7 @@ export class AutocompleteSkill extends SkillCode {
 
         this.registerTool({
             name: "AutoCompleteLite",
+            readOnly: true,
             description: "Returns the lites (entities) of some type that contain subString",
             returnType: "Lite<Entity>[]",
             parameters: S.args({

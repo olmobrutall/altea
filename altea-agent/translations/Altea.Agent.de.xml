@@ -127,9 +127,9 @@
     <Member Name="OpenAI" Description="OpenAI" />
   </Type>
   <Type Name="LanguageModelProviderSymbol" Description="Anbieter des Sprachmodells" Gender="m" />
-  <Type Name="SkillActivation" Description="Aktivierung der Fähigkeit">
-    <Member Name="Eager" Description="Sofort" />
-    <Member Name="Lazy" Description="Bei Bedarf" />
+  <Type Name="SkillInstructions" Description="Anweisungen der Fähigkeit">
+    <Member Name="Inline" Description="Eingebettet" />
+    <Member Name="OnDemand" Description="Bei Bedarf" />
   </Type>
   <Type Name="SkillCodeEntity" Description="Fähigkeitscode">
     <Member Name="ClassName" Description="Klassenname" />
@@ -147,7 +147,7 @@
     <Member Name="Value" Description="Wert" />
   </Type>
   <Type Name="SkillCustomizationEntity_SubSkill" Description="Unterfähigkeit">
-    <Member Name="Activation" Description="Aktivierung" />
+    <Member Name="Instructions" Description="Anweisungen" />
     <Member Name="Skill" Description="Fähigkeit" />
     <Member Name="SkillCustomization" Description="Anpassung der Fähigkeit" />
   </Type>

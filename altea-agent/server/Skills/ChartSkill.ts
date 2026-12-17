@@ -30,6 +30,7 @@ export class ChartSkill extends SkillCode {
 
         this.registerTool({
             name: "GetChartScripts",
+            readOnly: true,
             description: "Gets the available Chart Scripts",
             returnType: "Dictionary<string, SimpleChartScript>",
             parameters: S.args({}),
@@ -49,6 +50,7 @@ export class ChartSkill extends SkillCode {
 
         this.registerTool({
             name: "GetChartUrl",
+            readOnly: true,
             description: "Convert ChartOptions to a url",
             returnType: "string",
             parameters: S.args({ chartOptions: chartOptionsSchema() }),

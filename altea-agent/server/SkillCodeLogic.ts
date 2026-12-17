@@ -127,7 +127,7 @@ export namespace SkillCodeLogic {
             })),
             subSkills: instance.subSkills.map(ss => ({
                 className: ss.code.name,
-                activation: ss.activation,
+                instructions: ss.instructions,
                 info: getDefaultSkillCodeInfo(ss.code),
             })),
         };

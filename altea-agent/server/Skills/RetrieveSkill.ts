@@ -22,6 +22,7 @@ export class RetrieveSkill extends SkillCode {
 
         this.registerTool({
             name: "RetrieveEntity",
+            readOnly: true,
             description: "Returns a full entity (and his can executes) given its type and id",
             returnType: "EntityPack",
             parameters: S.args({

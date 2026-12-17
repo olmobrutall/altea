@@ -4,7 +4,7 @@ import type { TypeContext } from "@altea/altea/client/TypeContext";
 import { useAPI } from "@altea/altea/client/Hooks";
 import { openModal, type IModalProps } from "@altea/altea/client/Modals";
 import { Enum } from "@altea/altea/data/enum";
-import { SkillActivation, SkillCodeEntity } from "../../data/SkillCustomization";
+import { SkillInstructions, SkillCodeEntity } from "../../data/SkillCustomization";
 import type { SkillCodeInfo, SubSkillInfo, ToolInfo } from "../../data/ChatbotProtocol";
 import { AgentClient } from "../AgentClient";
 import ChatMarkdown from "./ChatMarkdown";
@@ -12,7 +12,7 @@ import ChatMarkdown from "./ChatMarkdown";
 // Port of Signum.Agent's Templates/SkillCode.tsx — the read-only view of what a skill class does BY DEFAULT:
 // its instructions, its configurable properties, its tools and its sub-skills (each openable in a modal).
 //
-// altea divergence: `SkillActivation.niceToString(x)` → `Enum.niceName(SkillActivationEnum, x)` (altea's enum
+// altea divergence: `SkillInstructions.niceToString(x)` → `Enum.niceName(SkillInstructionsEnum, x)` (altea's enum
 // display API takes the enum object).
 export default function SkillCode(p: { ctx: TypeContext<SkillCodeEntity> }): React.JSX.Element {
     const ctx = p.ctx;
@@ -64,7 +64,7 @@ export function SkillCodeView(p: { info: SkillCodeInfo }): React.JSX.Element {
                             {p.info.subSkills.map((ss, i) => (
                                 <tr key={i}>
                                     <td className="text-nowrap pe-2"><SubSkillLink subSkill={ss} /></td>
-                                    <td className="text-muted text-nowrap">{Enum.niceName(SkillActivation, ss.activation)}</td>
+                                    <td className="text-muted text-nowrap">{Enum.niceName(SkillInstructions, ss.instructions)}</td>
                                 </tr>
                             ))}
                         </tbody>

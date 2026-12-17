@@ -1,4 +1,4 @@
-import type { SkillActivation } from "./SkillCustomization";
+import type { SkillInstructions } from "./SkillCustomization";
 import type { UserFeedback } from "./ChatSession";
 
 // The wire contracts of Signum.Agent's two HTTP surfaces, declared ONCE in the DATA layer so the server
@@ -85,6 +85,6 @@ export interface ToolParameter {
 
 export interface SubSkillInfo {
     className: string;
-    activation: SkillActivation;
+    instructions: SkillInstructions;
     info: SkillCodeInfo;
 }

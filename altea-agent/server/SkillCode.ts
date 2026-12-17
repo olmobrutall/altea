@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SkillActivation, type SkillCustomizationEntity } from "../data/SkillCustomization";
+import { SkillInstructions, type SkillCustomizationEntity } from "../data/SkillCustomization";
 import type { AIToolDefinition, JsonSchema } from "./ChatClient";
 
 // Port of Signum.Agent's SkillCode.cs — a SKILL is a named unit of "instructions + tools", composable into
@@ -80,7 +80,7 @@ export abstract class SkillCode {
     replacements?: Record<string, (context: unknown) => string>;
 
     /** Signum's `SubSkills` — filled from code (`withSubSkill`) or from a DB overlay. */
-    readonly subSkills: { code: SkillCode; activation: SkillActivation }[] = [];
+    readonly subSkills: { code: SkillCode; instructions: SkillInstructions }[] = [];
 
     private readonly toolList: AIToolDefinition[] = [];
     private readonly propertyList: SkillPropertyDescriptor[] = [];
@@ -117,22 +117,24 @@ export abstract class SkillCode {
             return text;
 
         const parts = [text];
-        for (const { code, activation } of this.subSkills) {
+        for (const { code, instructions } of this.subSkills) {
+            if (!code.isAllowed())
+                continue;
             parts.push(`# Skill ${code.name}`);
             parts.push(`**Summary**: ${code.shortDescription}`);
             parts.push("");
-            parts.push(activation === SkillActivation.Eager
+            parts.push(instructions === SkillInstructions.Inline
                 ? code.getInstruction(null)
-                : "Use the tool 'describe' to get more information about this skill and discover additional tools.");
+                : `Before using this skill's tools, call the tool 'Describe' with skillName "${code.name}" to read its full instructions.`);
         }
         return parts.join("\n");
     }
 
     // ---- composition ---------------------------------------------------------------------------
 
-    /** Signum's `WithSubSkill(activation, sub)`. */
-    withSubSkill(activation: SkillActivation, sub: SkillCode): this {
-        this.subSkills.push({ code: sub, activation });
+    /** Signum's `WithSubSkill(instructions, sub)`. */
+    withSubSkill(instructions: SkillInstructions, sub: SkillCode): this {
+        this.subSkills.push({ code: sub, instructions });
         return this;
     }
 
@@ -148,46 +150,69 @@ export abstract class SkillCode {
         return undefined;
     }
 
-    /** Signum's `FindTool(toolName)` — case-insensitive, across the whole tree. */
+    /** Signum's `FindTool(toolName)` — case-insensitive, across the ALLOWED part of the tree. */
     findTool(toolName: string): AIToolDefinition | undefined {
-        const tool = this.toolList.find(t => t.name.toLowerCase() === toolName.toLowerCase());
-        if (tool != undefined)
-            return tool;
-        for (const { code } of this.subSkills) {
-            const found = code.findTool(toolName);
-            if (found != undefined)
-                return found;
+        const lower = toolName.toLowerCase();
+        for (const { skill } of this.getAllowedSkillsRecursive()) {
+            const tool = skill.toolList.find(t => t.name.toLowerCase() === lower);
+            if (tool != undefined)
+                return tool;
         }
         return undefined;
     }
 
-    /** Signum's `GetSkillsRecursive()`. */
+    /** An allowed skill of this tree — what `Describe` may reveal. Takes `SearchSkill`, `Search` or `search`. */
+    findAllowedSkill(name: string): SkillCode | undefined {
+        const key = (n: string) => stripSkillSuffix(n.replace(/-/g, "")).toLowerCase();
+        const wanted = key(name);
+        for (const { skill } of this.getAllowedSkillsRecursive())
+            if (key(skill.name) === wanted)
+                return skill;
+        return undefined;
+    }
+
+    /** Signum's `GetSkillsRecursive()` — every skill, allowed or not (registration and overlays need all). */
     *getSkillsRecursive(): Generator<SkillCode> {
         yield this;
         for (const { code } of this.subSkills)
             yield* code.getSkillsRecursive();
     }
 
-    /** Signum's `GetEagerSkillsRecursive()` — what is active before any `describe` call. */
-    *getEagerSkillsRecursive(): Generator<SkillCode> {
-        yield this;
-        for (const { code, activation } of this.subSkills)
-            if (activation === SkillActivation.Eager)
-                yield* code.getEagerSkillsRecursive();
+    /**
+     * The skills the current user may use, each with the OnDemand ancestor whose `Describe` carries its
+     * instructions (undefined when they are already inline). A skill that is not allowed hides its subtree.
+     */
+    *getAllowedSkillsRecursive(describeVia?: SkillCode): Generator<{ skill: SkillCode; describeVia: SkillCode | undefined }> {
+        if (!this.isAllowed())
+            return;
+        yield { skill: this, describeVia };
+        for (const { code, instructions } of this.subSkills)
+            yield* code.getAllowedSkillsRecursive(describeVia ?? (instructions === SkillInstructions.OnDemand ? code : undefined));
     }
 
-    /** Signum's `GetTools()` — this skill's own tools. */
+    /** Signum's `GetTools()` — this skill's own tools, as declared (the SkillCode editors read these). */
     getTools(): AIToolDefinition[] {
         return this.toolList;
     }
 
-    /** Signum's `GetToolsRecursive()` — own tools plus every EAGER descendant's. */
+    /**
+     * Every allowed tool of the tree: OnDemand defers a skill's INSTRUCTIONS, never its
+     * tools, so the list is stable for a user and a model's prompt cache survives the conversation. A tool
+     * whose instructions are not inline says which `Describe` to read first.
+     */
+    getToolEntriesRecursive(): { tool: AIToolDefinition; skill: SkillCode }[] {
+        return [...this.getAllowedSkillsRecursive()].flatMap(({ skill, describeVia }) =>
+            skill.toolList.map(tool => ({
+                skill,
+                tool: describeVia == undefined ? tool : {
+                    ...tool,
+                    description: `${tool.description ?? ""} (Call Describe("${describeVia.name}") before first use.)`.trimStart(),
+                },
+            })));
+    }
+
     getToolsRecursive(): AIToolDefinition[] {
-        const list = [...this.toolList];
-        for (const { code, activation } of this.subSkills)
-            if (activation === SkillActivation.Eager)
-                list.push(...code.getToolsRecursive());
-        return list;
+        return this.getToolEntriesRecursive().map(e => e.tool);
     }
 
     // ---- declaration (the two divergences) -----------------------------------------------------

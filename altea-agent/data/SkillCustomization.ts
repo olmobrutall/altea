@@ -27,12 +27,16 @@ import type { ConstructSymbol, DeleteSymbol, ExecuteSymbol, From } from "@altea/
 //    descriptors are declared in code by each skill (see server/SkillCode.ts — TypeScript cannot reflect
 //    property attributes), and the isomorphic layer must not import the server registry.
 
-/** Signum's SkillActivation — is a sub-skill's instruction inlined, or discovered through `describe`? */
-export enum SkillActivation {
-    /** Instructions and tools are in the system prompt from the start. */
-    Eager,
-    /** Only a one-line summary is; the model must call `describe` to unlock it. */
-    Lazy,
+/**
+ * Signum's SkillActivation (Eager / Lazy), renamed for what it now decides: are a sub-skill's INSTRUCTIONS
+ * inlined, or read on demand through `Describe`? Its tools are listed either way — Signum unlocked a Lazy
+ * skill's tools only after `Describe`.
+ */
+export enum SkillInstructions {
+    /** The full instructions are in the system prompt. */
+    Inline,
+    /** Only a one-line summary is; the model calls `Describe` for the rest before using the tools. */
+    OnDemand,
 }
 
 /** Signum's SkillCodeEntity — the registry row for one `SkillCode` subclass, keyed by its class name. */
@@ -126,10 +130,10 @@ export class SkillCustomizationEntity_SubSkill extends Entity {
     @implementedBy(() => [SkillCustomizationEntity, SkillCodeEntity])
     skill: Entity;
 
-    activation: SkillActivation = SkillActivation.Eager;
+    instructions: SkillInstructions = SkillInstructions.Inline;
 
     toString(): string {
-        return `${this.skill?.toString() ?? ""} (${SkillActivation[this.activation]})`;
+        return `${this.skill?.toString() ?? ""} (${SkillInstructions[this.instructions]})`;
     }
 }
 

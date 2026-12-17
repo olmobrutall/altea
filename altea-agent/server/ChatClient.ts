@@ -69,6 +69,8 @@ export interface AIToolDefinition {
     isUITool?: boolean;
     /** Signum's `[McpServerTool(Destructive = true)]` — advisory, surfaced to an MCP host. */
     destructive?: boolean;
+    /** The tool changes nothing — surfaced to an MCP host as `readOnlyHint`. */
+    readOnly?: boolean;
     invoke?: (args: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>;
 }
 

@@ -64,6 +64,7 @@ export class SearchSkill extends SkillCode {
 
         this.registerTool({
             name: "ListQueryNames",
+            readOnly: true,
             description: "List all query names in a module",
             returnType: "string[]",
             parameters: S.args({ moduleName: S.string("The module a query's type is declared in") }),
@@ -74,6 +75,7 @@ export class SearchSkill extends SkillCode {
 
         this.registerTool({
             name: "QueryTokens",
+            readOnly: true,
             description: "Gets the columns (root tokens) of a query, and which of them are its default columns",
             returnType: "QueryTokensResult",
             parameters: S.args({ queryKey: S.string() }),
@@ -92,6 +94,7 @@ export class SearchSkill extends SkillCode {
 
         this.registerTool({
             name: "SubTokens",
+            readOnly: true,
             description: "Returns the sub-tokens of a query token",
             returnType: "QueryTokenInfo[]",
             parameters: S.args({
@@ -107,6 +110,7 @@ export class SearchSkill extends SkillCode {
 
         this.registerTool({
             name: "GetFindOptionsUrl",
+            readOnly: true,
             description: "Convert FindOptions to a url",
             returnType: "string",
             parameters: S.args({ findOptions: findOptionsSchema() }),
@@ -119,6 +123,7 @@ export class SearchSkill extends SkillCode {
 
         this.registerTool({
             name: "GetResultTable",
+            readOnly: true,
             description: "Executes a FindOptions and returns a dynamic ResultTable",
             returnType: "ResultTableSimple",
             parameters: S.args({ findOptions: findOptionsSchema() }),

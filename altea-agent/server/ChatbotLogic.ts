@@ -29,7 +29,6 @@ import { AgentLogic } from "./AgentLogic";
 import { LanguageModelLogic } from "./LanguageModelLogic";
 import { SkillCode } from "./SkillCode";
 import type { AIToolDefinition, ChatRequestMessage, ToolCall } from "./ChatClient";
-import { describeToolName } from "./Skills/IntroductionSkill";
 import { DefaultAgent } from "../data/SkillCustomization";
 import { PermissionLogic } from "@altea/altea/server/permissionLogic";
 
@@ -518,36 +517,11 @@ export class ConversationHistory {
     }
 
     /**
-     * Signum's `GetTools()` — the eager skills' tools, PLUS anything a past `Describe` call unlocked. The
-     * activation set is rebuilt from the transcript rather than held in memory, so a resumed session (a new
-     * process, a new request) has exactly the tools the model already knows about.
+     * Every allowed tool of the agent, from the first turn. Signum unlocked a Lazy (now OnDemand) skill's
+     * tools only after `Describe`; altea lists them all, so the tool list never changes mid-conversation.
      */
     getTools(): AIToolDefinition[] {
-        if (this.rootSkill == undefined)
-            return [];
-
-        const activated = new Set([...this.rootSkill.getEagerSkillsRecursive()].map(s => s.name));
-
-        for (const m of this.messages) {
-            if (m.role !== ChatMessageRole.Assistant)
-                continue;
-            for (const tc of m.toolCalls) {
-                if (tc.toolId !== describeToolName)
-                    continue;
-                try {
-                    const skillName = (JSON.parse(tc.arguments) as { skillName?: string }).skillName;
-                    const newSkill = skillName == undefined ? undefined : this.rootSkill.findSkill(skillName);
-                    if (newSkill != undefined)
-                        for (const s of newSkill.getEagerSkillsRecursive())
-                            activated.add(s.name);
-                } catch { /* a malformed argument unlocks nothing, as in Signum */ }
-            }
-        }
-
-        return [...activated]
-            .map(name => this.rootSkill!.findSkill(name))
-            .filter((s): s is SkillCode => s != undefined)
-            .flatMap(skill => skill.getTools());
+        return this.rootSkill?.getToolsRecursive() ?? [];
     }
 }
 

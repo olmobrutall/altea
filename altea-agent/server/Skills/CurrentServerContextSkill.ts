@@ -25,6 +25,7 @@ export class CurrentServerContextSkill extends SkillCode {
 
         this.registerTool({
             name: "GetCurrentServerContext",
+            readOnly: true,
             description: "Returns the current local date/time, UTC date/time, and server time zone",
             returnType: "CurrentServerContext",
             parameters: S.args({}),

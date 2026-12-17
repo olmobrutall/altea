@@ -207,7 +207,7 @@ export namespace AgentLogic {
                     ? SkillCodeLogic.create(row.skill.className)
                     : (() => { throw new Error(`Unexpected sub-skill target: ${row.skill?.constructor.name}`); })();
 
-            code.withSubSkill(row.activation, sub);
+            code.withSubSkill(row.instructions, sub);
         }
 
         return code;
@@ -226,12 +226,12 @@ export namespace AgentLogic {
             subSkills: [],
         });
 
-        for (const { code: sub, activation } of code.subSkills) {
+        for (const { code: sub, instructions } of code.subSkills) {
             entity.subSkills.push(SkillCustomizationEntity_SubSkill.create({
                 skill: sub.isDefault()
                     ? await SkillCodeLogic.toSkillCodeEntity(sub.name)
                     : await toCustomizationEntity(sub),
-                activation,
+                instructions,
             }));
         }
 

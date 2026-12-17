@@ -36,6 +36,7 @@ export class OperationSkill extends SkillCode {
 
         this.registerTool({
             name: "GetTypeInfo",
+            readOnly: true,
             description: "Gets the type information of a type",
             returnType: "TypeMetadata",
             parameters: S.args({ cleanTypeName: S.string() }),
