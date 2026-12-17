@@ -64,7 +64,13 @@ and screenshots, so altea REFUSES a request carrying `?apiKey=` (an Authenticati
 header, never a silent anonymous request), and `RestApiKeyClient.registerAuthenticator` /
 `loginFromApiKey` are gone. `/api/auth/loginFromApiKey` stays for a headless caller trading its key, sent in
 the header, for a bearer token. The authenticator's errors no longer echo the key, since exceptions are
-logged. Applications follow with `Upgrade_20261217_ApiKeyHeaderOnly`.
+logged.
+
+There is deliberately NO altea-upgrade for this. An application that called
+`RestApiKeyClient.registerAuthenticator()` gets a compile error, and should remove the call by hand after
+asking who still sends `?apiKey=`: a bookmark, a script, a scheduler, a partner integration. Each of
+those breaks, and has to move its key to `X-ApiKey` (or, for MCP, to OAuth). An automatic rewrite would
+hide that question. The same goes for a link the application builds with `?apiKey=`, such as an MCP URL.
 
 ## An `?apiKey=` is still REDACTED in the logged query string
 
