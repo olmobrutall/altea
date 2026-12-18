@@ -16,6 +16,7 @@ import { encodeHash } from "./AuthLogic";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { Transaction } from "@altea/altea/server/connection/transaction";
 import { UserHolder } from "@altea/altea/server/userHolder";
+import { ProtectedResources } from "./ProtectedResources";
 
 // Port of Signum.Authorization's AuthToken/AuthTokensServer.cs — see port/Auth.md.
 //
@@ -111,6 +112,20 @@ export namespace AuthTokenServer {
      */
     export let validateDelegatedRequest: ((meta: HttpMeta, userWithClaims: UserWithClaims, delegation: Lite<Entity>) => Promise<void>) | undefined;
 
+    /**
+     * The claim of a token issued for ONE protected resource (RFC 8707): the resource's path, e.g. `/api/mcp`. Such a
+     * token is accepted only under that path (`checkAudience`), and the resource accepts no token without it. Kept on
+     * refresh, like the delegation, so a refresh never widens it.
+     */
+    export const audienceClaim = "Audience";
+
+    /** Refuses a token bound to a resource on any request outside it. A token without an audience passes. */
+    export function checkAudience(userWithClaims: UserWithClaims, path: string): void {
+        const audience = userWithClaims.claims[audienceClaim] as string | undefined;
+        if (audience != null && !ProtectedResources.contains(audience, path))
+            throw new AuthenticationException(`This token was issued for ${audience} only`);
+    }
+
     /** The gate every authenticated request passes: a delegated user is checked by `validateDelegatedRequest`. */
     export async function validateDelegation(meta: HttpMeta, userWithClaims: UserWithClaims): Promise<void> {
         const delegation = userWithClaims.claims[delegationClaim] as Lite<Entity> | undefined;
@@ -157,6 +172,8 @@ export namespace AuthTokenServer {
         for (const authenticator of authenticators) {
             const user = await Transaction.forceNew(() => authenticator(request as never, response as never));
             if (user != null) {
+                if (user.claims[audienceClaim] != null)
+                    throw new AuthenticationException(`This token was issued for ${String(user.claims[audienceClaim])} only`);
                 await validateDelegation({ verb: "ws", path: "/ws" }, user);
                 return user;
             }
@@ -199,6 +216,8 @@ export namespace AuthTokenServer {
         delegation?: Lite<Entity>;
         /** A refresh of an existing token, not a login. */
         isRefresh?: boolean;
+        /** Binds the token to one protected resource (`audienceClaim`). By default the current session's of the same user. */
+        audience?: string;
     }
 
     export async function createToken(user: UserEntity, options?: CreateTokenOptions): Promise<string> {
@@ -211,9 +230,12 @@ export namespace AuthTokenServer {
         const sameUser = current != null && current.user.is(user) ? current : undefined;
         const sessionStart = options.sessionStart ?? sameUser?.claims[sessionStartClaim] as string | undefined ?? Clock.now.toString();
         const delegation = options.delegation ?? sameUser?.claims[delegationClaim] as Lite<Entity> | undefined;
+        const audience = options.audience ?? sameUser?.claims[audienceClaim] as string | undefined;
 
         const userWithClaims = await UserWithClaims.create(user);
         userWithClaims.claims[sessionStartClaim] = sessionStart;
+        if (audience != null)
+            userWithClaims.claims[audienceClaim] = audience;
         if (delegation != null) {
             if (applyDelegation == null)
                 throw new AuthenticationException("Delegated tokens are not supported");
@@ -309,6 +331,7 @@ export namespace AuthTokenServer {
         const { token, userWithClaims } = await createTokenWithClaims(user, {
             sessionStart: oldToken.s ?? oldToken.c,
             delegation: old.claims[delegationClaim] as Lite<Entity> | undefined,
+            audience: old.claims[audienceClaim] as string | undefined,
             isRefresh: true,
         });
         return { newToken: token, userWithClaims };

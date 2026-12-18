@@ -67,6 +67,11 @@ through a `New_Token` header.
   which only the login and the refresh ever hold, so a claim that did not ride along would exist for one
   request and then vanish.
 - the authenticator CHAIN is a seam, so UserTicket and the directory authenticators append to it.
+- **a token may be bound to ONE protected resource** (`audienceClaim`, RFC 8707), which Signum has no notion of:
+  `ProtectedResources` lists what modules registered (an MCP endpoint), app-grants issues bound tokens, and
+  `checkAudience` refuses one outside its path. It runs where the user is named (`filters/userScope`, hence the
+  request `path` core now hands across), not in the route gate, because a resource mounted straight on Express has
+  no gate; `authenticateSocketToken` refuses bound tokens outright. The claim is kept on refresh, like `Delegation`.
 
 ### Secure by default
 

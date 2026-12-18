@@ -26,8 +26,11 @@ async function authenticate(req: AuthRequestLike, res: AuthResponseLike): Promis
     const resLike = { setHeader: (n: string, v: string) => { res.setHeader(n, v); } };
     for (const authenticator of AuthTokenServer.authenticators) {
         const result = await authenticator(reqLike, resLike);
-        if (result != null)
+        if (result != null) {
+            // Here, not in the route gate: a resource mounted straight on Express (an MCP endpoint) has no gate.
+            AuthTokenServer.checkAudience(result, req.path);
             return result;
+        }
     }
     // Permissive fallback: a configured AnonymousUser, else undefined (request proceeds anonymous).
     const anon = await AuthLogic.anonymousUser();

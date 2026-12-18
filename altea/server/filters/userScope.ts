@@ -25,6 +25,8 @@ import type { UserWithClaims } from "../../data/security";
 export interface AuthRequestLike {
     header(name: string): string | undefined;
     query: Record<string, unknown>;
+    /** The request path, for a credential valid only under one path (a token's audience). */
+    path: string;
 }
 
 /** The response surface an authenticator needs, for the refreshed-token header. */
