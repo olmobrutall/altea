@@ -12,6 +12,7 @@ import "@altea/altea/server/context.node";
 const state = vi.hoisted(() => ({
     usedCodes: new Set<string>(),
     revoked: [] as { grant: unknown; clientId: string }[],
+    tokenOptions: [] as Record<string, unknown>[],
 }));
 
 vi.mock("@altea/altea-auth-app-grants/server/AppGrantsLogic", async () => {
@@ -59,7 +60,10 @@ vi.mock("@altea/altea-auth/server/AuthTokenServer", () => ({
         checkSessionLimits: () => { },
         configuration: async () => ({}),
         retrieveTokenUser: async () => ({ id: 3, toLite: async () => null }),
-        createToken: async (user: { id: number }, options: { delegation: { id: number } }) => `altea-token-${user.id}-${options.delegation.id}`,
+        createToken: async (user: { id: number }, options: { delegation: { id: number } }) => {
+            state.tokenOptions.push(options);
+            return `altea-token-${user.id}-${options.delegation.id}`;
+        },
     },
 }));
 
@@ -207,6 +211,47 @@ describe("token endpoint", () => {
 
         const password = await fetch(`${base}/api/connect/token`, form({ grant_type: "password", client_id: "public" }));
         assert.equal((await password.json()).error, "unsupported_grant_type");
+    });
+});
+
+// altea-cli and TalentRadar: public clients on a loopback redirect, scope=offline_access, no `resource`. They read
+// only `code` / `state` / `error` from the callback and `access_token` / `refresh_token` / `expires_in` from the
+// token response, and the token they get must keep working on the whole API, so it carries no audience.
+describe("clients that send no resource (altea-cli, TalentRadar)", () => {
+    const tokenRequest = (body: Record<string, string>) => fetch(`${base}/api/connect/token`, form({ client_id: "public", ...body }));
+
+    test("prompt=consent still reaches the consent page", async () => {
+        const res = await fetch(`${base}/api/connect/authorize?${new URLSearchParams(authorizeQuery({ prompt: "consent" }))}`, { redirect: "manual" });
+        assert.equal(res.status, 302);
+        assert.match(res.headers.get("location")!, /^\/appGrants\/authorize\?.*prompt=consent/);
+    });
+
+    test("authorize, token, refresh and revoke give what they read, and no token is bound to a resource", async () => {
+        state.tokenOptions.length = 0;
+        const callback = await getCode();
+        assert.ok(callback.searchParams.get("code"));
+        assert.equal(callback.searchParams.get("state"), "xyz");
+        assert.equal(callback.searchParams.get("error"), null);
+
+        const issued = await (await tokenRequest({
+            grant_type: "authorization_code", code: callback.searchParams.get("code")!, code_verifier: verifier,
+            redirect_uri: "http://127.0.0.1:5555/cb",
+        })).json();
+        assert.equal(typeof issued.access_token, "string");
+        assert.equal(typeof issued.refresh_token, "string");
+        assert.equal(typeof issued.expires_in, "number");
+
+        const refreshed = await (await tokenRequest({ grant_type: "refresh_token", refresh_token: issued.refresh_token })).json();
+        assert.equal(typeof refreshed.access_token, "string");
+        assert.equal(typeof refreshed.refresh_token, "string");
+
+        assert.equal(state.tokenOptions.length, 2);
+        for (const options of state.tokenOptions)
+            assert.equal(options["audience"], undefined);
+
+        state.revoked.length = 0;
+        assert.equal((await fetch(`${base}/api/connect/revoke`, form({ token: refreshed.refresh_token, client_id: "public" }))).status, 200);
+        assert.equal(state.revoked.length, 1);
     });
 });
 
