@@ -44,11 +44,9 @@ export class MicrosoftGraphSender extends EmailSenderBase {
 
         const config = await this.graphConfig();
 
-        const userId = email.from.azureUserId;
-        if (!userId)
-            throw new Error(`Cannot send through Microsoft Graph: the From address '${email.from.emailAddress}' has`
-                + " no azureUserId (the directory object id of the sending mailbox). It is filled from the email"
-                + " owner's externalId (its emailOwnerData()).");
+        // Graph accepts the object id or the userPrincipalName. Without azureUserId the address is used, which
+        // works when it is the UPN of the mailbox (usual for user and shared mailboxes). Signum's MicrosoftGraphSender.
+        const userId = email.from.azureUserId || email.from.emailAddress;
 
         const { message, bigAttachments } = await this.toGraphMessage(email);
 
@@ -125,14 +123,14 @@ export async function sendMessage(
 ): Promise<void> {
     if (bigAttachments.length === 0) {
         // `saveToSentItems: false` — the message is already stored as an EmailMessage row here.
-        await MicrosoftGraph.send<void>(config, "POST", `users/${userId}/sendMail`,
+        await MicrosoftGraph.send<void>(config, "POST", `users/${encodeURIComponent(userId)}/sendMail`,
             { message, saveToSentItems: false });
         return;
     }
 
     // Over the size limit an attachment cannot ride the request, so: create a DRAFT, upload each big
     // attachment in slices, then send the draft.
-    const draft = await MicrosoftGraph.send<{ id?: string }>(config, "POST", `users/${userId}/messages`,
+    const draft = await MicrosoftGraph.send<{ id?: string }>(config, "POST", `users/${encodeURIComponent(userId)}/messages`,
         { ...message, isDraft: true });
 
     if (draft?.id == undefined)
@@ -141,7 +139,7 @@ export async function sendMessage(
     for (const attachment of bigAttachments)
         await uploadBigAttachment(config, userId, draft.id, attachment);
 
-    await MicrosoftGraph.send<void>(config, "POST", `users/${userId}/messages/${draft.id}/send`);
+    await MicrosoftGraph.send<void>(config, "POST", `users/${encodeURIComponent(userId)}/messages/${draft.id}/send`);
 }
 
 /** Upload one big attachment through a Graph upload session, slice by slice. */
@@ -154,7 +152,7 @@ async function uploadBigAttachment(
     const bytes = Buffer.from(attachment.contentBytes, "base64");
 
     const session = await MicrosoftGraph.send<{ uploadUrl?: string }>(config, "POST",
-        `users/${userId}/messages/${messageId}/attachments/createUploadSession`,
+        `users/${encodeURIComponent(userId)}/messages/${messageId}/attachments/createUploadSession`,
         {
             AttachmentItem: {
                 attachmentType: "file",

@@ -176,8 +176,8 @@ export namespace AppGrantsLogic {
     }
 
     /**
-     * The active App with this client_id, or null. With `throwError`, says why not instead: no client_id, an unknown one
-     * (listing the cached ones, to tell a typo from a stale cache), or a suspended App.
+     * The active App with this client_id, or null. With `throwError`, says why not instead: no client_id, an unknown one,
+     * or a suspended App.
      */
     export async function getActiveApp(clientId: string | undefined, throwError = false): Promise<AppEntity | null> {
         if (clientId == null || clientId === "") {
@@ -185,10 +185,9 @@ export namespace AppGrantsLogic {
             return null;
         }
 
-        const apps = await appsByClientId.value();
-        const app = apps.get(clientId.toLowerCase());
+        const app = (await appsByClientId.value()).get(clientId.toLowerCase());
         if (app == null) {
-            if (throwError) throw new Error(`Unknown client_id '${clientId}'. This server knows ${apps.size} Apps: ${[...apps.values()].map(a => a.clientId).join(", ")}`);
+            if (throwError) throw new Error(`Unknown client_id '${clientId}'`);
             return null;
         }
 
