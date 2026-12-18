@@ -177,6 +177,7 @@ export const AppGrantsMessage = {
     _0IsNotAValidRedirectUrl: msg("{0} is not a valid redirect URL: absolute, https (http only for 127.0.0.1 or localhost), without fragment"),
     PublicAppsHaveNoSecrets: msg("Public Apps have no secrets"),
     _0RequestsAccess: msg("{0} requests access"),
+    OnlyTo0: msg("Only to {0}"),
     Allow: msg("Allow"),
     Deny: msg("Deny"),
     GenerateSecret: msg("Generate secret"),

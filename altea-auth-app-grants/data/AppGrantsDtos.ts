@@ -7,4 +7,6 @@ export interface AuthorizeInfo {
     description: string | null;
     skipConsent: boolean;
     grant: Lite<GrantEntity> | null;
+    /** What the client asks access to, when it named a protected resource (an MCP server); otherwise the whole API. */
+    resource: string | null;
 }

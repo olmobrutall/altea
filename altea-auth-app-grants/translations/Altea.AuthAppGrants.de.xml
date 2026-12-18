@@ -34,6 +34,7 @@
     <Member Name="Deny" Description="Ablehnen" />
     <Member Name="GenerateSecret" Description="Geheimnis erzeugen" />
     <Member Name="OAuthClient" Description="OAuth-Client" />
+    <Member Name="OnlyTo0" Description="Nur auf {0}" />
     <Member Name="PublicAppsHaveNoSecrets" Description="Öffentliche Apps haben keine Geheimnisse" />
     <Member Name="TheAccessOf0HasBeenRevoked" Description="Der Zugriff von {0} wurde widerrufen" />
     <Member Name="TheApp0IsSuspended" Description="Die App {0} ist gesperrt" />

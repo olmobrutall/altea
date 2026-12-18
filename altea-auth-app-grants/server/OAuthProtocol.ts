@@ -9,7 +9,8 @@ import { AppClientType, isLoopback } from "../data/AppGrants";
 
 /** The standard error codes this server answers with. */
 export type OAuthError = "invalid_request" | "invalid_client" | "invalid_grant" | "unauthorized_client"
-    | "unsupported_grant_type" | "unsupported_response_type" | "access_denied" | "server_error";
+    | "unsupported_grant_type" | "unsupported_response_type" | "access_denied" | "server_error"
+    | "invalid_target"; // RFC 8707: a `resource` this server does not serve
 
 export class OAuthException extends Error {
     constructor(readonly error: OAuthError, readonly description: string) {
@@ -29,6 +30,10 @@ export interface CodePayload {
     redirectUri: string;
     challenge: string;
     offline: boolean;
+    /** The protected resource the token is for (its path), when the client named one. */
+    resource?: string;
+    /** The scopes granted, `offline_access` included. Absent in a code sealed before resources existed. */
+    scopes?: string[];
     /** Expiry, epoch milliseconds. */
     exp: number;
 }
@@ -38,6 +43,8 @@ export interface RefreshPayload {
     client: string;
     user: PrimaryKey;
     grant: PrimaryKey;
+    resource?: string;
+    scopes?: string[];
     exp: number;
 }
 

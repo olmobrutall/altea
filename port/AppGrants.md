@@ -48,6 +48,23 @@ the routes. `oidc-provider` was the alternative; it brings its own sessions, int
   the request's claims. `applyDelegation` calls it next to narrowing the Role, so what the Host puts there (eastwind:
   the Grant's customer) travels in the delegated token and is refreshed with it.
 
+## Beyond Signum: resource indicators (MCP 2026-07-28)
+
+- **A client may name a protected resource** (RFC 8707 `resource`), one a module registered in altea-auth's
+  `ProtectedResources` (altea-agent registers its MCP endpoint). It must be an absolute URL on this server, without a
+  fragment; anything else is `invalid_target`. The resource and the granted scopes are sealed into the code and the
+  refresh token, and a token request that names a different resource is `invalid_target`, so a token for the whole API
+  can never be turned into one for a resource, nor the reverse.
+- **The access token carries the resource as its `Audience` claim** (`createToken({ delegation, audience })`):
+  altea-auth keeps it inside that path and off WebSockets, and the resource refuses tokens without it.
+- **A client that names no resource gets exactly what it always got**: no audience, so the whole API; scopes
+  `offline_access` or none. The flow suite pins this for altea-cli and TalentRadar-shaped clients.
+- **Scopes**: what is asked AND offered (`offline_access` and the resource's own) is granted and reported in the token
+  response; anything else is ignored, as before. `scopes_supported` lists every registered resource's scopes.
+- **`iss` on every authorization response** (RFC 9207) and `authorization_response_iss_parameter_supported`.
+- **Consent stays per App**: the consent page names the resource ("Only to …"), but an existing Grant covers a new
+  resource of the same App silently. Per-resource consent would make resources symbols referenced by the Grant.
+
 ## Setup
 
 - `AppGrantsLogic.start(sb, (grant, app) => new MyGrantInfo(grant, app))`, and

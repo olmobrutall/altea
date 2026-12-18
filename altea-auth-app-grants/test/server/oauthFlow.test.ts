@@ -75,6 +75,7 @@ const { AppGrantsServer } = await import("@altea/altea-auth-app-grants/server/Ap
 const { AuthTokenServer } = await import("@altea/altea-auth/server/AuthTokenServer");
 const { UserEntity } = await import("@altea/altea-auth/data/User");
 const { GrantEntity } = await import("@altea/altea-auth-app-grants/data/AppGrants");
+const { ProtectedResources } = await import("@altea/altea-auth/server/ProtectedResources");
 
 const verifier = randomBytes(40).toString("base64url");
 const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -87,6 +88,7 @@ beforeAll(async () => {
     // The real gate needs the user scope of altea-auth; the authorize POST reads the user from the form instead.
     (UserEntity as unknown as { current: () => unknown }).current = () => UserEntity.newLite(3);
     AppGrantsServer.start(ws, { allowHttp: true });
+    ProtectedResources.register({ path: "/api/mcp", scopes: ["mcp"], niceName: () => "Test MCP server" });
     server = await new Promise<Server>(resolve => { const s = ws.app.listen(0, () => resolve(s)); });
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -252,6 +254,52 @@ describe("clients that send no resource (altea-cli, TalentRadar)", () => {
         state.revoked.length = 0;
         assert.equal((await fetch(`${base}/api/connect/revoke`, form({ token: refreshed.refresh_token, client_id: "public" }))).status, 200);
         assert.equal(state.revoked.length, 1);
+    });
+});
+
+describe("a client that names a resource (an MCP host)", () => {
+    const mcp = () => `${base}/api/mcp`;
+    const tokenRequest = (body: Record<string, string>) => fetch(`${base}/api/connect/token`, form({ client_id: "public", ...body }));
+
+    test("the token is bound to the resource, with its scope, and a refresh keeps it", async () => {
+        state.tokenOptions.length = 0;
+        const callback = await getCode({ resource: mcp(), scope: "mcp offline_access unknown" });
+        assert.equal(callback.searchParams.get("iss"), base);
+
+        const res = await tokenRequest({
+            grant_type: "authorization_code", code: callback.searchParams.get("code")!, code_verifier: verifier,
+            redirect_uri: "http://127.0.0.1:5555/cb", resource: mcp(),
+        });
+        assert.equal(res.status, 200);
+        const issued = await res.json();
+        assert.equal(issued.scope, "mcp offline_access");
+
+        const refreshed = await (await tokenRequest({ grant_type: "refresh_token", refresh_token: issued.refresh_token })).json();
+        assert.equal(refreshed.scope, "mcp offline_access");
+        assert.deepEqual(state.tokenOptions.map(o => o["audience"]), ["/api/mcp", "/api/mcp"]);
+
+        const otherResource = await tokenRequest({ grant_type: "refresh_token", refresh_token: refreshed.refresh_token, resource: `${base}/api/other` });
+        assert.equal((await otherResource.json()).error, "invalid_target");
+        const widened = await tokenRequest({ grant_type: "refresh_token", refresh_token: (await (await tokenRequest({
+            grant_type: "authorization_code", code: (await getCode()).searchParams.get("code")!, code_verifier: verifier, redirect_uri: "http://127.0.0.1:5555/cb",
+        })).json()).refresh_token, resource: mcp() });
+        assert.equal((await widened.json()).error, "invalid_target", "a token for the whole API cannot be narrowed into another one later");
+    });
+
+    test("a resource this server does not serve goes back to the App as invalid_target", async () => {
+        for (const resource of [`${base}/api/unknown`, "https://elsewhere.example/api/mcp", `${base}/api/mcp#frag`, "not a url"]) {
+            const res = await fetch(`${base}/api/connect/authorize?${new URLSearchParams(authorizeQuery({ resource }))}`, { redirect: "manual" });
+            const location = new URL(res.headers.get("location")!);
+            assert.equal(location.searchParams.get("error"), "invalid_target", resource);
+            assert.equal(location.searchParams.get("iss"), base);
+        }
+    });
+
+    test("the metadata advertises the resource's scope and the iss parameter", async () => {
+        const metadata = await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json();
+        assert.deepEqual(metadata.scopes_supported, ["offline_access", "mcp"]);
+        assert.equal(metadata.authorization_response_iss_parameter_supported, true);
+        assert.equal(metadata.issuer, base);
     });
 });
 

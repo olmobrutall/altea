@@ -35,8 +35,11 @@ export namespace AppGrantsClient {
     }
 
     export namespace API {
-        export function authorizeInfo(clientId: string, redirectUri: string): Promise<AuthorizeInfo> {
-            return ajaxGet({ url: "/api/appGrants/authorizeInfo?client_id=" + encodeURIComponent(clientId) + "&redirect_uri=" + encodeURIComponent(redirectUri) });
+        export function authorizeInfo(clientId: string, redirectUri: string, resource?: string): Promise<AuthorizeInfo> {
+            return ajaxGet({
+                url: "/api/appGrants/authorizeInfo?client_id=" + encodeURIComponent(clientId) + "&redirect_uri=" + encodeURIComponent(redirectUri)
+                    + (resource != undefined ? "&resource=" + encodeURIComponent(resource) : ""),
+            });
         }
 
         export function generateSecret(app: Lite<AppEntity>, description: string | null): Promise<string> {

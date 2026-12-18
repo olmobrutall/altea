@@ -10,7 +10,7 @@ import { AppGrantsClient } from "./AppGrantsClient";
 /** The Grant (role, and whatever the Host adds through mixins) for the signed-in user to accept or deny. */
 export default function ConsentForm(p: { query: Record<string, string>; submit: (decision: "allow" | "deny", grantId?: number | string) => void }): React.JSX.Element {
     const { query, submit } = p;
-    const info = useAPI(() => AppGrantsClient.API.authorizeInfo(query["client_id"]!, query["redirect_uri"]!), []);
+    const info = useAPI(() => AppGrantsClient.API.authorizeInfo(query["client_id"]!, query["redirect_uri"]!, query["resource"]), []);
     const [grant, setGrant] = React.useState<GrantEntity>();
 
     React.useEffect(() => {
@@ -41,8 +41,11 @@ export default function ConsentForm(p: { query: Record<string, string>; submit: 
         submit("allow", pack.entity.id);
     }
 
-    const title = <h2 className="mb-4">{AppGrantsMessage._0RequestsAccess.niceToString().formatHtml(
-        <strong className="text-primary">{info?.app.toString() ?? "…"}</strong>)}</h2>;
+    const title = <>
+        <h2 className={info?.resource != null ? "mb-1" : "mb-4"}>{AppGrantsMessage._0RequestsAccess.niceToString().formatHtml(
+            <strong className="text-primary">{info?.app.toString() ?? "…"}</strong>)}</h2>
+        {info?.resource != null && <p className="lead mb-4">{AppGrantsMessage.OnlyTo0.niceToString(info.resource)}</p>}
+    </>;
 
     if (info == null || grant == null)
         return <div className="container mt-4">{title}</div>;

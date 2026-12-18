@@ -9,6 +9,7 @@ import type { Entity } from "@altea/altea/data/entity";
 import type { UserWithClaims } from "@altea/altea/data/security";
 import { AuthLogic } from "@altea/altea-auth/server/AuthLogic";
 import { AuthTokenServer } from "@altea/altea-auth/server/AuthTokenServer";
+import { ProtectedResources, type ProtectedResource } from "@altea/altea-auth/server/ProtectedResources";
 import { UserEntity } from "@altea/altea-auth/data/User";
 import { AppEntity, AppEntity_ClientSecret, AppGrantsMessage, AppOperation, GrantEntity, type AppClientType } from "../data/AppGrants";
 import type { AuthorizeInfo } from "../data/AppGrantsDtos";
@@ -82,7 +83,7 @@ export namespace AppGrantsServer {
                 return;
 
             const deny = (description: string): void =>
-                res.redirect(302, redirectWith(form["redirect_uri"]!, { error: "access_denied", error_description: description, state: form["state"] }));
+                res.redirect(302, redirectWith(form["redirect_uri"]!, { error: "access_denied", error_description: description, state: form["state"], iss: issuerOf(req) }));
 
             if (form["decision"] !== "allow")
                 return deny("The user denied the access");
@@ -100,6 +101,8 @@ export namespace AppGrantsServer {
             if (grant == null || String(grant.grant.id) !== form["grant"])
                 return deny("No active Grant of this user for this App");
 
+            const resource = resolveResource(req, form["resource"]); // already checked by checkAuthorizeRequest
+            const scopes = grantedScopes(form, resource);
             const code: CodePayload = {
                 t: "code",
                 id: AppGrantsLogic.newCodeId(),
@@ -108,11 +111,13 @@ export namespace AppGrantsServer {
                 grant: grant.grant.id,
                 redirectUri: form["redirect_uri"]!,
                 challenge: form["code_challenge"]!,
-                offline: scopesOf(form).includes("offline_access"),
+                offline: scopes.includes("offline_access"),
+                ...(resource != undefined ? { resource: resource.path } : {}),
+                scopes,
                 exp: Date.now() + AppGrantsLogic.authorizationCodeLifetimeMinutes * 60_000,
             };
 
-            res.redirect(302, redirectWith(code.redirectUri, { code: seal(sealKey, code), state: form["state"] }));
+            res.redirect(302, redirectWith(code.redirectUri, { code: seal(sealKey, code), state: form["state"], iss: issuerOf(req) }));
         });
 
         // The App exchanges the code (or a refresh token) for the delegated altea token, plus a new refresh token.
@@ -149,6 +154,10 @@ export namespace AppGrantsServer {
                     throw new OAuthException("unsupported_grant_type", `Unsupported grant_type '${grantType}'`);
                 }
 
+                // RFC 8707: the token request may name the resource again, and then it must be the one consented to.
+                if (form["resource"] != undefined && resolveResource(req, form["resource"])?.path !== sealed.resource)
+                    throw new OAuthException("invalid_target", "The resource does not match the authorization request");
+
                 const grant = GrantEntity.newLite(sealed.grant);
                 const grantInfo = (await AppGrantsLogic.activeGrants.value()).get(grant.key());
                 if (grantInfo == null || !grantInfo.app.is(app) || grantInfo.user.id !== sealed.user)
@@ -158,7 +167,10 @@ export namespace AppGrantsServer {
 
                 let accessToken: string;
                 try {
-                    accessToken = await UserHolder.withScope(() => AuthTokenServer.createToken(user, { delegation: grant }));
+                    accessToken = await UserHolder.withScope(() => AuthTokenServer.createToken(user, {
+                        delegation: grant,
+                        ...(sealed.resource != undefined ? { audience: sealed.resource } : {}),
+                    }));
                 } catch (e) {
                     if (e instanceof AuthenticationException)
                         throw new OAuthException("invalid_grant", e.message);
@@ -166,6 +178,8 @@ export namespace AppGrantsServer {
                 }
 
                 const offline = sealed.t === "refresh" || sealed.offline;
+                // A code or refresh token sealed before resources existed has no `scopes`: it was offline_access.
+                const scopes = sealed.scopes ?? (offline ? ["offline_access"] : []);
                 res.json({
                     access_token: accessToken,
                     token_type: "Bearer",
@@ -173,10 +187,12 @@ export namespace AppGrantsServer {
                     ...(offline ? {
                         refresh_token: seal(sealKey, {
                             t: "refresh", client: app.clientId, user: sealed.user, grant: sealed.grant,
+                            ...(sealed.resource != undefined ? { resource: sealed.resource } : {}),
+                            scopes,
                             exp: Date.now() + refreshTokenLifetimeDays * 86_400_000,
                         } satisfies RefreshPayload),
-                        scope: "offline_access",
                     } : {}),
+                    ...(scopes.length > 0 ? { scope: scopes.join(" ") } : {}),
                 });
             } catch (e) {
                 if (!(e instanceof OAuthException))
@@ -224,6 +240,7 @@ export namespace AppGrantsServer {
                 description: app.description,
                 skipConsent: app.skipConsent,
                 grant: grant?.grant ?? null,
+                resource: resolveResource(req, query["resource"])?.niceName() ?? null,
             });
         });
 
@@ -239,8 +256,13 @@ export namespace AppGrantsServer {
     }
 
     /** RFC 8414 metadata, for clients that discover the endpoints (MCP clients do). */
+    /** This server as an OAuth issuer; an MCP endpoint's protected-resource metadata must name it identically. */
+    function issuerOf(req: Request): string {
+        return `${req.protocol}://${req.get("host")}${req.baseUrl}`;
+    }
+
     function metadata(req: Request): object {
-        const issuer = `${req.protocol}://${req.get("host")}${req.baseUrl}`;
+        const issuer = issuerOf(req);
         return {
             issuer,
             authorization_endpoint: issuer + "/api/connect/authorize",
@@ -249,7 +271,8 @@ export namespace AppGrantsServer {
             response_types_supported: ["code"],
             grant_types_supported: ["authorization_code", "refresh_token"],
             code_challenge_methods_supported: ["S256"],
-            scopes_supported: ["offline_access"],
+            scopes_supported: ["offline_access", ...new Set(ProtectedResources.all().flatMap(r => r.scopes))],
+            authorization_response_iss_parameter_supported: true,
             token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
             revocation_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
         };
@@ -272,7 +295,7 @@ export namespace AppGrantsServer {
         }
 
         const error = (code: string, description: string): null => {
-            res.redirect(302, redirectWith(redirectUri!, { error: code, error_description: description, state: params["state"] }));
+            res.redirect(302, redirectWith(redirectUri!, { error: code, error_description: description, state: params["state"], iss: issuerOf(req) }));
             return null;
         };
 
@@ -282,6 +305,13 @@ export namespace AppGrantsServer {
             return error("unsupported_response_type", "Only response_type=code is supported");
         if (!isValidCodeChallenge(params["code_challenge"], params["code_challenge_method"]))
             return error("invalid_request", "A code_challenge with code_challenge_method=S256 is required");
+        try {
+            resolveResource(req, params["resource"]);
+        } catch (e) {
+            if (!(e instanceof OAuthException))
+                throw e;
+            return error(e.error, e.description);
+        }
 
         return app;
     }
@@ -343,5 +373,33 @@ export namespace AppGrantsServer {
 
     function scopesOf(params: Record<string, string>): string[] {
         return (params["scope"] ?? "").split(" ").filter(s => s !== "");
+    }
+
+    /**
+     * The protected resource a `resource` parameter names (RFC 8707): an absolute URL on this server, without a
+     * fragment, whose path a module registered. Undefined when the client named none: the token is then for the
+     * whole API, as it always was.
+     */
+    function resolveResource(req: Request, value: string | undefined): ProtectedResource | undefined {
+        if (value == undefined)
+            return undefined;
+        let url: URL;
+        try {
+            url = new URL(value);
+        } catch {
+            throw new OAuthException("invalid_target", "The resource must be an absolute URL");
+        }
+        const resource = url.hash === "" && url.origin === new URL(issuerOf(req)).origin
+            ? ProtectedResources.get(url.pathname.replace(/\/$/, ""))
+            : undefined;
+        if (resource == undefined)
+            throw new OAuthException("invalid_target", `This server does not serve the resource ${value}`);
+        return resource;
+    }
+
+    /** What is asked for and offered: `offline_access`, and the resource's own scopes. Anything else is ignored, as before. */
+    function grantedScopes(params: Record<string, string>, resource: ProtectedResource | undefined): string[] {
+        const known = new Set(["offline_access", ...(resource?.scopes ?? [])]);
+        return [...new Set(scopesOf(params).filter(s => known.has(s)))];
     }
 }
