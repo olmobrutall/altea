@@ -46,6 +46,14 @@ export abstract class GrantInfo {
 
     /** The role the App is restricted to, intersected with the user's, so the App never gets more rights. Null: the user's role. */
     abstract get role(): Lite<RoleEntity> | null;
+
+    /**
+     * Claims the Host adds to the delegated session, next to the narrowed Role (e.g. the customer the Grant limits the App
+     * to), when the token is created or refreshed. DIVERGENCE from Signum, whose type conditions read
+     * `AppGrantsLogic.CurrentGrant` synchronously: altea's lazies are async, and a compiled type condition can only read
+     * the request's claims (`CurrentUser.claim`), as `EmployeeEntity.current()` does.
+     */
+    fillClaims(_userWithClaims: UserWithClaims): void { }
 }
 
 export namespace AppGrantsLogic {
@@ -234,6 +242,7 @@ export namespace AppGrantsLogic {
 
         const userRole = userWithClaims.claims["Role"] as Lite<RoleEntity>;
         userWithClaims.claims["Role"] = await effectiveRole(userRole, grant.role);
+        grant.fillClaims(userWithClaims);
 
         if (!isRefresh) {
             const id = grant.grant.id;

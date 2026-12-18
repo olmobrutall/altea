@@ -14,7 +14,10 @@ export class CountToken extends QueryToken {
 
     get parent(): QueryToken | undefined { return this._parent; }
     get key(): string { return "Count"; }
-    override get hideInAutoExpand(): boolean { return true; }
+    // altea divergence: Signum hides Count in an auto-expanded list. A collection's Count is a real Integer
+    // column (filterable, orderable), the one sibling of Element worth seeing at a glance, so it is listed
+    // inline beside Element rather than only after drilling into the collection.
+    override get hideInAutoExpand(): boolean { return false; }
     override toString(): string { return QueryTokenMessage.Count.niceToString(); }
     niceName(): string { return QueryTokenMessage._0Of1.niceToString(QueryTokenMessage.Count.niceToString(), this._parent.toString()); }
     get type(): TypeReference { return TR_INT; }

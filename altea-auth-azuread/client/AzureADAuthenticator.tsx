@@ -49,8 +49,11 @@ export namespace AzureADAuthenticator {
             configs.set(v, await API.getConfig(v).catch(() => null));
         }));
 
-        if (Options.getAzureADConfig("default") == null && getCurrentADConfig() == null)
-            return; // not configured / disabled: leave the ordinary login form alone
+        // Not configured / disabled for ANY requested variant: leave the ordinary login form alone. Every
+        // variant counts, not just "default": an application with several (BPP: Bechtle and External) signs
+        // in through its own page, and still needs the silent authenticator registered below.
+        if (adVariants.every(v => Options.getAzureADConfig(v) == null) && getCurrentADConfig() == null)
+            return;
 
         LoginOptions.customLoginButtons = ctx => {
             const config = Options.getAzureADConfig("default");
@@ -125,8 +128,16 @@ export namespace AzureADAuthenticator {
      * point calls this FIRST and starts nothing when it returns true — that document is the popup.
      */
     export async function handlePopupResponse(): Promise<boolean> {
-        const hasState = (str: string): boolean => str.length > 1 && new URLSearchParams(str.substring(1)).has("state");
-        if (!hasState(window.location.hash) && !hasState(window.location.search))
+        // An authorization RESPONSE: `state` plus `code` (or `error`). `state` alone is not enough — this
+        // application is an authorization server too (altea-auth-app-grants), and its consent page arrives
+        // with the client's authorization REQUEST in the query, `state` included. Taking that for a popup
+        // response handed it to MSAL's redirect bridge, which cleared the url before the page could read it.
+        const isResponse = (str: string): boolean => {
+            if (str.length <= 1) return false;
+            const p = new URLSearchParams(str.substring(1));
+            return p.has("state") && (p.has("code") || p.has("error"));
+        };
+        if (!isResponse(window.location.hash) && !isResponse(window.location.search))
             return false;
 
         try {
