@@ -11,7 +11,7 @@ import { AuthLogic } from "@altea/altea-auth/server/AuthLogic";
 import { AuthTokenServer } from "@altea/altea-auth/server/AuthTokenServer";
 import { ProtectedResources, type ProtectedResource } from "@altea/altea-auth/server/ProtectedResources";
 import { UserEntity } from "@altea/altea-auth/data/User";
-import { AppEntity, AppEntity_ClientSecret, AppGrantsMessage, AppOperation, GrantEntity, type AppClientType } from "../data/AppGrants";
+import { AppEntity, AppEntity_ClientSecret, AppGrantsMessage, AppOperation, AppOrigin, AppState, GrantEntity, type AppClientType } from "../data/AppGrants";
 import type { AuthorizeInfo } from "../data/AppGrantsDtos";
 import { AppGrantsLogic } from "./AppGrantsLogic";
 import {
@@ -85,6 +85,8 @@ export namespace AppGrantsServer {
             const deny = (description: string): void =>
                 res.redirect(302, redirectWith(form["redirect_uri"]!, { error: "access_denied", error_description: description, state: form["state"], iss: issuerOf(req) }));
 
+            if (app.state === AppState.PendingApproval)
+                return deny(AppGrantsMessage.TheApp0IsWaitingForAnAdministratorToApproveIt.niceToString(app.toString()));
             if (form["decision"] !== "allow")
                 return deny("The user denied the access");
 
@@ -230,17 +232,24 @@ export namespace AppGrantsServer {
                 throw new UnauthorizedAccessException("Apps cannot grant access to other Apps");
 
             const query = queryOf(req);
-            const app = (await AppGrantsLogic.getActiveApp(query["client_id"], true))!;
+            const app = await AppGrantsLogic.getAuthorizingApp(query["client_id"]);
+            if (app == null)
+                throw new Error(`Unknown client_id '${query["client_id"] ?? ""}'`);
+            if (app.state === AppState.Suspended)
+                throw new Error(AppGrantsMessage.TheApp0IsSuspended.niceToString(app.toString()));
             if (!isRegisteredRedirectUrl(app, query["redirect_uri"]))
                 throw new Error("The redirect_uri is not registered for this client");
 
-            const grant = await AppGrantsLogic.getActiveGrant(app.toLite(), UserEntity.current()!);
+            const pendingApproval = app.state === AppState.PendingApproval;
+            const grant = pendingApproval ? undefined : await AppGrantsLogic.getActiveGrant(app.toLite(), UserEntity.current()!);
             res.jsonTyped({
                 app: app.toLite(),
                 description: app.description,
                 skipConsent: app.skipConsent,
                 grant: grant?.grant ?? null,
                 resource: resolveResource(req, query["resource"])?.niceName() ?? null,
+                clientHost: app.origin === AppOrigin.Metadata ? new URL(app.clientId).host : null,
+                pendingApproval,
             });
         });
 
@@ -275,16 +284,26 @@ export namespace AppGrantsServer {
             authorization_response_iss_parameter_supported: true,
             token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
             revocation_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
+            ...(AppGrantsLogic.clientMetadataSupported() ? { client_id_metadata_document_supported: true } : {}),
         };
     }
 
     /**
      * Validates an authorization request. Without a valid client and redirect URL nothing may be redirected, so it
-     * answers 400; any other problem goes back to the App as an error redirect (RFC 6749 §4.1.2.1).
+     * answers 400; any other problem goes back to the App as an error redirect (RFC 6749 §4.1.2.1). An App pending
+     * approval passes, so the consent page can say so; the decision then refuses it.
      */
     async function checkAuthorizeRequest(req: Request, res: Response, params: Record<string, string>): Promise<AppEntity | null> {
-        const app = await AppGrantsLogic.getActiveApp(params["client_id"]);
-        if (app == null) {
+        let app: AppEntity | null;
+        try {
+            app = await AppGrantsLogic.getAuthorizingApp(params["client_id"]);
+        } catch (e) {
+            if (!(e instanceof OAuthException))
+                throw e;
+            sendError(res, e);
+            return null;
+        }
+        if (app == null || app.state === AppState.Suspended) {
             sendError(res, new OAuthException("invalid_client", "Unknown or suspended client_id"));
             return null;
         }

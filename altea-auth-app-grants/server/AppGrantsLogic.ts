@@ -23,9 +23,11 @@ import { UserEntity } from "@altea/altea-auth/data/User";
 import { MergeStrategy, type RoleEntity } from "@altea/altea-auth/data/Role";
 import type { TypeConditionSymbol } from "@altea/altea-auth/data/Rules";
 import {
-    AppEntity, AppOperation, AppState, GrantEntity, GrantMixin, GrantOperation, GrantState, UsedAuthorizationCodeEntity, AppGrantsMessage,
+    AppEntity, AppEntity_RedirectUrl, AppOperation, AppOrigin, AppState, GrantEntity, GrantMixin, GrantOperation, GrantState,
+    UsedAuthorizationCodeEntity, AppGrantsMessage, AppClientType,
 } from "../data/AppGrants";
 import { verifySecret } from "./OAuthProtocol";
+import { fetchClientMetadata, isClientIdUrl, parseClientIdUrl, type FetchedClientMetadata } from "./ClientMetadata";
 
 // Port of Signum.Authorization.AppGrants' AppGrantsLogic.cs — see port/AppGrants.md.
 
@@ -56,6 +58,20 @@ export abstract class GrantInfo {
     fillClaims(_userWithClaims: UserWithClaims): void { }
 }
 
+/**
+ * What happens to a client that registers itself with a client metadata document (CIMD), the way MCP hosts do:
+ * - `off`: an https `client_id` is looked up like any other, so only Apps an administrator created work;
+ * - `approve` (default): the App is created `PendingApproval`, and works once an administrator approves it;
+ * - `trust`: the App is created `Active`; the user's consent is the only gate.
+ */
+export type ClientMetadataPolicy = "off" | "approve" | "trust";
+
+export interface AppGrantsOptions {
+    clientMetadata?: ClientMetadataPolicy;
+    /** With `approve`, hosts whose documents create `Active` Apps: the host itself and its subdomains, e.g. `claude.ai`. */
+    trustedHosts?: string[];
+}
+
 export namespace AppGrantsLogic {
 
     /**
@@ -76,12 +92,26 @@ export namespace AppGrantsLogic {
     let started = false;
     export function isStarted(): boolean { return started; }
 
-    /** @param grantInfo  builds the Host's GrantInfo from an active Grant and its App. */
-    export function start(sb: SchemaBuilder, grantInfo: (grant: GrantEntity, app: AppEntity) => GrantInfo): void {
+    let clientMetadataPolicy: ClientMetadataPolicy = "approve";
+    let trustedHosts: string[] = [];
+
+    /** Fetches a client metadata document; replaceable in tests. */
+    export let fetchMetadata: (clientId: string) => Promise<FetchedClientMetadata> = fetchClientMetadata;
+
+    /** When each client metadata document may be fetched again, by `client_id`. */
+    const metadataFreshUntil = new Map<string, number>();
+
+    /**
+     * @param grantInfo  builds the Host's GrantInfo from an active Grant and its App.
+     * @param options    the client metadata (CIMD) policy, `approve` by default.
+     */
+    export function start(sb: SchemaBuilder, grantInfo: (grant: GrantEntity, app: AppEntity) => GrantInfo, options: AppGrantsOptions = {}): void {
         if (sb.alreadyDefined(start))
             return;
 
         createGrantInfo = grantInfo;
+        clientMetadataPolicy = options.clientMetadata ?? "approve";
+        trustedHosts = (options.trustedHosts ?? []).map(h => h.toLowerCase());
 
         sb.include(AppEntity)
             .withStateMachine(a => a.state, registerAppOperations)
@@ -160,6 +190,71 @@ export namespace AppGrantsLogic {
         }
 
         return app;
+    }
+
+    /** Whether Apps register themselves with client metadata documents, as the server metadata advertises. */
+    export function clientMetadataSupported(): boolean {
+        return clientMetadataPolicy !== "off";
+    }
+
+    /**
+     * The App an authorization request names, in any state (the caller refuses a suspended one and shows a pending
+     * one), or null when there is none. A `client_id` that is an https URL is a client metadata document: on first
+     * use it creates the App, and later fetches, once the previous one is stale, refresh its redirect URLs. An App an
+     * administrator created with such a `client_id` (origin `Registered`) is never fetched.
+     */
+    export async function getAuthorizingApp(clientId: string | undefined): Promise<AppEntity | null> {
+        if (clientId == null || clientId === "")
+            return null;
+
+        const existing = (await appsByClientId.value()).get(clientId.toLowerCase()) ?? null;
+        if (clientMetadataPolicy === "off" || !isClientIdUrl(clientId) || existing != null && existing.origin !== AppOrigin.Metadata)
+            return existing;
+        if (existing?.state === AppState.Suspended)
+            return existing;
+        if (existing != null && (metadataFreshUntil.get(existing.clientId) ?? 0) > Date.now())
+            return existing;
+
+        parseClientIdUrl(clientId);
+        const { metadata, maxAgeMs } = await fetchMetadata(clientId);
+        metadataFreshUntil.set(clientId, Date.now() + maxAgeMs);
+
+        if (existing != null) {
+            const current = existing.redirectUrls.map(r => r.url);
+            if (current.length === metadata.redirectUris.length && current.every((u, i) => u === metadata.redirectUris[i]))
+                return existing;
+            const app = await AuthLogic.withDisabled(() => table(AppEntity).filter(a => a.id == existing.id).single());
+            app.redirectUrls = metadata.redirectUris.map(url => AppEntity_RedirectUrl.create({ url }));
+            await saveAsSystem(app);
+            return app;
+        }
+
+        const host = new URL(clientId).hostname.toLowerCase();
+        const names = new Set([...(await appsByClientId.value()).values()].map(a => a.name.toLowerCase()));
+        const app = AppEntity.create({
+            name: uniqueAppName(metadata.clientName, host, names),
+            description: null,
+            clientId,
+            clientType: AppClientType.Public,
+            origin: AppOrigin.Metadata,
+            clientSecrets: [],
+            redirectUrls: metadata.redirectUris.map(url => AppEntity_RedirectUrl.create({ url })),
+            skipConsent: false,
+            state: initialAppState(clientMetadataPolicy, trustedHosts, host),
+        });
+        try {
+            await saveAsSystem(app);
+        } catch (e) {
+            // Two first requests at once: the other one created it.
+            if (!(e instanceof UniqueKeyException))
+                throw e;
+            return await AuthLogic.withDisabled(() => table(AppEntity).filter(a => a.clientId == clientId).singleOrNull());
+        }
+        return app;
+    }
+
+    async function saveAsSystem(app: AppEntity): Promise<void> {
+        await AuthLogic.withDisabled(() => AuthLogic.asSystemUser(() => Operations.execute(app, AppOperation.Save)));
     }
 
     /** The user's active Grant for the App, or undefined. */
@@ -254,17 +349,35 @@ export namespace AppGrantsLogic {
     }
 }
 
+/** The state of an App created from a client metadata document: `Active` when trusted, otherwise `PendingApproval`. */
+export function initialAppState(policy: ClientMetadataPolicy, trustedHosts: string[], host: string): AppState {
+    const trusted = policy === "trust" || trustedHosts.some(t => host === t || host.endsWith("." + t));
+    return trusted ? AppState.Active : AppState.PendingApproval;
+}
+
+/** The document's name, or with the host when another App has it (names are unique), at most 100 characters. */
+export function uniqueAppName(clientName: string, host: string, taken: Set<string>): string {
+    const candidates = [clientName, `${clientName} (${host})`, host].map(n => n.slice(0, 100));
+    return candidates.find(n => !taken.has(n.toLowerCase())) ?? `${host} ${randomUUID()}`.slice(0, 100);
+}
+
 function registerAppOperations(sm: FluentStateMachine<AppEntity, AppState>): void {
     sm.withExecute(AppOperation.Save, {
-        fromStates: [AppState.Active, AppState.Suspended],
-        toStates: [AppState.Active, AppState.Suspended],
+        fromStates: [AppState.Active, AppState.Suspended, AppState.PendingApproval],
+        toStates: [AppState.Active, AppState.Suspended, AppState.PendingApproval],
         canBeNew: true,
         canBeModified: true,
         execute: () => { },
     });
 
+    sm.withExecute(AppOperation.Approve, {
+        fromStates: [AppState.PendingApproval],
+        toStates: [AppState.Active],
+        execute: a => { a.state = AppState.Active; },
+    });
+
     sm.withExecute(AppOperation.Suspend, {
-        fromStates: [AppState.Active],
+        fromStates: [AppState.Active, AppState.PendingApproval],
         toStates: [AppState.Suspended],
         execute: a => { a.state = AppState.Suspended; },
     });

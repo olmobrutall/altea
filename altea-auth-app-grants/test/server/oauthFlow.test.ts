@@ -18,10 +18,10 @@ const state = vi.hoisted(() => ({
 vi.mock("@altea/altea-auth-app-grants/server/AppGrantsLogic", async () => {
     const { AppEntity, GrantEntity, AppClientType, AppState } = await import("@altea/altea-auth-app-grants/data/AppGrants");
     const { UserEntity } = await import("@altea/altea-auth/data/User");
-    const { hashSecret } = await import("@altea/altea-auth-app-grants/server/OAuthProtocol");
+    const { hashSecret, OAuthException } = await import("@altea/altea-auth-app-grants/server/OAuthProtocol");
 
-    const app = (id: number, clientId: string, clientType: number, secrets: string[]) => ({
-        id, clientId, clientType, state: AppState.Active, description: null, skipConsent: false,
+    const app = (id: number, clientId: string, clientType: number, secrets: string[], appState: number = AppState.Active) => ({
+        id, clientId, clientType, state: appState, description: null, skipConsent: false,
         redirectUrls: [{ url: "https://app.example/cb" }, { url: "http://127.0.0.1/cb" }],
         clientSecrets: secrets.map(s => ({ hash: hashSecret(s), expiresAt: null })),
         getType: () => AppEntity,
@@ -29,6 +29,10 @@ vi.mock("@altea/altea-auth-app-grants/server/AppGrantsLogic", async () => {
         toString: () => clientId,
     });
     const apps = new Map([["public", app(1, "public", AppClientType.Public, [])], ["confidential", app(2, "confidential", AppClientType.Confidential, ["s3cret"])]]);
+    // Apps the CIMD path would have created: one waiting for an administrator, one suspended.
+    const authorizing = new Map([...apps,
+        ["https://pending.example/client.json", app(4, "https://pending.example/client.json", AppClientType.Public, [], AppState.PendingApproval)],
+        ["https://suspended.example/client.json", app(5, "https://suspended.example/client.json", AppClientType.Public, [], AppState.Suspended)]]);
     const grantInfo = (grantId: number, appId: number) => ({ grant: GrantEntity.newLite(grantId), user: UserEntity.newLite(3), app: AppEntity.newLite(appId), role: null });
     const grants = new Map([[GrantEntity.newLite(7).key(), grantInfo(7, 1)], [GrantEntity.newLite(8).key(), grantInfo(8, 2)]]);
 
@@ -39,6 +43,12 @@ vi.mock("@altea/altea-auth-app-grants/server/AppGrantsLogic", async () => {
             maxDelegatedSessionHours: 8,
             activeGrants: { value: async () => grants },
             getActiveApp: async (clientId: string | undefined) => (clientId == null ? null : apps.get(clientId)) ?? null,
+            getAuthorizingApp: async (clientId: string | undefined) => {
+                if (clientId === "https://broken.example/client.json")
+                    throw new OAuthException("invalid_client", "Invalid client metadata document: its client_id is not the URL it was fetched from");
+                return (clientId == null ? null : authorizing.get(clientId)) ?? null;
+            },
+            clientMetadataSupported: () => true,
             getActiveGrant: async (appLite: { id: number }) => [...grants.values()].find(g => g.app.id === appLite.id),
             isValidSecret: (a: { clientSecrets: { hash: string }[] }, secret: string | undefined) => secret != null && a.clientSecrets.some(s => s.hash === hashSecret(secret)),
             newCodeId: () => randomUUIDish(),
@@ -324,5 +334,46 @@ describe("revocation and delegated requests", () => {
         await validate({ verb: "get", path: "/api/query/x" }, {} as never, GrantEntity.newLite(7));
         await assert.rejects(validate({ verb: "get", path: "/api/query/x" }, {} as never, GrantEntity.newLite(99)), /revoked/);
         await assert.rejects(validate({ verb: "post", path: "/api/auth/changePassword" }, {} as never, GrantEntity.newLite(7)), /not available to Apps/);
+    });
+});
+
+// Client ID Metadata Documents (CIMD): the App itself comes from AppGrantsLogic.getAuthorizingApp, stubbed above; here
+// what the routes do with the App it returns or the error it throws.
+describe("client metadata documents", () => {
+    const pending = "https://pending.example/client.json";
+
+    test("the metadata advertises them", async () => {
+        const metadata = await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json();
+        assert.equal(metadata.client_id_metadata_document_supported, true);
+    });
+
+    test("a refused document is invalid_client, answered here", async () => {
+        const res = await fetch(`${base}/api/connect/authorize?${new URLSearchParams(authorizeQuery({ client_id: "https://broken.example/client.json" }))}`, { redirect: "manual" });
+        assert.equal(res.status, 400);
+        const body = await res.json();
+        assert.equal(body.error, "invalid_client");
+        assert.match(body.error_description, /client metadata document/);
+    });
+
+    test("a pending App reaches the consent page, which can only send the user back", async () => {
+        const page = await fetch(`${base}/api/connect/authorize?${new URLSearchParams(authorizeQuery({ client_id: pending }))}`, { redirect: "manual" });
+        assert.equal(page.status, 302);
+        assert.match(page.headers.get("location")!, /^\/appGrants\/authorize\?/);
+
+        // Even an "allow" with a valid user and Grant: no code until an administrator approves the App.
+        const allowed = await fetch(`${base}/api/connect/authorize`, form({ ...authorizeQuery({ client_id: pending }), decision: "allow", grant: "7", altea_token: "user-token" }));
+        const location = new URL(allowed.headers.get("location")!);
+        assert.equal(location.searchParams.get("error"), "access_denied");
+        assert.match(location.searchParams.get("error_description")!, /waiting for an administrator/);
+        assert.equal(location.searchParams.get("code"), null);
+    });
+
+    test("a pending or suspended App gets no token", async () => {
+        for (const clientId of [pending, "https://suspended.example/client.json"]) {
+            const res = await fetch(`${base}/api/connect/token`, form({ grant_type: "refresh_token", refresh_token: "x", client_id: clientId }));
+            assert.equal((await res.json()).error, "invalid_client", clientId);
+        }
+        const suspended = await fetch(`${base}/api/connect/authorize?${new URLSearchParams(authorizeQuery({ client_id: "https://suspended.example/client.json" }))}`, { redirect: "manual" });
+        assert.equal(suspended.status, 400);
     });
 });

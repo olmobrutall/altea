@@ -18,9 +18,23 @@ export enum AppClientType {
     Confidential,
 }
 
+/** PendingApproval: created from a client metadata document (CIMD) and not yet approved by an administrator. Last, so the ids of the others stay. */
 export enum AppState {
     Active,
     Suspended,
+    PendingApproval,
+}
+
+/** How the App came to exist. */
+export enum AppOrigin {
+    /** Created by an administrator. */
+    Registered,
+    /**
+     * Created on first use from its client metadata document: the `client_id` is an https URL serving its name and
+     * redirect URLs (OAuth Client ID Metadata Documents, the registration MCP hosts use). The document stays the
+     * source of the redirect URLs, which are refreshed from it.
+     */
+    Metadata,
 }
 
 /** Revoked is final: to grant access again a new Grant is created. */
@@ -43,12 +57,14 @@ export class AppEntity extends Entity {
     @stringLengthValidator({ multiLine: true })
     description: string | null;
 
-    /** The OAuth `client_id`. */
+    /** The OAuth `client_id`. For a `Metadata` App, the URL of its client metadata document. */
     @uniqueIndex
     @stringLengthValidator({ min: 1, max: 200 })
     clientId: string;
 
     clientType: AppClientType = AppClientType.Public;
+
+    origin: AppOrigin = AppOrigin.Registered;
 
     /** Only for confidential Apps. Several, so a secret can be rotated without downtime. Stored as hashes only. */
     @validate<AppEntity>(a => a.clientType === AppClientType.Public && a.clientSecrets.length > 0
@@ -117,6 +133,7 @@ export namespace AppOperation {
     export const Save: ExecuteSymbol<AppEntity> = init();
     export const Suspend: ExecuteSymbol<AppEntity> = init();
     export const Reactivate: ExecuteSymbol<AppEntity> = init();
+    export const Approve: ExecuteSymbol<AppEntity> = init();
     export const CreateGrant: ConstructSymbol<GrantEntity, From<AppEntity>> = init();
 }
 
@@ -178,6 +195,9 @@ export const AppGrantsMessage = {
     PublicAppsHaveNoSecrets: msg("Public Apps have no secrets"),
     _0RequestsAccess: msg("{0} requests access"),
     OnlyTo0: msg("Only to {0}"),
+    IdentifiedBy0: msg("Identified by {0}"),
+    TheApp0IsWaitingForAnAdministratorToApproveIt: msg("The App {0} is waiting for an administrator to approve it"),
+    Return: msg("Return"),
     Allow: msg("Allow"),
     Deny: msg("Deny"),
     GenerateSecret: msg("Generate secret"),

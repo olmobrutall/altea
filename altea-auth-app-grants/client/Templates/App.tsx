@@ -7,12 +7,14 @@ import type { TypeContext } from "@altea/altea/client/TypeContext";
 import { Navigator } from "@altea/altea/client/Navigator";
 import { useForceUpdate } from "@altea/altea/client/Hooks";
 import MessageModal from "@altea/altea/client/Modals/MessageModal";
-import { AppClientType, AppGrantsMessage, GrantEntity, type AppEntity } from "../../data/AppGrants";
+import { AppClientType, AppGrantsMessage, AppOrigin, GrantEntity, type AppEntity } from "../../data/AppGrants";
 import { AppGrantsClient } from "../AppGrantsClient";
 
 export default function App(p: { ctx: TypeContext<AppEntity> }): React.JSX.Element {
     const ctx = p.ctx.subCtx({ labelColumns: 3 });
     const forceUpdate = useForceUpdate();
+    // A client metadata document is the source of these: the next refresh would overwrite an edit.
+    const fromMetadata = ctx.value.origin === AppOrigin.Metadata;
 
     async function generateSecret(): Promise<void> {
         const app = ctx.value.toLite();
@@ -33,9 +35,10 @@ export default function App(p: { ctx: TypeContext<AppEntity> }): React.JSX.Eleme
 
             <fieldset className="mt-3">
                 <legend className="lead">{AppGrantsMessage.OAuthClient.niceToString()}</legend>
-                <AutoLine ctx={ctx.subCtx(a => a.clientId)} />
-                <AutoLine ctx={ctx.subCtx(a => a.clientType)} onChange={forceUpdate} />
-                <MultiValueLine ctx={ctx.subCtx(a => a.redirectUrls)} />
+                <AutoLine ctx={ctx.subCtx(a => a.origin)} readOnly />
+                <AutoLine ctx={ctx.subCtx(a => a.clientId)} readOnly={fromMetadata} />
+                <AutoLine ctx={ctx.subCtx(a => a.clientType)} onChange={forceUpdate} readOnly={fromMetadata} />
+                <MultiValueLine ctx={ctx.subCtx(a => a.redirectUrls)} readOnly={fromMetadata} />
                 {ctx.value.clientType === AppClientType.Confidential &&
                     <EntityTable ctx={ctx.subCtx(a => a.clientSecrets)} create={false}
                         columns={[

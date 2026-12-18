@@ -9,4 +9,8 @@ export interface AuthorizeInfo {
     grant: Lite<GrantEntity> | null;
     /** What the client asks access to, when it named a protected resource (an MCP server); otherwise the whole API. */
     resource: string | null;
+    /** For an App registered by its client metadata document, the host serving it: what vouches for the App's name. */
+    clientHost: string | null;
+    /** The App waits for an administrator: the page says so and offers only to return. */
+    pendingApproval: boolean;
 }

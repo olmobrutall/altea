@@ -65,6 +65,39 @@ the routes. `oidc-provider` was the alternative; it brings its own sessions, int
 - **Consent stays per App**: the consent page names the resource ("Only to …"), but an existing Grant covers a new
   resource of the same App silently. Per-resource consent would make resources symbols referenced by the Grant.
 
+## Beyond Signum: client metadata documents (CIMD)
+
+MCP hosts (Claude, VS Code, Cursor…) register the way the MCP authorization spec prefers, OAuth Client ID Metadata
+Documents: the `client_id` is an https URL serving `{ client_id, client_name, redirect_uris, … }`. Dynamic Client
+Registration, which the spec deprecates, is not built.
+
+- **Only an https `client_id` takes this path** (`ClientMetadata.isClientIdUrl`). `altea-cli`, TalentRadar and every
+  other plain id are looked up exactly as before.
+- **First use creates the App** (`AppGrantsLogic.getAuthorizingApp`): `origin = Metadata`, `clientType = Public`,
+  the document's redirect URLs, its `client_name` (with the host added when another App has the name). Later
+  authorizations fetch the document again once the previous fetch is stale (its `Cache-Control`, 5 minutes to 24
+  hours) and update the redirect URLs; the token and revocation endpoints never fetch. An App an administrator
+  creates with an https `client_id` is `Registered` and never fetched.
+- **The document is checked**: its `client_id` must equal the URL, no secret, `token_endpoint_auth_method` `none` or
+  absent, every redirect URL valid (https, or a loopback, which matches any port as for every public App).
+- **The fetch is guarded against SSRF** (`ClientMetadata.fetchClientMetadata`): https only, a path, no credentials,
+  fragment or dot segments; the host resolved once and every address public (no private, loopback, link-local,
+  CGNAT, NAT64, unique-local…); the connection pinned to the checked address so a second DNS answer cannot rebind it;
+  redirects not followed; `application/json`, at most 10 KiB, 5 seconds. Any failure is `invalid_client`, answered
+  to the browser, never redirected.
+- **Policy**: `AppGrantsLogic.start(sb, grantInfo, { clientMetadata, trustedHosts })`.
+  `approve` (default) creates the App `PendingApproval`: the consent page says it waits for an administrator and
+  offers only to return, and the `Approve` operation activates it. `trustedHosts` (a host and its subdomains)
+  create `Active` Apps under `approve`. `trust` creates every App `Active`, the user's consent being the only gate.
+  `off` treats an https `client_id` like any other. The server metadata says
+  `client_id_metadata_document_supported: true` unless `off`.
+- **The consent page shows the host** ("Identified by claude.ai") under the App's name: the name comes from the
+  document and is not verified, the host is.
+- **The App form** shows the origin; for a `Metadata` App the client ID, type and redirect URLs are read-only, since
+  the next fetch would overwrite them. `logo_uri` is ignored: showing it would load a stranger's image in the page.
+- New schema: `AppEntity.origin` (`AppOrigin`) and `AppState.PendingApproval`, added last so existing ids stay;
+  a `sync` adds them.
+
 ## Setup
 
 - `AppGrantsLogic.start(sb, (grant, app) => new MyGrantInfo(grant, app))`, and

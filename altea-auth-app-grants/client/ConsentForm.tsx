@@ -14,7 +14,7 @@ export default function ConsentForm(p: { query: Record<string, string>; submit: 
     const [grant, setGrant] = React.useState<GrantEntity>();
 
     React.useEffect(() => {
-        if (info == null)
+        if (info == null || info.pendingApproval)
             return;
 
         if (info.grant != null) {
@@ -41,11 +41,26 @@ export default function ConsentForm(p: { query: Record<string, string>; submit: 
         submit("allow", pack.entity.id);
     }
 
-    const title = <>
-        <h2 className={info?.resource != null ? "mb-1" : "mb-4"}>{AppGrantsMessage._0RequestsAccess.niceToString().formatHtml(
+    const subtitles = [
+        // The name comes from the App's own document, unverified: the host serving it is what identifies it.
+        info?.clientHost != null && <p key="host" className="text-muted mb-1 sf-client-host">{AppGrantsMessage.IdentifiedBy0.niceToString().formatHtml(<strong>{info.clientHost}</strong>)}</p>,
+        info?.resource != null && <p key="resource" className="lead mb-1">{AppGrantsMessage.OnlyTo0.niceToString(info.resource)}</p>,
+    ].filter(Boolean);
+
+    const title = <div className="mb-4">
+        <h2 className="mb-1">{AppGrantsMessage._0RequestsAccess.niceToString().formatHtml(
             <strong className="text-primary">{info?.app.toString() ?? "…"}</strong>)}</h2>
-        {info?.resource != null && <p className="lead mb-4">{AppGrantsMessage.OnlyTo0.niceToString(info.resource)}</p>}
-    </>;
+        {subtitles}
+    </div>;
+
+    if (info?.pendingApproval)
+        return (
+            <div className="container mt-4" style={{ maxWidth: 720 }}>
+                {title}
+                <div className="alert alert-warning sf-pending-approval">{AppGrantsMessage.TheApp0IsWaitingForAnAdministratorToApproveIt.niceToString(info.app.toString())}</div>
+                <button type="button" className="btn btn-secondary sf-return" onClick={() => submit("deny")}>{AppGrantsMessage.Return.niceToString()}</button>
+            </div>
+        );
 
     if (info == null || grant == null)
         return <div className="container mt-4">{title}</div>;

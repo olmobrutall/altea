@@ -10,6 +10,7 @@
     <Member Name="ClientType" Description="Client-Typ" />
     <Member Name="Description" Description="Beschreibung" />
     <Member Name="Name" Description="Name" />
+    <Member Name="Origin" Description="Herkunft" />
     <Member Name="RedirectUrls" Description="Weiterleitungs-URLs" />
     <Member Name="SkipConsent" Description="Ohne Zustimmung" />
     <Member Name="State" Description="Status" />
@@ -33,22 +34,31 @@
     <Member Name="CopyThisSecretNowItWillNotBeShownAgain" Description="Kopieren Sie dieses Geheimnis jetzt, es wird nicht noch einmal angezeigt:" />
     <Member Name="Deny" Description="Ablehnen" />
     <Member Name="GenerateSecret" Description="Geheimnis erzeugen" />
+    <Member Name="IdentifiedBy0" Description="Identifiziert durch {0}" />
     <Member Name="OAuthClient" Description="OAuth-Client" />
     <Member Name="OnlyTo0" Description="Nur auf {0}" />
     <Member Name="PublicAppsHaveNoSecrets" Description="Öffentliche Apps haben keine Geheimnisse" />
+    <Member Name="Return" Description="Zurück" />
     <Member Name="TheAccessOf0HasBeenRevoked" Description="Der Zugriff von {0} wurde widerrufen" />
     <Member Name="TheApp0IsSuspended" Description="Die App {0} ist gesperrt" />
+    <Member Name="TheApp0IsWaitingForAnAdministratorToApproveIt" Description="Die App {0} wartet auf die Freigabe durch einen Administrator" />
     <Member Name="TheSessionOf0HasExpiredLogInAgain" Description="Die Sitzung von {0} ist abgelaufen, melden Sie sich erneut an" />
     <Member Name="ThisEndpointIsNotAvailableToApps" Description="Dieser Endpunkt ist für Apps nicht verfügbar" />
   </Type>
   <Type Name="AppOperation">
+    <Member Name="Approve" Description="Genehmigen" />
     <Member Name="CreateGrant" Description="Freigabe erstellen" />
     <Member Name="Reactivate" Description="Reaktivieren" />
     <Member Name="Save" Description="Speichern" />
     <Member Name="Suspend" Description="Sperren" />
   </Type>
+  <Type Name="AppOrigin" Description="App-Herkunft">
+    <Member Name="Metadata" Description="Metadaten-Dokument" />
+    <Member Name="Registered" Description="Registriert" />
+  </Type>
   <Type Name="AppState" Description="App-Status">
     <Member Name="Active" Description="Aktiv" />
+    <Member Name="PendingApproval" Description="Genehmigung ausstehend" />
     <Member Name="Suspended" Description="Gesperrt" />
   </Type>
   <Type Name="GrantEntity" Description="Freigabe" PluralDescription="Freigaben" Gender="f">
