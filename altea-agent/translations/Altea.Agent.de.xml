@@ -127,6 +127,13 @@
     <Member Name="OpenAI" Description="OpenAI" />
   </Type>
   <Type Name="LanguageModelProviderSymbol" Description="Anbieter des Sprachmodells" Gender="m" />
+  <Type Name="McpMessage">
+    <Member Name="AClientUsedHereForTheFirstTimeMayWaitUntilAnAdministratorApprovesIt" Description="Ein Client, der hier zum ersten Mal verwendet wird, wartet möglicherweise, bis ein Administrator ihn genehmigt." />
+    <Member Name="AddThisAddressToYourMcpClientAsARemoteServer" Description="Fügen Sie diese Adresse Ihrem MCP-Client (Claude, VS Code, Cursor…) als Remote-Server hinzu:" />
+    <Member Name="Copy" Description="Kopieren" />
+    <Member Name="McpServer" Description="MCP-Server" />
+    <Member Name="TheClientOpensThisApplicationToSignYouInAndAsksForYourConsentNoKeyOrPasswordGoesIntoIt" Description="Der Client öffnet diese Anwendung, um Sie anzumelden, und bittet um Ihre Zustimmung. Kein Schlüssel und kein Passwort gelangen in den Client." />
+  </Type>
   <Type Name="SkillInstructions" Description="Anweisungen der Fähigkeit">
     <Member Name="Inline" Description="Eingebettet" />
     <Member Name="OnDemand" Description="Bei Bedarf" />
