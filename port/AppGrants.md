@@ -85,12 +85,18 @@ Registration, which the spec deprecates, is not built.
   CGNAT, NAT64, unique-local…); the connection pinned to the checked address so a second DNS answer cannot rebind it;
   redirects not followed; `application/json`, at most 10 KiB, 5 seconds. Any failure is `invalid_client`, answered
   to the browser, never redirected.
-- **Policy**: `AppGrantsLogic.start(sb, grantInfo, { clientMetadata, trustedHosts })`.
-  `approve` (default) creates the App `PendingApproval`: the consent page says it waits for an administrator and
-  offers only to return, and the `Approve` operation activates it. `trustedHosts` (a host and its subdomains)
-  create `Active` Apps under `approve`. `trust` creates every App `Active`, the user's consent being the only gate.
-  `off` treats an https `client_id` like any other. The server metadata says
-  `client_id_metadata_document_supported: true` unless `off`.
+- **Two lambdas decide the new App**: `AppGrantsLogic.start(sb, grantInfo, { clientMetadata: { isTrusted, createApp } })`.
+  Both run once, when the client is first seen (`newMetadataApp`), and receive the checked `ClientMetadata`: its
+  `host` (what identifies the client), name, redirect URLs and the whole `document`.
+  - `isTrusted(metadata)`: `Active` instead of `PendingApproval`, e.g. `m => m.host === "claude.ai"`.
+  - `createApp(app, metadata)`: completes the App before it is saved, in the state `isTrusted` chose. Its MIXINS
+    are the point: whatever the Host limits an App and its Grants by (a role, a customer, a scope of data), not a
+    role option in the framework. It may also set the description, `skipConsent` or the state, and it refuses the
+    client by throwing `OAuthException("invalid_client", …)`.
+
+  With neither, an App waits `PendingApproval`: the consent page says it waits for an administrator and offers only
+  to return, and the `Approve` operation activates it. `clientMetadata: false` treats an https `client_id` like any
+  other. The server metadata says `client_id_metadata_document_supported: true` unless `false`.
 - **The consent page shows the host** ("Identified by claude.ai") under the App's name: the name comes from the
   document and is not verified, the host is.
 - **The App form** shows the origin; for a `Metadata` App the client ID, type and redirect URLs are read-only, since

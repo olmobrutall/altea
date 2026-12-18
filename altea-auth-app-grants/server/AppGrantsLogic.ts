@@ -27,7 +27,7 @@ import {
     UsedAuthorizationCodeEntity, AppGrantsMessage, AppClientType,
 } from "../data/AppGrants";
 import { verifySecret } from "./OAuthProtocol";
-import { fetchClientMetadata, isClientIdUrl, parseClientIdUrl, type FetchedClientMetadata } from "./ClientMetadata";
+import { fetchClientMetadata, isClientIdUrl, parseClientIdUrl, type ClientMetadata, type FetchedClientMetadata } from "./ClientMetadata";
 
 // Port of Signum.Authorization.AppGrants' AppGrantsLogic.cs — see port/AppGrants.md.
 
@@ -59,17 +59,27 @@ export abstract class GrantInfo {
 }
 
 /**
- * What happens to a client that registers itself with a client metadata document (CIMD), the way MCP hosts do:
- * - `off`: an https `client_id` is looked up like any other, so only Apps an administrator created work;
- * - `approve` (default): the App is created `PendingApproval`, and works once an administrator approves it;
- * - `trust`: the App is created `Active`; the user's consent is the only gate.
+ * How an App is created for a client that registers itself with a client metadata document (CIMD), the way MCP hosts
+ * do. Both lambdas run once, when the App is first seen; later fetches only refresh its redirect URLs. With neither,
+ * every new App waits for an administrator (`PendingApproval`).
  */
-export type ClientMetadataPolicy = "off" | "approve" | "trust";
+export interface ClientMetadataOptions {
+    /**
+     * Whether the new App starts `Active` instead of `PendingApproval`, e.g. `m => m.host === "claude.ai"`. The
+     * host is what identifies the client; the name and the rest of the document are its own claims.
+     */
+    isTrusted?: (metadata: ClientMetadata) => boolean | Promise<boolean>;
+    /**
+     * Completes the new App before it is saved: its mixins (whatever limits the Host puts on an App and its Grants,
+     * not only a role), description, `skipConsent`, even its state. It arrives filled from the document, in the state
+     * `isTrusted` chose. To refuse the client, throw an `OAuthException("invalid_client", …)`: the browser gets it.
+     */
+    createApp?: (app: AppEntity, metadata: ClientMetadata) => void | Promise<void>;
+}
 
 export interface AppGrantsOptions {
-    clientMetadata?: ClientMetadataPolicy;
-    /** With `approve`, hosts whose documents create `Active` Apps: the host itself and its subdomains, e.g. `claude.ai`. */
-    trustedHosts?: string[];
+    /** Client metadata documents (CIMD). `false` turns them off: an https `client_id` is then looked up like any other. */
+    clientMetadata?: ClientMetadataOptions | false;
 }
 
 export namespace AppGrantsLogic {
@@ -92,8 +102,7 @@ export namespace AppGrantsLogic {
     let started = false;
     export function isStarted(): boolean { return started; }
 
-    let clientMetadataPolicy: ClientMetadataPolicy = "approve";
-    let trustedHosts: string[] = [];
+    let clientMetadataOptions: ClientMetadataOptions | false = {};
 
     /** Fetches a client metadata document; replaceable in tests. */
     export let fetchMetadata: (clientId: string) => Promise<FetchedClientMetadata> = fetchClientMetadata;
@@ -103,15 +112,14 @@ export namespace AppGrantsLogic {
 
     /**
      * @param grantInfo  builds the Host's GrantInfo from an active Grant and its App.
-     * @param options    the client metadata (CIMD) policy, `approve` by default.
+     * @param options    how client metadata documents (CIMD) create Apps; by default pending an administrator.
      */
     export function start(sb: SchemaBuilder, grantInfo: (grant: GrantEntity, app: AppEntity) => GrantInfo, options: AppGrantsOptions = {}): void {
         if (sb.alreadyDefined(start))
             return;
 
         createGrantInfo = grantInfo;
-        clientMetadataPolicy = options.clientMetadata ?? "approve";
-        trustedHosts = (options.trustedHosts ?? []).map(h => h.toLowerCase());
+        clientMetadataOptions = options.clientMetadata ?? {};
 
         sb.include(AppEntity)
             .withStateMachine(a => a.state, registerAppOperations)
@@ -194,7 +202,7 @@ export namespace AppGrantsLogic {
 
     /** Whether Apps register themselves with client metadata documents, as the server metadata advertises. */
     export function clientMetadataSupported(): boolean {
-        return clientMetadataPolicy !== "off";
+        return clientMetadataOptions !== false;
     }
 
     /**
@@ -208,7 +216,7 @@ export namespace AppGrantsLogic {
             return null;
 
         const existing = (await appsByClientId.value()).get(clientId.toLowerCase()) ?? null;
-        if (clientMetadataPolicy === "off" || !isClientIdUrl(clientId) || existing != null && existing.origin !== AppOrigin.Metadata)
+        if (clientMetadataOptions === false || !isClientIdUrl(clientId) || existing != null && existing.origin !== AppOrigin.Metadata)
             return existing;
         if (existing?.state === AppState.Suspended)
             return existing;
@@ -229,19 +237,8 @@ export namespace AppGrantsLogic {
             return app;
         }
 
-        const host = new URL(clientId).hostname.toLowerCase();
         const names = new Set([...(await appsByClientId.value()).values()].map(a => a.name.toLowerCase()));
-        const app = AppEntity.create({
-            name: uniqueAppName(metadata.clientName, host, names),
-            description: null,
-            clientId,
-            clientType: AppClientType.Public,
-            origin: AppOrigin.Metadata,
-            clientSecrets: [],
-            redirectUrls: metadata.redirectUris.map(url => AppEntity_RedirectUrl.create({ url })),
-            skipConsent: false,
-            state: initialAppState(clientMetadataPolicy, trustedHosts, host),
-        });
+        const app = await newMetadataApp(metadata, clientMetadataOptions, names);
         try {
             await saveAsSystem(app);
         } catch (e) {
@@ -349,10 +346,25 @@ export namespace AppGrantsLogic {
     }
 }
 
-/** The state of an App created from a client metadata document: `Active` when trusted, otherwise `PendingApproval`. */
-export function initialAppState(policy: ClientMetadataPolicy, trustedHosts: string[], host: string): AppState {
-    const trusted = policy === "trust" || trustedHosts.some(t => host === t || host.endsWith("." + t));
-    return trusted ? AppState.Active : AppState.PendingApproval;
+/**
+ * The App for a client first seen through its metadata document, not saved: filled from the document, `Active` if
+ * `isTrusted` says so (otherwise `PendingApproval`), then completed by `createApp`.
+ */
+export async function newMetadataApp(metadata: ClientMetadata, options: ClientMetadataOptions, takenNames: Set<string>): Promise<AppEntity> {
+    const trusted = await options.isTrusted?.(metadata) ?? false;
+    const app = AppEntity.create({
+        name: uniqueAppName(metadata.clientName, metadata.host, takenNames),
+        description: null,
+        clientId: metadata.clientId,
+        clientType: AppClientType.Public,
+        origin: AppOrigin.Metadata,
+        clientSecrets: [],
+        redirectUrls: metadata.redirectUris.map(url => AppEntity_RedirectUrl.create({ url })),
+        skipConsent: false,
+        state: trusted ? AppState.Active : AppState.PendingApproval,
+    });
+    await options.createApp?.(app, metadata);
+    return app;
 }
 
 /** The document's name, or with the host when another App has it (names are unique), at most 100 characters. */

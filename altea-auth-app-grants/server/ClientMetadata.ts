@@ -14,9 +14,13 @@ import { OAuthException } from "./OAuthProtocol";
 /** What this server takes from a client metadata document. */
 export interface ClientMetadata {
     clientId: string;
+    /** The host serving the document, lower case: what actually identifies the client. */
+    host: string;
     /** `client_name`, or the host when the document has none. Not verified: the consent page shows the host next to it. */
     clientName: string;
     redirectUris: string[];
+    /** The whole document as published (`client_uri`, `software_id`, `logo_uri`…), for the Host's own decisions. */
+    document: Readonly<Record<string, unknown>>;
 }
 
 export interface FetchedClientMetadata {
@@ -112,10 +116,13 @@ export function validateClientMetadata(url: string, document: unknown): ClientMe
         fail(`${invalid} is not a valid redirect URL`);
 
     const name = typeof d["client_name"] === "string" ? d["client_name"].trim() : "";
+    const host = new URL(url).host.toLowerCase();
     return {
         clientId: url,
-        clientName: name !== "" ? name.slice(0, 100) : new URL(url).host,
+        host,
+        clientName: name !== "" ? name.slice(0, 100) : host,
         redirectUris: [...new Set(redirectUris as string[])],
+        document: Object.freeze({ ...d }),
     };
 }
 

@@ -1,14 +1,17 @@
 import { describe, test } from "vitest";
 import assert from "node:assert/strict";
 import "@altea/altea/data/globals";
-import { AppState } from "@altea/altea-auth-app-grants/data/AppGrants";
+import { reflect } from "@altea/altea/data/reflection";
+import { MixinEntity } from "@altea/altea/data/entity";
+import { MixinDeclarations } from "@altea/altea/data/mixinDeclarations";
+import { AppEntity, AppOrigin, AppState } from "@altea/altea-auth-app-grants/data/AppGrants";
 import { OAuthException } from "@altea/altea-auth-app-grants/server/OAuthProtocol";
 import {
     fetchClientMetadata, isClientIdUrl, isPublicAddress, maxAgeOf, parseClientIdUrl, validateClientMetadata,
 } from "@altea/altea-auth-app-grants/server/ClientMetadata";
-import { initialAppState, uniqueAppName } from "@altea/altea-auth-app-grants/server/AppGrantsLogic";
+import { newMetadataApp, uniqueAppName } from "@altea/altea-auth-app-grants/server/AppGrantsLogic";
 
-// Client ID Metadata Documents: the SSRF guard, the document's checks and the policy, without a network or database.
+// Client ID Metadata Documents: the SSRF guard, the document's checks and the new App, without a network or database.
 
 const url = "https://host.example/oauth/client.json";
 
@@ -67,7 +70,7 @@ describe("the document", () => {
     const valid = { client_id: url, client_name: "Some Host", redirect_uris: ["https://host.example/cb", "http://127.0.0.1/cb"], token_endpoint_auth_method: "none" };
 
     test("a valid document gives the name and redirect URLs", () => {
-        assert.deepEqual(validateClientMetadata(url, valid), { clientId: url, clientName: "Some Host", redirectUris: valid.redirect_uris });
+        assert.deepEqual(validateClientMetadata(url, valid), { clientId: url, host: "host.example", clientName: "Some Host", redirectUris: valid.redirect_uris, document: valid });
         assert.equal(validateClientMetadata(url, { ...valid, client_name: undefined }).clientName, "host.example");
     });
 
@@ -81,13 +84,49 @@ describe("the document", () => {
     });
 });
 
-describe("the policy", () => {
-    test("approve leaves Apps pending unless their host is trusted; trust activates them", () => {
-        assert.equal(initialAppState("approve", [], "claude.ai"), AppState.PendingApproval);
-        assert.equal(initialAppState("approve", ["claude.ai"], "claude.ai"), AppState.Active);
-        assert.equal(initialAppState("approve", ["claude.ai"], "mcp.claude.ai"), AppState.Active);
-        assert.equal(initialAppState("approve", ["claude.ai"], "evilclaude.ai"), AppState.PendingApproval);
-        assert.equal(initialAppState("trust", [], "anything.example"), AppState.Active);
+// What a Host could put on an App: here, the default limit of its Grants and a tag. A role is only one option.
+@reflect
+class TestAppMixin extends MixinEntity {
+    defaultLimit: string | null = null;
+    tag: string | null = null;
+}
+MixinDeclarations.register(AppEntity, TestAppMixin);
+
+describe("the new App", () => {
+    const metadata = validateClientMetadata(url, { client_id: url, client_name: "Some Host", redirect_uris: ["https://host.example/cb"], software_id: "sh-1" });
+
+    test("by default it comes from the document and waits for an administrator", async () => {
+        const app = await newMetadataApp(metadata, {}, new Set());
+        assert.equal(app.name, "Some Host");
+        assert.equal(app.clientId, url);
+        assert.equal(app.origin, AppOrigin.Metadata);
+        assert.deepEqual(app.redirectUrls.map(r => r.url), ["https://host.example/cb"]);
+        assert.equal(app.state, AppState.PendingApproval);
+    });
+
+    test("isTrusted decides whether it starts active, from the host or anything in the document", async () => {
+        assert.equal((await newMetadataApp(metadata, { isTrusted: m => m.host === "host.example" }, new Set())).state, AppState.Active);
+        assert.equal((await newMetadataApp(metadata, { isTrusted: async m => m.document["software_id"] === "other" }, new Set())).state, AppState.PendingApproval);
+    });
+
+    test("createApp completes it, mixins included, after isTrusted", async () => {
+        const app = await newMetadataApp(metadata, {
+            isTrusted: () => true,
+            createApp: (a, m) => {
+                a.mixin(TestAppMixin).defaultLimit = "ReadOnly";
+                a.mixin(TestAppMixin).tag = String(m.document["software_id"]);
+                a.description = "Registered by " + m.host;
+                assert.equal(a.state, AppState.Active, "createApp sees the state isTrusted chose");
+            },
+        }, new Set());
+        assert.equal(app.mixin(TestAppMixin).defaultLimit, "ReadOnly");
+        assert.equal(app.mixin(TestAppMixin).tag, "sh-1");
+        assert.equal(app.description, "Registered by host.example");
+    });
+
+    test("createApp can refuse the client", async () => {
+        await assert.rejects(newMetadataApp(metadata, { createApp: () => { throw new OAuthException("invalid_client", "Not accepted here"); } }, new Set()),
+            (e: unknown) => e instanceof OAuthException && e.error === "invalid_client");
     });
 
     test("a name another App has gets the host", () => {
