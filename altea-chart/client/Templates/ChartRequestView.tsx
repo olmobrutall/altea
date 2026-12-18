@@ -35,6 +35,9 @@ interface ChartRequestViewProps {
   userChart?: Lite<UserChartEntity>;
   onChange?: (cr: ChartRequestModel, userChart: Lite<UserChartEntity> | undefined) => void;
   searchOnLoad?: boolean;
+  // As in Signum: the chart settings start collapsed unless the caller asks for them (ChartRequestPage
+  // shows them only for an empty request, i.e. one with no column token yet).
+  showChartSettings?: boolean;
 }
 
 // Signum's ChartRequestViewHandle — the seam the toolbar button-bar extensions (UserChartMenu) act through:
@@ -50,7 +53,7 @@ export interface ChartRequestViewHandle {
 export default function ChartRequestView(p: ChartRequestViewProps): React.JSX.Element | null {
   const forceUpdate = useForceUpdate();
   const lastToken = React.useRef<QueryToken | undefined>(undefined);
-  const [showChartSettings, setShowChartSettings] = React.useState(true);
+  const [showChartSettings, setShowChartSettings] = React.useState(p.showChartSettings ?? false);
   const [result, setResult] = React.useState<{ chartResult: ChartClient.API.ExecuteChartResult; chartRequest: ChartRequestModel } | undefined>(undefined);
   const [loading, setLoading] = React.useState(false);
   const [userChart, setUserChart] = React.useState<Lite<UserChartEntity> | undefined>(p.userChart);
