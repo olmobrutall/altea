@@ -10,6 +10,8 @@ import { Serializer } from "@altea/altea/data/serializer";
 import type { PermissionSymbol } from "@altea/altea/data/permissionSymbol";
 import { PermissionLogic } from "@altea/altea/server/permissionLogic";
 import { registerBearerChallenge } from "@altea/altea/server/filters/exceptionFilter";
+import { AuthTokenServer } from "@altea/altea-auth/server/AuthTokenServer";
+import { ProtectedResources } from "@altea/altea-auth/server/ProtectedResources";
 import type { AgentSymbol } from "../data/SkillCustomization";
 import { AgentLogic } from "./AgentLogic";
 import { stripSkillSuffix, type SkillCode } from "./SkillCode";
@@ -33,6 +35,9 @@ import { IntroductionSkill } from "./Skills/IntroductionSkill";
 //    construct, execute and delete entities. The 401 carries an RFC 6750 challenge pointing at this
 //    endpoint's RFC 9728 metadata, which names the OAuth server — altea-auth-app-grants by default — so a
 //    host logs in by itself. A missing `permission` is a plain 403: logging in again cannot fix it.
+//  - the endpoint is a protected resource (RFC 8707): it accepts only a token issued FOR it (the `Audience`
+//    claim), never a browser session's, an API key's or another App's, so no token is passed through; and
+//    altea-auth keeps such a token from being used anywhere else.
 //  - `IsMCP`, `RunSessionHandler` and `MCPExceptionLoggerProvider` are not ported: no skill reads the
 //    first, the second only held session state, and every throw already reaches the tool callback below.
 export namespace AgentMcpServer {
@@ -53,8 +58,15 @@ export namespace AgentMcpServer {
          * altea-auth-app-grants answers — its issuer is built from the request the same way.
          */
         authorizationServers?: (origin: string) => string[];
-        /** What a host should request. Default `offline_access` (a refresh token), the one scope app-grants knows. */
+        /** What a host should request. Default `mcp offline_access`: this resource, and a refresh token. */
         scopes?: string[];
+        /** The consent page's name for it. Default `<applicationName> MCP`. */
+        niceName?: () => string;
+        /**
+         * Also accept a token not bound to this endpoint, for a host that never sends `resource` (MCP 2025-03-26 and
+         * earlier). Off: such a token is any token of the user — a browser session's, an API key's.
+         */
+        acceptUnboundTokens?: boolean;
     }
 
     /**
@@ -63,17 +75,24 @@ export namespace AgentMcpServer {
      */
     export function start(ws: WebBuilder, agent: AgentSymbol, options: Options = {}): void {
         const path = options.path ?? "/api/mcp";
-        const scopes = options.scopes ?? ["offline_access"];
+        const scopes = options.scopes ?? ["mcp", "offline_access"];
         const authorizationServers = options.authorizationServers ?? (origin => [origin]);
         const metadataPath = `/.well-known/oauth-protected-resource${path}`;
 
         // Behind a TLS-terminating proxy, Express needs `trust proxy` for `req.protocol` to say https.
         const origin = (req: Request): string => `${req.protocol}://${req.get("host")}`;
-        const challenge = (req: Request): string =>
-            `Bearer resource_metadata="${origin(req)}${metadataPath}"` + (scopes.length > 0 ? `, scope="${scopes.join(" ")}"` : "");
+        const challenge = (req: Request, error?: string): string =>
+            (error != undefined ? `Bearer error="${error}", ` : "Bearer ")
+            + `resource_metadata="${origin(req)}${metadataPath}"` + (scopes.length > 0 ? `, scope="${scopes.join(" ")}"` : "");
+
+        ProtectedResources.register({
+            path,
+            scopes: scopes.filter(s => s !== "offline_access"),
+            niceName: options.niceName ?? (() => `${IntroductionSkill.applicationName} MCP`),
+        });
 
         if (requireAuthentication)
-            registerBearerChallenge(path, challenge);
+            registerBearerChallenge(path, req => challenge(req, "invalid_token"));
 
         ws.app.get(metadataPath, (req, res) => {
             const o = origin(req as Request);
@@ -94,9 +113,15 @@ export namespace AgentMcpServer {
         const handle = async (req: Request, res: Response): Promise<void> => {
             // Mounted straight on Express, so the typed wrapper's gate never sees it; altea's auth middleware
             // is global, so a bearer token has already resolved the user by now.
-            if (requireAuthentication && UserHolder.current() == undefined) {
+            const user = UserHolder.current();
+            if (requireAuthentication && user == undefined) {
                 res.status(401).set("WWW-Authenticate", challenge(req))
                     .json({ error: "unauthorized", error_description: "The MCP endpoint requires an authenticated user (Authorization: Bearer <token>)" });
+                return;
+            }
+            if (requireAuthentication && options.acceptUnboundTokens !== true && user!.claims[AuthTokenServer.audienceClaim] !== path) {
+                res.status(401).set("WWW-Authenticate", challenge(req, "invalid_token"))
+                    .json({ error: "invalid_token", error_description: "This endpoint accepts only a token issued for it (OAuth, with resource=<this URL>)" });
                 return;
             }
             if (options.permission != undefined && !await PermissionLogic.isAuthorized(options.permission)) {
