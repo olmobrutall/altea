@@ -5,7 +5,7 @@ import type { TypeCaches } from '../typeLogic';
 import { SqlPreCommand, Spacing } from '../sync/sqlPreCommand';
 import { commentedError } from '../sync/syncTableRead';
 import { installDefaultGenerating } from '../sync/schemaGenerator';
-import { synchronizeSchemasScript, synchronizeTablesScript, synchronizeEnumsScript } from '../sync/schemaSynchronizer';
+import { synchronizeSchemasScript, synchronizeTablesScript } from '../sync/schemaSynchronizer';
 import type { Replacements } from '../sync/synchronizer';
 import { SchemaAssets } from '../sync/schemaAssets';
 import { EntityEvents } from './entityEvents';
@@ -175,7 +175,8 @@ export class Schema {
         const schemaAssets: SynchronizingHandler = r => this.assets.schema_Synchronizing(r);
         this.synchronizing.push(
             schemaAssetsBeforeTables,
-            synchronizeSchemasScript, synchronizeTablesScript, synchronizeEnumsScript,
+            // No enum step: synchronizeTablesScript syncs the enum rows itself, before the foreign keys.
+            synchronizeSchemasScript, synchronizeTablesScript,
             schemaAssets,
         );
     }

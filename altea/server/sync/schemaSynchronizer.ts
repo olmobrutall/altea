@@ -23,10 +23,10 @@ import type { PrimaryKey, Type } from "../../data/entity";
 import { existsTable, commentedError } from "./syncTableRead";
 import { Administrator } from "../Administrator";
 
-// The default synchronizing steps (synchronizeSchemasScript / synchronizeTablesScript /
-// synchronizeEnumsScript, exported below) are seeded onto Schema.synchronizing by the Schema
-// constructor — automatic, like Signum. They only reference Schema as a *type*, so wiring
-// them from schema.ts is cycle-free.
+// The default synchronizing steps (synchronizeSchemasScript / synchronizeTablesScript, exported below)
+// are seeded onto Schema.synchronizing by the Schema constructor — automatic, like Signum. They only
+// reference Schema as a *type*, so wiring them from schema.ts is cycle-free. synchronizeEnumsScript is
+// NOT a step of its own: synchronizeTablesScript calls it before adding the foreign keys, as Signum does.
 
 // Signum's `SchemaSynchronizer.SimplifyDiffTables` — the chance to EDIT the database description before
 // it is diffed against the model. It runs after the history tables are lifted out and before anything
@@ -569,7 +569,15 @@ export async function synchronizeTablesScript(replacements: Replacements): Promi
     // re-add the foreign keys (on the new column type) and indexes.
     const delayedFkUpdates = SqlPreCommand.combine(Spacing.Double, ...await Promise.all(delayedUpdatesFks));
     const delayedColumnDrops = SqlPreCommand.combine(Spacing.Simple, ...delayedDrops);
-    return SqlPreCommand.combine(Spacing.Triple, preRename, dropForeignKeys, dropIndices, dropFullTextCatalogs, tables, historyTables, delayedHistory, delayedFkUpdates, delayedColumnDrops, versioningTriggers, createFullTextCatalogs, addForeignKeys, addIndices, dropSchemas);
+
+    // The enum rows go here, as in Signum's SynchronizeTablesScript: after the tables exist (a new enum table is
+    // created above) and BEFORE the foreign keys are added, because existing rows already point to them. A new
+    // enum column on a table with rows is filled with 0 (or the default asked for), and a re-created enum table
+    // is empty: either way ADD CONSTRAINT fails until the rows are there. Computed after the table diff, so the
+    // column replacements it reads the current rows with are already answered.
+    const syncEnums = await synchronizeEnumsScript(replacements);
+
+    return SqlPreCommand.combine(Spacing.Triple, preRename, dropForeignKeys, dropIndices, dropFullTextCatalogs, tables, historyTables, delayedHistory, delayedFkUpdates, delayedColumnDrops, versioningTriggers, createFullTextCatalogs, syncEnums, addForeignKeys, addIndices, dropSchemas);
 }
 
 // Drop a DB index, routing a SQL Server full-text index to DROP FULLTEXT INDEX (which targets the

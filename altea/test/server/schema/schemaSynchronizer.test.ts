@@ -189,6 +189,37 @@ describe.skipIf(!canDestroyDb)("SchemaSynchronizer (live DB)", () => {
         });
     });
 
+    // A missing enum table that existing rows point to: the sync must create it and INSERT its rows
+    // BEFORE it adds the foreign keys back, or the ADD CONSTRAINT fails on those rows. Signum gets this by
+    // computing the enum rows inside SynchronizeTablesScript, between the table changes and the foreign
+    // keys. The same order serves a new enum column on a table with rows (AppEntity.origin).
+    txTest("SyncMissingEnumTableReferencedByRows", async () => {
+        const sb = connector.sqlBuilder;
+        const db = await (connector.isPostgres ? getPostgresDescription() : getSqlServerDescription());
+
+        let target: { enumTable: any; fks: { table: ObjectName; fk: ObjectName }[] } | undefined;
+        for (const enumTable of [...connector.schema.tables.values()].filter(t => getBoundEnum(t.type) != null)) {
+            const fks = [...db.values()].flatMap(t => Object.values(t.columns)
+                .filter(c => c.foreignKey != null && c.foreignKey.targetTable.toString() === enumTable.name.toString())
+                .map(c => ({ table: t.name, fk: c.foreignKey!.name, column: c.name })));
+            let referenced = false;
+            for (const { table, column } of fks)
+                if ((await connector.executeQuery(`SELECT COUNT(*) AS n FROM ${sb.objectName(table)} WHERE ${sb.sqlEscape(column)} IS NOT NULL`) as { n: number | string }[])[0]!.n != 0)
+                    referenced = true;
+            if (referenced) {
+                target = { enumTable, fks };
+                break;
+            }
+        }
+        assert.ok(target != null, "the sample data should reference some enum table");
+
+        await assertRoundTrip(async () => {
+            for (const { table, fk } of target!.fks)
+                await run(sb.alterTableDropConstraint(table, fk));
+            await run(sb.dropTable(target!.enumTable.name));
+        });
+    });
+
     // ---- functions (SchemaAssets.SyncProcedures) -----------------------------
     // The full pipeline already round-trips the registered UDFs to empty (SynchronizeTablesScriptEmpty
     // covers MinimumTableValued / MinimumScalar). These prove the function-sync path also DETECTS
