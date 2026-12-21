@@ -2,6 +2,7 @@ import { Entity, type BaseEntity } from "@altea/altea/data/entity";
 import { Decimal, Temporal } from "@altea/altea/data/basics";
 import { defaultFormat, tryGetTypeInfo, TypeReference, type FieldInfo, type TypeInfo } from "@altea/altea/data/reflection";
 import { cleanTypeName, isModifiableType, resolveEnum, resolveType } from "@altea/altea/data/registration";
+import { usingLegacyPropertyPaths } from "@altea/altea/data/propertyRoute";
 import { CultureInfo } from "@altea/altea/data/utils/cultureInfo";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { Enum } from "@altea/altea/data/enum";
@@ -522,17 +523,56 @@ export function getMembers(fieldOrPropertyChain: string | undefined, tp: ITempla
 /** Read one member step off a value. A method step receives its
  *  arguments plus the TemplateParameters, so a model can format with the culture. */
 export function getter(mwa: MemberWithArguments, target: object, p: TemplateParameters): unknown {
-    const value = (target as Record<string, unknown>)[mwa.member];
+    let owner = target;
+    let name = legacyMemberName(owner, mwa.member);
+
+    // LEGACY MODE: Signum's MList<T> yields the element, so a step missing on a collection row is the
+    // row's `@valueField` — the rule `legacySubToken` applies to query tokens.
+    if (usingLegacyPropertyPaths() && !hasMember(owner, name)) {
+        const element = valueFieldElement(owner);
+        if (element != undefined) {
+            owner = element;
+            name = legacyMemberName(owner, mwa.member);
+        }
+    }
+
+    const value = (owner as Record<string, unknown>)[name];
 
     if (typeof value === "function") {
         const args = (mwa.args ?? []).map(a => a.getValue(p));
-        return (value as (...a: unknown[]) => unknown).apply(target, [...args, p]);
+        return (value as (...a: unknown[]) => unknown).apply(owner, [...args, p]);
     }
 
     if (mwa.args != undefined)
-        throw new Error(`'${mwa.member}' is not a method on ${target.constructor.name}`);
+        throw new Error(`'${mwa.member}' is not a method on ${owner.constructor.name}`);
 
     return value;
+}
+
+/** LEGACY MODE: a Signum template spells fields PascalCase; the name as written still wins. */
+function legacyMemberName(target: object, member: string): string {
+    if (!usingLegacyPropertyPaths() || hasMember(target, member))
+        return member;
+
+    const lower = member.firstLower();
+    return lower !== member && hasMember(target, lower) ? lower : member;
+}
+
+// `in` alone misses a reflected field an instance never assigned.
+function hasMember(target: object, name: string): boolean {
+    return name in target || tryGetTypeInfo(target.constructor)?.fields[name] != undefined;
+}
+
+function valueFieldElement(row: object): object | undefined {
+    const vf = tryGetTypeInfo(row.constructor)?.valueField;
+    const value = vf == undefined ? undefined : (row as Record<string, unknown>)[vf.name];
+    return value != null && typeof value === "object" ? value : undefined;
+}
+
+/** A reflected field by name; in legacy mode also its firstLower form, as `PropertyRoute.add` reads it. */
+function reflectedField(ti: TypeInfo | undefined, member: string): FieldInfo | undefined {
+    return ti?.members?.[member]
+        ?? (usingLegacyPropertyPaths() ? ti?.members?.[member.firstLower()] : undefined);
 }
 
 /** Walk a member chain over a starting value, stopping at the first null. A chain that never RESOLVED —
@@ -561,8 +601,13 @@ function chainType(startType: ModelClass | undefined, members: readonly MemberWi
     for (const m of members) {
         if (current == undefined || m.args != undefined)
             return undefined;
-        const ti = tryGetTypeInfo(current);
-        const fi = ti?.members?.[m.member];
+        let ti = tryGetTypeInfo(current);
+        let fi = reflectedField(ti, m.member);
+        const elementType = usingLegacyPropertyPaths() ? ti?.valueField?.getFunction() : undefined;
+        if (fi == undefined && elementType != undefined) {
+            ti = tryGetTypeInfo(elementType);
+            fi = reflectedField(ti, m.member);
+        }
         if (fi == undefined)
             return undefined;
         result = fi;
@@ -674,7 +719,7 @@ export class NiceNameValueProvider extends ValueProviderBase {
         // The chain's ROOT: a member of the model, or a registered type name.
         let currentType: Type<BaseEntity> | undefined;
         if (modelType != undefined) {
-            const fi = tryGetTypeInfo(modelType)?.members?.[parts[0]];
+            const fi = reflectedField(tryGetTypeInfo(modelType), parts[0]);
             currentType = fi?.getFunction();
         }
         currentType ??= tryResolveTypeByName(parts[0]);
@@ -693,13 +738,13 @@ export class NiceNameValueProvider extends ValueProviderBase {
         let ctor: Type<BaseEntity> | undefined = currentType;
         for (let i = 1; i < parts.length; i++) {
             const ti: TypeInfo | undefined = ctor == undefined ? undefined : tryGetTypeInfo(ctor);
-            const fi: FieldInfo | undefined = ti?.members?.[parts[i]];
+            const fi: FieldInfo | undefined = reflectedField(ti, parts[i]);
             const enumObj = ctor == undefined ? undefined : (ctor as object);
 
             if (fi != undefined) {
                 if (i === parts.length - 1) {
                     const owner = ctor!;
-                    const name = parts[i];
+                    const name = fi.name;
                     this.resolved = () => (owner as typeof Entity).nicePropertyName(name);
                     return;
                 }
