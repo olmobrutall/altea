@@ -1,5 +1,5 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
 
 // altea-eval's EvalEmbedded.script became `scriptTS` (the TypeScript altea compiles), beside a new
 // `scriptCS` (the C# twin a Signum application sharing the database compiles, mapped in legacy mode only);

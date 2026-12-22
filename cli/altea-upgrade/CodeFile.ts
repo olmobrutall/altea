@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { Color, Console } from "@altea/altea-cli-utils";
-import type { UpgradeContext } from "./UpgradeContext.js";
+import type { UpgradeContext } from "./UpgradeContext.ts";
 
 /**
  * How loudly a helper complains when what it was told to change is not there.
@@ -11,10 +11,12 @@ import type { UpgradeContext } from "./UpgradeContext.js";
  * replace is missing" is sometimes a broken upgrade (Error) and sometimes just a module this app never
  * had (Warning / None), and only the upgrade's author knows which.
  */
-export enum WarningLevel {
-    None = 0,
-    Warning = 1,
-    Error = 2,
+export const WarningLevel = { None: 0, Warning: 1, Error: 2 } as const;
+export type WarningLevel = typeof WarningLevel[keyof typeof WarningLevel];
+
+/** The name of a level, for a message. */
+export function warningLevelName(level: WarningLevel): string {
+    return Object.entries(WarningLevel).find(([, value]) => value === level)![0];
 }
 
 /** A predicate over a source line. Its SOURCE TEXT is printed when it matches nothing — see {@link describe}. */
@@ -106,7 +108,7 @@ export class CodeFile {
 
         const style = this.warningLevel === WarningLevel.Error ? Color.red : Color.yellow;
         Console.writeLineColor(style,
-            `${WarningLevel[this.warningLevel].toUpperCase()} ${this.filePath}: ${message}`);
+            `${warningLevelName(this.warningLevel).toUpperCase()} ${this.filePath}: ${message}`);
     }
 
     /** The source text of a predicate, for a warning — Signum prints its expression tree for the same reason. */

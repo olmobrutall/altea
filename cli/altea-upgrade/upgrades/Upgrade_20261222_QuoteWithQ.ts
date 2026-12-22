@@ -1,5 +1,5 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
 
 // A lambda is quoted because it is written inside `q(…)`, no longer because of the TYPE it is assigned to:
 //

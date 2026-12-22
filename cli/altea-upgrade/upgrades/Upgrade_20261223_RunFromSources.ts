@@ -1,6 +1,6 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
-import { WarningLevel, type CodeFile } from "../CodeFile.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
+import { WarningLevel, type CodeFile } from "../CodeFile.ts";
 
 // Nothing runs compiled JavaScript any more. The quote rewrite needs no type information, so it is done
 // per file where the file is loaded: `alteaSource()` (@altea/altea/vite.source.mjs) for vite, and

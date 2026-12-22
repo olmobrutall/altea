@@ -1,5 +1,5 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
 
 // Signum renamed UserState.AutoDeactivate to Dormant and its operation to MakeDormant: the state also holds
 // users created without a login yet, not only the ones a directory sync switched off. The database follows

@@ -1,5 +1,5 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
 
 // altea-auth's ADAuthorizer.updateUserInternal became async (an override may query and save, as Signum's
 // synchronous one did). An application's override must return a Promise and await its base call.

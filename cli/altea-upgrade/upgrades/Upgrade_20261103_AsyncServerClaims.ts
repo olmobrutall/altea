@@ -1,5 +1,5 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
 
 // UserWithClaims grew ASYNC claim fillers (`fillClaimsAsync`, a Signum FillClaims handler that queries), so
 // the server builds a user's claims with `await UserWithClaims.create(user)`, and

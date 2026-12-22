@@ -4,16 +4,14 @@
   "description": "Run an altea application's pending source upgrades, and the toolkit for writing them (ported from Signum.Upgrade)",
   "type": "module",
   "bin": {
-    "altea-upgrade": "./dist/main.js"
+    "altea-upgrade": "./main.ts"
   },
   "exports": {
-    "./*": {
-      "types": "./dist/*.d.ts",
-      "default": "./dist/*.js"
-    }
+    "./*": "./*.ts"
   },
   "scripts": {
-    "build": "tsc -b"
+    "build": "tsc -b",
+    "start": "node main.ts"
   },
   "keywords": [],
   "author": "Olmo del Corral",

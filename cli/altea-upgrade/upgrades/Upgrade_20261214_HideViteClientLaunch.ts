@@ -1,6 +1,6 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
-import { WarningLevel } from "../CodeFile.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
+import { WarningLevel } from "../CodeFile.ts";
 
 // "<app> client (vite dev)" is a launch configuration only so the "<app> full stack" compound can own vite
 // (stopping a compound stops every process in it). Started alone it is rarely what anyone wants, so it
