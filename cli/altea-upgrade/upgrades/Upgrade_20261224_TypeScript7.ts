@@ -1,6 +1,6 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
-import { WarningLevel, type CodeFile } from "../CodeFile.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
+import { WarningLevel, type CodeFile } from "../CodeFile.ts";
 
 // The compiler is TypeScript 7, plain `tsc`, and it only checks types: `tsc -b` emits the declarations the
 // packages reference each other through and no JavaScript. ts-patch and its `tspc` are gone, because the

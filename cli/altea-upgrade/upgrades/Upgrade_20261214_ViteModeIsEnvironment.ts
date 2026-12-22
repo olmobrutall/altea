@@ -1,6 +1,6 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
-import { WarningLevel } from "../CodeFile.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
+import { WarningLevel } from "../CodeFile.ts";
 
 // The vite dev server now runs in the MODE of the environment the stack was started with, so it reads
 // `.env.<environment>` as well as `.env.local`. Before, only the API host got the chosen file (through

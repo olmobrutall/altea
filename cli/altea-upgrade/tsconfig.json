@@ -1,5 +1,11 @@
 {
     // See altea-cli-utils' tsconfig for why these are standalone rather than extending the base preset.
+    //
+    // TYPE-CHECK only: node runs these sources as they are (`node main.ts`), so there is no output that
+    // could go stale — an upgrade step that was deleted, or that belongs to another branch, cannot linger
+    // in a build folder and be offered. That is also why the syntax has to be erasable (no enum, no
+    // namespace) and why a relative import names the .ts it means. `tsc -b` still builds altea-cli-utils,
+    // which this tool imports as a package.
     "compilerOptions": {
         "target": "ES2022",
         "lib": ["ES2022"],
@@ -8,13 +14,10 @@
         "types": ["node"],
         "strict": true,
         "verbatimModuleSyntax": true,
+        "erasableSyntaxOnly": true,
+        "allowImportingTsExtensions": true,
         "forceConsistentCasingInFileNames": true,
-        "composite": true,
-        "declaration": true,
-        "sourceMap": true,
-        "rootDir": ".",
-        "outDir": "./dist",
-        "tsBuildInfoFile": "./dist/.tsbuildinfo"
+        "noEmit": true
     },
     "include": ["**/*.ts"],
     "exclude": ["dist/**", "node_modules/**"],

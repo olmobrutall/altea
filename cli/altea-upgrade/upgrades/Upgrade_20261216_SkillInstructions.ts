@@ -1,5 +1,5 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
 
 // altea-agent's SkillActivation (Eager / Lazy) became SkillInstructions (Inline / OnDemand), and the sub-skill
 // row's `activation` became `instructions`: a sub-skill's tools are now always listed, and the flag only

@@ -1,6 +1,6 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
-import { WarningLevel } from "../CodeFile.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
+import { WarningLevel } from "../CodeFile.ts";
 
 // @altea/altea is now the ONE place the shared runtime packages are declared. With `nodeLinker: hoisted`
 // they resolve from the application too, so the application no longer re-declares them — a second copy

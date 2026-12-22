@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { ApplicationContext, Color, Console, Git } from "@altea/altea-cli-utils";
-import { CodeFile, WarningLevel } from "./CodeFile.js";
+import { CodeFile, WarningLevel, warningLevelName } from "./CodeFile.ts";
 
 /**
  * The application an UPGRADE is editing: {@link ApplicationContext} — where it is and what it is
@@ -159,7 +159,7 @@ export class UpgradeContext extends ApplicationContext {
             return;
         this.reportWarning(level);
         Console.writeLineColor(level === WarningLevel.Error ? Color.red : Color.yellow,
-            `${WarningLevel[level].toUpperCase()} ${message}`);
+            `${warningLevelName(level).toUpperCase()} ${message}`);
     }
 }
 

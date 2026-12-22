@@ -1,5 +1,5 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
 
 // Decorators applied from OUTSIDE a class now go through `decorateField` / `decorateType`, which check each
 // decorator against the class; `overrideImplementedBy` is gone.

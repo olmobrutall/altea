@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { Color, Console } from "@altea/altea-cli-utils";
-import { UpgradeContext } from "./UpgradeContext.js";
-import { UpgradeRunner } from "./UpgradeRunner.js";
+import { UpgradeContext } from "./UpgradeContext.ts";
+import { UpgradeRunner } from "./UpgradeRunner.ts";
 
 /**
  * `altea-upgrade` — apply the pending SOURCE upgrades to an altea application.

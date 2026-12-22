@@ -1,6 +1,6 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
-import { WarningLevel } from "../CodeFile.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
+import { WarningLevel } from "../CodeFile.ts";
 
 // Signum's trivial merge roles can be an Intersection too, so getOrCreateTrivialMergeRole and
 // calculateTrivialMergeName take the MergeStrategy first. Signum also fixed the spelling of

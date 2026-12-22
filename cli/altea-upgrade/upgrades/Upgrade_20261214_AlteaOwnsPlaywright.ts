@@ -1,6 +1,6 @@
-import { UpgradeBase } from "../UpgradeRunner.js";
-import type { UpgradeContext } from "../UpgradeContext.js";
-import { WarningLevel } from "../CodeFile.js";
+import { UpgradeBase } from "../UpgradeRunner.ts";
+import type { UpgradeContext } from "../UpgradeContext.ts";
+import { WarningLevel } from "../CodeFile.ts";
 
 // Upgrade_20261201_AlteaOwnsSharedDependencies, for playwright: @altea/altea-playwright pins the version
 // its page objects are typed against, and with `nodeLinker: hoisted` the application resolves that same

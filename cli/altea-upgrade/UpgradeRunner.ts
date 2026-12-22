@@ -2,8 +2,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as url from "node:url";
 import { Color, Console, Git } from "@altea/altea-cli-utils";
-import { WarningLevel } from "./CodeFile.js";
-import type { UpgradeContext } from "./UpgradeContext.js";
+import { WarningLevel } from "./CodeFile.ts";
+import type { UpgradeContext } from "./UpgradeContext.ts";
 
 /**
  * One upgrade: a dated, named change to an application's SOURCE.
@@ -29,15 +29,15 @@ export const LEDGER_FILE = "AlteaUpgrade.txt";
  * `CodeUpgradeRunner`, with its rhythm intact: refuse on a dirty tree, run ONE upgrade, let the developer
  * review, then commit / retry / exit.
  *
- * **Discovery is a directory scan**, where Signum reflects over its assembly. `upgrades/*.js` in this
- * package's compiled output, each default-exporting an `UpgradeBase` subclass, ordered by file name. A
+ * **Discovery is a directory scan**, where Signum reflects over its assembly. `upgrades/*.ts` beside this
+ * file, run by node as they are, each default-exporting an `UpgradeBase` subclass, ordered by file name. A
  * scan rather than an index file because an index is a second place to forget: an upgrade that compiles
  * and is never listed silently does not exist.
  */
 export class UpgradeRunner {
     upgrades: UpgradeBase[] = [];
 
-    /** Load `upgrades/*.js` from this package's own dist, in file-name order. */
+    /** Load `upgrades/*.ts` beside this file, in file-name order. Node runs them as they are. */
     static async discover(): Promise<UpgradeRunner> {
         const here = path.dirname(url.fileURLToPath(import.meta.url));
         const directory = path.join(here, "upgrades");
@@ -46,7 +46,7 @@ export class UpgradeRunner {
         if (!fs.existsSync(directory))
             return runner;
 
-        const files = fs.readdirSync(directory).filter(f => f.endsWith(".js")).sort();
+        const files = fs.readdirSync(directory).filter(f => f.endsWith(".ts") && !f.endsWith(".d.ts")).sort();
         for (const file of files) {
             const module = await import(url.pathToFileURL(path.join(directory, file)).href) as
                 { default?: new () => UpgradeBase };
@@ -57,7 +57,7 @@ export class UpgradeRunner {
             }
 
             const upgrade = new module.default();
-            upgrade.key = path.basename(file, ".js");
+            upgrade.key = path.basename(file, ".ts");
             runner.upgrades.push(upgrade);
         }
         return runner;
