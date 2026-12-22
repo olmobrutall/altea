@@ -900,7 +900,7 @@ export abstract class Expression {
 
                             // A method's quoted body takes the receiver as its first parameter
                             // (`_this`), followed by the declared arguments; a free function's
-                            // (`withQuoted((x) => …)`, a static method) parameters map straight to the
+                            // (`q((x) => …)`, a static method) parameters map straight to the
                             // call args — also when it is reached through a namespace or class
                             // (`Ns.fn(x)`), whose object is then no receiver at all.
                             const takesThis = lambda[1].length > 0 && lambda[1][0][1] === "_this";

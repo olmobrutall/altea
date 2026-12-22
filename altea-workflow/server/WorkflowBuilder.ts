@@ -773,7 +773,7 @@ export class WorkflowBuilder {
         const [connections, events, activities, gateways, poolEntities] = wf.isNew
             ? [[], [], [], [], []] as [WorkflowConnectionEntity[], WorkflowEventEntity[], WorkflowActivityEntity[], WorkflowGatewayEntity[], WorkflowPoolEntity[]]
             // NOTE these are the same sets as `wf.workflowConnections()` & friends, spelled as plain queries.
-            // A `withQuoted` prototype member is QUERY-ONLY: calling one directly throws "The following lambda
+            // A `q` prototype member is QUERY-ONLY: calling one directly throws "The following lambda
             // has not been quoted", so the builder queries — see port/Workflow.md.
             : await Promise.all([
                 table(WorkflowConnectionEntity)

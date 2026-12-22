@@ -4,7 +4,6 @@ import { table } from "@altea/altea/server/table";
 import { Lite } from "@altea/altea/data/lite";
 import { Entity, type Type } from "@altea/altea/data/entity";
 import type { IQuery } from "@altea/altea/data/iquery";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { SemiSymbolLogic } from "@altea/altea/server/semiSymbolLogic";
@@ -17,7 +16,7 @@ import { NoteEntity, NoteTypeSymbol, NoteOperation, NoteTypeOperation } from "..
 // Port of Signum.Notes/NoteLogic.cs.
 //
 // altea divergences:
-//  - `Notes()` is an `[AutoExpressionField]` extension method on Entity there; here a `withQuoted`
+//  - `Notes()` is an `[AutoExpressionField]` extension method on Entity there; here a `q`
 //    PROTOTYPE member plus a per-CONCRETE-TYPE expression registration. altea keys an extension token on a
 //    constructor and the token walk follows the concrete prototype chain, so hanging it off `Entity` would
 //    reach nothing — the same accommodation @altea/altea-view-log and @altea/altea-alert make.
@@ -94,6 +93,6 @@ export namespace NoteLogic {
 }
 
 // The body of the expression DECLARED in data/Notes (see there for the name and the two-halves split).
-Entity.prototype.entityNotes = withQuoted(function (this: Entity): IQuery<NoteEntity> {
+Entity.prototype.entityNotes = q(function (this: Entity): IQuery<NoteEntity> {
     return table(NoteEntity).filter(q(n => n.target.is(this)));
 });

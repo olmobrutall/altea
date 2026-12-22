@@ -15,7 +15,6 @@ import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { Transaction } from "@altea/altea/server/connection/transaction";
 import { retrieve } from "@altea/altea/server/Database";
 import { init } from "@altea/altea/data/reflection";
-import { withQuoted } from "@altea/altea/data/decorators";
 import type { Quoted } from "quote-transformer/quoted";
 import { Enum } from "@altea/altea/data/enum";
 import { Lite } from "@altea/altea/data/lite";
@@ -84,79 +83,79 @@ import { WorkflowScriptRunner } from "./WorkflowScriptRunner";
 let isForMeExpression: Quoted<(n: CaseNotificationEntity) => boolean> = q((n: CaseNotificationEntity): boolean =>
     n.user.is(UserHolder.currentUserLite() as Lite<UserEntity>));
 
-CaseMainEntity.prototype.caseActivities = withQuoted(function (this: CaseMainEntity): IQuery<CaseActivityEntity> {
+CaseMainEntity.prototype.caseActivities = q(function (this: CaseMainEntity): IQuery<CaseActivityEntity> {
     return table(CaseActivityEntity).filter(q(a => a.case.mainEntity.is(this)));
 });
 
-CaseMainEntity.prototype.cases = withQuoted(function (this: CaseMainEntity): IQuery<CaseEntity> {
+CaseMainEntity.prototype.cases = q(function (this: CaseMainEntity): IQuery<CaseEntity> {
     return table(CaseEntity).filter(q(a => a.mainEntity.is(this)));
 });
 
-CaseMainEntity.prototype.lastCaseActivity = withQuoted(function (this: CaseMainEntity): Promise<CaseActivityEntity | null> {
+CaseMainEntity.prototype.lastCaseActivity = q(function (this: CaseMainEntity): Promise<CaseActivityEntity | null> {
     return table(CaseActivityEntity).filter(q(a => a.case.mainEntity.is(this))).orderByDescending(q(a => a.startDate)).firstOrNull();
 });
 
-CaseMainEntity.prototype.currentUserHasNotification = withQuoted(function (this: CaseMainEntity): Promise<boolean> {
+CaseMainEntity.prototype.currentUserHasNotification = q(function (this: CaseMainEntity): Promise<boolean> {
     return table(CaseNotificationEntity).some(q(cn => cn.caseActivity.entity.case.mainEntity.is(this) && cn.isForMe()));
 });
 
-CaseNotificationEntity.prototype.isForMe = withQuoted(function (this: CaseNotificationEntity): boolean {
+CaseNotificationEntity.prototype.isForMe = q(function (this: CaseNotificationEntity): boolean {
     return isForMeExpression(this);
 });
 
-CaseActivityEntity.prototype.notifications = withQuoted(function (this: CaseActivityEntity): IQuery<CaseNotificationEntity> {
+CaseActivityEntity.prototype.notifications = q(function (this: CaseActivityEntity): IQuery<CaseNotificationEntity> {
     return table(CaseNotificationEntity).filter(q(a => a.caseActivity.is(this)));
 });
 
-CaseActivityEntity.prototype.executedTimers = withQuoted(function (this: CaseActivityEntity): IQuery<CaseActivityExecutedTimerEntity> {
+CaseActivityEntity.prototype.executedTimers = q(function (this: CaseActivityEntity): IQuery<CaseActivityExecutedTimerEntity> {
     return table(CaseActivityExecutedTimerEntity).filter(q(a => a.caseActivity.is(this)));
 });
 
-CaseActivityEntity.prototype.lastExecutedTimer = withQuoted(function (this: CaseActivityEntity, we: Lite<WorkflowEventEntity>): Promise<CaseActivityExecutedTimerEntity | null> {
+CaseActivityEntity.prototype.lastExecutedTimer = q(function (this: CaseActivityEntity, we: Lite<WorkflowEventEntity>): Promise<CaseActivityExecutedTimerEntity | null> {
     return this.executedTimers().filter(q(a => a.boundaryEvent.is(we))).orderByDescending(q(a => a.creationDate)).firstOrNull();
 });
 
-CaseActivityEntity.prototype.nextActivities = withQuoted(function (this: CaseActivityEntity): IQuery<CaseActivityEntity> {
+CaseActivityEntity.prototype.nextActivities = q(function (this: CaseActivityEntity): IQuery<CaseActivityEntity> {
     return table(CaseActivityEntity).filter(q(a => a.previous!.is(this)));
 });
 
-CaseActivityEntity.prototype.workflow = withQuoted(function (this: CaseActivityEntity): WorkflowEntity {
+CaseActivityEntity.prototype.workflow = q(function (this: CaseActivityEntity): WorkflowEntity {
     return this.case.workflow;
 });
 
-CaseEntity.prototype.caseActivities = withQuoted(function (this: CaseEntity): IQuery<CaseActivityEntity> {
+CaseEntity.prototype.caseActivities = q(function (this: CaseEntity): IQuery<CaseActivityEntity> {
     return table(CaseActivityEntity).filter(q(a => a.case.is(this)));
 });
 
-CaseEntity.prototype.tags = withQuoted(function (this: CaseEntity): IQuery<CaseTagEntity> {
+CaseEntity.prototype.tags = q(function (this: CaseEntity): IQuery<CaseTagEntity> {
     return table(CaseTagEntity).filter(q(a => a.case.is(this)));
 });
 
-CaseEntity.prototype.subCases = withQuoted(function (this: CaseEntity): IQuery<CaseEntity> {
+CaseEntity.prototype.subCases = q(function (this: CaseEntity): IQuery<CaseEntity> {
     return table(CaseEntity).filter(q(c => c.parentCase!.is(this)));
 });
 
-CaseEntity.prototype.decompositionSurrogateActivity = withQuoted(function (this: CaseEntity): Promise<CaseActivityEntity> {
+CaseEntity.prototype.decompositionSurrogateActivity = q(function (this: CaseEntity): Promise<CaseActivityEntity> {
     return this.caseActivities().orderBy(q(ca => ca.startDate)).map(q(a => a.previous!.entity)).first();
 });
 
-WorkflowEntity.prototype.cases = withQuoted(function (this: WorkflowEntity): IQuery<CaseEntity> {
+WorkflowEntity.prototype.cases = q(function (this: WorkflowEntity): IQuery<CaseEntity> {
     return table(CaseEntity).filter(q(a => a.workflow.is(this)));
 });
 
-WorkflowActivityEntity.prototype.caseActivities = withQuoted(function (this: WorkflowActivityEntity): IQuery<CaseActivityEntity> {
+WorkflowActivityEntity.prototype.caseActivities = q(function (this: WorkflowActivityEntity): IQuery<CaseActivityEntity> {
     return table(CaseActivityEntity).filter(q(a => a.workflowActivity.is(this)));
 });
 
-WorkflowActivityEntity.prototype.averageDuration = withQuoted(function (this: WorkflowActivityEntity): Promise<number | null> {
+WorkflowActivityEntity.prototype.averageDuration = q(function (this: WorkflowActivityEntity): Promise<number | null> {
     return this.caseActivities().avg(q(a => a.duration));
 });
 
-WorkflowEventEntity.prototype.caseActivities = withQuoted(function (this: WorkflowEventEntity): IQuery<CaseActivityEntity> {
+WorkflowEventEntity.prototype.caseActivities = q(function (this: WorkflowEventEntity): IQuery<CaseActivityEntity> {
     return table(CaseActivityEntity).filter(q(a => a.workflowActivity.is(this)));
 });
 
-WorkflowEventEntity.prototype.averageDuration = withQuoted(function (this: WorkflowEventEntity): Promise<number | null> {
+WorkflowEventEntity.prototype.averageDuration = q(function (this: WorkflowEventEntity): Promise<number | null> {
     return this.caseActivities().avg(q(a => a.duration));
 });
 

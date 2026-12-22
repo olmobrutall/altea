@@ -9,7 +9,6 @@ import { ExceptionLogic } from "@altea/altea/server/exceptionLogic";
 import { UserHolder } from "@altea/altea/server/userHolder";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import type { QueryExecutedContext } from "@altea/altea/server/dynamicQuery/dynamicQueryContainer";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { Temporal } from "@altea/altea/data/basics";
 import { Entity, type Type } from "@altea/altea/data/entity";
@@ -169,11 +168,11 @@ export namespace ViewLogLogic {
 
 // The bodies of the two expressions DECLARED in data/ViewLog (see there). Stamped ONCE on
 // `Entity.prototype`; the per-type registration decides which types offer them as tokens.
-Entity.prototype.viewLogs = withQuoted(function (this: Entity): IQuery<ViewLogEntity> {
+Entity.prototype.viewLogs = q(function (this: Entity): IQuery<ViewLogEntity> {
     return table(ViewLogEntity).filter(q(log => log.target.is(this)));
 });
 
-Entity.prototype.lastViewLog = withQuoted(function (this: Entity): IQuery<ViewLogEntity> {
+Entity.prototype.lastViewLog = q(function (this: Entity): IQuery<ViewLogEntity> {
     return table(ViewLogEntity).filter(q(log =>
         log.target.is(this) && log.user.is(UserHolder.currentUserLite())));
 });

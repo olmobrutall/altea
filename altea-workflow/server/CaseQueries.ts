@@ -14,13 +14,13 @@ import { WorkflowEventTaskEntity, WorkflowEventTaskConditionResultEntity } from 
 import { ScheduledTaskEntity } from "@altea/altea-scheduler/data/Scheduler";
 
 /**
- * The RUNTIME twins of the module's `withQuoted` prototype members (declared in WorkflowLogic.server.ts and
+ * The RUNTIME twins of the module's `q` prototype members (declared in WorkflowLogic.server.ts and
  * CaseActivityLogic.server.ts).
  *
  * ---- WHY THIS FILE EXISTS -------------------------------------------------------------------------------
  *
  * Signum's `[AutoExpressionField]` members are ordinary C# methods with an expression twin: the LINQ provider
- * translates them inside a query, and calling one outside a query just runs the body. altea's `withQuoted` is
+ * translates them inside a query, and calling one outside a query just runs the body. altea's `q` is
  * NOT symmetric — the quote-transformer emits the quoted AST as a second argument and leaves the runtime
  * body's inner lambdas UNSTAMPED, so `wf.workflowConnections()` called in memory throws
  *

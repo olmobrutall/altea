@@ -8,7 +8,6 @@ import { table } from "@altea/altea/server/table";
 import type { IQuery } from "@altea/altea/data/iquery";
 import { Operations } from "@altea/altea/server/operationLogic";
 import { HeavyProfiler } from "@altea/altea/server/profiler/heavyProfiler";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Enum } from "@altea/altea/data/enum";
 import { Lite } from "@altea/altea/data/lite";
 import { Entity } from "@altea/altea/data/entity";
@@ -59,9 +58,9 @@ import { PermissionLogic } from "@altea/altea/server/permissionLogic";
 // The module's registration: the workflow-definition tables and their operations, the in-memory
 // WorkflowNodeGraph cache, and the EIGHT evaluator registries behind data/WorkflowEval.ts.
 //
-// The extension expressions are `withQuoted` prototype members declared HERE, in the logic layer, because
+// The extension expressions are `q` prototype members declared HERE, in the logic layer, because
 // their bodies need `table(...)` — which the isomorphic layer must not import. Each has a plain query TWIN
-// in CaseQueries.ts, because a `withQuoted` member is QUERY-ONLY and the engine needs both.
+// in CaseQueries.ts, because a `q` member is QUERY-ONLY and the engine needs both.
 //
 // The CACHES are arrays / Maps keyed by the lite's KEY STRING: a Lite is not a value key in JS.
 //
@@ -70,78 +69,78 @@ import { PermissionLogic } from "@altea/altea/server/permissionLogic";
 
 // ---- Extension expressions ------------------------------------------------------------------------------
 
-WorkflowEntity.prototype.hasExpired = withQuoted(function (this: WorkflowEntity): boolean {
+WorkflowEntity.prototype.hasExpired = q(function (this: WorkflowEntity): boolean {
     return this.expirationDate != null && Temporal.PlainDateTime.compare(this.expirationDate, Clock.now) < 0;
 });
 
-WorkflowEntity.prototype.workflowPools = withQuoted(function (this: WorkflowEntity): IQuery<WorkflowPoolEntity> {
+WorkflowEntity.prototype.workflowPools = q(function (this: WorkflowEntity): IQuery<WorkflowPoolEntity> {
     return table(WorkflowPoolEntity).filter(q(a => a.workflow.is(this)));
 });
 
-WorkflowEntity.prototype.workflowActivities = withQuoted(function (this: WorkflowEntity): IQuery<WorkflowActivityEntity> {
+WorkflowEntity.prototype.workflowActivities = q(function (this: WorkflowEntity): IQuery<WorkflowActivityEntity> {
     return table(WorkflowActivityEntity).filter(q(a => a.lane.pool.workflow.is(this)));
 });
 
-WorkflowEntity.prototype.workflowEvents = withQuoted(function (this: WorkflowEntity): IQuery<WorkflowEventEntity> {
+WorkflowEntity.prototype.workflowEvents = q(function (this: WorkflowEntity): IQuery<WorkflowEventEntity> {
     return table(WorkflowEventEntity).filter(q(a => a.lane.pool.workflow.is(this)));
 });
 
-WorkflowEntity.prototype.workflowGateways = withQuoted(function (this: WorkflowEntity): IQuery<WorkflowGatewayEntity> {
+WorkflowEntity.prototype.workflowGateways = q(function (this: WorkflowEntity): IQuery<WorkflowGatewayEntity> {
     return table(WorkflowGatewayEntity).filter(q(a => a.lane.pool.workflow.is(this)));
 });
 
-WorkflowEntity.prototype.workflowStartEvent = withQuoted(function (this: WorkflowEntity): Promise<WorkflowEventEntity | null> {
+WorkflowEntity.prototype.workflowStartEvent = q(function (this: WorkflowEntity): Promise<WorkflowEventEntity | null> {
     return this.workflowEvents().singleOrNull(q(we => we.type === WorkflowEventType.Start));
 });
 
-WorkflowEntity.prototype.workflowConnections = withQuoted(function (this: WorkflowEntity): IQuery<WorkflowConnectionEntity> {
+WorkflowEntity.prototype.workflowConnections = q(function (this: WorkflowEntity): IQuery<WorkflowConnectionEntity> {
     return table(WorkflowConnectionEntity)
         .filter(q(a => a.from.lane.pool.workflow.is(this) && a.to.lane.pool.workflow.is(this)));
 });
 
-WorkflowEntity.prototype.workflowMessageConnections = withQuoted(function (this: WorkflowEntity): IQuery<WorkflowConnectionEntity> {
+WorkflowEntity.prototype.workflowMessageConnections = q(function (this: WorkflowEntity): IQuery<WorkflowConnectionEntity> {
     return this.workflowConnections().filter(q(a => !a.from.lane.pool.is(a.to.lane.pool)));
 });
 
-WorkflowPoolEntity.prototype.workflowLanes = withQuoted(function (this: WorkflowPoolEntity): IQuery<WorkflowLaneEntity> {
+WorkflowPoolEntity.prototype.workflowLanes = q(function (this: WorkflowPoolEntity): IQuery<WorkflowLaneEntity> {
     return table(WorkflowLaneEntity).filter(q(a => a.pool.is(this)));
 });
 
-WorkflowPoolEntity.prototype.workflowConnections = withQuoted(function (this: WorkflowPoolEntity): IQuery<WorkflowConnectionEntity> {
+WorkflowPoolEntity.prototype.workflowConnections = q(function (this: WorkflowPoolEntity): IQuery<WorkflowConnectionEntity> {
     return table(WorkflowConnectionEntity).filter(q(a => a.from.lane.pool.is(this) && a.to.lane.pool.is(this)));
 });
 
-WorkflowLaneEntity.prototype.workflowActivities = withQuoted(function (this: WorkflowLaneEntity): IQuery<WorkflowActivityEntity> {
+WorkflowLaneEntity.prototype.workflowActivities = q(function (this: WorkflowLaneEntity): IQuery<WorkflowActivityEntity> {
     return table(WorkflowActivityEntity).filter(q(a => a.lane.is(this)));
 });
 
-WorkflowLaneEntity.prototype.workflowEvents = withQuoted(function (this: WorkflowLaneEntity): IQuery<WorkflowEventEntity> {
+WorkflowLaneEntity.prototype.workflowEvents = q(function (this: WorkflowLaneEntity): IQuery<WorkflowEventEntity> {
     return table(WorkflowEventEntity).filter(q(a => a.lane.is(this)));
 });
 
-WorkflowLaneEntity.prototype.workflowGateways = withQuoted(function (this: WorkflowLaneEntity): IQuery<WorkflowGatewayEntity> {
+WorkflowLaneEntity.prototype.workflowGateways = q(function (this: WorkflowLaneEntity): IQuery<WorkflowGatewayEntity> {
     return table(WorkflowGatewayEntity).filter(q(a => a.lane.is(this)));
 });
 
 // Signum registers ONE pair of expressions on the INTERFACE (`(IWorkflowNodeEntity p) => p.NextConnections()`);
 // altea's extension tokens walk the concrete prototype chain, so each of the three node types gets its own
 // (the same accommodation MusicLogic makes for IAuthorEntity.Albums).
-WorkflowActivityEntity.prototype.nextConnections = withQuoted(function (this: WorkflowActivityEntity): IQuery<WorkflowConnectionEntity> {
+WorkflowActivityEntity.prototype.nextConnections = q(function (this: WorkflowActivityEntity): IQuery<WorkflowConnectionEntity> {
     return table(WorkflowConnectionEntity).filter(q(a => a.from.is(this)));
 });
-WorkflowActivityEntity.prototype.previousConnections = withQuoted(function (this: WorkflowActivityEntity): IQuery<WorkflowConnectionEntity> {
+WorkflowActivityEntity.prototype.previousConnections = q(function (this: WorkflowActivityEntity): IQuery<WorkflowConnectionEntity> {
     return table(WorkflowConnectionEntity).filter(q(a => a.to.is(this)));
 });
-WorkflowEventEntity.prototype.nextConnections = withQuoted(function (this: WorkflowEventEntity): IQuery<WorkflowConnectionEntity> {
+WorkflowEventEntity.prototype.nextConnections = q(function (this: WorkflowEventEntity): IQuery<WorkflowConnectionEntity> {
     return table(WorkflowConnectionEntity).filter(q(a => a.from.is(this)));
 });
-WorkflowEventEntity.prototype.previousConnections = withQuoted(function (this: WorkflowEventEntity): IQuery<WorkflowConnectionEntity> {
+WorkflowEventEntity.prototype.previousConnections = q(function (this: WorkflowEventEntity): IQuery<WorkflowConnectionEntity> {
     return table(WorkflowConnectionEntity).filter(q(a => a.to.is(this)));
 });
-WorkflowGatewayEntity.prototype.nextConnections = withQuoted(function (this: WorkflowGatewayEntity): IQuery<WorkflowConnectionEntity> {
+WorkflowGatewayEntity.prototype.nextConnections = q(function (this: WorkflowGatewayEntity): IQuery<WorkflowConnectionEntity> {
     return table(WorkflowConnectionEntity).filter(q(a => a.from.is(this)));
 });
-WorkflowGatewayEntity.prototype.previousConnections = withQuoted(function (this: WorkflowGatewayEntity): IQuery<WorkflowConnectionEntity> {
+WorkflowGatewayEntity.prototype.previousConnections = q(function (this: WorkflowGatewayEntity): IQuery<WorkflowConnectionEntity> {
     return table(WorkflowConnectionEntity).filter(q(a => a.to.is(this)));
 });
 

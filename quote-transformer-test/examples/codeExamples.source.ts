@@ -26,11 +26,6 @@ function asQuoted<T extends Function>(exp: Quoted<T>): Quoted<T> {
 test(q((a: number) => asQuoted(q((b: number) => b == a))));
 
 
-function withQuoted<T extends Function>(f: T, quoted?: () => ExLambda /*Compiler Generated*/): T {
-    (f as T & { __quoted?: () => ExLambda }).__quoted = quoted;
-    return f;
-}
-
 
 
 function field(value: undefined, context: ClassFieldDecoratorContext): void;
@@ -93,7 +88,7 @@ interface Person {
     isMillenial: () => boolean;
 }
 
-Person.prototype.isMillenial = withQuoted(function (this: Person) {
+Person.prototype.isMillenial = q(function (this: Person) {
     return 1981 <= this.dateOfBirth.getFullYear() && this.dateOfBirth.getFullYear() <= 1996;
 });
 

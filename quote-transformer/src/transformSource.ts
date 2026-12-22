@@ -51,7 +51,7 @@ function scriptKindOf(fileName: string): ScriptKind {
 
 // What a file must contain for the rewrite to have anything to do. Most files of an application's
 // dependencies do not, and are not parsed at all.
-const TRIGGER = /\bq\s*\(|@(?:reflect|entity|part|field|quoted)\b|\b(?:msg|init|withQuoted|registerEnum|registerObject|setDefaultCulture|setDefaultDatabaseSchema)\s*\(/;
+const TRIGGER = /\bq\s*\(|@(?:reflect|entity|part|field|quoted)\b|\b(?:msg|init|registerEnum|registerObject|setDefaultCulture|setDefaultDatabaseSchema)\s*\(/;
 
 /**
  * The quote rewrite as text to text: TypeScript in, TypeScript out, one file at a time and with no type

@@ -36,7 +36,7 @@ supply the test file type, which Southwind omits and thereby leaves `CreateTest`
   one from the state — `PrintLineState[this.state]` — which is a **reverse ENUM LOOKUP, i.e. a subscript no
   SQL dialect can evaluate**; PostgreSQL answered "cannot subscript type unknown" on every query of the
   table.
-- **`PrintPackageEntity.Lines()` is a `withQuoted` PROTOTYPE member** assigned at the bottom of
+- **`PrintPackageEntity.Lines()` is a `q` PROTOTYPE member** assigned at the bottom of
   `PrintingLogic`, where Signum declares an `[AutoExpressionField]` extension method — a registered
   expression needs a quoted member to point at. The process algorithm does not go through it (it queries
   the lines directly), so no in-memory twin is needed.

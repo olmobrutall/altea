@@ -270,9 +270,9 @@ export interface EvalWrapperOptions {
     returnType: string;
     isAsync?: boolean;
     /**
-     * The script is the body of a lambda handed to `withQuoted`, so the default export carries its expression
+     * The script is the body of a lambda handed to `q`, so the default export carries its expression
      * tree — a script that is translated (to SQL) rather than run:
-     * `export default withQuoted((current: X): number | null =>` / script / `);`.
+     * `export default q((current: X): number | null =>` / script / `);`.
      */
     quotedExpression?: boolean;
 }
@@ -280,7 +280,7 @@ export interface EvalWrapperOptions {
 /** The generated line above the script — the same on the server (`wrap`) and in the editor (EvalLine). */
 export function evalOpeningLine(o: EvalWrapperOptions): string {
     if (o.quotedExpression)
-        return `export default withQuoted((${o.parameters}): ${o.returnType} =>`;
+        return `export default q((${o.parameters}): ${o.returnType} =>`;
     return `export default ${o.isAsync ? "async " : ""}function evaluate(${o.parameters}): `
         + (o.isAsync ? `Promise<Awaited<${o.returnType}>>` : o.returnType) + " {";
 }

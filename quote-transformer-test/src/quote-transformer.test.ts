@@ -11,9 +11,6 @@ function test<T extends Function>(exp: Quoted<T>): T {
 function asQuoted<T extends Function>(exp: Quoted<T>): Quoted<T> {
     return exp;
 }
-function withQuoted<T extends Function>(f: T, quoted?: () => ExLambda): T {
-    return f;
-}
 `;
 
 let cachedPrintedHeader: string | null = null;
@@ -152,16 +149,18 @@ describe('quote-transformer', () => {
     test('nested call', () => {
         assertSimpleTransform(
             `test(q((a: number) => test(q((b: number) => a + b))));`,
-            `test(Object.assign((a: number) => test((b: number) => a + b), {
+            `test(Object.assign((a: number) => test(Object.assign((b: number) => a + b, { __quoted: () => ((b: ExParam) => ["=>", [b], ["+", ["c", a], b]])(["p", "b"]) })), {
     __quoted: () => ((a: ExParam) => ["=>", [a], ["()", ["c", test], [((b: ExParam) => ["=>", [b], ["+", a, b]])(["p", "b"])]]])(["p", "a"])
 }));`
         );
     });
 
-    test('nested Quoted call does not inject Object.assign into outer quote body', () => {
+    // The inner lambda carries a tree of its own, where the outer parameter is a captured value; the outer
+    // tree reads through the inner `q` and has the lambda itself.
+    test('nested Quoted call does not inject Object.assign into the outer tree', () => {
         assertSimpleTransform(
             `test(q((a: number) => asQuoted(q((b: number) => b == a))));`,
-            `test(Object.assign((a: number) => asQuoted((b: number) => b == a), {
+            `test(Object.assign((a: number) => asQuoted(Object.assign((b: number) => b == a, { __quoted: () => ((b: ExParam) => ["=>", [b], ["==", b, ["c", a]]])(["p", "b"]) })), {
     __quoted: () => ((a: ExParam) => ["=>", [a], ["()", ["c", asQuoted], [((b: ExParam) => ["=>", [b], ["==", b, a]])(["p", "b"])]]])(["p", "a"])
 }));`
         );
@@ -252,25 +251,25 @@ class Person {
         );
     });
 
-    test('withQuoted adds quoted arg for function expression', () => {
+    test('q of a function expression quotes its one return, with this as the first parameter', () => {
         assertSimpleTransform(
             `interface Person { dateOfBirth: Date; }
-Person.prototype.isMillenial = withQuoted(function (this: Person) {
+Person.prototype.isMillenial = q(function (this: Person) {
     return 1981 <= this.dateOfBirth.getFullYear() && this.dateOfBirth.getFullYear() <= 1996;
 });`,
             `interface Person { dateOfBirth: Date; }
-Person.prototype.isMillenial = withQuoted(function (this: Person) {
+Person.prototype.isMillenial = Object.assign(function (this: Person) {
     return 1981 <= this.dateOfBirth.getFullYear() && this.dateOfBirth.getFullYear() <= 1996;
-}, () => ((_this: ExParam) => ["=>", [_this], ["&&", ["<=", ["c", 1981], ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []]], ["<=", ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []], ["c", 1996]]]])(["p", "_this"]));`
+}, { __quoted: () => ((_this: ExParam) => ["=>", [_this], ["&&", ["<=", ["c", 1981], ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []]], ["<=", ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []], ["c", 1996]]]])(["p", "_this"]) });`
         );
     });
 
-    // `withQuoted(fn, <lambda>)` — the prototype-member counterpart of `@quoted(<lambda>)`: the second
-    // argument is quoted and REPLACED, and fn keeps whatever guards its runtime body needs.
-    test('withQuoted with an explicit expression quotes the second argument, not the body', () => {
+    // `q(fn, expression)`: fn is what runs and keeps whatever guards its body needs; the second argument is
+    // quoted and REMOVED, leaving its line breaks behind.
+    test('q with two arguments quotes the second and keeps the first', () => {
         assertSimpleTransform(
             `interface Person { dateOfBirth: Date; }
-Person.prototype.isMillenial = withQuoted(function (this: Person) {
+Person.prototype.isMillenial = q(function (this: Person) {
     if (this.dateOfBirth == null)
         return false;
     return this.dateOfBirth.getFullYear() >= 1981;
@@ -278,26 +277,23 @@ Person.prototype.isMillenial = withQuoted(function (this: Person) {
     return this.dateOfBirth.getFullYear() >= 1981;
 });`,
             `interface Person { dateOfBirth: Date; }
-Person.prototype.isMillenial = withQuoted(function (this: Person) {
+Person.prototype.isMillenial = Object.assign(function (this: Person) {
     if (this.dateOfBirth == null)
         return false;
     return this.dateOfBirth.getFullYear() >= 1981;
-}, () => ((_this: ExParam) => ["=>", [_this], [">=", ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []], ["c", 1981]]])(["p", "_this"])
+}, { __quoted: () => ((_this: ExParam) => ["=>", [_this], [">=", ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []], ["c", 1981]]])(["p", "_this"]) })
 
-);`
+;`
         );
     });
 
-    // The emitted thunk is a ZERO-parameter arrow, so a second pass must not mistake it for an explicit
-    // expression and quote it again.
-    test('withQuoted leaves an already-emitted thunk alone', () => {
+    test('what runs keeps its own quoted lambdas, and the tree reads through them', () => {
         assertSimpleTransform(
-            `interface Person { dateOfBirth: Date; }
-Person.prototype.isOld = withQuoted(function (this: Person) { return true; }, () => ["=>", [], ["c", true]] as any);`,
-            `interface Person { dateOfBirth: Date; }
-Person.prototype.isOld = withQuoted(function (this: Person) { return true; }, () => ["=>", [], ["c", true]] as any);`
+            `const big = q((a: { items: { n: number }[] }) => test(q((b: number) => b > 1)));`,
+            `const big = Object.assign((a: { items: { n: number }[] }) => test(Object.assign((b: number) => b > 1, { __quoted: () => ((b: ExParam) => ["=>", [b], [">", b, ["c", 1]]])(["p", "b"]) })), { __quoted: () => ((a: ExParam) => ["=>", [a], ["()", ["c", test], [((b: ExParam) => ["=>", [b], [">", b, ["c", 1]]])(["p", "b"])]]])(["p", "a"]) });`
         );
     });
+
     test('does not add an ExParam import (type-only, erased at JS emit)', () => {
         // The quote body's `(a: ExParam) =>` is a type annotation only; it is
         // stripped when tsc emits JS, so the transformer intentionally leaves the

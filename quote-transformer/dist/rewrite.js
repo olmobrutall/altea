@@ -128,9 +128,17 @@ export function rewrite(sourceFile, fileName) {
         errors.push({ code: 9876, message, start, length: node.end - start });
     }
     // ---- q(...) -----------------------------------------------------------------------------------------------
-    // A lambda is quoted when it is the argument of `q`: `q(a => a.name)`. Nothing else is: the rule is
-    // syntax, so no type information is needed. `q` is a global that is never called, because the call is
-    // replaced here by the lambda carrying its expression tree.
+    // A function is quoted when it is the argument of `q`. Nothing else is: the rule is syntax, so no type
+    // information is needed. `q` is a global that is never called, because the call is replaced here by the
+    // function carrying its expression tree. Three forms:
+    //
+    //     q(a => a.name)                                    a lambda
+    //     q(function (this: Person) { return this.age; })   a function with one `return`, for a member
+    //     q(fn, expression)                                 fn RUNS, expression is what is quoted
+    //
+    // The last is for a body that has to diverge from its expression: SQL is null-tolerant and JavaScript
+    // arithmetic is not, so an in-memory implementation often needs guards the translated formula must not
+    // carry.
     function isQuoteCall(node) {
         return ast.isIdentifier(node.expression) && node.expression.text == "q" && !declaresLocally(node, "q");
     }
@@ -170,14 +178,14 @@ export function rewrite(sourceFile, fileName) {
         }
         return false;
     }
-    // The lambda of a well-formed `q(lambda)`, else undefined.
+    // The lambda of a `q(lambda)`, else undefined: what a quote INSIDE a quoted expression has to be.
     function quotedLambdaOf(node) {
         if (!ast.isCallExpression(node) || !isQuoteCall(node) || node.arguments.length != 1)
             return undefined;
         const lambda = node.arguments[0];
         return ast.isArrowFunction(lambda) ? lambda : undefined;
     }
-    // What stands between the single argument and the closing parenthesis, without a trailing comma.
+    // What stands between an argument and the closing parenthesis, without a trailing comma.
     function afterArgument(call, argument) {
         return text.slice(argument.end, call.end - 1).replace(",", "");
     }
@@ -374,13 +382,9 @@ export function rewrite(sourceFile, fileName) {
         addError(error.node, error.message);
     }
     // ---- withQuoted / @quoted ---------------------------------------------------------------------------------
-    // The author writing the expression OUT, because the body diverges from it: SQL is null-tolerant and
-    // JavaScript arithmetic is not, so an in-memory implementation often needs guards the translated formula
-    // must not carry. `@quoted(<lambda>)` and `withQuoted(fn, <lambda>)` are the two places it can appear.
-    //
-    // A FUNCTION EXPRESSION, or an arrow WITH parameters. The zero-parameter arrow is deliberately excluded:
-    // it is the shape this rewrite emits (`() => <ExLambda>`), so admitting it would make the pass
-    // non-idempotent. Write `function () { … }` for the rare expression over constants alone.
+    // `@quoted(<lambda>)` writes the expression OUT, where the method's body diverges from it. A FUNCTION
+    // EXPRESSION, or an arrow WITH parameters: the zero-parameter arrow is the shape this rewrite writes
+    // there (`() => <ExLambda>`), so admitting it would make the pass non-idempotent.
     function isExplicitQuotedLambda(node) {
         return ast.isFunctionExpression(node) || (ast.isArrowFunction(node) && node.parameters.length > 0);
     }
@@ -415,8 +419,8 @@ export function rewrite(sourceFile, fileName) {
         walk(node);
         return found;
     }
-    // The `() => <ExLambda>` thunk for the lambda a `withQuoted(...)` / `@quoted(...)` was handed, or undefined
-    // when it could not be quoted (the error is already reported).
+    // The `() => <ExLambda>` thunk for the function a `q(...)` / `@quoted(...)` was handed, or undefined when
+    // it could not be quoted (the error is already reported).
     //
     // Two shapes, and the second is the one that matters for a member of a class: an ARROW cannot declare a
     // `this` parameter, so an expression written in terms of `this` has to be a function expression with a
@@ -457,22 +461,6 @@ export function rewrite(sourceFile, fileName) {
             return undefined;
         }
         return "() => " + quote;
-    }
-    // `withQuoted(fn)` quotes fn itself; `withQuoted(fn, <lambda>)` quotes the LAMBDA instead and leaves fn
-    // alone — the prototype-member counterpart of `@quoted(<lambda>)`. Either way what is written is the
-    // `() => <ExLambda>` thunk in the second argument, so the runtime `withQuoted` is unchanged.
-    function rewriteWithQuotedCall(node) {
-        const explicit = node.arguments.length == 2 && isExplicitQuotedLambda(node.arguments[1]);
-        if (!explicit && node.arguments.length != 1)
-            return;
-        const first = node.arguments[0];
-        const thunk = quoteLambdaArgument(explicit ? node.arguments[1] : first, "withQuoted");
-        if (thunk == undefined)
-            return;
-        if (explicit)
-            replace(startOf(node.arguments[1]), node.arguments[1].end, thunk);
-        else
-            replace(first.end, node.end, ", " + thunk + afterArgument(node, first) + ")");
     }
     function rewriteQuotedMethod(node) {
         const modifiers = node.modifiers ?? [];
@@ -847,7 +835,6 @@ export function rewrite(sourceFile, fileName) {
     // Concrete Symbol classes referenced by init() calls → the module they come from. A value import is
     // written for each, because the declared symbol TYPE imports are erased.
     const symbolClassImports = new Map();
-    let quotedDepth = 0;
     let msgModuleName = null;
     let msgMemberName = null;
     // The declared type of the current namespace member (the `ExecuteSymbol<UserEntity>` on
@@ -910,36 +897,24 @@ export function rewrite(sourceFile, fileName) {
             }
         }
         if (ast.isCallExpression(node) && isQuoteCall(node)) {
-            const lambda = quotedLambdaOf(node);
-            if (lambda == undefined) {
-                addError(node, "q(...) takes one lambda written in place, q(a => a.name): a variable, a function or any other expression has no source to quote");
-                visitChildren(node);
+            visitChildren(node);
+            const [runs, expression] = node.arguments;
+            const quotable = (argument) => argument != undefined && (ast.isArrowFunction(argument) || ast.isFunctionExpression(argument));
+            if (node.arguments.length == 0 || node.arguments.length > 2 || !quotable(expression ?? runs)) {
+                addError(node, "q(...) takes a lambda or a function written in place, q(a => a.name): a variable or any other expression has no source to quote");
                 return;
             }
-            quotedDepth++;
-            visitChildren(lambda);
-            quotedDepth--;
-            // Inside another quoted lambda it is part of that lambda's tree, and one that cannot be quoted stays
-            // a plain lambda: either way the `q(` and its `)` go.
-            let quote;
-            if (quotedDepth == 0) {
-                const quoted = quoteExpression(lambda, []);
-                if (quoted instanceof QuoteError)
-                    reportQuoteError(quoted);
-                else
-                    quote = quoted;
-            }
-            edits.push({ start: startOf(node), end: openParenEnd(node), text: quote == undefined ? "" : "Object.assign(", order: edits.length });
-            edits.push({
-                start: lambda.end, end: node.end, order: edits.length,
-                text: quote == undefined ? afterArgument(node, lambda) : `, { __quoted: () => ${quote} }` + afterArgument(node, lambda) + ")",
-            });
+            // What RUNS keeps its own quoted lambdas: a member called in memory still hands them to a query. The
+            // tree is read from the same source, where an inner `q(lambda)` counts as the lambda. One that cannot
+            // be quoted stays a plain function, without its `q(` and `)`.
+            const thunk = quoteLambdaArgument(expression ?? runs, "q");
+            const rest = afterArgument(node, node.arguments.at(-1));
+            edits.push({ start: startOf(node), end: openParenEnd(node), text: thunk == undefined ? "" : "Object.assign(", order: edits.length });
+            replace(runs.end, node.end, thunk == undefined ? rest : `, { __quoted: ${thunk} }` + rest + ")");
             return;
         }
         if (ast.isCallExpression(node)) {
             visitChildren(node);
-            if (calls(node, "withQuoted"))
-                rewriteWithQuotedCall(node);
             if (isMsgCall(node) && msgModuleName != null && msgMemberName != null) {
                 // A msg() container const: remember it so it gets registerObject'd.
                 if (!registerObjectNames.includes(msgModuleName))

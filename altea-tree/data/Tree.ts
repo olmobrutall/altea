@@ -307,7 +307,7 @@ setDefaultDatabaseSchema("tree");
 // IQuery<this>` uses for exactly this shape.
 //
 // OPTIONAL because the stamp is PER TYPE — `TreeLogic.registerExpressions(X)` is what puts them on X — and
-// QUERY-ONLY: a `withQuoted` member cannot be invoked in memory, so the engine calls the twins in
+// QUERY-ONLY: a `q` member cannot be invoked in memory, so the engine calls the twins in
 // TreeLogic instead (see its header).
 declare module "./Tree" {
     interface TreeEntity {

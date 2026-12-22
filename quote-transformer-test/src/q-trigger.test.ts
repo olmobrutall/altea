@@ -26,11 +26,12 @@ describe("q(...) is the only thing that quotes", () => {
         assert.equal(body, `filter((a: { age: number }) => a.age > 18);`);
     });
 
-    test("a q inside a quoted lambda is part of the outer tree", () => {
+    test("a q inside a quoted lambda keeps its own tree and is part of the outer one", () => {
         const { body, diagnostics } = run(`declare function any<T>(p: Quoted<(a: T) => boolean>): boolean;
 filter(q((a: { age: number }) => any(q((b: { age: number }) => b.age > a.age))));`);
         assert.deepEqual(diagnostics, []);
-        assert.equal(body.match(/Object\.assign/g)?.length, 1);
+        assert.equal(body.match(/Object\.assign/g)?.length, 2);
+        assert.match(body, /\["\(\)", \["c", any\], \[\(\(b: ExParam\) =>/);
         assert.doesNotMatch(body, /\bq\(/);
     });
 
@@ -39,11 +40,17 @@ filter(q((a: { age: number }) => any(q((b: { age: number }) => b.age > a.age))))
         assert.equal(diagnostics.length, 1);
         assert.equal(diagnostics[0].code, 9876);
         assert.equal(diagnostics[0].text, "q(adult)");
-        assert.match(diagnostics[0].message, /takes one lambda written in place/);
+        assert.match(diagnostics[0].message, /takes a lambda or a function written in place/);
     });
 
-    test("q of a function expression, of a call, of nothing, of two arguments: errors", () => {
-        for (const call of ["q(function (a: number) { return a > 1; })", "q(make())", "q()", "q((a: number) => a, 1)"]) {
+    test("q of a function with one return is quoted", () => {
+        const { body, diagnostics } = run(`const big = q(function (a: number) { return a > 1; });`);
+        assert.deepEqual(diagnostics, []);
+        assert.match(body, /^const big = Object\.assign\(function \(a: number\) \{ return a > 1; \}, \{ __quoted: \(\) => \(\(a: ExParam\) => \["=>", \[a\], \[">", a, \["c", 1\]\]\]\)\(\["p", "a"\]\) \}\);$/);
+    });
+
+    test("q of a function with more than one statement, of a call, of nothing, of a non-function expression: errors", () => {
+        for (const call of ["q(function (a: number) { const b = a; return b > 1; })", "q(make())", "q()", "q((a: number) => a, 1)", "q(make(), make(), make())"]) {
             const { diagnostics } = run(`declare function make(): any;\nconst x = ${call};`);
             assert.equal(diagnostics.length, 1, call);
             assert.equal(diagnostics[0].code, 9876, call);

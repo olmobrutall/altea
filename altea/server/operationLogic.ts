@@ -10,7 +10,6 @@ import { OperationLogEntity } from "../data/operationLog";
 import type { IQuery } from "../data/iquery";
 import { isEntityType, resolveCleanType, resolveType } from "../data/registration";
 import { Temporal } from "../data/basics";
-import { withQuoted } from "../data/decorators";
 import { OperationMessage } from "../data/uiMessages";
 import { CollectionMessage } from "../data/dynamicQueries";
 import "../data/globals"; // Array.prototype.joinComma (Signum's CommaOr)
@@ -593,25 +592,25 @@ export namespace OperationLogic {
 // The bodies of the six expressions DECLARED in data/operationLog (see there for why the two halves are
 // split). The five on `Entity` are stamped ONCE on `Entity.prototype`, because none of them depends on the
 // type: which types OFFER them as tokens is what the registrations above decide.
-Entity.prototype.operationLogs = withQuoted(function (this: Entity): IQuery<OperationLogEntity> {
+Entity.prototype.operationLogs = q(function (this: Entity): IQuery<OperationLogEntity> {
     return table(OperationLogEntity).filter(q(a => a.target!.is(this)));
 });
 
-OperationSymbol.prototype.logs = withQuoted(function (this: OperationSymbol): IQuery<OperationLogEntity> {
+OperationSymbol.prototype.logs = q(function (this: OperationSymbol): IQuery<OperationLogEntity> {
     return table(OperationLogEntity).filter(q(a => a.operation.is(this)));
 });
 
-Entity.prototype.systemValidFrom = withQuoted(function (this: Entity): Temporal.PlainDateTime | null {
+Entity.prototype.systemValidFrom = q(function (this: Entity): Temporal.PlainDateTime | null {
     return this.systemPeriod().min;
 });
 
-Entity.prototype.systemValidTo = withQuoted(function (this: Entity): Temporal.PlainDateTime | null {
+Entity.prototype.systemValidTo = q(function (this: Entity): Temporal.PlainDateTime | null {
     return this.systemPeriod().max;
 });
 
 // Signum's `e.OperationLogs().DisableQueryFilter().Where(ol => ol.Exception == null)
 // .OrderByDescending(a => a.End!.Value).FirstOrDefault()`.
-Entity.prototype.lastOperationLog = withQuoted(function (this: Entity): Promise<OperationLogEntity | null> {
+Entity.prototype.lastOperationLog = q(function (this: Entity): Promise<OperationLogEntity | null> {
     return table(OperationLogEntity)
         .disableQueryFilter()
         .filter(q(ol => ol.target!.is(this) && ol.exception == null))
@@ -619,7 +618,7 @@ Entity.prototype.lastOperationLog = withQuoted(function (this: Entity): Promise<
         .firstOrNull();
 });
 
-Entity.prototype.previousOperationLog = withQuoted(function (this: Entity): Promise<OperationLogEntity | null> {
+Entity.prototype.previousOperationLog = q(function (this: Entity): Promise<OperationLogEntity | null> {
     return table(OperationLogEntity)
         .filter(q(ol => ol.target!.is(this)
             && ol.exception == null

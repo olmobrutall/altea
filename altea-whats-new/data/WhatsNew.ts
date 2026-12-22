@@ -46,7 +46,7 @@ export class WhatsNewEntity extends Entity {
     @quoted toString(): string { return this.name; }
 
     /**
-     * `withQuoted` PROTOTYPE members the SERVER assigns (both bodies are queries), which is why they are
+     * `q` PROTOTYPE members the SERVER assigns (both bodies are queries), which is why they are
      * optional on this isomorphic declaration.
      */
     whatsNewLogs?(): IQuery<WhatsNewLogEntity>;

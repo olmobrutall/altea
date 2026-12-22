@@ -2,30 +2,29 @@ import { test, describe } from "vitest";
 import assert from "node:assert/strict";
 import "@altea/altea/data/globals";
 import type { Quoted } from "quote-transformer/quoted";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Expression } from "@altea/altea/server/linq/expressions";
 import { ClassType } from "@altea/altea/server/runtimeTypes";
 import { ArtistEntity, BandEntity, type IAuthorEntity } from "../../data/music";
 
-// A `withQuoted` FREE function is expanded the same whether it is called by its own name — `fn(x)` — or as
+// A `q` FREE function is expanded the same whether it is called by its own name — `fn(x)` — or as
 // a member of a namespace or class — `Ns.fn(x)`. The second used to bind the namespace as the body's first
 // parameter (as if it were a method's `this`) and shift the arguments, so `x instanceof …` folded against
 // the namespace and the whole expression silently became NULL (`WHERE NULL`). DB-free: the expansion
 // happens when the lambda is converted.
 
-const authorName = withQuoted((a: IAuthorEntity): string | null =>
+const authorName = q((a: IAuthorEntity): string | null =>
     a instanceof ArtistEntity ? (a as ArtistEntity).name : a instanceof BandEntity ? (a as BandEntity).name : null);
 
 namespace AuthorQueries {
     export const name: (a: IAuthorEntity) => string | null = authorName;
 
-    export const nameOrDefault = withQuoted((a: IAuthorEntity, def: string): string =>
+    export const nameOrDefault = q((a: IAuthorEntity, def: string): string =>
         (a instanceof ArtistEntity ? (a as ArtistEntity).name : null) ?? def);
 
     export const nameTwoArgs = authorName as unknown as (a: unknown, b: unknown) => string | null;
 }
 
-const isDead = withQuoted(function (this: ArtistEntity): boolean {
+const isDead = q(function (this: ArtistEntity): boolean {
     return this.dead;
 }) as unknown as (a: ArtistEntity) => boolean;
 

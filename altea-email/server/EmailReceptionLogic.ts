@@ -5,7 +5,6 @@ import type { SchemaBuilder } from "@altea/altea/server/schema";
 import { table } from "@altea/altea/server/table";
 import { Query } from "@altea/altea/server/query";
 import { Transaction } from "@altea/altea/server/connection/transaction";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { getTypeInfo } from "@altea/altea/data/reflection";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { Entity, type Type } from "@altea/altea/data/entity";
@@ -231,22 +230,22 @@ export namespace EmailReceptionLogic {
 // ---- Query navigations (Signum's QueryLogic.Expressions.Register) ---------------------------------------
 // Declared in data/EmailReception.ts and implemented here, where `table(T)` lives.
 
-EmailReceptionConfigurationEntity.prototype.receptions = withQuoted(function (this: EmailReceptionConfigurationEntity): Query<EmailReceptionEntity> {
+EmailReceptionConfigurationEntity.prototype.receptions = q(function (this: EmailReceptionConfigurationEntity): Query<EmailReceptionEntity> {
     return table(EmailReceptionEntity).filter(q(r => r.emailReceptionConfiguration.id == this.id));
 });
 
-EmailReceptionEntity.prototype.emailMessages = withQuoted(function (this: EmailReceptionEntity): Query<EmailMessageEntity> {
+EmailReceptionEntity.prototype.emailMessages = q(function (this: EmailReceptionEntity): Query<EmailMessageEntity> {
     return table(EmailMessageEntity)
         .filter(q(m => m.mixin(EmailReceptionMixin).receptionInfo!.reception.id == this.id));
 });
 
-EmailReceptionEntity.prototype.exceptions = withQuoted(function (this: EmailReceptionEntity): Query<ExceptionEntity> {
+EmailReceptionEntity.prototype.exceptions = q(function (this: EmailReceptionEntity): Query<ExceptionEntity> {
     return table(EmailReceptionExceptionEntity)
         .filter(q(a => a.reception.id == this.id))
         .map(q(a => a.exception.entity));
 });
 
-ExceptionEntity.prototype.pop3Reception = withQuoted(function (this: ExceptionEntity): Promise<EmailReceptionEntity | null> {
+ExceptionEntity.prototype.pop3Reception = q(function (this: ExceptionEntity): Promise<EmailReceptionEntity | null> {
     return table(EmailReceptionExceptionEntity)
         .filter(q(re => re.exception.id == this.id))
         .map(q(re => re.reception.entity))

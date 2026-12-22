@@ -28,11 +28,17 @@ ctx.subCtx(q(a => a.name))        token(q(a => a.id))        { property: q(a => 
 - `q(x)` where `x` is not a lambda written in place (a variable, a function expression, a call, no
   argument, two arguments) is a transformer error, TS9876. So is a lambda that cannot be quoted, such as
   one with a block body.
-- A `q` inside a quoted lambda is part of the outer tree.
 - A `q` the file declares itself (parameter, variable, function, import) is not the quote. A local named
   `q` around a quoting `q(…)` shadows the global, so the local has to be renamed.
-- Method names are unchanged: no prefix, no overload split. `@quoted` methods and `withQuoted` are as
-  before.
+- Method names are unchanged: no prefix, no overload split. `@quoted` methods are as before.
+- `q` is the only function that quotes; `withQuoted` is gone. Besides a lambda it takes:
+  - a function with one `return`, for a member written in terms of `this`:
+    `Person.prototype.isAdult = q(function (this: Person) { return this.age >= 18; })`;
+  - two arguments, `q(runs, expression)`: the first is what executes, the second is what is quoted and
+    attached to it. For a body that has to diverge from its expression, typically with the null guards SQL
+    does not need.
+- What runs keeps its own quoted lambdas: a `q` inside a quoted function still gets its tree, so a member
+  called in memory can hand it to a query. The outer tree reads through it and has the lambda itself.
 
 ### The signature of `q`
 
@@ -73,9 +79,21 @@ whole workspace, every lambda the type rule quoted was recorded (4844, in 534 fi
 `q(…)`. Then `__quoted` became required and the trigger was replaced. Nine files had a local `q` to
 rename; seven places in the framework built or passed quoted lambdas by hand and were retyped.
 
-For other applications: `Upgrade_20261222_QuoteWithQ`, text only. Applied to the original files of altea
-and the application it reproduces 88 % of the exact conversion (4104 of 4669, 38 extra); the compiler
-reports the rest, because a missing `q` no longer compiles.
+For other applications there are four upgrade steps, run in order by `altea-upgrade`:
+
+| Step | What it does |
+|---|---|
+| `Upgrade_20261222_QuoteWithQ` | The code: wraps quoted lambdas in `q(…)`, renames `withQuoted`, makes `EntityTable` columns a function. Text only, and deliberately rough. |
+| `Upgrade_20261223_RunFromSources` | `alteaSource()` in the vite configs, source entries in `index.html`, `withEnv.mjs` and `launch.json`, `vite.emittedJs.ts` deleted. |
+| `Upgrade_20261224_TypeScript7` | `tspc` becomes `tsc` everywhere, `ts-patch` leaves the hoist list, the editor tasks say what they now do. |
+| `Upgrade_20261225_FullStackLaunch` | vite accepts the environment `local` again; the full-stack launch is one configuration and asks for the environment once. |
+
+The code step, applied to the original files of altea and the application, reproduces 88 % of the exact
+conversion (4104 of 4669, 38 extra); the compiler reports the rest, because a missing `q` no longer
+compiles. The three configuration steps, applied to the application as it was before this work, give
+files identical to the ones written by hand, with no warnings — also with the application renamed.
+
+Left to do by hand after them: `pnpm install`, and deleting every `dist` once.
 
 ## The hosts
 

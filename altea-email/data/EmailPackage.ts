@@ -35,7 +35,7 @@ export class EmailPackageEntity extends Entity implements IProcessDataEntity {
 
     /**
      * Signum's `EmailMessages()` / `RemainingMessages()` / `ExceptionMessages()` [AutoExpressionField]
-     * extension methods — here `withQuoted` PROTOTYPE members the SERVER assigns (their bodies are
+     * extension methods — here `q` PROTOTYPE members the SERVER assigns (their bodies are
      * queries), which is why they are optional on this isomorphic declaration. Same idiom as
      * @altea/altea-printing's `PrintPackageEntity.lines()`.
      */

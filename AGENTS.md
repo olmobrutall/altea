@@ -103,12 +103,12 @@ derives from the DTO instead of restating it.
 - **`@quoted` marks a method whose body is an expression TREE.** The `quote-transformer` rewrites it when the file is
   loaded, which is what lets a lambda navigation lower to SQL. A nav off a
   **nullable** reference uses `singleOrNull` / `firstOrNull` (OUTER APPLY), not `single` / `first`.
-  A `withQuoted` prototype member is **query-only**: calling it in memory throws.
+  A prototype member stamped with `q(function (this: X) { … })` is **query-only**: calling it in memory throws.
 - **A query TOKEN is PascalCase and ROOTLESS** — `ShipAddress.City`, not `Entity.ShipAddress.City` and not
   `shipAddress.city`. Build them with `Type.token(a => a.field)`; resolution falls back to a
   case-insensitive match, so nothing stored has to be migrated.
 - **A REGISTERED EXPRESSION is DECLARED in `data/` and IMPLEMENTED in `server/`.** The declaration is a
-  `declare module` widening the type (optional, `?`), the implementation a `withQuoted` prototype stamp.
+  `declare module` widening the type (optional, `?`), the implementation a prototype member stamped with `q(function (this: X) { … })`.
   Stamp once on `Entity.prototype` when the body does not depend on the type; per type only when it does.
   Registering on `Entity` itself is how an expression every entity offers is written.
 - **A CACHE is read inside a query with `.$v`**, and only if it declares a `runtimeType`: `ResetLazy` /

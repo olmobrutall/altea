@@ -81,7 +81,7 @@ export class PrintPackageEntity extends Entity {
     @quoted toString(): string { return this.name ?? "- No Name -"; }
 
     /**
-     * The package's own lines, as a query token. A `withQuoted` prototype member the SERVER assigns (its
+     * The package's own lines, as a query token. A `q` prototype member the SERVER assigns (its
      * body is a query), which is why it is optional on this isomorphic declaration.
      */
     lines?(): IQuery<PrintLineEntity>;

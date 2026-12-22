@@ -8,7 +8,6 @@ import { table } from "@altea/altea/server/table";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { UserHolder } from "@altea/altea/server/userHolder";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Entity, type Type } from "@altea/altea/data/entity";
 import type { Lite } from "@altea/altea/data/lite";
 import type { IQuery } from "@altea/altea/data/iquery";
@@ -190,10 +189,10 @@ function registerWhatsNewOperations(sm: FluentStateMachine<WhatsNewEntity, Whats
     sm.parent.withDelete(WhatsNewOperation.Delete);
 }
 
-// The two expressions, as `withQuoted` PROTOTYPE members (the idiom @altea/altea-view-log uses): a
+// The two expressions, as `q` PROTOTYPE members (the idiom @altea/altea-view-log uses): a
 // registered expression needs a quoted member to point at, and both bodies are queries, so they are
 // server-only.
-WhatsNewEntity.prototype.whatsNewLogs = withQuoted(function (this: WhatsNewEntity): IQuery<WhatsNewLogEntity> {
+WhatsNewEntity.prototype.whatsNewLogs = q(function (this: WhatsNewEntity): IQuery<WhatsNewLogEntity> {
     return table(WhatsNewLogEntity).filter(q(log => log.whatsNew.is(this)));
 });
 
@@ -202,6 +201,6 @@ WhatsNewEntity.prototype.whatsNewLogs = withQuoted(function (this: WhatsNewEntit
 // @altea/altea-view-log's lastViewLog does. The declared return type is a PROMISE because `some` is a
 // query terminal, as @altea/altea-workflow's `currentUserHasNotification` declares it; as a query TOKEN it
 // is a plain boolean column.
-WhatsNewEntity.prototype.isRead = withQuoted(function (this: WhatsNewEntity): Promise<boolean> {
+WhatsNewEntity.prototype.isRead = q(function (this: WhatsNewEntity): Promise<boolean> {
     return table(WhatsNewLogEntity).some(q(log => log.whatsNew.is(this) && log.user.is(UserHolder.currentUserLite())));
 });

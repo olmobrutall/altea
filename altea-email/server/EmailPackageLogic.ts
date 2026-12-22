@@ -2,7 +2,6 @@ import { table } from "@altea/altea/server/table";
 import { Lite } from "@altea/altea/data/lite";
 import { Entity } from "@altea/altea/data/entity";
 import type { IQuery } from "@altea/altea/data/iquery";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { MixinDeclarations } from "@altea/altea/data/mixinDeclarations";
 import { Graph } from "@altea/altea/server/graph";
@@ -30,7 +29,7 @@ import { EmailTemplateLogic } from "./EmailTemplateLogic";
 // Port of Signum.Mailing/Package/EmailPackageLogic.cs — the batch half of the module.
 //
 // altea divergences:
-//  - the three `[AutoExpressionField]` extension methods are `withQuoted` PROTOTYPE members assigned at the
+//  - the three `[AutoExpressionField]` extension methods are `q` PROTOTYPE members assigned at the
 //    bottom of this file, the idiom @altea/altea-printing's PrintPackageEntity.lines() uses: a registered
 //    expression needs a quoted member to point at, and the member is server-only because its body is a query.
 //  - `ProcessLogic.AssertStarted` / `Schema.Settings.AssertImplementedBy(ProcessEntity.Data)` have none
@@ -213,18 +212,18 @@ async function copyIntoPackage(m: EmailMessageEntity, pack: EmailPackageEntity):
 
 // The three `[AutoExpressionField]` extension methods — see the header. The state list is spelled out as
 // Signum spells it (an OR of equalities), which is what the provider lowers; an array `.includes` is not.
-EmailPackageEntity.prototype.emailMessages = withQuoted(function (this: EmailPackageEntity): IQuery<EmailMessageEntity> {
+EmailPackageEntity.prototype.emailMessages = q(function (this: EmailPackageEntity): IQuery<EmailMessageEntity> {
     return table(EmailMessageEntity).filter(q(e => e.mixin(EmailMessagePackageMixin).package!.is(this)));
 });
 
-EmailPackageEntity.prototype.remainingMessages = withQuoted(function (this: EmailPackageEntity): IQuery<EmailMessageEntity> {
+EmailPackageEntity.prototype.remainingMessages = q(function (this: EmailPackageEntity): IQuery<EmailMessageEntity> {
     return table(EmailMessageEntity).filter(q(e => e.mixin(EmailMessagePackageMixin).package!.is(this)
         && (e.state == EmailMessageState.RecruitedForSending
             || e.state == EmailMessageState.Draft
             || e.state == EmailMessageState.ReadyToSend)));
 });
 
-EmailPackageEntity.prototype.exceptionMessages = withQuoted(function (this: EmailPackageEntity): IQuery<EmailMessageEntity> {
+EmailPackageEntity.prototype.exceptionMessages = q(function (this: EmailPackageEntity): IQuery<EmailMessageEntity> {
     return table(EmailMessageEntity).filter(q(e => e.mixin(EmailMessagePackageMixin).package!.is(this)
         && e.state == EmailMessageState.SentException));
 });

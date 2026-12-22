@@ -598,7 +598,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   }
 
   // altea-alert/server/AlertLogic.ts — the IMPLEMENTATION
-  Entity.prototype.alerts = withQuoted(function (this: Entity): IQuery<AlertEntity> {
+  Entity.prototype.alerts = q(function (this: Entity): IQuery<AlertEntity> {
       return table(AlertEntity).filter(a => a.target!.is(this));
   });
   ```
@@ -1269,11 +1269,11 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   - a compiled script runs IN PROCESS with the server's rights, exactly as Signum's Roslyn-compiled C# does.
     There is no sandbox; authoring one is gated by the owning entity's Save operation.
 
-- **Signum.Workflow → altea-workflow: `withQuoted` is query-only.** The BPMN engine ports whole (designer,
+- **Signum.Workflow → altea-workflow: `q` is query-only.** The BPMN engine ports whole (designer,
   engine, inbox, case flow, activity monitor, script runner, scheduled starts), and its eight
   `EvalEmbedded<T>`s port as such through altea-eval (each subclass beside the entity that owns it; the eight
   `IXEvaluator` interfaces become the FUNCTION types in `data/WorkflowEval.ts`). One thing does reshape it:
-  - **A `withQuoted` prototype member is QUERY-ONLY.** The transformer emits the quoted AST *beside* the body
+  - **A `q` prototype member is QUERY-ONLY.** The transformer emits the quoted AST *beside* the body
     and leaves the body's inner lambdas unstamped, so calling one in memory throws "The following lambda has
     not been quoted" — Signum's `[AutoExpressionField]` members work both ways. Every other altea module only
     uses them inside queries, so the asymmetry never showed; the workflow ENGINE needs both, so each member
@@ -1512,9 +1512,9 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     `Descendants` / `Ascendants`); `TreeInfo` is gone too — it existed so the controller could project a
     node's display data through a query token and rebase it onto `Entity.Ascendants.Element.TreeInfo`, and
     the server builds that DTO directly here (no QueryDescription to rebase onto).
-  - **each expression is a `withQuoted` prototype member plus a query TWIN**, the asymmetry altea-workflow
+  - **each expression is a `q` prototype member plus a query TWIN**, the asymmetry altea-workflow
     documents: the engine needs `descendants` both in SQL (a filter) and in memory (`fixName` walking a
-    subtree), and a `withQuoted` member is query-only.
+    subtree), and a `q` member is query-only.
   - **`DisabledMixin` is not ported** (Signum.Basics has it, altea does not), so the cascade that
     disables/enables a whole subtree is gone and `TreeInfo.disabled` is always false. The field and the
     `tree-disabled` styling stay, so a host that adds such a mixin has somewhere to put it.
@@ -2928,7 +2928,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   reached again while it is being written becomes `{ $type, id, $already: true }`, as Signum's ObjectDumper prints
   `[ALREADY]`. DiffLog's dump of an invest position whose request lite is fat (the request lists the position
   again) threw "Cycle detected". `stringify` (the wire) keeps the error. Test: test/data/serialization/json.test.ts.
-- **A `@quoted` / `withQuoted` member runs IN MEMORY too** (quote-transformer `transformerFactory.ts`): its body was
+- **A `@quoted` / `q` member runs IN MEMORY too** (quote-transformer `transformerFactory.ts`): its body was
   emitted as visited in the quoted context, where query lambdas stay plain (the whole body becomes one expression
   tree), so calling `caseEntity.subCases()` outside a query threw "The following lambda has not been quoted".
   The quoted form is still built from that visit; the method that RUNS is the body visited like any other code.

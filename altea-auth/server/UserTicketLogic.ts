@@ -8,7 +8,6 @@ import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { Transaction } from "@altea/altea/server/connection/transaction";
 import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { UserHolder } from "@altea/altea/server/userHolder";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { Temporal } from "@altea/altea/data/basics";
 import * as Database from "@altea/altea/server/Database";
@@ -33,7 +32,7 @@ import { AuthLogic } from "./AuthLogic";
 //  - `UserGraph.OnDeactivated` has no counterpart: altea's user state machine lives in AuthLogic, and
 //    Signum's own MakeDormant branch bypasses that event and calls `RemoveTickets` directly anyway. So
 //    both operations reach `removeTickets` through one slot AuthLogic owns — filled in `start`.
-//  - `[AutoExpressionField] UserTickets()` → a `withQuoted` prototype member plus the query-token
+//  - `[AutoExpressionField] UserTickets()` → a `q` prototype member plus the query-token
 //    registration, the shape altea-view-log uses; hence the module augmentation below.
 //
 // One Signum behaviour is MIRRORED rather than fixed, and is worth knowing: `updateTicket` leaves the
@@ -64,7 +63,7 @@ export namespace UserTicketLogic {
         // columns (see client/AuthClient's cb.configure for UserTicketEntity).
         sb.include(UserTicketEntity).withQuery();
 
-        UserEntity.prototype.userTickets = withQuoted(function (this: UserEntity): Query<UserTicketEntity> {
+        UserEntity.prototype.userTickets = q(function (this: UserEntity): Query<UserTicketEntity> {
             return table(UserTicketEntity).filter(q(ut => ut.user.is(this)));
         });
 

@@ -10,7 +10,6 @@ import { SemiSymbolLogic } from "@altea/altea/server/semiSymbolLogic";
 import { UserHolder } from "@altea/altea/server/userHolder";
 import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { Transaction } from "@altea/altea/server/connection/transaction";
-import { withQuoted } from "@altea/altea/data/decorators";
 import type { IQuery } from "@altea/altea/data/iquery";
 import type { Query } from "@altea/altea/server/query";
 import { Entity, type Type } from "@altea/altea/data/entity";
@@ -365,11 +364,11 @@ export namespace AlertLogic {
 export type { FluentInclude };
 // The bodies of the two expressions DECLARED in data/Alert (see there). Stamped ONCE on `Entity.prototype`,
 // because neither depends on the type — the per-type registration is what decides who offers them.
-Entity.prototype.alerts = withQuoted(function (this: Entity): IQuery<AlertEntity> {
+Entity.prototype.alerts = q(function (this: Entity): IQuery<AlertEntity> {
     return table(AlertEntity).filter(q(a => a.target!.is(this)));
 });
 
-Entity.prototype.myActiveAlerts = withQuoted(function (this: Entity): IQuery<AlertEntity> {
+Entity.prototype.myActiveAlerts = q(function (this: Entity): IQuery<AlertEntity> {
     return table(AlertEntity).filter(q(a =>
         a.target!.is(this)
         && a.recipient!.is(UserHolder.currentUserLite())

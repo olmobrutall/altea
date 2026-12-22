@@ -17,13 +17,13 @@ import { DynamicCodeCompiler, type GeneratedModule } from "./DynamicCodeCompiler
 //
 // Generated, not evaluated, and that is Signum's choice too: an expression must reach the LINQ provider as
 // a TREE, and only the quote-transformer over real source produces one. What altea generates is the shape
-// its own code uses for a registered expression — a `withQuoted` prototype member plus a
+// its own code uses for a registered expression — a `q` prototype member plus a
 // `QueryLogic.expressions.register` — where Signum generates a static `Expression<Func<,>>` field, an
 // `[ExpressionField]` extension method, and the same registration.
 //
 // altea divergences:
 //  - **there is no generated prototype MEMBER**, only the registration. altea's own code writes a
-//    `withQuoted` member beside `QueryLogic.expressions.register` so that APPLICATION code can call the
+//    `q` member beside `QueryLogic.expressions.register` so that APPLICATION code can call the
 //    expression by name; a dynamic expression has no compile-time callers, so the member buys nothing and
 //    costs a `declare module` block plus a `this`-vs-`e` mismatch (the stored body is written against
 //    `e`, as in Signum, while a prototype member only has `this`). Registering the lambda directly is

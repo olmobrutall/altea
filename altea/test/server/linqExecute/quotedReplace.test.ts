@@ -2,12 +2,11 @@ import { test, beforeAll, afterAll, describe } from "vitest";
 import assert from "node:assert/strict";
 import { table } from "@altea/altea/server/table";
 import "@altea/altea/data/globals";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { hasDb, start } from "../setup";
 import { ArtistEntity } from "../../data/music";
 
 // Signum's `As.ReplaceExpression`: an application replaces a framework type's @quoted member (e.g.
-// UserEntity.toString as "FirstName LastName"). In altea that is assigning a new `withQuoted` function
+// UserEntity.toString as "FirstName LastName"). In altea that is assigning a new `q` function
 // to the prototype — the in-memory body and the query expression are both read off the prototype when
 // they are used, so the replacement has to reach every place a quoted member is consumed.
 
@@ -16,7 +15,7 @@ describe.skipIf(!hasDb)("replacing a @quoted member", () => {
 
     beforeAll(async () => {
         await start();
-        ArtistEntity.prototype.toString = withQuoted(function (this: ArtistEntity): string {
+        ArtistEntity.prototype.toString = q(function (this: ArtistEntity): string {
             return "Artist " + this.name;
         });
     });

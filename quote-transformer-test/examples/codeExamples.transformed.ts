@@ -16,20 +16,15 @@ test(Object.assign((a: number) => a > 0 ? a : -a, { __quoted: () => ((a: ExParam
 test((a: number) => a++);
 
 //Nested test
-test(Object.assign((a: number) => test((b: number) => a + b), { __quoted: () => ((a: ExParam) => ["=>", [a], ["()", ["c", test], [((b: ExParam) => ["=>", [b], ["+", a, b]])(["p", "b"])]]])(["p", "a"]) }));
+test(Object.assign((a: number) => test(Object.assign((b: number) => a + b, { __quoted: () => ((b: ExParam) => ["=>", [b], ["+", ["c", a], b]])(["p", "b"]) })), { __quoted: () => ((a: ExParam) => ["=>", [a], ["()", ["c", test], [((b: ExParam) => ["=>", [b], ["+", a, b]])(["p", "b"])]]])(["p", "a"]) }));
 
 function asQuoted<T extends Function>(exp: Quoted<T>): Quoted<T> {
     return exp;
 }
 
 // Repro: nested Quoted call inside another Quoted lambda should not inject Object.assign into outer quote body.
-test(Object.assign((a: number) => asQuoted((b: number) => b == a), { __quoted: () => ((a: ExParam) => ["=>", [a], ["()", ["c", asQuoted], [((b: ExParam) => ["=>", [b], ["==", b, a]])(["p", "b"])]]])(["p", "a"]) }));
+test(Object.assign((a: number) => asQuoted(Object.assign((b: number) => b == a, { __quoted: () => ((b: ExParam) => ["=>", [b], ["==", b, ["c", a]]])(["p", "b"]) })), { __quoted: () => ((a: ExParam) => ["=>", [a], ["()", ["c", asQuoted], [((b: ExParam) => ["=>", [b], ["==", b, a]])(["p", "b"])]]])(["p", "a"]) }));
 
-
-function withQuoted<T extends Function>(f: T, quoted?: () => ExLambda /*Compiler Generated*/): T {
-    (f as T & { __quoted?: () => ExLambda }).__quoted = quoted;
-    return f;
-}
 
 
 
@@ -93,9 +88,9 @@ interface Person {
     isMillenial: () => boolean;
 }
 
-Person.prototype.isMillenial = withQuoted(function (this: Person) {
+Person.prototype.isMillenial = Object.assign(function (this: Person) {
     return 1981 <= this.dateOfBirth.getFullYear() && this.dateOfBirth.getFullYear() <= 1996;
-}, () => ((_this: ExParam) => ["=>", [_this], ["&&", ["<=", ["c", 1981], ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []]], ["<=", ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []], ["c", 1996]]]])(["p", "_this"]));
+}, { __quoted: () => ((_this: ExParam) => ["=>", [_this], ["&&", ["<=", ["c", 1981], ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []]], ["<=", ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []], ["c", 1996]]]])(["p", "_this"]) });
 
 var nonEmpty: Quoted<(a: string) => boolean> = Object.assign((a: string) => a.length > 0, { __quoted: () => ((a: ExParam) => ["=>", [a], [">", [".", a, "length"], ["c", 0]]])(["p", "a"]) });
 

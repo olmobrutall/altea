@@ -53,7 +53,7 @@ export type PrimaryKey = string | number;
  * one — property access falls back to the apparent type `Function`, whose `prototype` is `any`, so
  * `type.prototype.foo = …` compiled unchecked and a typo in a stamped member name was silent. Naming it
  * `T` makes every prototype write check against the type's declared members, which is what the modules
- * that stamp a `withQuoted` expression onto a type rely on.
+ * that stamp a `q` expression onto a type rely on.
  */
 export type Type<T extends BaseEntity> = (abstract new (...args: any[]) => T) & { prototype: T };
 

@@ -7,7 +7,6 @@ import { Operations } from "@altea/altea/server/operationLogic";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { Transaction } from "@altea/altea/server/connection/transaction";
 import { ExceptionLogic } from "@altea/altea/server/exceptionLogic";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Entity } from "@altea/altea/data/entity";
 import type { Lite } from "@altea/altea/data/lite";
 import type { IQuery } from "@altea/altea/data/iquery";
@@ -289,9 +288,9 @@ async function printLine(line: PrintLineEntity): Promise<void> {
     }
 }
 
-// `PrintPackageEntity.lines()` is a `withQuoted` PROTOTYPE member (the idiom @altea/altea-view-log uses for
+// `PrintPackageEntity.lines()` is a `q` PROTOTYPE member (the idiom @altea/altea-view-log uses for
 // the same shape), declared as an optional method on the entity and assigned here: a registered expression
 // needs a quoted member to point at, and the member is server-only because its body is a query.
-PrintPackageEntity.prototype.lines = withQuoted(function (this: PrintPackageEntity): IQuery<PrintLineEntity> {
+PrintPackageEntity.prototype.lines = q(function (this: PrintPackageEntity): IQuery<PrintLineEntity> {
     return table(PrintLineEntity).filter(q(l => l.package!.is(this)));
 });

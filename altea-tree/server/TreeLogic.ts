@@ -6,7 +6,6 @@ import { table } from "@altea/altea/server/table";
 import { Saver } from "@altea/altea/server/saver";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { ExecutionMode } from "@altea/altea/server/executionMode";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Entity, type Type } from "@altea/altea/data/entity";
 import type { Lite } from "@altea/altea/data/lite";
 import { toInt, type int } from "@altea/altea/data/basics";
@@ -25,9 +24,9 @@ import { TreeRoute } from "./TreeRoute";
 //  - **the route is a STRING** (see data/Tree.ts). Every `SqlHierarchyId` call becomes a `TreeRoute`
 //    call, and the four "find the neighbouring sibling" queries order IN MEMORY rather than by the
 //    route column — see `siblingsOf`.
-//  - **each expression is a `withQuoted` PROTOTYPE method plus a query TWIN**, the shape
+//  - **each expression is a `q` PROTOTYPE method plus a query TWIN**, the shape
 //    `OperationLogic.registerPreviousLog` established and the reason altea-workflow needed twins: a
-//    `withQuoted` member is QUERY-ONLY (the transformer stamps the tree beside the body and leaves the
+//    `q` member is QUERY-ONLY (the transformer stamps the tree beside the body and leaves the
 //    body's inner lambdas unstamped), so calling one in memory throws. The engine needs both — a filter on
 //    `descendants` must run in SQL, and `fixName` must walk the descendants in process.
 //  - **only FOUR of Signum's six expressions are registered.** `Level` becomes a stored COLUMN (see
@@ -71,7 +70,7 @@ export namespace TreeLogic {
 
     /**
      * Signum's `RegisterExpressions<T>` minus Level and TreeInfo (see the header). Each is a
-     * `withQuoted` method stamped on the CONCRETE type's
+     * `q` method stamped on the CONCRETE type's
      * prototype (so `table(type)` is a real constant in the tree the transformer captures) plus a
      * registration that turns it into a navigable token.
      */
@@ -80,20 +79,20 @@ export namespace TreeLogic {
         // every other module that registers an expression: the body captures `type`, so `table(type)` is the
         // constant the transformer needs in the tree — and the polymorphic `this` on the declaration is what
         // makes each one land as `IQuery<T>` rather than `IQuery<TreeEntity>`.
-        type.prototype.treeChildren = withQuoted(function (this: T) {
+        type.prototype.treeChildren = q(function (this: T) {
             return table(type).filter(q(c => c.parentRoute == this.route));
         });
 
-        type.prototype.treeParent = withQuoted(function (this: T) {
+        type.prototype.treeParent = q(function (this: T) {
             return table(type).singleOrNull(q(p => p.route == this.parentRoute));
         });
 
         // INCLUSIVE, as hierarchyid's IsDescendantOf is: a node is its own descendant / ascendant.
-        type.prototype.treeDescendants = withQuoted(function (this: T) {
+        type.prototype.treeDescendants = q(function (this: T) {
             return table(type).filter(q(d => d.route.startsWith(this.route)));
         });
 
-        type.prototype.treeAscendants = withQuoted(function (this: T) {
+        type.prototype.treeAscendants = q(function (this: T) {
             return table(type).filter(q(a => this.route.startsWith(a.route)));
         });
 
@@ -108,7 +107,7 @@ export namespace TreeLogic {
     }
 
     // ---- the query twins (the same four, callable in memory) --------------------------------------
-    // A `withQuoted` member cannot be invoked (see the header), so every engine path uses these.
+    // A `q` member cannot be invoked (see the header), so every engine path uses these.
 
     export function childrenQuery<T extends TreeEntity>(type: Type<T>, node: T) {
         const route = node.route;

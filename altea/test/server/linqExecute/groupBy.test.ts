@@ -8,12 +8,11 @@ import {
     ConfigEntity, AwardNominationEntity,
     Sex, Status,
 } from "../../data/music";
-import { withQuoted } from "@altea/altea/data/decorators";
 
 // Signum's EnumExtensions.IsDefined — "is this a defined enum member". altea has no enum
-// methods in queries, but the predicate is expressible: a `withQuoted` free function whose
+// methods in queries, but the predicate is expressible: a `q` free function whose
 // body the query provider inlines (Sex has exactly Male/Female), so GroupByOr runs green.
-const isDefined = withQuoted((s: Sex) => s == Sex.Male || s == Sex.Female);
+const isDefined = q((s: Sex) => s == Sex.Male || s == Sex.Female);
 
 // Port of Signum.Test/LinqProvider/GroupByTest.cs. C# → altea idiom:
 //   Database.Query<T>()        → table(T)
@@ -795,7 +794,7 @@ describe.skipIf(!hasDb)("GroupByTest", () => {
 
     // group a by a.Sex.IsDefined() into g select new { g.Key, count = g.Count() }
     // Signum's enum.IsDefined() has no altea method form, but the predicate (Sex is Male or Female)
-    // is expressible as a `withQuoted` free function the binder inlines into the group key.
+    // is expressible as a `q` free function the binder inlines into the group key.
     test("GroupByOr", async () => {
         const b = await table(ArtistEntity)
             .groupBy(q(a => isDefined(a.sex)))

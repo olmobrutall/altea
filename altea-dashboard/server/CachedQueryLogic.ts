@@ -2,7 +2,6 @@ import "@altea/altea/server/dynamicQuery/fluentIncludeQuery"; // FluentInclude.w
 import "@altea/altea/server/fluentOperations"; // FluentInclude.withOperations
 import { table } from "@altea/altea/server/table";
 import { deleteList } from "@altea/altea/server/Database";
-import { withQuoted } from "@altea/altea/data/decorators";
 import type { IQuery } from "@altea/altea/data/iquery";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { ValidationMessage } from "@altea/altea/data/validators";
@@ -180,9 +179,9 @@ function definitionsOfPart(part: DashboardEntity_Part): CachedQueryDefinition[] 
     return config?.getCachedQueryDefinitions?.(part.content, part) ?? [];
 }
 
-// Signum's `DashboardLogic.CachedQueries(this DashboardEntity db)` — a `withQuoted` prototype member plus
+// Signum's `DashboardLogic.CachedQueries(this DashboardEntity db)` — a `q` prototype member plus
 // the registration above, which is how altea spells an [AutoExpressionField] extension method.
-DashboardEntity.prototype.cachedQueries = withQuoted(function (this: DashboardEntity): IQuery<CachedQueryEntity> {
+DashboardEntity.prototype.cachedQueries = q(function (this: DashboardEntity): IQuery<CachedQueryEntity> {
     return table(CachedQueryEntity).filter(q(cq => cq.dashboard.is(this)));
 });
 

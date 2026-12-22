@@ -41,7 +41,7 @@ quoted lambda, so the *idiom* must change (not just add API):
 4. **`Lite.inDB(selector)`** — entity→query bridge (InDBTest pattern).
 5. **Polymorphic expression hints** — `.combineUnion()` / `.combineCase()` on a
    polymorphic reference; **expression-properties/methods** (`IsMale`, `Lonely`,
-   `AlbumCount()`) via `@quoted`/`withQuoted`.
+   `AlbumCount()`) via `@quoted`/`q`.
 6. **`DefaultIfEmpty`** (left/outer join in flatMap), **`Reverse`**,
    **collection `.toString(sel, sep)`** aggregate, **`InSql()`** hint,
    **`GetType()`** in query, **indexed `filter`/`flatMap` `(x, i) =>`**,

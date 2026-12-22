@@ -11,7 +11,6 @@ import type { IQuery } from "@altea/altea/data/iquery";
 import { Operations } from "@altea/altea/server/operationLogic";
 import { Transaction } from "@altea/altea/server/connection/transaction";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Lite } from "@altea/altea/data/lite";
 import { Entity } from "@altea/altea/data/entity";
 import { isGraphModified } from "@altea/altea/data/changes";
@@ -48,18 +47,18 @@ import {
 //    server hooks.
 //  - the two evals become symbols, evaluated through WorkflowLogic (see data/WorkflowEval.ts).
 
-WorkflowEventTaskEntity.prototype.conditionResults = withQuoted(
+WorkflowEventTaskEntity.prototype.conditionResults = q(
     function (this: WorkflowEventTaskEntity): IQuery<WorkflowEventTaskConditionResultEntity> {
         return table(WorkflowEventTaskConditionResultEntity).filter(q(a => a.workflowEventTask!.is(this)));
     });
 
-WorkflowEventEntity.prototype.scheduledTask = withQuoted(
+WorkflowEventEntity.prototype.scheduledTask = q(
     function (this: WorkflowEventEntity): Promise<ScheduledTaskEntity | null> {
         return table(ScheduledTaskEntity)
             .singleOrNull(q(s => (s.task as WorkflowEventTaskEntity).event.is(this)));
     });
 
-WorkflowEventEntity.prototype.workflowEventTask = withQuoted(
+WorkflowEventEntity.prototype.workflowEventTask = q(
     function (this: WorkflowEventEntity): Promise<WorkflowEventTaskEntity | null> {
         return table(WorkflowEventTaskEntity).singleOrNull(q(et => et.event.is(this)));
     });

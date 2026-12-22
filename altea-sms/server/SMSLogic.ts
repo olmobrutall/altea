@@ -18,7 +18,6 @@ import {
 import type { ResultTable } from "@altea/altea/server/dynamicQuery/resultTable";
 import { SubTokensOptionsAll, type QueryToken } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
 import type { QueryName } from "@altea/altea/data/dynamicQuery/queryUtils";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { CultureInfo } from "@altea/altea/data/utils/cultureInfo";
 import { cultureNameOf } from "@altea/altea/data/cultureInfoEntity";
@@ -196,7 +195,7 @@ export namespace SMSLogic {
         // so the member stays declared there rather than on Entity — and the prototype is named as that
         // contract instead of an opaque bag, which is what makes the write below checked.
         const proto = type.prototype as ISMSOwnerEntity;
-        proto.SMSMessages = withQuoted(function (this: Entity): IQuery<SMSMessageEntity> {
+        proto.SMSMessages = q(function (this: Entity): IQuery<SMSMessageEntity> {
             return table(SMSMessageEntity).filter(q(m => m.referred!.is(this)));
         });
 

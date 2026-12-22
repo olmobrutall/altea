@@ -32,7 +32,7 @@ export namespace CaseFlowLogic {
         const gr = await WorkflowLogic.getWorkflowNodeGraph(caseEntity.workflow.toLite());
 
         // The averages are two queries over the workflow's nodes.
-        // NOTE the two loops query directly rather than through the `withQuoted` members
+        // NOTE the two loops query directly rather than through the `q` members
         // (`workflow.workflowActivities()`, `a.averageDuration()`): those are QUERY-ONLY in altea — the
         // transformer emits the quoted AST beside the body and leaves the body's inner lambdas unstamped, so
         // calling one in memory THROWS — see port/Workflow.md.
