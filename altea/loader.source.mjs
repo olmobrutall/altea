@@ -1,9 +1,10 @@
-// Node module hooks that run the SOURCES of the workspace: no `tspc -b` before `node`, the build is then only
-// the type check. The counterpart of vite.source.mjs for a plain node process (the API host, the terminal).
+// Node module hooks that run the SOURCES of the workspace: `tsc -b` is only the type check and emits no
+// JavaScript. The counterpart of vite.source.mjs for a plain node process (the API host, the terminal).
 //
-// resolve  Every package exports `./dist/**.js`, so a specifier is resolved the normal way and the result
-//          is redirected to the .ts it was compiled from. A relative specifier written in a source is
-//          answered from the sources directly. Either way a module has ONE identity, its source URL.
+// resolve  Every package exports `./dist/**.js`, and those files are not built. A specifier of a workspace
+//          package is answered from its `exports` with the .ts that stands behind the named file; a
+//          relative specifier written in a source is answered from the sources directly. Either way a
+//          module has ONE identity, its source URL.
 // load     The quote rewrite and then TypeScript's per-file emit (quote-transformer/transformSource). Not
 //          node's own type stripping: it does no decorators, no quoting, and no `accessor`.
 //
@@ -27,12 +28,18 @@ const LOADABLE = /\.(?:[mc]?js|json|node|wasm)$/;
 const SOURCE_CANDIDATES = [".ts", ".tsx", "/index.ts", "/index.tsx"];
 
 const require = createRequire(import.meta.url);
-const { sourceTwin, emittedTwin } = sourcePaths();
+const { sourceTwin, emittedTwin, packageSource } = sourcePaths();
 
 export function resolve(specifier, context, nextResolve) {
     const file = fileOf(specifier, context.parentURL);
     if (file != null && !file.includes("/node_modules/")) {
         const source = sourceFor(file);
+        if (source != null)
+            return { url: pathToFileURL(source).href, format: "module", shortCircuit: true };
+    }
+
+    if (file == null && context.parentURL?.startsWith("file:")) {
+        const source = packageSource(specifier, path.posix.dirname(fileURLToPath(context.parentURL).replaceAll("\\", "/")));
         if (source != null)
             return { url: pathToFileURL(source).href, format: "module", shortCircuit: true };
     }
