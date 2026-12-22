@@ -226,7 +226,7 @@ export function findOptionsSchema(): ReturnType<typeof S.object> {
         properties: {
             token: S.string(),
             operation: S.string("EqualTo, DistinctTo, GreaterThan, GreaterThanOrEqual, LessThan, LessThanOrEqual, Contains, StartsWith, EndsWith, Like, NotContains, NotStartsWith, NotEndsWith, NotLike, IsIn, IsNotIn, Between, BetweenNoEnd"),
-            value: S.value("The value to compare with, of the type of the token: text, number, boolean, date as ISO 8601 text, enum value as text, or an entity as the Lite AutoCompleteLite returned. A list for IsIn / IsNotIn; [from, to] for Between / BetweenNoEnd, with null for an open end. Leave it out to compare with null."),
+            value: S.value("The value to compare with, of the type of the token: text, number, boolean, date as ISO 8601 text, enum value as text, or an entity as its lite key (\"Product;42\"). A list for IsIn / IsNotIn; [from, to] for Between / BetweenNoEnd, with null for an open end. Leave it out to compare with null."),
             groupOperation: S.string("And or Or"),
             // Recursion by description: a JSON Schema `$ref` is not portable across the three providers.
             filters: S.array(S.any(), "Nested filters, same shape as this object"),
