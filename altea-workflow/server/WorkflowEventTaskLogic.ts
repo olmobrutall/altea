@@ -11,7 +11,6 @@ import type { IQuery } from "@altea/altea/data/iquery";
 import { Operations } from "@altea/altea/server/operationLogic";
 import { Transaction } from "@altea/altea/server/connection/transaction";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Lite } from "@altea/altea/data/lite";
 import { Entity } from "@altea/altea/data/entity";
 import { isGraphModified } from "@altea/altea/data/changes";
@@ -48,20 +47,20 @@ import {
 //    server hooks.
 //  - the two evals become symbols, evaluated through WorkflowLogic (see data/WorkflowEval.ts).
 
-WorkflowEventTaskEntity.prototype.conditionResults = withQuoted(
+WorkflowEventTaskEntity.prototype.conditionResults = q(
     function (this: WorkflowEventTaskEntity): IQuery<WorkflowEventTaskConditionResultEntity> {
-        return table(WorkflowEventTaskConditionResultEntity).filter(a => a.workflowEventTask!.is(this));
+        return table(WorkflowEventTaskConditionResultEntity).filter(q(a => a.workflowEventTask!.is(this)));
     });
 
-WorkflowEventEntity.prototype.scheduledTask = withQuoted(
+WorkflowEventEntity.prototype.scheduledTask = q(
     function (this: WorkflowEventEntity): Promise<ScheduledTaskEntity | null> {
         return table(ScheduledTaskEntity)
-            .singleOrNull(s => (s.task as WorkflowEventTaskEntity).event.is(this));
+            .singleOrNull(q(s => (s.task as WorkflowEventTaskEntity).event.is(this)));
     });
 
-WorkflowEventEntity.prototype.workflowEventTask = withQuoted(
+WorkflowEventEntity.prototype.workflowEventTask = q(
     function (this: WorkflowEventEntity): Promise<WorkflowEventTaskEntity | null> {
-        return table(WorkflowEventTaskEntity).singleOrNull(et => et.event.is(this));
+        return table(WorkflowEventTaskEntity).singleOrNull(q(et => et.event.is(this)));
     });
 
 export namespace WorkflowEventTaskLogic {
@@ -87,7 +86,7 @@ export namespace WorkflowEventTaskLogic {
             const dateLimit = parameters.getDateLimitDelete(WorkflowEventTaskConditionResultEntity.toTypeEntity());
             if (dateLimit != null)
                 await ExceptionLogic.deleteChunksLog(WorkflowEventTaskConditionResultEntity, table(WorkflowEventTaskConditionResultEntity)
-                    .filter(r => Temporal.PlainDateTime.compare(r.creationDate, dateLimit) < 0), parameters, ctx);
+                    .filter(q(r => Temporal.PlainDateTime.compare(r.creationDate, dateLimit) < 0)), parameters, ctx);
         });
 
         EvalLogic.registerEvalSource(WorkflowEventTaskEntity.niceName(), async () =>
@@ -97,17 +96,17 @@ export namespace WorkflowEventTaskLogic {
         sb.schema.entityEvents(WorkflowEventTaskEntity).preUnsafeDelete.push(async query => {
             // A nested query inside a quoted filter has no translation, so the ids are read first and the
             // delete filters on them (the shape ToolbarLogic.registerDelete uses).
-            const ids = await query.map(t => t.id!).toArray();
+            const ids = await query.map(q(t => t.id!)).toArray();
             if (ids.length > 0)
                 await table(WorkflowEventTaskConditionResultEntity)
-                    .filter(r => ids.includes(r.workflowEventTask!.id!))
+                    .filter(q(r => ids.includes(r.workflowEventTask!.id!)))
                     .executeDelete();
         });
 
         sb.include(WorkflowEventTaskConditionResultEntity).withQuery();
 
         QueryLogic.expressions.register(WorkflowEventTaskEntity,
-            (e: WorkflowEventTaskEntity) => e.conditionResults());
+            q((e: WorkflowEventTaskEntity) => e.conditionResults()));
 
         sb.include(CaseEntity).withOperations(registerCaseOperations);
 
@@ -128,7 +127,7 @@ export namespace WorkflowEventTaskLogic {
         WorkflowLogic.suspendWorkflowScheduledTasks = async (workflow, suspended) => {
             // Signum does this as one UnsafeUpdate over the events' scheduled tasks.
             const events = await table(WorkflowEventEntity)
-                .filter(a => a.lane.pool.workflow.is(workflow) && a.type === WorkflowEventType.ScheduledStart)
+                .filter(q(a => a.lane.pool.workflow.is(workflow) && a.type === WorkflowEventType.ScheduledStart))
                 .toArray();
             for (const e of events) {
                 const st = await CaseQueries.scheduledTask(e);
@@ -230,11 +229,11 @@ export namespace WorkflowEventTaskLogic {
 
     /** Cloning a workflow clones the scheduled tasks of its start events. */
     export async function cloneScheduledTasks(oldEvent: WorkflowEventEntity, newEvent: WorkflowEventEntity): Promise<void> {
-        const task = await table(WorkflowEventTaskEntity).singleOrNull(a => a.event.is(oldEvent));
+        const task = await table(WorkflowEventTaskEntity).singleOrNull(q(a => a.event.is(oldEvent)));
         if (task == null)
             return;
 
-        const st = await table(ScheduledTaskEntity).singleOrNull(a => a.task.is(task));
+        const st = await table(ScheduledTaskEntity).singleOrNull(q(a => a.task.is(task)));
         if (st == null)
             return;
 
@@ -287,10 +286,10 @@ export namespace WorkflowEventTaskLogic {
 
             for (const me of mainEntities) {
                 const c = await Operations.constructFrom(wet, CaseActivityOperation.CreateCaseFromWorkflowEventTask, me);
-                caseActivities.push(...(await CaseQueries.caseActivities(c).map(a => a.toLite()).toArray()));
+                caseActivities.push(...(await CaseQueries.caseActivities(c).map(q(a => a.toLite())).toArray()));
                 const subCases = await CaseQueries.subCases(c).toArray();
                 for (const sc of subCases)
-                    caseActivities.push(...(await CaseQueries.caseActivities(sc).map(a => a.toLite()).toArray()));
+                    caseActivities.push(...(await CaseQueries.caseActivities(sc).map(q(a => a.toLite())).toArray()));
             }
 
             if (caseActivities.length === 0)
@@ -318,7 +317,7 @@ export namespace WorkflowEventTaskLogic {
         if (task.triggeredOn === TriggeredOn.ConditionIsTrue)
             return result;
 
-        const last = await CaseQueries.conditionResults(task).orderByDescending(a => a.creationDate).firstOrNull();
+        const last = await CaseQueries.conditionResults(task).orderByDescending(q(a => a.creationDate)).firstOrNull();
 
         await WorkflowEventTaskConditionResultEntity.create({
             workflowEventTask: task.toLite(),

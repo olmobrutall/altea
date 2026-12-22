@@ -23,9 +23,9 @@ export default function BigValuePart(p: PartEditorProps<BigValuePartEntity>): Re
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(bv => bv.userQuery)} mandatory={entityTypeName ? "warning" : true} create={false}
+            <EntityLine ctx={ctx.subCtx(q(bv => bv.userQuery))} mandatory={entityTypeName ? "warning" : true} create={false}
                 findOptions={dashboardEntityType ? UserQueryEntity.findOptions(token => ({
-                    filterOptions: [token(a => a.entityType).filter("EqualTo", dashboardEntityType, { pinned: { active: "Checkbox_Checked" } })],
+                    filterOptions: [token(q(a => a.entityType)).filter("EqualTo", dashboardEntityType, { pinned: { active: "Checkbox_Checked" } })],
                 })) : undefined}
                 helpText={getEntityTypeHelpText(entityTypeName, ctx.value.userQuery?.entityType?.toString())}
                 onChange={() => {
@@ -34,19 +34,19 @@ export default function BigValuePart(p: PartEditorProps<BigValuePartEntity>): Re
                 }} />
             {
                 ctx.value.userQuery ?
-                    <QueryTokenEmbeddedBuilder ctx={ctx.subCtx(bv => bv.valueToken)} queryKey={ctx.value.userQuery.query.key}
+                    <QueryTokenEmbeddedBuilder ctx={ctx.subCtx(q(bv => bv.valueToken))} queryKey={ctx.value.userQuery.query.key}
                         subTokenOptions={SubTokensOptions.CanElement | SubTokensOptions.CanAggregate} /> :
                     entityTypeName ?
-                        <QueryTokenEmbeddedBuilder ctx={ctx.subCtx(bv => bv.valueToken)} queryKey={entityTypeName}
+                        <QueryTokenEmbeddedBuilder ctx={ctx.subCtx(q(bv => bv.valueToken))} queryKey={entityTypeName}
                             subTokenOptions={0 as SubTokensOptions} /> :
                         null
             }
-            <EnumLine ctx={ctx.subCtx(bv => bv.customBigValue)}
+            <EnumLine ctx={ctx.subCtx(q(bv => bv.customBigValue))}
                 optionItems={BigValueClient.getKeys(entityTypeName)}
                 lineType="ComboBoxText" />
-            <CheckboxLine ctx={ctx.subCtx(bv => bv.navigate)} onChange={forceUpdate} inlineCheckbox="block" />
-            {ctx.value.navigate && <AutoLine ctx={ctx.subCtx(bv => bv.customUrl)} />}
-            <CheckboxLine ctx={ctx.subCtx(bv => bv.isClickable)} inlineCheckbox="block" />
+            <CheckboxLine ctx={ctx.subCtx(q(bv => bv.navigate))} onChange={forceUpdate} inlineCheckbox="block" />
+            {ctx.value.navigate && <AutoLine ctx={ctx.subCtx(q(bv => bv.customUrl))} />}
+            <CheckboxLine ctx={ctx.subCtx(q(bv => bv.isClickable))} inlineCheckbox="block" />
         </div>
     );
 }

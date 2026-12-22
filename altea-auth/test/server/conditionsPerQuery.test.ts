@@ -28,8 +28,8 @@ function asRoleWanting<R>(r: RoleEntity, wantedName: string, fn: () => Promise<R
 }
 
 function restoreConditions(): void {
-    TypeConditionLogic.registerCompile(SampleTypeCondition.Public, SampleEntity, s => s.confidential === false, true);
-    TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity, s => s.value > 0, undefined, true);
+    TypeConditionLogic.registerCompile(SampleTypeCondition.Public, SampleEntity, q(s => s.confidential === false), true);
+    TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity, q(s => s.value > 0), undefined, true);
 }
 
 async function seed(): Promise<void> {
@@ -38,7 +38,7 @@ async function seed(): Promise<void> {
 }
 
 const names = async (): Promise<string[]> =>
-    (await table(SampleEntity).filter(s => s.name.startsWith("pq-")).map(s => s.name).toArray()).sort();
+    (await table(SampleEntity).filter(q(s => s.name.startsWith("pq-"))).map(q(s => s.name)).toArray()).sort();
 
 describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable")("type conditions, per query", () => {
 
@@ -55,7 +55,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
 
     // Restricted reads Sample only through [Public].
     test("a read filter whose condition nests another condition", async () => {
-        TypeConditionLogic.register(SampleTypeCondition.Public, SampleEntity, s => s.inCondition(SampleTypeCondition.HighValue), undefined, true);
+        TypeConditionLogic.register(SampleTypeCondition.Public, SampleEntity, q(s => s.inCondition(SampleTypeCondition.HighValue)), undefined, true);
         await Transaction.noCommit(async () => {
             await seed();
             assert.deepEqual(await asRole(restricted, names), ["pq-hi"]);
@@ -64,7 +64,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
 
     test("a read filter whose condition reads its own (filtered) type", async () => {
         TypeConditionLogic.register(SampleTypeCondition.Public, SampleEntity,
-            s => table(SampleEntity).some(o => o.is(s) && o.value > 0).$v, undefined, true);
+            q(s => table(SampleEntity).some(q(o => o.is(s) && o.value > 0)).$v), undefined, true);
         await Transaction.noCommit(async () => {
             await seed();
             assert.deepEqual(await asRole(restricted, names), ["pq-hi"]);
@@ -72,7 +72,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
     });
 
     test("the read filter is the running request's", async () => {
-        TypeConditionLogic.register(SampleTypeCondition.Public, SampleEntity, s => s.name == wanted(), undefined, true);
+        TypeConditionLogic.register(SampleTypeCondition.Public, SampleEntity, q(s => s.name == wanted()), undefined, true);
         await Transaction.noCommit(async () => {
             await seed();
             assert.deepEqual(await asRoleWanting(restricted, "pq-lo", names), ["pq-lo"]);
@@ -90,8 +90,8 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             const inScope = await asRole(restricted, () => TypeAuthLogic.withQueryFilterDisabled(async () => ({
                 names: await names(),
                 // a sub-query over the same type, bound inside the scope too
-                counts: await table(SampleEntity).filter(s => s.name.startsWith("pq-"))
-                    .map(s => table(SampleEntity).filter(o => o.name.startsWith("pq-")).count().$v).toArray(),
+                counts: await table(SampleEntity).filter(q(s => s.name.startsWith("pq-")))
+                    .map(q(s => table(SampleEntity).filter(q(o => o.name.startsWith("pq-"))).count().$v)).toArray(),
             })));
             assert.deepEqual(inScope.names, ["pq-hi", "pq-lo"]);
             assert.deepEqual(inScope.counts, [2, 2]);
@@ -101,10 +101,10 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
     });
 
     test("a retrieved entity caches the condition values of the request that retrieved it", async () => {
-        TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity, s => s.name == wanted(), undefined, true);
+        TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity, q(s => s.name == wanted()), undefined, true);
         await Transaction.noCommit(async () => {
             await seed();
-            const retrieve = () => table(SampleEntity).filter(s => s.name.startsWith("pq-")).orderBy(s => s.name).toArray();
+            const retrieve = () => table(SampleEntity).filter(q(s => s.name.startsWith("pq-"))).orderBy(q(s => s.name)).toArray();
 
             // The values are the retrieving user's: each request reads them as that user.
             await asRoleWanting(highValueReader, "pq-lo", async () => {

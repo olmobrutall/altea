@@ -47,40 +47,40 @@ describe("thenTyped", () => {
         const source = cached(config(), () => new ClassType(ThenConfig));
 
         assert.ok(!isQueryReadablePromise(source.then(c => c.email)), "a plain .then must not qualify");
-        assert.ok(isQueryReadablePromise(source.thenTyped(c => c.email)));
+        assert.ok(isQueryReadablePromise(source.thenTyped(q(c => c.email))));
     });
 
     test("the same member off the same source is the SAME promise — the stability .$v demands", () => {
         const source = cached(config(), () => new ClassType(ThenConfig));
 
-        assert.equal(source.thenTyped(c => c.email), source.thenTyped(c => c.email));
+        assert.equal(source.thenTyped(q(c => c.email)), source.thenTyped(q(c => c.email)));
         // …and a DIFFERENT member is a different promise, as it should be.
-        assert.notEqual(source.thenTyped(c => c.email), source.thenTyped(c => c.environment));
+        assert.notEqual(source.thenTyped(q(c => c.email)), source.thenTyped(q(c => c.environment)));
     });
 
     test("the type is derived from the source's, without awaiting anything", () => {
         const source = cached(config(), () => new ClassType(ThenConfig));
 
-        const email = source.thenTyped(c => c.email);
+        const email = source.thenTyped(q(c => c.email));
         const type = stableRuntimeType(email as never);
         assert.ok(type instanceof ClassType, String(type));
         assert.equal((type as ClassType).constructorFunction, ThenMailConfig);
 
         // A nested path walks every step.
-        const urlLeft = source.thenTyped(c => c.email.urlLeft);
+        const urlLeft = source.thenTyped(q(c => c.email.urlLeft));
         assert.equal(stableRuntimeType(urlLeft as never), LiteralType.string);
     });
 
     test("an already-loaded source projects its value immediately, not a microtask later", () => {
         const source = cached(config(), () => new ClassType(ThenConfig));
 
-        const email = source.thenTyped(c => c.email) as { resolvedValue?: { value: ThenMailConfig } };
+        const email = source.thenTyped(q(c => c.email)) as { resolvedValue?: { value: ThenMailConfig } };
         assert.equal(email.resolvedValue?.value.urlLeft, "http://localhost:5173");
     });
 
     test("it still behaves as a promise", async () => {
         const source = cached(config(), () => new ClassType(ThenConfig));
-        assert.equal((await source.thenTyped(c => c.email)).urlLeft, "http://localhost:5173");
+        assert.equal((await source.thenTyped(q(c => c.email))).urlLeft, "http://localhost:5173");
     });
 
     test("a ONE-OFF promise does not OFFER it — deriving from one could never converge", () => {
@@ -96,8 +96,8 @@ describe("thenTyped", () => {
         const value = config();
         const source = markStable(Promise.resolve(value), undefined, { value });
 
-        const email = source.thenTyped(c => c.email);
-        assert.equal(source.thenTyped(c => c.email), email, "still memoised per member path");
+        const email = source.thenTyped(q(c => c.email));
+        assert.equal(source.thenTyped(q(c => c.email)), email, "still memoised per member path");
         assert.ok(!isQueryReadablePromise(email), "…and honestly still not readable inside a query");
         assert.equal((email as { resolvedValue?: { value: ThenMailConfig } }).resolvedValue?.value.urlLeft,
             "http://localhost:5173");
@@ -105,7 +105,7 @@ describe("thenTyped", () => {
 
     test("a selector that is not a plain member read is refused", () => {
         const source = cached(config(), () => new ClassType(ThenConfig));
-        assert.throws(() => source.thenTyped(c => c.email.urlLeft + c.environment), /ONE member path/);
+        assert.throws(() => source.thenTyped(q(c => c.email.urlLeft + c.environment)), /ONE member path/);
     });
 
     // The reason the memoisation matters. A query that reads a COLD cache through `.$v` throws
@@ -119,7 +119,7 @@ describe("thenTyped", () => {
         let attempts = 0;
         const urlLeft = await withPromisesLoaded(() => {
             attempts++;
-            return stableValue(lazy.value().thenTyped(c => c.email.urlLeft)) as string;
+            return stableValue(lazy.value().thenTyped(q(c => c.email.urlLeft))) as string;
         });
 
         assert.equal(urlLeft, "http://localhost:5173");
@@ -132,8 +132,8 @@ describe("thenTyped", () => {
         const lazy = new ResetLazy(async () => config(), () => new ClassType(ThenConfig));
 
         // Both reads happen while the load is still in flight, which is exactly the window a retry sits in.
-        const first = lazy.value().thenTyped(c => c.email);
-        const second = lazy.value().thenTyped(c => c.email);
+        const first = lazy.value().thenTyped(q(c => c.email));
+        const second = lazy.value().thenTyped(q(c => c.email));
 
         assert.equal(first, second);
     });
@@ -150,13 +150,13 @@ describe("thenTyped", () => {
             }),
             () => new ClassType(ThenConfig));
 
-        const before = lazy.value().thenTyped(c => c.email.urlLeft);
+        const before = lazy.value().thenTyped(q(c => c.email.urlLeft));
         assert.equal(await before, "http://first");
 
         urlLeft = "http://second";
         lazy.reset();
 
-        const after = lazy.value().thenTyped(c => c.email.urlLeft);
+        const after = lazy.value().thenTyped(q(c => c.email.urlLeft));
         assert.notEqual(after, before, "a reset must not hand back the derivation of the old value");
         assert.equal(await after, "http://second");
         // …and the captured one is exactly as stale as it looks.

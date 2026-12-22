@@ -153,7 +153,7 @@ export namespace AzureADAuthenticationServer {
                         throw new Error("No ADGroupRequest in the request body");
 
                     const groupId = request.id;
-                    const existing = await table(ADGroupEntity).filter(g => g.id == groupId).singleOrNull();
+                    const existing = await table(ADGroupEntity).filter(q(g => g.id == groupId)).singleOrNull();
                     if (existing != null) {
                         res.jsonTyped(existing.toLite());
                         return;

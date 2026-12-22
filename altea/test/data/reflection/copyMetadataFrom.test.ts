@@ -37,17 +37,17 @@ class CmfAssetEntity extends Entity {
 class CmfAssetRowModel extends ModelEntity {
     entity: Lite<CmfAssetEntity>;
 
-    @copyMetadataFrom(CmfAssetEntity, a => a.id)
+    @copyMetadataFrom(CmfAssetEntity, q(a => a.id))
     id: int;
 
-    @copyMetadataFrom(CmfAssetEntity, a => a.serialNumber)
+    @copyMetadataFrom(CmfAssetEntity, q(a => a.serialNumber))
     serialNumber: string;
 
-    @copyMetadataFrom(CmfAssetEntity, a => a.price)
+    @copyMetadataFrom(CmfAssetEntity, q(a => a.price))
     price: Decimal;
 
     // A navigation: the source may be a property PATH.
-    @copyMetadataFrom(CmfAssetEntity, a => a.owner!.entity.name)
+    @copyMetadataFrom(CmfAssetEntity, q(a => a.owner!.entity.name))
     ownerName: string;
 
     // No source: keeps its own metadata.
@@ -88,7 +88,7 @@ describe("@copyMetadataFrom", () => {
         assert.throws(() => {
             @entity("Main", "Master")
             class CmfWrongEntity extends Entity {
-                @copyMetadataFrom(CmfAssetEntity, a => a.serialNumber)
+                @copyMetadataFrom(CmfAssetEntity, q(a => a.serialNumber))
                 serialNumber: string;
             }
             return CmfWrongEntity;

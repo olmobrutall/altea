@@ -13,9 +13,9 @@ export namespace RestApiKeyClient {
             .withView(() => import("./Templates/RestApiKey"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.user),
-                    token(a => a.apiKey),
+                    token(q(a => a.id)),
+                    token(q(a => a.user)),
+                    token(q(a => a.apiKey)),
                 ],
             }));
     }

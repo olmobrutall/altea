@@ -4,14 +4,12 @@ import type { UserConfigExport } from "vitest/config";
 export interface AlteaVitestOptions {
     /** Where the suites live, relative to the package. Default "test". */
     testDir?: string;
-    /** tsconfig's rootDir, so the compiled twin can be found. Default "" (dist mirrors the package). */
-    rootDir?: string;
-    /** tsconfig's outDir. Default "dist". */
+    /** tsconfig's outDir, which the package exports name. Default "dist". */
     outDir?: string;
     /** Loaded into the workers if present. Default ".env.postgres"; `--mode <name>` overrides it. */
     envFile?: string;
     /**
-     * Whether the suites need the quote-transformer, and so must run tspc's output. Default true.
+     * Whether the suites need the quote rewrite. Default true.
      * False only for quote-transformer-test, whose suites invoke the transformer rather than being
      * subject to it.
      */

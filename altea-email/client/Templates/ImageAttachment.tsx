@@ -12,12 +12,12 @@ export default function ImageAttachment(p: { ctx: TypeContext<ImageAttachmentEnt
     return (
         <div className="row">
             <div className="col-sm-6">
-                <AutoLine ctx={sc.subCtx(c => c.type)} />
-                <AutoLine ctx={sc.subCtx(c => c.contentId)} />
+                <AutoLine ctx={sc.subCtx(q(c => c.type))} />
+                <AutoLine ctx={sc.subCtx(q(c => c.contentId))} />
             </div>
             <div className="col-sm-6">
-                <FileLine ctx={sc.subCtx(c => c.file)} />
-                <AutoLine ctx={sc.subCtx(c => c.fileName)} />
+                <FileLine ctx={sc.subCtx(q(c => c.file))} />
+                <AutoLine ctx={sc.subCtx(q(c => c.fileName))} />
             </div>
         </div>
     );

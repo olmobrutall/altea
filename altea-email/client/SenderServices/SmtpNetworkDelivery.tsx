@@ -15,14 +15,14 @@ export default function SmtpNetworkDelivery(p: { ctx: TypeContext<SmtpNetworkDel
 
     return (
         <div>
-            <AutoLine ctx={net.subCtx(s => s.host)} />
-            <AutoLine ctx={net.subCtx(s => s.port)} />
-            <AutoLine ctx={net.subCtx(s => s.useDefaultCredentials)} />
-            <AutoLine ctx={net.subCtx(s => s.username)} />
-            <AutoLine ctx={net.subCtx(s => s.password, { readOnly: true })} />
-            <AutoLine ctx={net.subCtx(s => s.newPassword)} />
-            <AutoLine ctx={net.subCtx(s => s.enableSSL)} />
-            <EntityRepeater ctx={net.subCtx(s => s.clientCertificationFiles)} />
+            <AutoLine ctx={net.subCtx(q(s => s.host))} />
+            <AutoLine ctx={net.subCtx(q(s => s.port))} />
+            <AutoLine ctx={net.subCtx(q(s => s.useDefaultCredentials))} />
+            <AutoLine ctx={net.subCtx(q(s => s.username))} />
+            <AutoLine ctx={net.subCtx(q(s => s.password), { readOnly: true })} />
+            <AutoLine ctx={net.subCtx(q(s => s.newPassword))} />
+            <AutoLine ctx={net.subCtx(q(s => s.enableSSL))} />
+            <EntityRepeater ctx={net.subCtx(q(s => s.clientCertificationFiles))} />
         </div>
     );
 }

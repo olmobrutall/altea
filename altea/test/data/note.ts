@@ -13,7 +13,7 @@ import { ArtistEntity } from "./artist";
 @mixin(() => [ColaboratorsMixin, CorruptMixin])
 @primaryKey("uuid")
 // Full-text index over Title + Text (Signum's MusicLogic: sb.AddFullTextIndex<NoteWithDateEntity>(a => new { a.Title, a.Text })).
-@fullTextIndex<NoteWithDateEntity>(a => [a.title, a.text])
+@fullTextIndex<NoteWithDateEntity>(q(a => [a.title, a.text]))
 export class NoteWithDateEntity extends Entity {
 
     @column({ nullable: true })

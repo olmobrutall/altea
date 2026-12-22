@@ -19,16 +19,16 @@ export default function CombinedUserChartPart(p: PartEditorProps<CombinedUserCha
 
     return (
         <div>
-            <EntityTable ctx={ctx.subCtx(cp => cp.userCharts)} columns={[
+            <EntityTable ctx={ctx.subCtx(q(cp => cp.userCharts))} columns={c => [
                 {
-                    property: e => e.userChart,
+                    property: q(e => e.userChart),
                     template: ectx =>
-                        <EntityLine ctx={ectx.subCtx(e => e.userChart)} create={false}
+                        <EntityLine ctx={ectx.subCtx(q(e => e.userChart))} create={false}
                             findOptions={UserChartEntity.findOptions(token => ({
                                 filterOptions: [
-                                    token(a => a.chartScript.key).filter("IsIn", [D3ChartScript.Columns.key, D3ChartScript.Line.key]),
+                                    token(q(a => a.chartScript.key)).filter("IsIn", [D3ChartScript.Columns.key, D3ChartScript.Line.key]),
                                     ...(dashboardEntityType
-                                        ? [token(a => a.entityType).filter("EqualTo", dashboardEntityType, { pinned: { active: "Checkbox_Checked" as const } })]
+                                        ? [token(q(a => a.entityType)).filter("EqualTo", dashboardEntityType, { pinned: { active: "Checkbox_Checked" as const } })]
                                         : []),
                                 ],
                             }))}
@@ -40,13 +40,13 @@ export default function CombinedUserChartPart(p: PartEditorProps<CombinedUserCha
 
             <div className="row">
                 <div className={p.smallMode ? "col-12" : "col-sm-6"}>
-                    <CheckboxLine ctx={ctx.subCtx(cp => cp.showData)} inlineCheckbox="block" />
-                    <CheckboxLine ctx={ctx.subCtx(cp => cp.allowChangeShowData)} inlineCheckbox="block" />
-                    <CheckboxLine ctx={ctx.subCtx(cp => cp.combinePinnedFiltersWithSameLabel)} inlineCheckbox="block" />
-                    <CheckboxLine ctx={ctx.subCtx(cp => cp.useSameScale)} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(cp => cp.showData))} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(cp => cp.allowChangeShowData))} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(cp => cp.combinePinnedFiltersWithSameLabel))} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(cp => cp.useSameScale))} inlineCheckbox="block" />
                 </div>
                 <div className={p.smallMode ? "col-12" : "col-sm-6"}>
-                    <AutoLine ctx={ctx.subCtx(cp => cp.minHeight)} formGroupStyle="Basic" />
+                    <AutoLine ctx={ctx.subCtx(q(cp => cp.minHeight))} formGroupStyle="Basic" />
                 </div>
             </div>
         </div>

@@ -2,12 +2,11 @@ import { test, beforeAll, afterAll, describe } from "vitest";
 import assert from "node:assert/strict";
 import { table } from "@altea/altea/server/table";
 import "@altea/altea/data/globals";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { hasDb, start } from "../setup";
 import { ArtistEntity } from "../../data/music";
 
 // Signum's `As.ReplaceExpression`: an application replaces a framework type's @quoted member (e.g.
-// UserEntity.toString as "FirstName LastName"). In altea that is assigning a new `withQuoted` function
+// UserEntity.toString as "FirstName LastName"). In altea that is assigning a new `q` function
 // to the prototype — the in-memory body and the query expression are both read off the prototype when
 // they are used, so the replacement has to reach every place a quoted member is consumed.
 
@@ -16,7 +15,7 @@ describe.skipIf(!hasDb)("replacing a @quoted member", () => {
 
     beforeAll(async () => {
         await start();
-        ArtistEntity.prototype.toString = withQuoted(function (this: ArtistEntity): string {
+        ArtistEntity.prototype.toString = q(function (this: ArtistEntity): string {
             return "Artist " + this.name;
         });
     });
@@ -26,26 +25,26 @@ describe.skipIf(!hasDb)("replacing a @quoted member", () => {
     });
 
     test("in memory", async () => {
-        const artist = await table(ArtistEntity).filter(a => a.name == "Michael Jackson").single();
+        const artist = await table(ArtistEntity).filter(q(a => a.name == "Michael Jackson")).single();
         assert.equal(artist.toString(), "Artist Michael Jackson");
     });
 
     test("projected and filtered in SQL", async () => {
-        const q = table(ArtistEntity)
-            .filter(a => a.toString() == "Artist Michael Jackson")
-            .map(a => a.toString());
-        assert.match(q.queryTextForDebug(), /Artist /);
-        assert.deepEqual(await q.toArray(), ["Artist Michael Jackson"]);
+        const qry = table(ArtistEntity)
+            .filter(q(a => a.toString() == "Artist Michael Jackson"))
+            .map(q(a => a.toString()));
+        assert.match(qry.queryTextForDebug(), /Artist /);
+        assert.deepEqual(await qry.toArray(), ["Artist Michael Jackson"]);
     });
 
     test("the toStr of a lite a query builds", async () => {
-        const lites = await table(ArtistEntity).filter(a => a.name == "Michael Jackson").map(a => a.toLite()).toArray();
+        const lites = await table(ArtistEntity).filter(q(a => a.name == "Michael Jackson")).map(q(a => a.toLite())).toArray();
         assert.equal(lites.length, 1);
         assert.equal(lites[0].toString(), "Artist Michael Jackson");
     });
 
     test("the toStr of a lite built in memory", async () => {
-        const artist = await table(ArtistEntity).filter(a => a.name == "Michael Jackson").single();
+        const artist = await table(ArtistEntity).filter(q(a => a.name == "Michael Jackson")).single();
         assert.equal(artist.toLite().toString(), "Artist Michael Jackson");
     });
 });

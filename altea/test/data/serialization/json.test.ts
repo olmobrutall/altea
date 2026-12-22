@@ -168,7 +168,7 @@ describe("EntityJson", () => {
         // and the codec rebuilds it from JSON via CountryLite.isCompatible / .fromJson.
         registerCustomLite(
             CountryEntity, CountryLite,
-            e => new CountryLite(e.id, e.toString(), e.name.substring(0, 2).toUpperCase()),
+            q(e => new CountryLite(e.id, e.toString(), e.name.substring(0, 2).toUpperCase())),
             true,
         );
 
@@ -209,7 +209,7 @@ describe("EntityJson", () => {
                 return new LabelLite(json.id as PrimaryKey, (json.toStr as string) ?? "", read(json.homeCountry) as Lite<CountryEntity> | null);
             }
         }
-        registerCustomLite(LabelEntity, LabelLite, l => new LabelLite(l.id, l.toString(), l.country.toLite()), false);
+        registerCustomLite(LabelEntity, LabelLite, q(l => new LabelLite(l.id, l.toString(), l.country.toLite())), false);
 
         const lite = new LabelLite(3, "Sony", new LiteImp<CountryEntity>(7, CountryEntity, "Japan"));
         const back = deserialize(serialize(lite)) as LabelLite;

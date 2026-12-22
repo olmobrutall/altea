@@ -154,7 +154,7 @@ export namespace ResetPasswordRequestLogic {
         Promise<{ request: ResetPasswordRequestEntity | null; passwordError: string | null }> {
 
         return await AuthLogic.withDisabled(async () => {
-            const rpr = await table(ResetPasswordRequestEntity).filter(r => r.code == code).singleOrNull();
+            const rpr = await table(ResetPasswordRequestEntity).filter(q(r => r.code == code)).singleOrNull();
             if (rpr == null)
                 throw new ResetPasswordException(ResetPasswordMessage.TheCodeOfYourLinkIsIncorrect.niceToString());
 
@@ -180,7 +180,7 @@ export namespace ResetPasswordRequestLogic {
     /** An expired link's owner asks for a fresh one. */
     export async function requestNewLink(code: string): Promise<void> {
         await AuthLogic.withDisabled(async () => {
-            const rpr = await table(ResetPasswordRequestEntity).filter(r => r.code == code).singleOrNull();
+            const rpr = await table(ResetPasswordRequestEntity).filter(q(r => r.code == code)).singleOrNull();
             if (rpr == null)
                 throw new ResetPasswordException(ResetPasswordMessage.TheCodeOfYourLinkIsIncorrect.niceToString());
 
@@ -198,7 +198,7 @@ export namespace ResetPasswordRequestLogic {
             let users: UserEntity[];
             try {
                 users = await AuthLogic.withDisabled(() => table(UserEntity)
-                    .filter(u => u.email == email && u.state != UserState.Deactivated)
+                    .filter(q(u => u.email == email && u.state != UserState.Deactivated))
                     .toArray()) as UserEntity[];
 
                 if (users.length === 0)
@@ -249,8 +249,8 @@ export namespace ResetPasswordRequestLogic {
         const userId = rpr.user.id;
         const rprId = rpr.id;
         await table(ResetPasswordRequestEntity)
-            .filter(r => r.user.id == userId && r.isValid() && r.id != rprId)
-            .executeUpdate(() => ({ used: true }));
+            .filter(q(r => r.user.id == userId && r.isValid() && r.id != rprId))
+            .executeUpdate(q(() => ({ used: true })));
     }
 
     /**
@@ -265,24 +265,24 @@ export namespace ResetPasswordRequestLogic {
         const userId = user.id;
 
         const keep = maxValid <= 0 ? [] : await table(ResetPasswordRequestEntity)
-            .filter(r => r.user.id == userId && r.isValid())
-            .orderByDescending(r => r.requestDate)
+            .filter(q(r => r.user.id == userId && r.isValid()))
+            .orderByDescending(q(r => r.requestDate))
             .top(maxValid)
-            .map(r => r.id)
+            .map(q(r => r.id))
             .toArray();
 
         // An EMPTY keep-list (the common case: the user holds no live code yet) must not become
         // `NOT IN ()` — that is a SQL syntax error, not a tautology — so the clause is dropped instead.
         if (keep.length === 0) {
             await table(ResetPasswordRequestEntity)
-                .filter(r => r.user.id == userId && r.isValid())
-                .executeUpdate(() => ({ used: true }));
+                .filter(q(r => r.user.id == userId && r.isValid()))
+                .executeUpdate(q(() => ({ used: true })));
             return;
         }
 
         await table(ResetPasswordRequestEntity)
-            .filter(r => r.user.id == userId && r.isValid() && !keep.includes(r.id))
-            .executeUpdate(() => ({ used: true }));
+            .filter(q(r => r.user.id == userId && r.isValid() && !keep.includes(r.id)))
+            .executeUpdate(q(() => ({ used: true })));
     }
 
     /** The same 5-character floor AuthServer enforces. */

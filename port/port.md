@@ -41,7 +41,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   its `data` is mandatory. **The quote-transformer has to know the name**
   (`FIELD_INJECTING_DECORATORS`) or a part class gets no `@field` injection and no `registerType` and is
   simply absent from reflection — and a transformer change is invisible to tsc's up-to-date check, so
-  this kind of edit needs **`tspc -b --force`** or an incremental build re-emits every part unregistered.
+  this kind of edit needs **`tsc -b --force`** or an incremental build re-emits every part unregistered.
   - **A `@part` does not RE-ROOT a PropertyRoute — in an array or not.** Signum re-roots at every entity
     reference (`AddImp`) because a part is not an entity THERE: an `MList` element or an owned
     `EmbeddedEntity` is flattened into its owner's route, so `Songs/Name` and `ShipAddress.City` are
@@ -598,7 +598,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   }
 
   // altea-alert/server/AlertLogic.ts — the IMPLEMENTATION
-  Entity.prototype.alerts = withQuoted(function (this: Entity): IQuery<AlertEntity> {
+  Entity.prototype.alerts = q(function (this: Entity): IQuery<AlertEntity> {
       return table(AlertEntity).filter(a => a.target!.is(this));
   });
   ```
@@ -909,7 +909,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   - **`data-property-path` is the line's OWN member** (`city`), not Signum's full dotted route
     (`shipAddress.city`) — altea re-roots the PropertyRoute at each embedded — so a nested line is reached
     by narrowing step by step. The property LAMBDA is resolved by `PropertyRoute.addLambda` off the
-    quote-transformer's tree, which is why an e2e suite must be compiled by `tspc` (Playwright's own
+    quote-transformer's tree, which is why an e2e suite must be compiled by `tsc` (Playwright's own
     esbuild transform would strip `__quoted` silently — hence `testDir: dist/test`).
   - `data-entity` is `"CleanType;id"` (2 parts), where Signum's is `"typeName;id;isNew"`.
   - altea's filter table ends with a `tr.sf-filter-create` row, so the rows are selected by class — a plain
@@ -1084,7 +1084,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   This bullet used to say the compiled half was "a design project, not a port", because altea's entity
   model is stamped at BUILD time by the quote-transformer. That was the wrong conclusion from the right
   fact: the transformer's factory takes a `ts.Program` and returns an ordinary `ts.TransformerFactory`, so
-  it composes into `program.emit` exactly as it does under `tspc` — which is what
+  it composes into `program.emit` exactly as it does under `tsc` — which is what
   `DynamicCodeCompiler` does. Putting it in the emit pipeline is not optional: the transformer is what
   synthesises `@field({ typeName … })` from a type annotation, stamps `__fileInfo`, rewrites `init()` with
   its key, and turns a `@quoted` lambda into the expression TREE the LINQ provider lowers. Generated code
@@ -1269,11 +1269,11 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   - a compiled script runs IN PROCESS with the server's rights, exactly as Signum's Roslyn-compiled C# does.
     There is no sandbox; authoring one is gated by the owning entity's Save operation.
 
-- **Signum.Workflow → altea-workflow: `withQuoted` is query-only.** The BPMN engine ports whole (designer,
+- **Signum.Workflow → altea-workflow: `q` is query-only.** The BPMN engine ports whole (designer,
   engine, inbox, case flow, activity monitor, script runner, scheduled starts), and its eight
   `EvalEmbedded<T>`s port as such through altea-eval (each subclass beside the entity that owns it; the eight
   `IXEvaluator` interfaces become the FUNCTION types in `data/WorkflowEval.ts`). One thing does reshape it:
-  - **A `withQuoted` prototype member is QUERY-ONLY.** The transformer emits the quoted AST *beside* the body
+  - **A `q` prototype member is QUERY-ONLY.** The transformer emits the quoted AST *beside* the body
     and leaves the body's inner lambdas unstamped, so calling one in memory throws "The following lambda has
     not been quoted" — Signum's `[AutoExpressionField]` members work both ways. Every other altea module only
     uses them inside queries, so the asymmetry never showed; the workflow ENGINE needs both, so each member
@@ -1512,9 +1512,9 @@ Known structural divergences from Signum (this is what "fix" means — don't por
     `Descendants` / `Ascendants`); `TreeInfo` is gone too — it existed so the controller could project a
     node's display data through a query token and rebase it onto `Entity.Ascendants.Element.TreeInfo`, and
     the server builds that DTO directly here (no QueryDescription to rebase onto).
-  - **each expression is a `withQuoted` prototype member plus a query TWIN**, the asymmetry altea-workflow
+  - **each expression is a `q` prototype member plus a query TWIN**, the asymmetry altea-workflow
     documents: the engine needs `descendants` both in SQL (a filter) and in memory (`fixName` walking a
-    subtree), and a `withQuoted` member is query-only.
+    subtree), and a `q` member is query-only.
   - **`DisabledMixin` is not ported** (Signum.Basics has it, altea does not), so the cascade that
     disables/enables a whole subtree is gone and `TreeInfo.disabled` is always false. The field and the
     `tree-disabled` styling stay, so a host that adds such a mixin has somewhere to put it.
@@ -2928,7 +2928,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   reached again while it is being written becomes `{ $type, id, $already: true }`, as Signum's ObjectDumper prints
   `[ALREADY]`. DiffLog's dump of an invest position whose request lite is fat (the request lists the position
   again) threw "Cycle detected". `stringify` (the wire) keeps the error. Test: test/data/serialization/json.test.ts.
-- **A `@quoted` / `withQuoted` member runs IN MEMORY too** (quote-transformer `transformerFactory.ts`): its body was
+- **A `@quoted` / `q` member runs IN MEMORY too** (quote-transformer `transformerFactory.ts`): its body was
   emitted as visited in the quoted context, where query lambdas stay plain (the whole body becomes one expression
   tree), so calling `caseEntity.subCases()` outside a query threw "The following lambda has not been quoted".
   The quoted form is still built from that visit; the method that RUNS is the body visited like any other code.

@@ -13,9 +13,9 @@ export default function ExcelReport(p: { ctx: TypeContext<ExcelReportEntity> }):
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(f => f.query)} />
-            <AutoLine ctx={ctx.subCtx(f => f.displayName)} />
-            <FileLine ctx={ctx.subCtx(f => f.file)} containerEntity={ctx.value} accept=".xlsx" />
+            <EntityLine ctx={ctx.subCtx(q(f => f.query))} />
+            <AutoLine ctx={ctx.subCtx(q(f => f.displayName))} />
+            <FileLine ctx={ctx.subCtx(q(f => f.file))} containerEntity={ctx.value} accept=".xlsx" />
         </div>
     );
 }

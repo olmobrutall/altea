@@ -10,34 +10,34 @@ export default function Process(p: { ctx: TypeContext<ProcessEntity> }): React.J
     const ctx = p.ctx.subCtx({ labelColumns: { sm: 3 }, readOnly: true });
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(e => e.algorithm)} />
-            <EntityLine ctx={ctx.subCtx(e => e.data)} />
-            <EntityLine ctx={ctx.subCtx(e => e.user)} />
-            <AutoLine ctx={ctx.subCtx(e => e.state)} />
+            <EntityLine ctx={ctx.subCtx(q(e => e.algorithm))} />
+            <EntityLine ctx={ctx.subCtx(q(e => e.data))} />
+            <EntityLine ctx={ctx.subCtx(q(e => e.user))} />
+            <AutoLine ctx={ctx.subCtx(q(e => e.state))} />
             <div className="row">
-                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(e => e.machineName)} /></div>
-                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(e => e.applicationName)} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(e => e.machineName))} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(e => e.applicationName))} /></div>
             </div>
             <div className="row">
-                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(e => e.creationDate)} /></div>
-                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(e => e.plannedDate)} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(e => e.creationDate))} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(e => e.plannedDate))} /></div>
             </div>
             <div className="row">
-                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(e => e.queuedDate)} /></div>
-                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(e => e.cancelationDate)} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(e => e.queuedDate))} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(e => e.cancelationDate))} /></div>
             </div>
             <div className="row">
-                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(e => e.executionStart)} /></div>
-                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(e => e.executionEnd)} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(e => e.executionStart))} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(e => e.executionEnd))} /></div>
             </div>
             <div className="row">
-                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(e => e.suspendDate)} /></div>
-                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(e => e.progress)} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(e => e.suspendDate))} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(e => e.progress))} /></div>
             </div>
-            <AutoLine ctx={ctx.subCtx(e => e.status)} />
+            <AutoLine ctx={ctx.subCtx(q(e => e.status))} />
             <div className="row">
-                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(e => e.exceptionDate)} /></div>
-                <div className="col-sm-6"><EntityLine ctx={ctx.subCtx(e => e.exception)} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(e => e.exceptionDate))} /></div>
+                <div className="col-sm-6"><EntityLine ctx={ctx.subCtx(q(e => e.exception))} /></div>
             </div>
         </div>
     );

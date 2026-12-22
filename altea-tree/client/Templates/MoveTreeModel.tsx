@@ -34,14 +34,14 @@ export default function MoveTreeModelComponent(p: MoveTreeModelComponentProps): 
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(a => a.newParent)} onChange={() => forceUpdate()}
+            <EntityLine ctx={ctx.subCtx(q(a => a.newParent))} onChange={() => forceUpdate()}
                 findOptions={{ queryName: typeName, filterOptions: [...notItself] }}
                 onFind={() => TreeClient.openTree({ typeName, filterOptions: [...notItself] })} />
 
-            <AutoLine ctx={ctx.subCtx(a => a.insertPlace)} onChange={() => forceUpdate()} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.insertPlace))} onChange={() => forceUpdate()} />
 
             {(ctx.value.insertPlace === InsertPlace.Before || ctx.value.insertPlace === InsertPlace.After) &&
-                <EntityLine ctx={ctx.subCtx(a => a.sibling)}
+                <EntityLine ctx={ctx.subCtx(q(a => a.sibling))}
                     findOptions={{ queryName: typeName, filterOptions: [{ token: "Parent", value: ctx.value.newParent }] }}
                     onFind={() => TreeClient.openTree({ typeName, filterOptions: [{ token: "Parent", value: ctx.value.newParent }] })} />}
         </div>

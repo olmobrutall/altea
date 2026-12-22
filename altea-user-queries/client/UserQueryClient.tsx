@@ -56,7 +56,7 @@ export namespace UserQueryClient {
             .withView(() => import("./Templates/UserQuery"), { isCreable: "Never" })
             // Signum's UserQueryLogic WithQuery projection.
             .withQuerySettings(token => ({
-                defaultColumns: [token(a => a.id), token(a => a.displayName), token(a => a.query), token(a => a.entityType), token(a => a.owner)],
+                defaultColumns: [token(q(a => a.id)), token(q(a => a.displayName)), token(q(a => a.query)), token(q(a => a.entityType)), token(q(a => a.owner))],
             }));
 
         // Global quick-link: on any entity, offer the user queries scoped to that entity type — each opens

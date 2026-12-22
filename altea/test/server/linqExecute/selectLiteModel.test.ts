@@ -25,8 +25,8 @@ describe.skipIf(!hasDb)("SelectLiteModel", () => {
     // foreach (var a in awards) { a is Lite<AmericanMusicAwardEntity> / Lite<GrammyAwardEntity> … a.Model … }
     test("SelectAwardLiteModel", async () => {
         const awards = await table(AwardNominationEntity)
-            .filter(a => a.award != null)
-            .map(a => a.award)
+            .filter(q(a => a.award != null))
+            .map(q(a => a.award))
             .toArray();
         assert.ok(awards.length > 0);
         for (const a of awards) {
@@ -42,7 +42,7 @@ describe.skipIf(!hasDb)("SelectLiteModel", () => {
 
     // Database.Query<ArtistEntity>().Select(a => a.ToLite("X " + a.Name)) — the model is the given string.
     test("SelectLiteWithModel", async () => {
-        const lites = await table(ArtistEntity).map(a => a.toLite("X " + a.name)).toArray();
+        const lites = await table(ArtistEntity).map(q(a => a.toLite("X " + a.name))).toArray();
         assert.ok(lites.length > 0);
         assert.ok(lites.every(l => l.toString().startsWith("X ")));
     });

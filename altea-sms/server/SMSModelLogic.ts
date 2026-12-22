@@ -102,7 +102,7 @@ export namespace SMSModelLogic {
         )), { invalidateWith: [SMSModelEntity] });
 
         modelToTemplatesLazy = sb.globalLazy(async () => {
-            const templates = await table(SMSTemplateEntity).filter(t => t.model != null).toArray();
+            const templates = await table(SMSTemplateEntity).filter(q(t => t.model != null)).toArray();
             return templates.groupToMap(t => String(t.model!.id));
         }, { invalidateWith: [SMSTemplateEntity, SMSModelEntity] });
 
@@ -216,7 +216,7 @@ export namespace SMSModelLogic {
             if (model == null)
                 continue;
 
-            const existing = await table(SMSTemplateEntity).filter(t => t.model!.is(model)).toArray();
+            const existing = await table(SMSTemplateEntity).filter(q(t => t.model!.is(model))).toArray();
             if (existing.length > 0)
                 continue;
 
@@ -268,11 +268,11 @@ async function synchronizeSMSModels(replacements: Replacements): Promise<SqlPreC
         SMSModelLogic.shouldRowsForSync(),
         current,
         (_k, e) => insertSqlSyncGenerated(t, e),
-        (_k, c) => deleteSqlSync(t, c, m => m.fullClassName == c.fullClassName),
+        (_k, c) => deleteSqlSync(t, c, q(m => m.fullClassName == c.fullClassName)),
         (_k, e, c) => {
             const oldClassName = c.fullClassName;
             copyRowFields(c, e);
-            return updateSqlSync(t, c, m => m.fullClassName == oldClassName, oldClassName);
+            return updateSqlSync(t, c, q(m => m.fullClassName == oldClassName), oldClassName);
         },
     );
 }

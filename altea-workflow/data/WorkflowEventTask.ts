@@ -52,9 +52,9 @@ export class WorkflowEventTaskEntity extends Entity implements ITaskEntity {
 
     @validate<WorkflowEventTaskEntity>(t =>
         t.triggeredOn === TriggeredOn.Always && t.condition != null
-            ? ValidationMessage._0IsSet.niceToString(WorkflowEventTaskEntity.nicePropertyName(a => a.condition))
+            ? ValidationMessage._0IsSet.niceToString(WorkflowEventTaskEntity.nicePropertyName(q(a => a.condition)))
             : t.triggeredOn !== TriggeredOn.Always && t.condition == null
-                ? ValidationMessage._0IsNotSet.niceToString(WorkflowEventTaskEntity.nicePropertyName(a => a.condition))
+                ? ValidationMessage._0IsNotSet.niceToString(WorkflowEventTaskEntity.nicePropertyName(q(a => a.condition)))
                 : null)
     @bindParent
     condition: WorkflowEventTaskConditionEval | null;
@@ -137,7 +137,7 @@ export class WorkflowEventTaskActionEval extends EvalEmbedded<IWorkflowEventTask
 
 /** The log of what a `ConditionChangesToTrue` task saw
  *  last time, which is how "changes to" is decided. */
-@index<WorkflowEventTaskConditionResultEntity>(e => [e.creationDate])
+@index<WorkflowEventTaskConditionResultEntity>(q(e => [e.creationDate]))
 @entity("System", "Transactional")
 export class WorkflowEventTaskConditionResultEntity extends Entity {
 

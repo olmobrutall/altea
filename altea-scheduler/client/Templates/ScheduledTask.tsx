@@ -11,12 +11,12 @@ export default function ScheduledTask(p: { ctx: TypeContext<ScheduledTaskEntity>
     const ctx = p.ctx.subCtx({ labelColumns: { sm: 3 } });
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(t => t.task)} />
-            <EntityLine ctx={ctx.subCtx(t => t.user)} />
-            <AutoLine ctx={ctx.subCtx(t => t.suspended)} />
-            <AutoLine ctx={ctx.subCtx(t => t.machineName)} />
-            <AutoLine ctx={ctx.subCtx(t => t.applicationName)} />
-            <EntityDetail ctx={ctx.subCtx(t => t.rule)} />
+            <EntityLine ctx={ctx.subCtx(q(t => t.task))} />
+            <EntityLine ctx={ctx.subCtx(q(t => t.user))} />
+            <AutoLine ctx={ctx.subCtx(q(t => t.suspended))} />
+            <AutoLine ctx={ctx.subCtx(q(t => t.machineName))} />
+            <AutoLine ctx={ctx.subCtx(q(t => t.applicationName))} />
+            <EntityDetail ctx={ctx.subCtx(q(t => t.rule))} />
         </div>
     );
 }

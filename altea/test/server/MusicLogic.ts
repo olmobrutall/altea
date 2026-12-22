@@ -1,6 +1,5 @@
 import { SchemaBuilder } from "@altea/altea/server/schema";
 import { table } from "@altea/altea/server/table";
-import { withQuoted } from "@altea/altea/data/decorators";
 import type { IQuery } from "@altea/altea/data/iquery";
 import "@altea/altea/server/dynamicQuery/fluentIncludeQuery"; // FluentInclude.withQuery / withExpressionTo / withExpressionFrom
 import {
@@ -59,7 +58,7 @@ export namespace MusicLogic {
             // Signum's `WithExpressionFrom((IAuthorEntity au) => au.Albums())`. altea can't key on an
             // interface (getExtensionsTokens walks the concrete prototype chain), so it registers on
             // the concrete author type ArtistEntity — `Artist.albums` → the albums authored by it.
-            .withExpressionFrom(ArtistEntity, a => a.albums())
+            .withExpressionFrom(ArtistEntity, q(a => a.albums()))
             .withQuery();
 
         sb.include(AwardNominationEntity).withQuery();
@@ -85,7 +84,7 @@ export namespace MusicLogic {
 // Cross-entity expression member (Signum's [AutoExpressionField] ArtistEntity.AlbumCount):
 // it counts albums whose author is this artist, which needs a query source (`table`) from
 // the logic layer — so it's defined here (logic), augmenting the entity, rather than in
-// the pure-entity music.ts. `withQuoted` captures the body as the translatable expression.
+// the pure-entity music.ts. `q` captures the body as the translatable expression.
 declare module "../data/music" {
     interface ArtistEntity {
         albumCount(): Promise<number>;
@@ -95,10 +94,10 @@ declare module "../data/music" {
     }
 }
 
-ArtistEntity.prototype.albumCount = withQuoted(function (this: ArtistEntity): Promise<number> {
-    return table(AlbumEntity).filter(a => a.author.is(this)).count();
+ArtistEntity.prototype.albumCount = q(function (this: ArtistEntity): Promise<number> {
+    return table(AlbumEntity).filter(q(a => a.author.is(this))).count();
 });
 
-ArtistEntity.prototype.albums = withQuoted(function (this: ArtistEntity): IQuery<AlbumEntity> {
-    return table(AlbumEntity).filter(a => a.author.is(this));
+ArtistEntity.prototype.albums = q(function (this: ArtistEntity): IQuery<AlbumEntity> {
+    return table(AlbumEntity).filter(q(a => a.author.is(this)));
 });

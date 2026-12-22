@@ -32,14 +32,14 @@ export default function User(p: { ctx: TypeContext<UserEntity> }): React.JSX.Ele
                     </div>
                 </div>
                 <div className="col-sm-8">
-                    <AutoLine ctx={ctx.subCtx(e => e.state, { readOnly: true })} />
-                    <AutoLine ctx={ctx.subCtx(e => e.userName)} readOnly={userNameReadonly(ctx.value) ? true : undefined} />
+                    <AutoLine ctx={ctx.subCtx(q(e => e.state), { readOnly: true })} />
+                    <AutoLine ctx={ctx.subCtx(q(e => e.userName))} readOnly={userNameReadonly(ctx.value) ? true : undefined} />
                     <div className="row">
                         <div className="offset-sm-3 col-sm-9">
-                            <CheckboxLine ctx={ctx.subCtx(e => e.mustChangePassword)} inlineCheckbox />
+                            <CheckboxLine ctx={ctx.subCtx(q(e => e.mustChangePassword))} inlineCheckbox />
                         </div>
                     </div>
-                    <EntityLine ctx={ctx.subCtx(e => e.role)} onFind={() =>
+                    <EntityLine ctx={ctx.subCtx(q(e => e.role))} onFind={() =>
                         Finder.findMany<RoleEntity>(RoleEntity).then(rs => {
                             if (rs == null)
                                 return undefined;
@@ -50,8 +50,8 @@ export default function User(p: { ctx: TypeContext<UserEntity> }): React.JSX.Ele
                             return AuthAdminClient.API.trivialMergeRole(rs);
                         })} />
 
-                    <AutoLine ctx={ctx.subCtx(e => e.email)} readOnly={emailReadonly(ctx.value) ? true : undefined} />
-                    <EntityCombo ctx={ctx.subCtx(e => e.cultureInfo)} />
+                    <AutoLine ctx={ctx.subCtx(q(e => e.email))} readOnly={emailReadonly(ctx.value) ? true : undefined} />
+                    <EntityCombo ctx={ctx.subCtx(q(e => e.cultureInfo))} />
                 </div>
             </div>
         </div>

@@ -94,8 +94,8 @@ export default function Dashboard(p: { ctx: TypeContext<DashboardEntity> }): Rea
     return (
         <div>
             <div>
-                <EntityLine ctx={ctx.subCtx(cp => cp.owner)} create={false} />
-                <AutoLine ctx={ctx.subCtx(cp => cp.displayName)}
+                <EntityLine ctx={ctx.subCtx(q(cp => cp.owner))} create={false} />
+                <AutoLine ctx={ctx.subCtx(q(cp => cp.displayName))}
                     helpText={<div className="d-flex">
                         {icon && <div className="mx-2">
                             <FontAwesomeIcon icon={fallbackIcon(icon)} style={{ color: ctx.value.iconColor ?? undefined, fontSize: "25px", cursor: "pointer" }}
@@ -108,62 +108,62 @@ export default function Dashboard(p: { ctx: TypeContext<DashboardEntity> }): Rea
                                     }
                                 })} />
                         </div>}
-                        <CheckboxLine ctx={ctx.subCtx(cp => cp.hideDisplayName)} inlineCheckbox />
+                        <CheckboxLine ctx={ctx.subCtx(q(cp => cp.hideDisplayName))} inlineCheckbox />
                     </div>} />
 
                 <div className="row">
                     <div className="col-sm-8">
-                        <EntityLine ctx={ctx.subCtx(cp => cp.entityType)} onChange={handleEntityTypeChange} labelColumns={3}
+                        <EntityLine ctx={ctx.subCtx(q(cp => cp.entityType))} onChange={handleEntityTypeChange} labelColumns={3}
                             helpText={ctx.value.entityType && <div className="d-flex gap-3">
-                                <CheckboxLine ctx={ctx.subCtx(e => e.hideQuickLink)} inlineCheckbox />
-                                <CheckboxLine ctx={ctx.subCtx(e => e.showTitleAsBreadcrumb)} inlineCheckbox />
+                                <CheckboxLine ctx={ctx.subCtx(q(e => e.hideQuickLink))} inlineCheckbox />
+                                <CheckboxLine ctx={ctx.subCtx(q(e => e.showTitleAsBreadcrumb))} inlineCheckbox />
                             </div>}
                         />
                     </div>
                     {ctx.value.entityType && <div className="col-sm-4">
-                        <AutoLine ctx={ctxLabel5.subCtx(f => f.embeddedInEntity)} />
+                        <AutoLine ctx={ctxLabel5.subCtx(q(f => f.embeddedInEntity))} />
                     </div>}
                 </div>
 
                 <CollapsableCard header={UserAssetMessage.Advanced.niceToString()} size="xs">
                     <div className="row">
                         <div className="col-sm-3 pt-3">
-                            <NumberLine ctx={ctxBasic.subCtx(cp => cp.dashboardPriority)} />
-                            <AutoLine ctx={ctxBasic.subCtx(cp => cp.autoRefreshPeriod)} />
+                            <NumberLine ctx={ctxBasic.subCtx(q(cp => cp.dashboardPriority))} />
+                            <AutoLine ctx={ctxBasic.subCtx(q(cp => cp.autoRefreshPeriod))} />
                         </div>
                         <div className="col-sm-3 pt-3">
-                            <TextBoxLine ctx={ctxBasic.subCtx(cp => cp.key)} />
+                            <TextBoxLine ctx={ctxBasic.subCtx(q(cp => cp.key))} />
                         </div>
                     </div>
                 </CollapsableCard>
             </div>
 
             <Tabs id={ctxBasic.getUniqueId("tabs")} className="mt-3">
-                <Tab title={ctxBasic.niceName(a => a.parts)} eventKey="parts">
-                    <CheckboxLine ctx={ctxBasic.subCtx(cp => cp.combineSimilarRows)} inlineCheckbox={true} />
+                <Tab title={ctxBasic.niceName(q(a => a.parts))} eventKey="parts">
+                    <CheckboxLine ctx={ctxBasic.subCtx(q(cp => cp.combineSimilarRows))} inlineCheckbox={true} />
                     <div className="sf-dashboard-admin">
-                        <EntityGridRepeater ctx={ctx.subCtx(cp => cp.parts)} getComponent={renderPart} onCreate={handleOnCreate} />
+                        <EntityGridRepeater ctx={ctx.subCtx(q(cp => cp.parts))} getComponent={renderPart} onCreate={handleOnCreate} />
                     </div>
                 </Tab>
-                <Tab title={ctxBasic.niceName(a => a.tokenEquivalencesGroups)} eventKey="equivalences">
-                    <EntityRepeater ctx={ctx.subCtx(a => a.tokenEquivalencesGroups, { formSize: "xs" })} avoidFieldSet getComponent={ctxGr =>
+                <Tab title={ctxBasic.niceName(q(a => a.tokenEquivalencesGroups))} eventKey="equivalences">
+                    <EntityRepeater ctx={ctx.subCtx(q(a => a.tokenEquivalencesGroups), { formSize: "xs" })} avoidFieldSet getComponent={ctxGr =>
                         <div>
-                            <EnumLine ctx={ctxGr.subCtx(pp => pp.interactionGroup)}
+                            <EnumLine ctx={ctxGr.subCtx(q(pp => pp.interactionGroup))}
                                 onRenderDropDownListItem={io => <span className="sf-dot-container">
                                     {/* altea enums are int-FK ORDINALS, so the option value IS the colour index
                                         (Signum looked the member name up in InteractionGroup.values()). */}
                                     <span className="sf-dot" style={{ backgroundColor: interactionColors[io.value as number] }} />
                                     {io.label}
                                 </span>} />
-                            <EntityTable ctx={ctxGr.subCtx(pp => pp.tokenEquivalences)} avoidFieldSet columns={[
+                            <EntityTable ctx={ctxGr.subCtx(q(pp => pp.tokenEquivalences))} avoidFieldSet columns={c => [
                                 {
-                                    property: te => te.query,
-                                    template: (ectx, row) => <EntityCombo ctx={ectx.subCtx(te => te.query)} onChange={row.forceUpdate} />,
+                                    property: q(te => te.query),
+                                    template: (ectx, row) => <EntityCombo ctx={ectx.subCtx(q(te => te.query))} onChange={row.forceUpdate} />,
                                     headerHtmlAttributes: { style: { width: "30%" } },
                                 },
                                 {
-                                    property: te => te.token,
-                                    template: ectx => ectx.value.query && <QueryTokenEmbeddedBuilder ctx={ectx.subCtx(te => te.token)}
+                                    property: q(te => te.token),
+                                    template: ectx => ectx.value.query && <QueryTokenEmbeddedBuilder ctx={ectx.subCtx(q(te => te.token))}
                                         queryKey={ectx.value.query.key}
                                         subTokenOptions={SubTokensOptions.CanAggregate | SubTokensOptions.CanElement | SubTokensOptions.CanAnyAll} />,
                                     headerHtmlAttributes: { style: { width: "100%" } },
@@ -242,7 +242,7 @@ export function DashboardPart(p: {
 
     function renderTitle(smallMode: boolean): React.JSX.Element {
         const hideTitleCheckbox = (
-            <CheckboxLine ctx={tcs.subCtx(pp => pp.hideTitle)} inlineCheckbox onChange={() => forceUpdate()}
+            <CheckboxLine ctx={tcs.subCtx(q(pp => pp.hideTitle))} inlineCheckbox onChange={() => forceUpdate()}
                 labelHtmlAttributes={{ style: { whiteSpace: "nowrap" } }} />
         );
 
@@ -259,8 +259,8 @@ export function DashboardPart(p: {
                     </div>}
                     <div style={{ flexGrow: 1 }} className="me-2">
                         {(smallMode || !tc.value.hideTitle) &&
-                            <TextBoxLine ctx={tcs.subCtx(pp => pp.title)}
-                                label={tc.value.content?.toString() ?? tcs.niceName(pp => pp.title)}
+                            <TextBoxLine ctx={tcs.subCtx(q(pp => pp.title))}
+                                label={tc.value.content?.toString() ?? tcs.niceName(q(pp => pp.title))}
                                 valueHtmlAttributes={avoidDrag}
                                 helpText={smallMode ? hideTitleCheckbox : undefined} />}
                         {tc.value.interactionGroup != null && (
@@ -287,7 +287,7 @@ export function DashboardPart(p: {
             onTitleDragStart={p.onTitleDragStart}
             onTitleDragEnd={p.onTitleDragEnd}
             onRemove={p.onRemove}>
-            {smallMode => <RenderEntity ctx={tc.subCtx(a => a.content)} extraProps={{ dashboard: p.dashboard, smallMode }} />}
+            {smallMode => <RenderEntity ctx={tc.subCtx(q(a => a.content))} extraProps={{ dashboard: p.dashboard, smallMode }} />}
         </EntityGridItem>
     );
 }

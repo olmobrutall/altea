@@ -43,7 +43,7 @@ export default function AppendixHelpPage(): React.JSX.Element {
             <h1 className="display-6">
                 <Link to={HelpClient.Urls.indexUrl()}>{HelpMessage.Help.niceToString()}</Link>
                 {" > "}
-                <EditableText ctx={ctx.subCtx(a => a.title, { formSize: "lg" })}
+                <EditableText ctx={ctx.subCtx(q(a => a.title), { formSize: "lg" })}
                     defaultEditable={appendix.isNew}
                     onChange={() => {
                         // Signum: while the appendix is new, the unique name tracks the title (stripped of
@@ -57,13 +57,13 @@ export default function AppendixHelpPage(): React.JSX.Element {
 
             <div className={classes("mb-2", "shortcut-container")}>
                 <div>
-                    <strong className="me-2">{ctx.niceName(a => a.uniqueName)}</strong>
-                    <EditableText ctx={ctx.subCtx(a => a.uniqueName)} onChange={forceUpdate} defaultEditable={appendix.isNew} />
+                    <strong className="me-2">{ctx.niceName(q(a => a.uniqueName))}</strong>
+                    <EditableText ctx={ctx.subCtx(q(a => a.uniqueName))} onChange={forceUpdate} defaultEditable={appendix.isNew} />
                 </div>
                 <Shortcut text={`[a:${ctx.value.uniqueName}]`} />
             </div>
 
-            <EditableHtml ctx={ctx.subCtx(a => a.description)} onChange={forceUpdate} defaultEditable={appendix.isNew} />
+            <EditableHtml ctx={ctx.subCtx(q(a => a.description))} onChange={forceUpdate} defaultEditable={appendix.isNew} />
 
             <div className={classes("btn-toolbar", "sf-button-bar", "mt-4")}>
                 <SaveButton ctx={ctx} onSuccess={() => ctx.value.isNew

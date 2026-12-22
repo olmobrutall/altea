@@ -42,7 +42,7 @@ export namespace ExcelAttachmentLogic {
 
         const declared = getTypeInfo(EmailTemplateEntity_Attachment)?.fields["attachment"]?.implementations;
         const before = declared?.kind === "implementedBy" ? declared.types : () => [];
-        EmailTemplateEntity_Attachment.decorateField(e => e.attachment,
+        EmailTemplateEntity_Attachment.decorateField(q(e => e.attachment),
             implementedBy(() => [...new Set([...before(), ExcelAttachmentEntity])]));
 
         EmailTemplateLogic.registerFillAttachmentTokens<ExcelAttachmentEntity>(ExcelAttachmentEntity, (a, ctx) => {

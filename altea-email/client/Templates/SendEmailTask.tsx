@@ -59,25 +59,25 @@ export default function SendEmailTask(p: { ctx: TypeContext<SendEmailTaskEntity>
 
     return (
         <div>
-            <AutoLine ctx={sc.subCtx(s => s.name)} />
-            <EntityLine ctx={sc.subCtx(s => s.emailTemplate)} onChange={clearTargets}
+            <AutoLine ctx={sc.subCtx(q(s => s.name))} />
+            <EntityLine ctx={sc.subCtx(q(s => s.emailTemplate))} onChange={clearTargets}
                 helpText={target && ("Query: " + (target.queryKey ?? "null"))} />
 
             <div className="row">
                 <div className="col-sm-6">
-                    {sc.value.emailTemplate && <EnumLine ctx={sc.subCtx(s => s.targetFrom)} onChange={clearTargets}
+                    {sc.value.emailTemplate && <EnumLine ctx={sc.subCtx(q(s => s.targetFrom))} onChange={clearTargets}
                         optionItems={target?.type == null
                             ? [EmailTemplateTargetFrom.NoTarget]
                             : [EmailTemplateTargetFrom.Unique, EmailTemplateTargetFrom.UserQuery]} />}
                 </div>
                 <div className="col-sm-6">
                     {target?.type && sc.value.targetFrom === EmailTemplateTargetFrom.UserQuery &&
-                        <EntityLine ctx={sc.subCtx(s => s.targetsFromUserQuery)}
+                        <EntityLine ctx={sc.subCtx(q(s => s.targetsFromUserQuery))}
                             findOptions={UserQueryEntity.findOptions(token => ({
-                                filterOptions: [{ token: token(a => a.query.key), value: target.queryKey }],
+                                filterOptions: [{ token: token(q(a => a.query.key)), value: target.queryKey }],
                             }))} />}
                     {target?.type && sc.value.targetFrom === EmailTemplateTargetFrom.Unique &&
-                        <EntityLine ctx={sc.subCtx(s => s.uniqueTarget)} />}
+                        <EntityLine ctx={sc.subCtx(q(s => s.uniqueTarget))} />}
                 </div>
             </div>
         </div>

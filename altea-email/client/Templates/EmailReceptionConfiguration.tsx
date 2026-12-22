@@ -14,11 +14,11 @@ export default function EmailReceptionConfiguration(p: { ctx: TypeContext<EmailR
 
     return (
         <div>
-            <AutoLine ctx={sc.subCtx(s => s.active)} />
-            <AutoLine ctx={sc.subCtx(s => s.emailAddress)} />
-            <AutoLine ctx={sc.subCtx(s => s.deleteMessagesAfter)} />
-            <AutoLine ctx={sc.subCtx(s => s.compareInbox)} />
-            <EntityDetail ctx={sc.subCtx(s => s.service)} />
+            <AutoLine ctx={sc.subCtx(q(s => s.active))} />
+            <AutoLine ctx={sc.subCtx(q(s => s.emailAddress))} />
+            <AutoLine ctx={sc.subCtx(q(s => s.deleteMessagesAfter))} />
+            <AutoLine ctx={sc.subCtx(q(s => s.compareInbox))} />
+            <EntityDetail ctx={sc.subCtx(q(s => s.service))} />
         </div>
     );
 }

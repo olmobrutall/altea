@@ -50,13 +50,13 @@ export default class InboxFilter extends React.Component<{ ctx: TypeContext<Inbo
                     <div className="sf-main-control">
                         <div className="row">
                             <div className="col-sm-3">
-                                <EnumCheckboxList ctx={ctx.subCtx(o => o.states)} columnCount={2}
+                                <EnumCheckboxList ctx={ctx.subCtx(q(o => o.states))} columnCount={2}
                                     formGroupHtmlAttributes={{ style: { marginTop: -15, marginBottom: -15 } }} />
                             </div>
                             <div className="col-sm-3">
-                                <AutoLine ctx={ctx4.subCtx(o => o.range)} />
-                                <AutoLine ctx={ctx4.subCtx(o => o.fromDate)} />
-                                <AutoLine ctx={ctx4.subCtx(o => o.toDate)} />
+                                <AutoLine ctx={ctx4.subCtx(q(o => o.range))} />
+                                <AutoLine ctx={ctx4.subCtx(q(o => o.fromDate))} />
+                                <AutoLine ctx={ctx4.subCtx(q(o => o.toDate))} />
                             </div>
                             <div className="col-sm-1">
                                 <Button variant="warning" className="btn" onClick={this.handleOnClearFiltersClick}>

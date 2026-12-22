@@ -23,11 +23,11 @@ export default function AzureADConfiguration(p: { ctx: TypeContext<AzureADConfig
         <div>
             <div className="row">
                 <div className="col-sm-10 offset-sm-2">
-                    <CheckboxLine ctx={ctx.subCtx(n => n.enabled)} inlineCheckbox="block" onChange={forceUpdate} />
+                    <CheckboxLine ctx={ctx.subCtx(q(n => n.enabled))} inlineCheckbox="block" onChange={forceUpdate} />
                 </div>
             </div>
 
-            <AutoLine ctx={ctx.subCtx(n => n.type)} onChange={() => {
+            <AutoLine ctx={ctx.subCtx(q(n => n.type))} onChange={() => {
                 // Clearing the flows on a product change is what keeps the entity valid: each product
                 // FORBIDS the fields the others require (see the matrix in data/AzureAD.ts).
                 if (ctx.value.type === AzureADType.AzureAD) {
@@ -41,56 +41,56 @@ export default function AzureADConfiguration(p: { ctx: TypeContext<AzureADConfig
                 forceUpdate();
             }} />
 
-            <AutoLine ctx={ctx.subCtx(n => n.applicationID)} />
-            <AutoLine ctx={ctx.subCtx(n => n.directoryID)} />
+            <AutoLine ctx={ctx.subCtx(q(n => n.applicationID))} />
+            <AutoLine ctx={ctx.subCtx(q(n => n.directoryID))} />
 
             {ctx.value.type === AzureADType.ExternalID && <div>
-                <TextBoxLine ctx={ctx.subCtx(n => n.tenantName)} mandatory
+                <TextBoxLine ctx={ctx.subCtx(q(n => n.tenantName))} mandatory
                     valueHtmlAttributes={{ placeholder: "southwind.ciamlogin.com" }} />
-                <TextBoxLine ctx={ctx.subCtx(n => n.signInSignUp_UserFlow)} mandatory
+                <TextBoxLine ctx={ctx.subCtx(q(n => n.signInSignUp_UserFlow))} mandatory
                     valueHtmlAttributes={{ placeholder: "https://southwind.ciamlogin.com/southwind.onmicrosoft.com" }} />
             </div>}
 
             {ctx.value.type === AzureADType.B2C && <div>
-                <TextBoxLine ctx={ctx.subCtx(n => n.tenantName)} mandatory />
-                <TextBoxLine ctx={ctx.subCtx(n => n.signInSignUp_UserFlow)}
+                <TextBoxLine ctx={ctx.subCtx(q(n => n.tenantName))} mandatory />
+                <TextBoxLine ctx={ctx.subCtx(q(n => n.signInSignUp_UserFlow))}
                     mandatory={ctx.value.signIn_UserFlow ? undefined : "warning"} onChange={forceUpdate} />
-                <TextBoxLine ctx={ctx.subCtx(n => n.signIn_UserFlow)}
+                <TextBoxLine ctx={ctx.subCtx(q(n => n.signIn_UserFlow))}
                     mandatory={ctx.value.signInSignUp_UserFlow ? undefined : "warning"} onChange={forceUpdate} />
-                <TextBoxLine ctx={ctx.subCtx(n => n.signUp_UserFlow)} />
-                <TextBoxLine ctx={ctx.subCtx(n => n.editProfile_UserFlow)} />
-                <TextBoxLine ctx={ctx.subCtx(n => n.resetPassword_UserFlow)} />
+                <TextBoxLine ctx={ctx.subCtx(q(n => n.signUp_UserFlow))} />
+                <TextBoxLine ctx={ctx.subCtx(q(n => n.editProfile_UserFlow))} />
+                <TextBoxLine ctx={ctx.subCtx(q(n => n.resetPassword_UserFlow))} />
             </div>}
 
-            <AutoLine ctx={ctx.subCtx(n => n.clientSecret)}
+            <AutoLine ctx={ctx.subCtx(q(n => n.clientSecret))}
                 helpText="Required for Microsoft Graph, not for Azure Log-in" />
 
             <div className="row my-2">
                 <div className="col-sm-6">
-                    <CheckboxLine ctx={ctx.subCtx(n => n.allowMatchUsersBySimpleUserName)} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(n => n.allowMatchUsersBySimpleUserName))} inlineCheckbox="block" />
                 </div>
                 <div className="col-sm-6">
-                    <CheckboxLine ctx={ctx.subCtx(n => n.useDelegatedPermission)} inlineCheckbox="block"
+                    <CheckboxLine ctx={ctx.subCtx(q(n => n.useDelegatedPermission))} inlineCheckbox="block"
                         helpText="Request the current user's groups from Azure with their own access token" />
                 </div>
             </div>
 
             <div className="row my-2">
                 <div className="col-sm-6">
-                    <CheckboxLine ctx={ctx.subCtx(n => n.autoUpdateUsers)} inlineCheckbox="block" onChange={forceUpdate} />
+                    <CheckboxLine ctx={ctx.subCtx(q(n => n.autoUpdateUsers))} inlineCheckbox="block" onChange={forceUpdate} />
                 </div>
                 <div className="col-sm-6">
-                    <CheckboxLine ctx={ctx.subCtx(n => n.autoCreateUsers)} inlineCheckbox="block" onChange={forceUpdate} />
+                    <CheckboxLine ctx={ctx.subCtx(q(n => n.autoCreateUsers))} inlineCheckbox="block" onChange={forceUpdate} />
                 </div>
             </div>
 
             {(ctx.value.autoCreateUsers || ctx.value.autoUpdateUsers) && <div>
                 <div className="row">
                     <div className="col-sm-10 offset-sm-2">
-                        <EntityTable ctx={ctx.subCtx(n => n.roleMapping)} avoidFieldSet="h3" />
+                        <EntityTable ctx={ctx.subCtx(q(n => n.roleMapping))} avoidFieldSet="h3" />
                     </div>
                 </div>
-                <EntityLine ctx={ctx.subCtx(n => n.defaultRole)} />
+                <EntityLine ctx={ctx.subCtx(q(n => n.defaultRole))} />
             </div>}
         </div>
     );

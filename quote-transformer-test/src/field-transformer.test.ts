@@ -415,3 +415,41 @@ registerEnum(Sex, "Sex", __fileInfo);`
     });
 
 });
+
+// A field's type is a runtime value or only a type by how the file DECLARES or IMPORTS it, never by
+// asking the checker. This leans on verbatimModuleSyntax: an import without `type` cannot name an interface.
+describe('field types without the checker', () => {
+    const fieldOf = (source: string) => /@field\((\{.*?\})\) ref/.exec(normalize(transformSource(FIELD_HEADER + source)))?.[1];
+
+    test('a name imported without type is a value', () => {
+        assert.equal(fieldOf(`import { Customer } from "./customer";\nclass Order { @field ref!: Customer; }`), "{ type: () => Customer }");
+    });
+
+    test('a name imported with type is only a name', () => {
+        assert.equal(fieldOf(`import type { Customer } from "./customer";\nclass Order { @field ref!: Customer; }`), '{ typeName: "Customer" }');
+        assert.equal(fieldOf(`import { type Customer } from "./customer";\nclass Order { @field ref!: Customer; }`), '{ typeName: "Customer" }');
+    });
+
+    test('a class or enum declared in the file is a value, an interface or a const enum is not', () => {
+        assert.equal(fieldOf(`class Customer { }\nclass Order { @field ref!: Customer; }`), "{ type: () => Customer }");
+        assert.equal(fieldOf(`enum State { A }\nclass Order { @field ref!: State; }`), "{ type: () => State }");
+        assert.equal(fieldOf(`interface ICustomer { }\nclass Order { @field ref!: ICustomer; }`), '{ typeName: "ICustomer" }');
+        assert.equal(fieldOf(`const enum State { A }\nclass Order { @field ref!: State; }`), '{ typeName: "State" }');
+    });
+
+    test('a class declared in an enclosing block or namespace is found', () => {
+        assert.equal(fieldOf(`function scope() { class Customer { } class Order { @field ref!: Customer; } }`), "{ type: () => Customer }");
+        assert.equal(fieldOf(`namespace Sales { class Customer { } class Order { @field ref!: Customer; } }`), "{ type: () => Customer }");
+    });
+
+    test('a type parameter and an undeclared name are only names', () => {
+        assert.equal(fieldOf(`class Order<T> { @field ref!: T; }`), '{ typeName: "T" }');
+        assert.equal(fieldOf(`class Order { @field ref!: Unknown; }`), '{ typeName: "Unknown" }');
+    });
+
+    test('the primitive aliases are a fixed table', () => {
+        assert.equal(fieldOf(`import type { long } from "./basics";\nclass Order { @field ref!: long; }`), '{ typeName: "Number", subTypeName: "long" }');
+        assert.equal(fieldOf(`import type { uuid } from "./basics";\nclass Order { @field ref!: uuid; }`), '{ typeName: "String", subTypeName: "uuid" }');
+        assert.equal(fieldOf(`type Quantity = number;\nclass Order { @field ref!: Quantity; }`), '{ typeName: "Quantity" }');
+    });
+});

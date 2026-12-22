@@ -33,10 +33,10 @@ export namespace MailingReceptionClient {
             .withView(() => import("./Templates/EmailReceptionConfiguration"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(c => c.id),
-                    token(c => c.emailAddress),
-                    token(c => c.active),
-                    token(c => c.service),
+                    token(q(c => c.id)),
+                    token(q(c => c.emailAddress)),
+                    token(q(c => c.active)),
+                    token(q(c => c.service)),
                 ],
             }));
 
@@ -44,22 +44,22 @@ export namespace MailingReceptionClient {
             .withView(() => import("./Templates/EmailReception"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(r => r.id),
-                    token(r => r.emailReceptionConfiguration),
-                    token(r => r.startDate),
-                    token(r => r.endDate),
-                    token(r => r.serverEmails),
-                    token(r => r.newEmails),
-                    token(r => r.exception),
+                    token(q(r => r.id)),
+                    token(q(r => r.emailReceptionConfiguration)),
+                    token(q(r => r.startDate)),
+                    token(q(r => r.endDate)),
+                    token(q(r => r.serverEmails)),
+                    token(q(r => r.newEmails)),
+                    token(q(r => r.exception)),
                 ],
             }));
 
         cb.configure(EmailReceptionExceptionEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(e => e.id),
-                    token(e => e.reception),
-                    token(e => e.exception),
+                    token(q(e => e.id)),
+                    token(q(e => e.reception)),
+                    token(q(e => e.exception)),
                 ],
             }));
 
@@ -69,19 +69,19 @@ export namespace MailingReceptionClient {
             if (rep.ctx.value.mixin(EmailReceptionMixin).receptionInfo == null)
                 return;
 
-            const riCtx = rep.ctx.subCtx(a => a.mixin(EmailReceptionMixin).receptionInfo!);
+            const riCtx = rep.ctx.subCtx(q(a => a.mixin(EmailReceptionMixin).receptionInfo!));
 
             rep.insertTabAfter("mainTab",
                 <Tab title={riCtx.niceName()} eventKey="receptionMixin" key="receptionMixin">
                     <fieldset>
                         <legend>{EmailReceptionEntity.niceName()}</legend>
-                        <EntityLine ctx={riCtx.subCtx(f => f.reception)} />
-                        <AutoLine ctx={riCtx.subCtx(f => f.uniqueId)} />
-                        <AutoLine ctx={riCtx.subCtx(f => f.sentDate)} />
-                        <AutoLine ctx={riCtx.subCtx(f => f.receivedDate)} />
-                        <AutoLine ctx={riCtx.subCtx(f => f.deletionDate)} />
+                        <EntityLine ctx={riCtx.subCtx(q(f => f.reception))} />
+                        <AutoLine ctx={riCtx.subCtx(q(f => f.uniqueId))} />
+                        <AutoLine ctx={riCtx.subCtx(q(f => f.sentDate))} />
+                        <AutoLine ctx={riCtx.subCtx(q(f => f.receivedDate))} />
+                        <AutoLine ctx={riCtx.subCtx(q(f => f.deletionDate))} />
                     </fieldset>
-                    <h3>{riCtx.niceName(a => a.rawContent)}</h3>
+                    <h3>{riCtx.niceName(q(a => a.rawContent))}</h3>
                     <pre style={{ maxHeight: "600px", overflow: "auto" }}>{riCtx.value.rawContent?.text}</pre>
                 </Tab>);
         });

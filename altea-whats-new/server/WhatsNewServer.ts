@@ -129,8 +129,8 @@ export namespace WhatsNewServer {
 
         await ExecutionMode.global(async () => {
             const alreadyRead = new Set((await table(WhatsNewLogEntity)
-                .filter(l => l.user.is(user))
-                .map(l => l.whatsNew)
+                .filter(q(l => l.user.is(user)))
+                .map(q(l => l.whatsNew))
                 .toArray()).map(l => l.key()));
 
             for (const lite of lites) {

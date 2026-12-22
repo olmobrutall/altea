@@ -240,13 +240,13 @@ export namespace SchemaMap {
 
     async function postgresStats(): Promise<Map<string, RuntimeStats>> {
         const rows = await view(PgNamespace)
-            .filter(ns => !ns.isInternal())
-            .flatMap(ns => ns.tables(), (ns, t) => ({
+            .filter(q(ns => !ns.isInternal()))
+            .flatMap(q(ns => ns.tables()), q((ns, t) => ({
                 schema: ns.nspname,
                 name: t.relname,
                 rows: t.reltuples,
                 bytes: PostgresFunctions.pg_total_relation_size(t.oid),
-            }))
+            })))
             .toArray();
 
         return new Map(rows.map(r => [objectKey(r.schema, r.name), {
@@ -265,15 +265,15 @@ export namespace SchemaMap {
      */
     async function sqlServerStats(): Promise<Map<string, RuntimeStats>> {
         const tables = await view(SysTables)
-            .map(t => ({ objectId: t.object_id, schema: t.schema().$v!.name, name: t.name }))
+            .map(q(t => ({ objectId: t.object_id, schema: t.schema().$v!.name, name: t.name })))
             .toArray();
 
         const partitions = await view(SysPartitions)
-            .map(p => ({ objectId: p.object_id, indexId: p.index_id, partitionId: p.partition_id, rows: p.rows }))
+            .map(q(p => ({ objectId: p.object_id, indexId: p.index_id, partitionId: p.partition_id, rows: p.rows })))
             .toArray();
 
         const allocationUnits = await view(SysAllocationUnits)
-            .map(a => ({ containerId: a.container_id, totalPages: a.total_pages }))
+            .map(q(a => ({ containerId: a.container_id, totalPages: a.total_pages })))
             .toArray();
 
         const pagesByContainer = new Map<number, number>();

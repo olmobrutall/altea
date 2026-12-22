@@ -199,7 +199,7 @@ export class UserChartLite extends LiteImp<UserChartEntity> {
 // carrying the display name + quick-link flag. The `fromEntity` lambda is transformer-quoted so the query
 // provider can project the columns in SQL (like UserQueryLite / BandLite).
 registerCustomLite(UserChartEntity, UserChartLite,
-    uc => new UserChartLite(uc.id, uc.displayName, uc.hideQuickLink), true);
+    q(uc => new UserChartLite(uc.id, uc.displayName, uc.hideQuickLink)), true);
 
 // Signum's `[AutoInit] static class UserChartOperation`.
 export namespace UserChartOperation {

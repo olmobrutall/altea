@@ -51,8 +51,8 @@ export default function PrintPanelPage(): React.JSX.Element {
                                 extraButtons={vsc => renderPrintButton(vsc, s.fileType)}
                                 findOptions={PrintLineEntity.findOptions(token => ({
                                     filterOptions: [
-                                        token(l => l.state).filter("EqualTo", PrintLineState.ReadyToPrint),
-                                        token(l => l.file.fileType).filter("EqualTo", s.fileType),
+                                        token(q(l => l.state)).filter("EqualTo", PrintLineState.ReadyToPrint),
+                                        token(q(l => l.file.fileType)).filter("EqualTo", s.fileType),
                                     ],
                                 }))} />)}
                 </fieldset>
@@ -60,7 +60,7 @@ export default function PrintPanelPage(): React.JSX.Element {
 
             <h3>{ProcessEntity.nicePluralName()}</h3>
             <SearchControl findOptions={ProcessEntity.findOptions(token => ({
-                filterOptions: [token(p => p.data).cast(PrintPackageEntity).filter("DistinctTo", undefined)],
+                filterOptions: [token(q(p => p.data)).cast(PrintPackageEntity).filter("DistinctTo", undefined)],
                 pagination: { elementsPerPage: 10, mode: "Paginate", currentPage: 1 },
             }))} />
         </div>

@@ -24,7 +24,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_CACHE_TEST_DB (and run gen) to enable
 
     async function byIsoCode(isoCode: string): Promise<CountryEntity> {
         // Deliberately through the QUERY (not the cache) to get the id: the cache is what we then test.
-        const id = await table(CountryEntity).filter(c => c.isoCode == isoCode).map(c => c.id).single();
+        const id = await table(CountryEntity).filter(q(c => c.isoCode == isoCode)).map(q(c => c.id)).single();
         return await retrieve(CountryEntity, id);
     }
 
@@ -191,7 +191,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_CACHE_TEST_DB (and run gen) to enable
             assert.ok(statsOf("CountryEntity")?.count != null);
 
             await Transaction.create(async () => {
-                await table(CountryEntity).filter(c => c.isoCode == Fixture.spain).executeUpdate(c => ({ name: c.name }));
+                await table(CountryEntity).filter(q(c => c.isoCode == Fixture.spain)).executeUpdate(q(c => ({ name: c.name })));
             });
 
             assert.equal(statsOf("CountryEntity")?.count, null, "the DML hooks drop the rows as a save does");
@@ -202,7 +202,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_CACHE_TEST_DB (and run gen) to enable
             assert.ok(statsOf("Lite<EmployeeEntity>")?.count != null);
 
             await Transaction.create(async () => {
-                const ada = await table(EmployeeEntity).filter(e => e.name == Fixture.referencedEmployee).single();
+                const ada = await table(EmployeeEntity).filter(q(e => e.name == Fixture.referencedEmployee)).single();
                 ada.email = ada.email;                       // touch, then a real change so the save writes
                 ada.secretNotes = `updated ${Date.now()}`;
                 await ada.save();

@@ -16,8 +16,8 @@ export default function DynamicMixinConnectionComponent(
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(a => a.entityType)} />
-            <AutoLine ctx={ctx.subCtx(a => a.mixinName)}
+            <EntityLine ctx={ctx.subCtx(q(a => a.entityType))} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.mixinName))}
                 helpText="The mixin's type name — usually a DynamicType whose base is MixinEntity. Takes effect after a restart and a schema sync." />
         </div>
     );

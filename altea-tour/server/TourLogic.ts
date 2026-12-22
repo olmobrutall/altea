@@ -80,12 +80,12 @@ export namespace TourLogic {
         // A tour whose dashboard or user query is deleted has nothing left to explain, so it goes with it.
         // (A `@part` collection cascades from the tour.)
         sb.schema.entityEvents(DashboardEntity).preUnsafeDelete.push(async query => {
-            const lites = (await query.map(d => d.toLite()).toArray()) as Lite<Entity>[];
+            const lites = (await query.map(q(d => d.toLite())).toArray()) as Lite<Entity>[];
             await deleteToursFor(lites);
         });
 
         sb.schema.entityEvents(UserQueryEntity).preUnsafeDelete.push(async query => {
-            const lites = (await query.map(uq => uq.toLite()).toArray()) as Lite<Entity>[];
+            const lites = (await query.map(q(uq => uq.toLite())).toArray()) as Lite<Entity>[];
             await deleteToursFor(lites);
         });
 
@@ -122,7 +122,7 @@ export namespace TourLogic {
 
     async function deleteToursFor(triggers: Lite<Entity>[]): Promise<void> {
         for (const trigger of triggers) {
-            const tour = await table(TourEntity).filter(t => t.trigger.is(trigger)).singleOrNull();
+            const tour = await table(TourEntity).filter(q(t => t.trigger.is(trigger))).singleOrNull();
             if (tour != null)
                 await tour.delete();
         }
@@ -145,10 +145,10 @@ export namespace TourLogic {
             const validGuids = dashboard.parts.map(p => String(p.id));
 
             await table(CssStepEntity)
-                .filter(cs => cs.type == CssStepType.DashboardPart
+                .filter(q(cs => cs.type == CssStepType.DashboardPart
                     && cs.dashboardPart != null
                     && !validGuids.includes(cs.dashboardPart!)
-                    && stepIds.includes(cs.tourStep.id))
+                    && stepIds.includes(cs.tourStep.id)))
                 .executeDelete();
         });
     }

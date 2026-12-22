@@ -45,16 +45,16 @@ export default function PredictSimpleResult(
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(a => a.predictor)} />
-            <AutoLine ctx={ctx.subCtx(a => a.type)} />
-            <EntityLine ctx={ctx.subCtx(a => a.target)} hideIfNull />
-            <AutoLine ctx={ctx.subCtx(a => a.key0)} hideIfNull />
-            <AutoLine ctx={ctx.subCtx(a => a.key1)} hideIfNull />
-            <AutoLine ctx={ctx.subCtx(a => a.key2)} hideIfNull />
-            <AutoLine ctx={ctx.subCtx(a => a.originalValue)} hideIfNull />
-            <AutoLine ctx={ctx.subCtx(a => a.predictedValue)} hideIfNull />
-            <AutoLine ctx={ctx.subCtx(a => a.originalCategory)} hideIfNull />
-            <AutoLine ctx={ctx.subCtx(a => a.predictedCategory)} hideIfNull />
+            <EntityLine ctx={ctx.subCtx(q(a => a.predictor))} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.type))} />
+            <EntityLine ctx={ctx.subCtx(q(a => a.target))} hideIfNull />
+            <AutoLine ctx={ctx.subCtx(q(a => a.key0))} hideIfNull />
+            <AutoLine ctx={ctx.subCtx(q(a => a.key1))} hideIfNull />
+            <AutoLine ctx={ctx.subCtx(q(a => a.key2))} hideIfNull />
+            <AutoLine ctx={ctx.subCtx(q(a => a.originalValue))} hideIfNull />
+            <AutoLine ctx={ctx.subCtx(q(a => a.predictedValue))} hideIfNull />
+            <AutoLine ctx={ctx.subCtx(q(a => a.originalCategory))} hideIfNull />
+            <AutoLine ctx={ctx.subCtx(q(a => a.predictedCategory))} hideIfNull />
         </div>
     );
 }

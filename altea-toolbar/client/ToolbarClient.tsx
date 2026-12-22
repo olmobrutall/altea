@@ -50,8 +50,8 @@ export namespace ToolbarClient {
 
         cb.configure(ToolbarEntity).withQuerySettings(token => ({
             // Signum's ToolbarLogic WithQuery projection.
-            defaultColumns: [token(a => a.id), token(a => a.name), token(a => a.owner), token(a => a.priority)],
-            defaultOrders: [{ token: token(a => a.priority), orderType: "Descending" }],
+            defaultColumns: [token(q(a => a.id)), token(q(a => a.name)), token(q(a => a.owner)), token(q(a => a.priority))],
+            defaultOrders: [{ token: token(q(a => a.priority)), orderType: "Descending" }],
         }));
     }
 

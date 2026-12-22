@@ -54,7 +54,7 @@ function sqlOf(query: { expression: any }): string {
 describe("member of an embedded reached through an @implementedBy reference", () => {
 
     test("selects a scalar member of the embedded (customer.address.country)", () => {
-        const sql = sqlOf(table(ProbeOrderEntity).map(o => o.customer.address.country));
+        const sql = sqlOf(table(ProbeOrderEntity).map(q(o => o.customer.address.country)));
 
         // One CASE picking the country column of whichever implementation the row points at.
         assert.match(sql, /CASE/i, "the two implementations are combined with a CASE");
@@ -64,10 +64,10 @@ describe("member of an embedded reached through an @implementedBy reference", ()
     });
 
     test("selects two members of the same embedded", () => {
-        const sql = sqlOf(table(ProbeOrderEntity).map(o => ({
+        const sql = sqlOf(table(ProbeOrderEntity).map(q(o => ({
             city: o.customer.address.city,
             country: o.customer.address.country,
-        })));
+        }))));
 
         assert.match(sql, /address_city/i);
         assert.match(sql, /address_country/i);
@@ -75,8 +75,8 @@ describe("member of an embedded reached through an @implementedBy reference", ()
 
     test("filters on a member of the embedded", () => {
         const sql = sqlOf(table(ProbeOrderEntity)
-            .filter(o => o.customer.address.country == "UK")
-            .map(o => o.id));
+            .filter(q(o => o.customer.address.country == "UK"))
+            .map(q(o => o.id)));
 
         assert.match(sql, /WHERE/i);
         assert.match(sql, /address_country/i);
@@ -84,15 +84,15 @@ describe("member of an embedded reached through an @implementedBy reference", ()
 
     test("groups by a member of the embedded", () => {
         const sql = sqlOf(table(ProbeOrderEntity)
-            .groupBy(o => o.customer.address.country)
-            .map(g => ({ country: g.key, count: g.elements.length })));
+            .groupBy(q(o => o.customer.address.country))
+            .map(q(g => ({ country: g.key, count: g.elements.length }))));
 
         assert.match(sql, /GROUP BY/i);
         assert.match(sql, /address_country/i);
     });
 
     test("a single-implementation @implementedBy takes the short-circuit and still binds", () => {
-        const sql = sqlOf(table(ProbeSingleOrderEntity).map(o => o.customer.address.country));
+        const sql = sqlOf(table(ProbeSingleOrderEntity).map(q(o => o.customer.address.country)));
 
         assert.match(sql, /address_country/i);
         assert.doesNotMatch(sql, /CASE/i, "one implementation needs no CASE");

@@ -192,14 +192,14 @@ export default function WorkflowActivityModelComponent(
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(d => d.name)} onChange={() => forceUpdate()} />
-            <AutoLine ctx={ctx.subCtx(d => d.type)} onChange={handleTypeChange} valueColumns={5} />
-            <AutoLine ctx={ctx.subCtx(a => a.estimatedDuration)} valueColumns={5} />
+            <AutoLine ctx={ctx.subCtx(q(d => d.name))} onChange={() => forceUpdate()} />
+            <AutoLine ctx={ctx.subCtx(q(d => d.type))} onChange={handleTypeChange} valueColumns={5} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.estimatedDuration))} valueColumns={5} />
 
             {!isSubWorkflowOrScript &&
                 <div>
                     {ctx.value.mainEntityType ? <>
-                        <FormGroup ctx={ctx.subCtx(d => d.viewName)} label={ctx.niceName(d => d.viewName)}>
+                        <FormGroup ctx={ctx.subCtx(q(d => d.viewName))} label={ctx.niceName(q(d => d.viewName))}>
                             {inputId => <div className="row">
                                 <div className="col-sm-6">
                                     <select id={inputId} value={ctx.value.viewName ?? ""}
@@ -213,18 +213,18 @@ export default function WorkflowActivityModelComponent(
                                 </div>
                             </div>}
                         </FormGroup>
-                        <FormGroup ctx={ctx.subCtx(d => d.viewNameProps)}>
+                        <FormGroup ctx={ctx.subCtx(q(d => d.viewNameProps))}>
                             {() => <EntityTable avoidFieldSet
-                                ctx={ctx.subCtx(d => d.viewNameProps)}
-                                columns={[
+                                ctx={ctx.subCtx(q(d => d.viewNameProps))}
+                                columns={c => [
                                     {
-                                        property: a => a.name,
-                                        template: pctx => <AutoLine ctx={pctx.subCtx(a => a.name)} />,
+                                        property: q(a => a.name),
+                                        template: pctx => <AutoLine ctx={pctx.subCtx(q(a => a.name))} />,
                                     },
                                     {
-                                        property: a => a.expression,
+                                        property: q(a => a.expression),
                                         template: (pctx: TypeContext<ViewNamePropEmbedded>) =>
-                                            <AutoLine ctx={pctx.subCtx(a => a.expression)}
+                                            <AutoLine ctx={pctx.subCtx(q(a => a.expression))}
                                                 helpText={viewNamePropsHelpText(pctx)}
                                                 mandatory={viewNamePropsIsMandatory(pctx)} />,
                                     },
@@ -233,47 +233,47 @@ export default function WorkflowActivityModelComponent(
                     </>
                         : <div className="alert alert-warning">
                             {WorkflowMessage.ToUse0YouSouldSetTheWorkflow1.niceToString(
-                                ctx.niceName(e => e.viewName), ctx.niceName(e => e.mainEntityType))}
+                                ctx.niceName(q(e => e.viewName)), ctx.niceName(q(e => e.mainEntityType)))}
                         </div>}
 
-                    <AutoLine ctx={ctx.subCtx(a => a.requiresOpen)} />
+                    <AutoLine ctx={ctx.subCtx(q(a => a.requiresOpen))} />
 
                     {ctx.value.type === WorkflowActivityType.Decision
-                        ? <EntityTable ctx={ctx.subCtx(a => a.decisionOptions)} /> : null}
+                        ? <EntityTable ctx={ctx.subCtx(q(a => a.decisionOptions))} /> : null}
 
                     {ctx.value.type === WorkflowActivityType.Task
-                        ? <EntityDetail ctx={ctx.subCtx(a => a.customNextButton)} labelColumns={1} valueColumns={4} /> : null}
+                        ? <EntityDetail ctx={ctx.subCtx(q(a => a.customNextButton))} labelColumns={1} valueColumns={4} /> : null}
 
                     {ctx.value.workflow
-                        ? <EntityRepeater ctx={ctx.subCtx(a => a.boundaryTimers)} readOnly={false} />
+                        ? <EntityRepeater ctx={ctx.subCtx(q(a => a.boundaryTimers))} readOnly={false} />
                         : <div className="alert alert-warning">
-                            {WorkflowMessage.ToUse0YouSouldSaveWorkflow.niceToString(ctx.niceName(e => e.boundaryTimers))}
+                            {WorkflowMessage.ToUse0YouSouldSaveWorkflow.niceToString(ctx.niceName(q(e => e.boundaryTimers)))}
                         </div>}
 
                     <fieldset>
-                        <legend>{WorkflowActivityModel.nicePropertyName(a => a.userHelp)}</legend>
+                        <legend>{WorkflowActivityModel.nicePropertyName(q(a => a.userHelp))}</legend>
                         {WorkflowActivityModelOptions.userHelpComponent
-                            ? WorkflowActivityModelOptions.userHelpComponent(ctx.subCtx(a => a.userHelp))
-                            : <TextAreaLine ctx={ctx.subCtx(a => a.userHelp)} label={null} />}
+                            ? WorkflowActivityModelOptions.userHelpComponent(ctx.subCtx(q(a => a.userHelp)))
+                            : <TextAreaLine ctx={ctx.subCtx(q(a => a.userHelp))} label={null} />}
                     </fieldset>
-                    <AutoLine ctx={ctx.subCtx(d => d.comments)} />
+                    <AutoLine ctx={ctx.subCtx(q(d => d.comments))} />
                 </div>}
 
             {ctx.value.script != null
                 ? ctx.value.workflow
-                    ? <ScriptComponent ctx={ctx.subCtx(a => a.script!)} mainEntityType={ctx.value.mainEntityType} />
+                    ? <ScriptComponent ctx={ctx.subCtx(q(a => a.script!))} mainEntityType={ctx.value.mainEntityType} />
                     : <div className="alert alert-warning">
-                        {WorkflowMessage.ToUse0YouSouldSaveWorkflow.niceToString(ctx.niceName(e => e.script))}
+                        {WorkflowMessage.ToUse0YouSouldSaveWorkflow.niceToString(ctx.niceName(q(e => e.script)))}
                     </div>
                 : undefined}
 
             {ctx.value.subWorkflow != null
                 ? ctx.value.mainEntityType
-                    ? <DecompositionComponent ctx={ctx.subCtx(a => a.subWorkflow!)}
+                    ? <DecompositionComponent ctx={ctx.subCtx(q(a => a.subWorkflow!))}
                         mainEntityType={ctx.value.mainEntityType} />
                     : <div className="alert alert-warning">
                         {WorkflowMessage.ToUse0YouSouldSetTheWorkflow1.niceToString(
-                            ctx.niceName(e => e.subWorkflow), ctx.niceName(e => e.mainEntityType))}
+                            ctx.niceName(q(e => e.subWorkflow)), ctx.niceName(q(e => e.mainEntityType)))}
                     </div>
                 : undefined}
         </div>
@@ -285,11 +285,11 @@ function ScriptComponent(p: { ctx: TypeContext<WorkflowScriptPartEmbedded>; main
     return (
         <fieldset>
             <legend>{ctx.niceName()}</legend>
-            <EntityLine ctx={ctx.subCtx(a => a.script)}
+            <EntityLine ctx={ctx.subCtx(q(a => a.script))}
                 findOptions={WorkflowScriptEntity.findOptions(token => ({
-                    filterOptions: [token(e => e.mainEntityType).filter("EqualTo", p.mainEntityType)],
+                    filterOptions: [token(q(e => e.mainEntityType)).filter("EqualTo", p.mainEntityType)],
                 }))} />
-            <EntityLine ctx={ctx.subCtx(s => s.retryStrategy)} />
+            <EntityLine ctx={ctx.subCtx(q(s => s.retryStrategy))} />
         </fieldset>
     );
 }
@@ -300,9 +300,9 @@ function DecompositionComponent(p: { ctx: TypeContext<SubWorkflowEmbedded>; main
     return (
         <fieldset>
             <legend>{ctx.niceName()}</legend>
-            <EntityLine ctx={ctx.subCtx(a => a.workflow)} onChange={() => forceUpdate()} />
+            <EntityLine ctx={ctx.subCtx(q(a => a.workflow))} onChange={() => forceUpdate()} />
             {ctx.value.workflow &&
-                <EvalLine ctx={ctx.subCtx(a => a.subEntitiesEval)}
+                <EvalLine ctx={ctx.subCtx(q(a => a.subEntitiesEval))}
                     parameters={`e: ${p.mainEntityType.className}, ctx: WorkflowTransitionContext`}
                     returnType={`${ctx.value.workflow.mainEntityType.className}[]`} isAsync />}
         </fieldset>

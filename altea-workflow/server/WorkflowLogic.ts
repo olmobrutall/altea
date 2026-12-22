@@ -8,7 +8,6 @@ import { table } from "@altea/altea/server/table";
 import type { IQuery } from "@altea/altea/data/iquery";
 import { Operations } from "@altea/altea/server/operationLogic";
 import { HeavyProfiler } from "@altea/altea/server/profiler/heavyProfiler";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Enum } from "@altea/altea/data/enum";
 import { Lite } from "@altea/altea/data/lite";
 import { Entity } from "@altea/altea/data/entity";
@@ -59,9 +58,9 @@ import { PermissionLogic } from "@altea/altea/server/permissionLogic";
 // The module's registration: the workflow-definition tables and their operations, the in-memory
 // WorkflowNodeGraph cache, and the EIGHT evaluator registries behind data/WorkflowEval.ts.
 //
-// The extension expressions are `withQuoted` prototype members declared HERE, in the logic layer, because
+// The extension expressions are `q` prototype members declared HERE, in the logic layer, because
 // their bodies need `table(...)` — which the isomorphic layer must not import. Each has a plain query TWIN
-// in CaseQueries.ts, because a `withQuoted` member is QUERY-ONLY and the engine needs both.
+// in CaseQueries.ts, because a `q` member is QUERY-ONLY and the engine needs both.
 //
 // The CACHES are arrays / Maps keyed by the lite's KEY STRING: a Lite is not a value key in JS.
 //
@@ -70,79 +69,79 @@ import { PermissionLogic } from "@altea/altea/server/permissionLogic";
 
 // ---- Extension expressions ------------------------------------------------------------------------------
 
-WorkflowEntity.prototype.hasExpired = withQuoted(function (this: WorkflowEntity): boolean {
+WorkflowEntity.prototype.hasExpired = q(function (this: WorkflowEntity): boolean {
     return this.expirationDate != null && Temporal.PlainDateTime.compare(this.expirationDate, Clock.now) < 0;
 });
 
-WorkflowEntity.prototype.workflowPools = withQuoted(function (this: WorkflowEntity): IQuery<WorkflowPoolEntity> {
-    return table(WorkflowPoolEntity).filter(a => a.workflow.is(this));
+WorkflowEntity.prototype.workflowPools = q(function (this: WorkflowEntity): IQuery<WorkflowPoolEntity> {
+    return table(WorkflowPoolEntity).filter(q(a => a.workflow.is(this)));
 });
 
-WorkflowEntity.prototype.workflowActivities = withQuoted(function (this: WorkflowEntity): IQuery<WorkflowActivityEntity> {
-    return table(WorkflowActivityEntity).filter(a => a.lane.pool.workflow.is(this));
+WorkflowEntity.prototype.workflowActivities = q(function (this: WorkflowEntity): IQuery<WorkflowActivityEntity> {
+    return table(WorkflowActivityEntity).filter(q(a => a.lane.pool.workflow.is(this)));
 });
 
-WorkflowEntity.prototype.workflowEvents = withQuoted(function (this: WorkflowEntity): IQuery<WorkflowEventEntity> {
-    return table(WorkflowEventEntity).filter(a => a.lane.pool.workflow.is(this));
+WorkflowEntity.prototype.workflowEvents = q(function (this: WorkflowEntity): IQuery<WorkflowEventEntity> {
+    return table(WorkflowEventEntity).filter(q(a => a.lane.pool.workflow.is(this)));
 });
 
-WorkflowEntity.prototype.workflowGateways = withQuoted(function (this: WorkflowEntity): IQuery<WorkflowGatewayEntity> {
-    return table(WorkflowGatewayEntity).filter(a => a.lane.pool.workflow.is(this));
+WorkflowEntity.prototype.workflowGateways = q(function (this: WorkflowEntity): IQuery<WorkflowGatewayEntity> {
+    return table(WorkflowGatewayEntity).filter(q(a => a.lane.pool.workflow.is(this)));
 });
 
-WorkflowEntity.prototype.workflowStartEvent = withQuoted(function (this: WorkflowEntity): Promise<WorkflowEventEntity | null> {
-    return this.workflowEvents().singleOrNull(we => we.type === WorkflowEventType.Start);
+WorkflowEntity.prototype.workflowStartEvent = q(function (this: WorkflowEntity): Promise<WorkflowEventEntity | null> {
+    return this.workflowEvents().singleOrNull(q(we => we.type === WorkflowEventType.Start));
 });
 
-WorkflowEntity.prototype.workflowConnections = withQuoted(function (this: WorkflowEntity): IQuery<WorkflowConnectionEntity> {
+WorkflowEntity.prototype.workflowConnections = q(function (this: WorkflowEntity): IQuery<WorkflowConnectionEntity> {
     return table(WorkflowConnectionEntity)
-        .filter(a => a.from.lane.pool.workflow.is(this) && a.to.lane.pool.workflow.is(this));
+        .filter(q(a => a.from.lane.pool.workflow.is(this) && a.to.lane.pool.workflow.is(this)));
 });
 
-WorkflowEntity.prototype.workflowMessageConnections = withQuoted(function (this: WorkflowEntity): IQuery<WorkflowConnectionEntity> {
-    return this.workflowConnections().filter(a => !a.from.lane.pool.is(a.to.lane.pool));
+WorkflowEntity.prototype.workflowMessageConnections = q(function (this: WorkflowEntity): IQuery<WorkflowConnectionEntity> {
+    return this.workflowConnections().filter(q(a => !a.from.lane.pool.is(a.to.lane.pool)));
 });
 
-WorkflowPoolEntity.prototype.workflowLanes = withQuoted(function (this: WorkflowPoolEntity): IQuery<WorkflowLaneEntity> {
-    return table(WorkflowLaneEntity).filter(a => a.pool.is(this));
+WorkflowPoolEntity.prototype.workflowLanes = q(function (this: WorkflowPoolEntity): IQuery<WorkflowLaneEntity> {
+    return table(WorkflowLaneEntity).filter(q(a => a.pool.is(this)));
 });
 
-WorkflowPoolEntity.prototype.workflowConnections = withQuoted(function (this: WorkflowPoolEntity): IQuery<WorkflowConnectionEntity> {
-    return table(WorkflowConnectionEntity).filter(a => a.from.lane.pool.is(this) && a.to.lane.pool.is(this));
+WorkflowPoolEntity.prototype.workflowConnections = q(function (this: WorkflowPoolEntity): IQuery<WorkflowConnectionEntity> {
+    return table(WorkflowConnectionEntity).filter(q(a => a.from.lane.pool.is(this) && a.to.lane.pool.is(this)));
 });
 
-WorkflowLaneEntity.prototype.workflowActivities = withQuoted(function (this: WorkflowLaneEntity): IQuery<WorkflowActivityEntity> {
-    return table(WorkflowActivityEntity).filter(a => a.lane.is(this));
+WorkflowLaneEntity.prototype.workflowActivities = q(function (this: WorkflowLaneEntity): IQuery<WorkflowActivityEntity> {
+    return table(WorkflowActivityEntity).filter(q(a => a.lane.is(this)));
 });
 
-WorkflowLaneEntity.prototype.workflowEvents = withQuoted(function (this: WorkflowLaneEntity): IQuery<WorkflowEventEntity> {
-    return table(WorkflowEventEntity).filter(a => a.lane.is(this));
+WorkflowLaneEntity.prototype.workflowEvents = q(function (this: WorkflowLaneEntity): IQuery<WorkflowEventEntity> {
+    return table(WorkflowEventEntity).filter(q(a => a.lane.is(this)));
 });
 
-WorkflowLaneEntity.prototype.workflowGateways = withQuoted(function (this: WorkflowLaneEntity): IQuery<WorkflowGatewayEntity> {
-    return table(WorkflowGatewayEntity).filter(a => a.lane.is(this));
+WorkflowLaneEntity.prototype.workflowGateways = q(function (this: WorkflowLaneEntity): IQuery<WorkflowGatewayEntity> {
+    return table(WorkflowGatewayEntity).filter(q(a => a.lane.is(this)));
 });
 
 // Signum registers ONE pair of expressions on the INTERFACE (`(IWorkflowNodeEntity p) => p.NextConnections()`);
 // altea's extension tokens walk the concrete prototype chain, so each of the three node types gets its own
 // (the same accommodation MusicLogic makes for IAuthorEntity.Albums).
-WorkflowActivityEntity.prototype.nextConnections = withQuoted(function (this: WorkflowActivityEntity): IQuery<WorkflowConnectionEntity> {
-    return table(WorkflowConnectionEntity).filter(a => a.from.is(this));
+WorkflowActivityEntity.prototype.nextConnections = q(function (this: WorkflowActivityEntity): IQuery<WorkflowConnectionEntity> {
+    return table(WorkflowConnectionEntity).filter(q(a => a.from.is(this)));
 });
-WorkflowActivityEntity.prototype.previousConnections = withQuoted(function (this: WorkflowActivityEntity): IQuery<WorkflowConnectionEntity> {
-    return table(WorkflowConnectionEntity).filter(a => a.to.is(this));
+WorkflowActivityEntity.prototype.previousConnections = q(function (this: WorkflowActivityEntity): IQuery<WorkflowConnectionEntity> {
+    return table(WorkflowConnectionEntity).filter(q(a => a.to.is(this)));
 });
-WorkflowEventEntity.prototype.nextConnections = withQuoted(function (this: WorkflowEventEntity): IQuery<WorkflowConnectionEntity> {
-    return table(WorkflowConnectionEntity).filter(a => a.from.is(this));
+WorkflowEventEntity.prototype.nextConnections = q(function (this: WorkflowEventEntity): IQuery<WorkflowConnectionEntity> {
+    return table(WorkflowConnectionEntity).filter(q(a => a.from.is(this)));
 });
-WorkflowEventEntity.prototype.previousConnections = withQuoted(function (this: WorkflowEventEntity): IQuery<WorkflowConnectionEntity> {
-    return table(WorkflowConnectionEntity).filter(a => a.to.is(this));
+WorkflowEventEntity.prototype.previousConnections = q(function (this: WorkflowEventEntity): IQuery<WorkflowConnectionEntity> {
+    return table(WorkflowConnectionEntity).filter(q(a => a.to.is(this)));
 });
-WorkflowGatewayEntity.prototype.nextConnections = withQuoted(function (this: WorkflowGatewayEntity): IQuery<WorkflowConnectionEntity> {
-    return table(WorkflowConnectionEntity).filter(a => a.from.is(this));
+WorkflowGatewayEntity.prototype.nextConnections = q(function (this: WorkflowGatewayEntity): IQuery<WorkflowConnectionEntity> {
+    return table(WorkflowConnectionEntity).filter(q(a => a.from.is(this)));
 });
-WorkflowGatewayEntity.prototype.previousConnections = withQuoted(function (this: WorkflowGatewayEntity): IQuery<WorkflowConnectionEntity> {
-    return table(WorkflowConnectionEntity).filter(a => a.to.is(this));
+WorkflowGatewayEntity.prototype.previousConnections = q(function (this: WorkflowGatewayEntity): IQuery<WorkflowConnectionEntity> {
+    return table(WorkflowConnectionEntity).filter(q(a => a.to.is(this)));
 });
 
 // ---- The logic ------------------------------------------------------------------------------------------
@@ -347,7 +346,7 @@ export namespace WorkflowLogic {
 
         sb.include(WorkflowEntity)
             .withOperations(registerWorkflowOperations)
-            .withExpressionFrom(CaseActivityEntity, ca => ca.workflow())
+            .withExpressionFrom(CaseActivityEntity, q(ca => ca.workflow()))
             .withQuery();
 
         // Clear the two fields that only make sense for
@@ -362,8 +361,8 @@ export namespace WorkflowLogic {
                 e.decisionOptionName = null;
         });
 
-        QueryLogic.expressions.register(WorkflowEntity, (wf: WorkflowEntity) => wf.workflowStartEvent());
-        QueryLogic.expressions.register(WorkflowEntity, (wf: WorkflowEntity) => wf.hasExpired(),
+        QueryLogic.expressions.register(WorkflowEntity, q((wf: WorkflowEntity) => wf.workflowStartEvent()));
+        QueryLogic.expressions.register(WorkflowEntity, q((wf: WorkflowEntity) => wf.hasExpired()),
             WorkflowMessage.HasExpired);
 
         workflows = sb.globalLazy(async () => await table(WorkflowEntity).toArray(),
@@ -372,45 +371,45 @@ export namespace WorkflowLogic {
         sb.include(WorkflowPoolEntity)
             .withSave(WorkflowPoolOperation.Save)
             .withDelete(WorkflowPoolOperation.Delete)
-            .withExpressionFrom(WorkflowEntity, p => p.workflowPools())
+            .withExpressionFrom(WorkflowEntity, q(p => p.workflowPools()))
             .withQuery();
 
         sb.include(WorkflowLaneEntity)
             .withSave(WorkflowLaneOperation.Save)
             .withDelete(WorkflowLaneOperation.Delete)
-            .withExpressionFrom(WorkflowPoolEntity, p => p.workflowLanes())
+            .withExpressionFrom(WorkflowPoolEntity, q(p => p.workflowLanes()))
             .withQuery();
 
         sb.include(WorkflowActivityEntity)
             .withSave(WorkflowActivityOperation.Save)
             .withDelete(WorkflowActivityOperation.Delete)
-            .withExpressionFrom(WorkflowEntity, p => p.workflowActivities())
-            .withExpressionFrom(WorkflowLaneEntity, p => p.workflowActivities())
+            .withExpressionFrom(WorkflowEntity, q(p => p.workflowActivities()))
+            .withExpressionFrom(WorkflowLaneEntity, q(p => p.workflowActivities()))
             .withQuery();
 
         // The Save / Delete operations are hand-written (they check the timer / boundary
         // invariants and clean up a scheduled task), so they are a graph rather than withSave/withDelete.
         sb.include(WorkflowEventEntity)
             .withOperations(registerWorkflowEventOperations)
-            .withExpressionFrom(WorkflowEntity, p => p.workflowEvents())
-            .withExpressionFrom(WorkflowLaneEntity, p => p.workflowEvents())
+            .withExpressionFrom(WorkflowEntity, q(p => p.workflowEvents()))
+            .withExpressionFrom(WorkflowLaneEntity, q(p => p.workflowEvents()))
             .withQuery();
 
         sb.include(WorkflowGatewayEntity)
             .withSave(WorkflowGatewayOperation.Save)
             .withDelete(WorkflowGatewayOperation.Delete)
-            .withExpressionFrom(WorkflowEntity, p => p.workflowGateways())
-            .withExpressionFrom(WorkflowLaneEntity, p => p.workflowGateways())
+            .withExpressionFrom(WorkflowEntity, q(p => p.workflowGateways()))
+            .withExpressionFrom(WorkflowLaneEntity, q(p => p.workflowGateways()))
             .withQuery();
 
         sb.include(WorkflowConnectionEntity)
             .withSave(WorkflowConnectionOperation.Save)
             .withDelete(WorkflowConnectionOperation.Delete)
-            .withExpressionFrom(WorkflowEntity, p => p.workflowConnections())
-            .withExpressionFrom(WorkflowPoolEntity, p => p.workflowConnections())
-            .withExpressionFrom(WorkflowActivityEntity, p => p.nextConnections())
-            .withExpressionFrom(WorkflowEventEntity, p => p.nextConnections())
-            .withExpressionFrom(WorkflowGatewayEntity, p => p.nextConnections())
+            .withExpressionFrom(WorkflowEntity, q(p => p.workflowConnections()))
+            .withExpressionFrom(WorkflowPoolEntity, q(p => p.workflowConnections()))
+            .withExpressionFrom(WorkflowActivityEntity, q(p => p.nextConnections()))
+            .withExpressionFrom(WorkflowEventEntity, q(p => p.nextConnections()))
+            .withExpressionFrom(WorkflowGatewayEntity, q(p => p.nextConnections()))
             .withQuery();
 
         // EVERY node of EVERY workflow in one pass, grouped per workflow.
@@ -557,7 +556,7 @@ export namespace WorkflowLogic {
     async function throwConnectionErrorForConnections(query: IQuery<WorkflowConnectionEntity>,
         entity: Entity, operationName: string): Promise<void> {
         const errors = await query
-            .map(a => ({ connection: a.toLite(), from: a.from.toLite(), to: a.to.toLite(), workflow: a.from.lane.pool.workflow.toLite() }))
+            .map(q(a => ({ connection: a.toLite(), from: a.from.toLite(), to: a.to.toLite(), workflow: a.from.lane.pool.workflow.toLite() })))
             .toArray();
         if (errors.length === 0)
             return;
@@ -575,7 +574,7 @@ export namespace WorkflowLogic {
         query: IQuery<T>, entity: Entity, operationName: string,
         nodeType: typeof WorkflowActivityEntity | typeof WorkflowEventEntity): Promise<void> {
         const errors = await query
-            .map(a => ({ node: a.toLite(), workflow: a.lane.pool.workflow.toLite() }))
+            .map(q(a => ({ node: a.toLite(), workflow: a.lane.pool.workflow.toLite() })))
             .toArray();
         if (errors.length === 0)
             return;
@@ -655,10 +654,10 @@ export namespace WorkflowLogic {
             execute: async e => {
                 if (!e.isNew) {
                     const old = await table(WorkflowConditionEntity)
-                        .filter(a => a.id === e.id).map(a => a.mainEntityType).singleOrNull();
+                        .filter(q(a => a.id === e.id)).map(q(a => a.mainEntityType)).singleOrNull();
                     if (old != null && !old.is(e.mainEntityType))
                         await throwConnectionErrorForConnections(
-                            table(WorkflowConnectionEntity).filter(a => a.condition!.is(e)), e, "Save");
+                            table(WorkflowConnectionEntity).filter(q(a => a.condition!.is(e))), e, "Save");
                 }
             },
         });
@@ -666,7 +665,7 @@ export namespace WorkflowLogic {
         op.withDelete(WorkflowConditionOperation.Delete, {
             delete: async e => {
                 await throwConnectionErrorForConnections(
-                    table(WorkflowConnectionEntity).filter(a => a.condition!.is(e)), e, "Delete");
+                    table(WorkflowConnectionEntity).filter(q(a => a.condition!.is(e))), e, "Delete");
                 await e.delete();
             },
         });
@@ -687,10 +686,10 @@ export namespace WorkflowLogic {
             execute: async e => {
                 if (!e.isNew) {
                     const old = await table(WorkflowActionEntity)
-                        .filter(a => a.id === e.id).map(a => a.mainEntityType).singleOrNull();
+                        .filter(q(a => a.id === e.id)).map(q(a => a.mainEntityType)).singleOrNull();
                     if (old != null && !old.is(e.mainEntityType))
                         await throwConnectionErrorForConnections(
-                            table(WorkflowConnectionEntity).filter(a => a.action!.is(e)), e, "Save");
+                            table(WorkflowConnectionEntity).filter(q(a => a.action!.is(e))), e, "Save");
                 }
             },
         });
@@ -698,7 +697,7 @@ export namespace WorkflowLogic {
         op.withDelete(WorkflowActionOperation.Delete, {
             delete: async e => {
                 await throwConnectionErrorForConnections(
-                    table(WorkflowConnectionEntity).filter(a => a.action!.is(e)), e, "Delete");
+                    table(WorkflowConnectionEntity).filter(q(a => a.action!.is(e))), e, "Delete");
                 await e.delete();
             },
         });
@@ -718,10 +717,10 @@ export namespace WorkflowLogic {
             execute: async e => {
                 if (!e.isNew) {
                     const old = await table(WorkflowTimerConditionEntity)
-                        .filter(a => a.id === e.id).map(a => a.mainEntityType).singleOrNull();
+                        .filter(q(a => a.id === e.id)).map(q(a => a.mainEntityType)).singleOrNull();
                     if (old != null && !old.is(e.mainEntityType))
                         await throwConnectionErrorForNodes(
-                            table(WorkflowEventEntity).filter(a => a.timer!.condition!.is(e)), e, "Save",
+                            table(WorkflowEventEntity).filter(q(a => a.timer!.condition!.is(e))), e, "Save",
                             WorkflowEventEntity);
                 }
             },
@@ -730,7 +729,7 @@ export namespace WorkflowLogic {
         op.withDelete(WorkflowTimerConditionOperation.Delete, {
             delete: async e => {
                 await throwConnectionErrorForNodes(
-                    table(WorkflowEventEntity).filter(a => a.timer!.condition!.is(e)), e, "Delete",
+                    table(WorkflowEventEntity).filter(q(a => a.timer!.condition!.is(e))), e, "Delete",
                     WorkflowEventEntity);
                 await e.delete();
             },
@@ -751,10 +750,10 @@ export namespace WorkflowLogic {
             execute: async e => {
                 if (!e.isNew) {
                     const old = await table(WorkflowScriptEntity)
-                        .filter(a => a.id === e.id).map(a => a.mainEntityType).singleOrNull();
+                        .filter(q(a => a.id === e.id)).map(q(a => a.mainEntityType)).singleOrNull();
                     if (old != null && !old.is(e.mainEntityType))
                         await throwConnectionErrorForNodes(
-                            table(WorkflowActivityEntity).filter(a => a.script!.script.is(e)), e, "Save",
+                            table(WorkflowActivityEntity).filter(q(a => a.script!.script.is(e))), e, "Save",
                             WorkflowActivityEntity);
                 }
             },
@@ -763,7 +762,7 @@ export namespace WorkflowLogic {
         op.withDelete(WorkflowScriptOperation.Delete, {
             delete: async e => {
                 await throwConnectionErrorForNodes(
-                    table(WorkflowActivityEntity).filter(a => a.script!.script.is(e)), e, "Delete",
+                    table(WorkflowActivityEntity).filter(q(a => a.script!.script.is(e))), e, "Delete",
                     WorkflowActivityEntity);
                 await e.delete();
             },
@@ -785,9 +784,9 @@ export namespace WorkflowLogic {
             canBeNew: true,
             canBeModified: true,
             execute: e => {
-                const timerName = WorkflowEventEntity.nicePropertyName(a => a.timer);
-                const boundaryName = WorkflowEventEntity.nicePropertyName(a => a.boundaryOf);
-                const typeName = WorkflowEventEntity.nicePropertyName(a => a.type);
+                const timerName = WorkflowEventEntity.nicePropertyName(q(a => a.timer));
+                const boundaryName = WorkflowEventEntity.nicePropertyName(q(a => a.boundaryOf));
+                const typeName = WorkflowEventEntity.nicePropertyName(q(a => a.type));
                 const typeNice = Enum.niceName(WorkflowEventType, e.type);
 
                 if (e.timer == null && isTimer(e.type))

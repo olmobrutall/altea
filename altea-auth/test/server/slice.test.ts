@@ -89,7 +89,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
         await Transaction.noCommit(async () => {
             const roleLite = restricted.toLite();
             const stored = async (): Promise<number> =>
-                (await table(RulePropertyEntity).filter(rp => rp.role == roleLite).toArray()).length;
+                (await table(RulePropertyEntity).filter(q(rp => rp.role == roleLite)).toArray()).length;
             const before = await stored();
 
             const pack = await PropertyAuthLogic.getPropertyRulePack("Sample", restricted.id);

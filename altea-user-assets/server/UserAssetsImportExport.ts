@@ -429,7 +429,7 @@ export namespace UserAssetsImporter {
         toStrings: lites => toStrings(lites),
         withSameToString: async lite => {
             const name = lite.toString();
-            const found = await table(lite.entityType).filter(a => a.toString() == name).map(a => a.toLite()).toArray();
+            const found = await table(lite.entityType).filter(q(a => a.toString() == name)).map(q(a => a.toLite())).toArray();
             if (found.length > 1)
                 throw new Error(`${found.length} ${lite.entityType.name} rows are named '${name}'`);
             return found[0] ?? null;

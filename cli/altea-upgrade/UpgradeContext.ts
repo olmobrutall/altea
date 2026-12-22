@@ -95,6 +95,8 @@ export class UpgradeContext extends ApplicationContext {
             ...Git.untrackedFiles(this.rootFolder, pathspec)]
             .filter(f => patterns.some(pattern => matches(path.basename(f), pattern)))
             .filter(f => !Git.isGitlink(this.rootFolder, f))
+            // Still listed by git, already deleted by this upgrade.
+            .filter(f => fs.existsSync(path.join(this.rootFolder, f)))
             .map(f => new CodeFile(f, this));
     }
 

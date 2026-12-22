@@ -67,7 +67,7 @@ describe.skipIf(!hasDb)("SaverTest", () => {
     // DELETE the orphaned row (it's no longer reachable, so it never enters the save set — the
     // saver diffs the owner's snapshot id-list against the current collection).
     txTest("SaveRemovesOrphanedCollectionRows", async () => {
-        const artists = (await table(ArtistEntity).orderBy(a => a.name).toArray()).slice(0, 3);
+        const artists = (await table(ArtistEntity).orderBy(q(a => a.name)).toArray()).slice(0, 3);
         const band = BandEntity.create({
             name: "Orphan Band",
             members: artists.map(a => BandEntity_Member.create({ member: a })),
@@ -84,7 +84,7 @@ describe.skipIf(!hasDb)("SaverTest", () => {
         await band.save();
 
         // The dropped row is gone; the other two survive, still under the band.
-        const survivorCount = await table(BandEntity_Member).filter(m => m.id == removed.id).count();
+        const survivorCount = await table(BandEntity_Member).filter(q(m => m.id == removed.id)).count();
         assert.equal(survivorCount, 0, "orphaned member row was deleted");
         const dbBand = await retrieve(BandEntity, band.id);
         assert.equal(dbBand.members.length, 2);
@@ -96,7 +96,7 @@ describe.skipIf(!hasDb)("SaverTest", () => {
         const events = Connector.current().schema.entityEvents(LabelEntity);
         const seen: string[] = [];
         const handler = async (l: LabelEntity, args: { wasNew: boolean; wasModified: boolean }) => {
-            const count = await table(LabelEntity).count(x => x.id == l.id);
+            const count = await table(LabelEntity).count(q(x => x.id == l.id));
             seen.push(`${l.name} new=${args.wasNew} modified=${args.wasModified} inDb=${count}`);
         };
         events.saved.push(handler);
@@ -114,7 +114,7 @@ describe.skipIf(!hasDb)("SaverTest", () => {
     // round-trips (band + members), not 4 (band + 3 × member). Proven by counting the INSERT
     // statements the connector actually issues (on SQL Server the multi-row one is a MERGE).
     txTest("BatchesCollectionInsertsInOneStatement", async () => {
-        const artists = (await table(ArtistEntity).orderBy(a => a.name).toArray()).slice(0, 3);
+        const artists = (await table(ArtistEntity).orderBy(q(a => a.name)).toArray()).slice(0, 3);
         assert.equal(artists.length, 3, "need 3 seeded artists");
 
         const band = BandEntity.create({
@@ -147,7 +147,7 @@ describe.skipIf(!hasDb)("SaverTest", () => {
     // rows) is split into several statements, and every generated id still lands on ITS row: read back
     // in @rowOrder, member i of the database is member i in memory, with the same id and artist.
     txTest("ChunksLargeCollectionInsertsAndMapsIdsToTheirRows", async () => {
-        const artists = await table(ArtistEntity).orderBy(a => a.name).toArray();
+        const artists = await table(ArtistEntity).orderBy(q(a => a.name)).toArray();
         const count = 1500;
         const band = BandEntity.create({
             name: "Big Band",
@@ -206,7 +206,7 @@ describe.skipIf(!hasDb)("SaverTest", () => {
     // ENTITY while writing (the id is read at INSERT time) and turns it back into the declared thin lite afterwards —
     // left as the entity, a row saved on its own later dragged its stale owner into the save (a concurrency error).
     txTest("SaveLeavesPartBackReferenceALite", async () => {
-        const album = await table(AlbumEntity).filter(a => a.songs.length > 0).first();
+        const album = await table(AlbumEntity).filter(q(a => a.songs.length > 0)).first();
         album.name = album.name + "*";
         await album.save();
 

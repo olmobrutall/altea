@@ -93,13 +93,13 @@ export namespace DashboardClient {
             .withQuerySettings(token => ({
                 // Signum's DashboardLogic WithQuery projection.
                 defaultColumns: [
-                    token(d => d.id),
-                    token(d => d.displayName),
-                    token(d => d.entityType),
-                    token(d => d.owner),
-                    token(d => d.dashboardPriority),
+                    token(q(d => d.id)),
+                    token(q(d => d.displayName)),
+                    token(q(d => d.entityType)),
+                    token(q(d => d.owner)),
+                    token(q(d => d.dashboardPriority)),
                 ],
-                defaultOrders: [{ token: token(d => d.dashboardPriority), orderType: "Descending" }],
+                defaultOrders: [{ token: token(q(d => d.dashboardPriority)), orderType: "Descending" }],
             }))
             // A new dashboard belongs to whoever creates it.
             .withConstructor(() => DashboardEntity.create({ owner: AppContext.currentUser?.toLite() ?? null }))

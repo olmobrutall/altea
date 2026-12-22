@@ -33,13 +33,13 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
 
     // Assert.True(Database.Query<ArtistEntity>().Any(a => a.Sex == Sex.Female));
     test("Any", async () => {
-        assert.ok(await table(ArtistEntity).some(a => a.sex == Sex.Female));
+        assert.ok(await table(ArtistEntity).some(q(a => a.sex == Sex.Female)));
     });
 
     // Assert.False(Database.Query<ArtistEntity>().None(a => a.Sex == Sex.Female));
     // altea has no .None(); the negated-Any is the idiomatic !(await ... .some(...)).
     test("None", async () => {
-        assert.equal(!(await table(ArtistEntity).some(a => a.sex == Sex.Female)), false);
+        assert.equal(!(await table(ArtistEntity).some(q(a => a.sex == Sex.Female))), false);
     });
 
     // var years = new[] { 1992, 1993, 1995 };
@@ -47,22 +47,22 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
     test("AnyCollection", async () => {
         const years = [1992, 1993, 1995];
         const list = await table(AlbumEntity)
-            .filter(a => years.some(y => a.year == y))
-            .map(a => a.name)
+            .filter(q(a => years.some(y => a.year == y)))
+            .map(q(a => a.name))
             .toArray();
         assert.ok(Array.isArray(list));
     });
 
     // BandEntity smashing = Database.Query<BandEntity>().SingleEx(b => b.Members.Any(a => a.Sex == Sex.Female));
     test("AnySql", async () => {
-        const smashing = await table(BandEntity).single(b => b.members.some(a => a.member.sex == Sex.Female));
+        const smashing = await table(BandEntity).single(q(b => b.members.some(a => a.member.sex == Sex.Female)));
         assert.ok(smashing != null);
     });
 
     // BandEntity smashing = Database.Query<BandEntity>().SingleEx(b => b.Members.None(a => a.Sex == Sex.Female));
     // altea has no collection .None(); the negated existence check is the idiomatic !coll.some(...).
     test("NoneSql", async () => {
-        const smashing = await table(BandEntity).single(b => !b.members.some(a => a.member.sex == Sex.Female));
+        const smashing = await table(BandEntity).single(q(b => !b.members.some(a => a.member.sex == Sex.Female)));
         assert.ok(smashing != null);
         assert.ok(smashing.members.every(a => a.member.sex != Sex.Female));
     });
@@ -71,8 +71,8 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
     // C#'s arg-less Any() (existence) is expressed in altea as .some(a => true) — an always-true predicate.
     test("AnySqlNonPredicate", async () => {
         const withFriends = await table(ArtistEntity)
-            .filter(b => b.friends.some(a => true))
-            .map(a => a.name)
+            .filter(q(b => b.friends.some(a => true)))
+            .map(q(a => a.name))
             .toArray();
         assert.ok(withFriends.length > 0);
         assert.ok(withFriends.every(n => n != null));
@@ -80,26 +80,26 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
 
     // Assert.False(Database.Query<ArtistEntity>().All(a => a.Sex == Sex.Male));
     test("All", async () => {
-        assert.equal(await table(ArtistEntity).every(a => a.sex == Sex.Male), false);
+        assert.equal(await table(ArtistEntity).every(q(a => a.sex == Sex.Male)), false);
     });
 
     // BandEntity sigur = Database.Query<BandEntity>().SingleEx(b => b.Members.All(a => a.Sex == Sex.Male));
     test("AllSql", async () => {
-        const sigur = await table(BandEntity).single(b => b.members.every(a => a.member.sex == Sex.Male));
+        const sigur = await table(BandEntity).single(q(b => b.members.every(a => a.member.sex == Sex.Male)));
         assert.ok(sigur != null);
     });
 
     // BandEntity sigur = Database.Query<BandEntity>().SingleEx(b => b.Name.StartsWith("Sigur"));
     test("RetrieveBand", async () => {
-        const sigur = await table(BandEntity).single(b => b.name.startsWith("Sigur"));
+        const sigur = await table(BandEntity).single(q(b => b.name.startsWith("Sigur")));
         assert.ok(sigur != null);
     });
 
     // List<Lite<ArtistEntity>> artists = Database.Query<ArtistEntity>().Where(a => a.Sex == Sex.Male).Select(a => a.ToLite()).ToList();
     // var query = Database.Query<ArtistEntity>().Where(a => artists.Any(b => b.Is(a)));
     test("ArtistsAny", async () => {
-        const artists = await table(ArtistEntity).filter(a => a.sex == Sex.Male).map(a => a.toLite()).toArray();
-        const query = await table(ArtistEntity).filter(a => artists.some(b => b.is(a))).toArray();
+        const artists = await table(ArtistEntity).filter(q(a => a.sex == Sex.Male)).map(q(a => a.toLite())).toArray();
+        const query = await table(ArtistEntity).filter(q(a => artists.some(b => b.is(a)))).toArray();
         assert.ok(Array.isArray(query));
     });
 });

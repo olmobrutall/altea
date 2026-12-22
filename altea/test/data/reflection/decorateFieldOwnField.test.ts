@@ -37,7 +37,7 @@ const typesOf = (ctor: Function): unknown[] | null => {
 
 describe("decorateField", () => {
     test("widening a subclass's inherited field changes that subclass only", () => {
-        DfLeft.decorateField(e => e.target, implementedBy(() => [DfFirst, DfSecond]));
+        DfLeft.decorateField(q(e => e.target), implementedBy(() => [DfFirst, DfSecond]));
 
         assert.deepEqual(typesOf(DfLeft), [DfFirst, DfSecond]);
         assert.deepEqual(typesOf(DfRight), [DfFirst]);
@@ -47,7 +47,7 @@ describe("decorateField", () => {
     test("adding to the types a field already has", () => {
         const declared = getTypeInfo(DfRight)!.fields["target"]!.implementations;
         const before = declared?.kind === "implementedBy" ? declared.types : () => [];
-        DfRight.decorateField(e => e.target, implementedBy(() => [...new Set([...before(), DfFirst, DfThird])]));
+        DfRight.decorateField(q(e => e.target), implementedBy(() => [...new Set([...before(), DfFirst, DfThird])]));
 
         assert.deepEqual(typesOf(DfRight), [DfFirst, DfThird]);
         assert.deepEqual(typesOf(DfBase), [DfFirst]);

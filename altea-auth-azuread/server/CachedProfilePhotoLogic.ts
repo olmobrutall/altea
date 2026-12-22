@@ -90,7 +90,7 @@ export namespace CachedProfilePhotoLogic {
                     return row;
                 }
 
-                const user = await table(UserEntity).filter(u => u.externalId == oid).singleOrNull();
+                const user = await table(UserEntity).filter(q(u => u.externalId == oid)).singleOrNull();
                 if (user == null)
                     throw new Error(`No user with ExternalId '${oid}'`);
 
@@ -117,7 +117,7 @@ export namespace CachedProfilePhotoLogic {
         // `int` the column carries.
         const px = toInt(size);
         return table(CachedProfilePhotoEntity)
-            .filter(a => a.user.entity.externalId == oid && a.size == px)
+            .filter(q(a => a.user.entity.externalId == oid && a.size == px))
             .singleOrNull();
     }
 

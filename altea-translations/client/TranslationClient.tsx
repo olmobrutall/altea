@@ -30,10 +30,10 @@ export namespace TranslationClient {
         cb.configure(TranslationReplacementEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.cultureInfo),
-                    token(a => a.wrongTranslation),
-                    token(a => a.rightTranslation),
+                    token(q(a => a.id)),
+                    token(q(a => a.cultureInfo)),
+                    token(q(a => a.wrongTranslation)),
+                    token(q(a => a.rightTranslation)),
                 ],
             }));
 
@@ -51,43 +51,43 @@ export namespace TranslationClient {
         }
 
         export function retrieve(packageName: string, culture: string, filter: string): Promise<PackageResult> {
-            return ajaxGet({ url: `/api/translation/retrieve?${q({ package: packageName, culture, filter })}` });
+            return ajaxGet({ url: `/api/translation/retrieve?${query({ package: packageName, culture, filter })}` });
         }
 
         export function download(packageName: string, culture: string): Promise<Response> {
-            return ajaxGetRaw({ url: `/api/translation/download?${q({ package: packageName, culture })}` });
+            return ajaxGetRaw({ url: `/api/translation/download?${query({ package: packageName, culture })}` });
         }
 
         export function folderStatus(packageName: string, culture: string): Promise<FolderSyncStats[]> {
-            return ajaxGet({ url: `/api/translation/syncStats?${q({ package: packageName, culture })}` });
+            return ajaxGet({ url: `/api/translation/syncStats?${query({ package: packageName, culture })}` });
         }
 
         export function sync(packageName: string, culture: string, folder?: string): Promise<PackageResult> {
-            return ajaxPost({ url: `/api/translation/sync?${q({ package: packageName, culture, folder })}` }, undefined);
+            return ajaxPost({ url: `/api/translation/sync?${query({ package: packageName, culture, folder })}` }, undefined);
         }
 
         export function save(packageName: string, culture: string, result: PackageResult): Promise<void> {
-            return ajaxPost({ url: `/api/translation/save?${q({ package: packageName, culture })}` }, result);
+            return ajaxPost({ url: `/api/translation/save?${query({ package: packageName, culture })}` }, result);
         }
 
         export function autoTranslate(packageName: string, culture: string): Promise<void> {
-            return ajaxGet({ url: `/api/translation/autoTranslate?${q({ package: packageName, culture })}` });
+            return ajaxGet({ url: `/api/translation/autoTranslate?${query({ package: packageName, culture })}` });
         }
 
         export function autoTranslateAll(culture: string): Promise<void> {
-            return ajaxGet({ url: `/api/translation/autoTranslateAll?${q({ culture })}` });
+            return ajaxGet({ url: `/api/translation/autoTranslateAll?${query({ culture })}` });
         }
 
         export function pluralize(culture: string, singular: string): Promise<string> {
-            return ajaxPost({ url: `/api/translation/pluralize?${q({ culture })}` }, singular);
+            return ajaxPost({ url: `/api/translation/pluralize?${query({ culture })}` }, singular);
         }
 
         export function gender(culture: string, singular: string): Promise<string | null> {
-            return ajaxPost({ url: `/api/translation/gender?${q({ culture })}` }, singular);
+            return ajaxPost({ url: `/api/translation/gender?${query({ culture })}` }, singular);
         }
     }
 
-    function q(params: Record<string, string | undefined>): string {
+    function query(params: Record<string, string | undefined>): string {
         return Object.entries(params)
             .filter(([, v]) => v != undefined)
             .map(([k, v]) => `${k}=${encodeURIComponent(v!)}`)

@@ -79,14 +79,14 @@ export namespace MailingClient {
             .withView(() => import("./Templates/EmailMessage"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(e => e.id),
-                    token(e => e.state),
-                    token(e => e.subject),
-                    token(e => e.template),
-                    token(e => e.sent),
-                    token(e => e.target),
-                    token(e => e.sentBy),
-                    token(e => e.exception),
+                    token(q(e => e.id)),
+                    token(q(e => e.state)),
+                    token(q(e => e.subject)),
+                    token(q(e => e.template)),
+                    token(q(e => e.sent)),
+                    token(q(e => e.target)),
+                    token(q(e => e.sentBy)),
+                    token(q(e => e.exception)),
                 ],
             }));
 
@@ -97,10 +97,10 @@ export namespace MailingClient {
             .withView(() => import("./Templates/EmailTemplate"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(t => t.id),
-                    token(t => t.name),
-                    token(t => t.query),
-                    token(t => t.model),
+                    token(q(t => t.id)),
+                    token(q(t => t.name)),
+                    token(q(t => t.query)),
+                    token(q(t => t.model)),
                 ],
             }))
             // A new template starts with one message in the server's default culture.
@@ -112,9 +112,9 @@ export namespace MailingClient {
             .withView(() => import("./Templates/EmailMasterTemplate"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(t => t.id),
-                    token(t => t.name),
-                    token(t => t.isDefault),
+                    token(q(t => t.id)),
+                    token(q(t => t.name)),
+                    token(q(t => t.isDefault)),
                 ],
             }))
             .withConstructor(async () => EmailMasterTemplateEntity.create({
@@ -127,17 +127,17 @@ export namespace MailingClient {
             .withView(() => import("./Templates/EmailSenderConfiguration"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(s => s.id),
-                    token(s => s.name),
-                    token(s => s.service),
+                    token(q(s => s.id)),
+                    token(q(s => s.name)),
+                    token(q(s => s.service)),
                 ],
             }));
 
         cb.configure(EmailModelEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(m => m.id),
-                    token(m => m.className),
+                    token(q(m => m.id)),
+                    token(q(m => m.className)),
                 ],
             }));
 
@@ -199,7 +199,7 @@ export namespace MailingClient {
                 return [];
 
             return [new QuickLinkExplore(EmailMessageEntity, ctx => EmailMessageEntity.findOptions(token => ({
-                filterOptions: [{ token: token(e => e.target), value: ctx.lite }],
+                filterOptions: [{ token: token(q(e => e.target)), value: ctx.lite }],
             })), {
                 key: getQueryKey(EmailMessageEntity),
                 text: () => EmailMessageEntity.nicePluralName(),

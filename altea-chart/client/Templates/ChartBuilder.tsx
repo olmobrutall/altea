@@ -93,7 +93,7 @@ export default function ChartBuilder(p: ChartBuilderProps): React.JSX.Element {
 
   const chartScript = chartScripts?.single(cs => cs.symbol.key == chart.chartScript?.key);
 
-  var parameterDic = mlistItemContext(p.ctx.subCtx(c => c.parameters, { formSize: "xs", formGroupStyle: "Basic" })).toObject(a => a.value.name!);
+  var parameterDic = mlistItemContext(p.ctx.subCtx(q(c => c.parameters), { formSize: "xs", formGroupStyle: "Basic" })).toObject(a => a.value.name!);
 
   // Signum's `(qs?.allowSystemTime ?? tis.some(a => a.isSystemVersioned))`. altea has no QueryDescription;
   // the query root token (Finder.getQueryRoot) carries the entity type, whose TypeInfos expose
@@ -149,7 +149,7 @@ export default function ChartBuilder(p: ChartBuilderProps): React.JSX.Element {
               </button>)}
           </div>
           <div className="card-body">
-            <NumberLine ctx={p.ctx.subCtx(a => a.maxRows, { formGroupStyle: "Basic", formSize: "xs" })} valueHtmlAttributes={{ className: p.maxRowsReached ? "text-danger fw-bold" : undefined }} />
+            <NumberLine ctx={p.ctx.subCtx(q(a => a.maxRows), { formGroupStyle: "Basic", formSize: "xs" })} valueHtmlAttributes={{ className: p.maxRowsReached ? "text-danger fw-bold" : undefined }} />
           </div>
         </div>
       </div >
@@ -173,7 +173,7 @@ export default function ChartBuilder(p: ChartBuilderProps): React.JSX.Element {
                 </thead>
                 <tbody>
 
-                  {chartScript && mlistItemContext(p.ctx.subCtx(c => c.columns, { formSize: "xs" })).map((ctx, i) =>
+                  {chartScript && mlistItemContext(p.ctx.subCtx(q(c => c.columns), { formSize: "xs" })).map((ctx, i) =>
                     <ChartColumn chartBase={chart} chartScript={chartScript} ctx={ctx} key={"C" + i} scriptColumn={chartScript!.columns[i]}
                       queryKey={p.queryKey} onTokenChange={() => handleTokenChange(ctx.value, chart, chartScript!, forceUpdate, p.onTokenChange)}
                       onRedraw={handleOnRedraw}
@@ -278,7 +278,7 @@ function ParameterValueLine({ ctx, scriptParameter, chart, onRedraw }: { ctx: Ty
 
     if (sp.specialParameterType == "ColorCategory") {
       return (
-        <EnumLine ctx={ctx.subCtx(a => a.value)} label={scriptParameter.displayName} onChange={onRedraw}
+        <EnumLine ctx={ctx.subCtx(q(a => a.value))} label={scriptParameter.displayName} onChange={onRedraw}
           optionItems={Dic.getKeys(colorSchemes)}
           onRenderDropDownListItem={oi => <div style={{ display: "flex", alignItems: "center", userSelect: "none" }}>
             <ColorScheme colorScheme={oi.value as string} />
@@ -289,7 +289,7 @@ function ParameterValueLine({ ctx, scriptParameter, chart, onRedraw }: { ctx: Ty
 
     if (sp.specialParameterType == "ColorInterpolate") {
       return (
-        <EnumLine ctx={ctx.subCtx(a => a.value)} label={scriptParameter.displayName} onChange={onRedraw}
+        <EnumLine ctx={ctx.subCtx(q(a => a.value))} label={scriptParameter.displayName} onChange={onRedraw}
           optionItems={Dic.getKeys(colorInterpolators).map(a => (ctx.value.value?.startsWith("-") ? "-" : "") + a)}
           onRenderDropDownListItem={oi => <div style={{ display: "flex", alignItems: "center", userSelect: "none" }}>
             <ColorInterpolate colorInterpolator={oi.value as string} />
@@ -318,7 +318,7 @@ function ParameterValueLine({ ctx, scriptParameter, chart, onRedraw }: { ctx: Ty
 
   if (scriptParameter.type == "Number" || scriptParameter.type == "String") {
     const tbl: TextBoxLineProps = {
-      ctx: ctx.subCtx(a => a.value),
+      ctx: ctx.subCtx(q(a => a.value)),
       label: scriptParameter.displayName!,
     };
     tbl.valueHtmlAttributes = { onBlur: onRedraw };
@@ -328,7 +328,7 @@ function ParameterValueLine({ ctx, scriptParameter, chart, onRedraw }: { ctx: Ty
   }
   else if (scriptParameter.type == "Enum") {
     const el: EnumLineProps<string | null> = {
-      ctx: ctx.subCtx(a => a.value),
+      ctx: ctx.subCtx(q(a => a.value)),
       label: scriptParameter.displayName!,
     };
 

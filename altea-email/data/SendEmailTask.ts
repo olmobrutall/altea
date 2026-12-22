@@ -52,12 +52,12 @@ export class SendEmailTaskEntity extends Entity implements ITaskEntity {
     @implementedByAll
     @validate<SendEmailTaskEntity>(t => isSetOnlyWhen(
         t.uniqueTarget, t.targetFrom == EmailTemplateTargetFrom.Unique,
-        SendEmailTaskEntity.nicePropertyName(a => a.uniqueTarget)))
+        SendEmailTaskEntity.nicePropertyName(q(a => a.uniqueTarget))))
     uniqueTarget: Lite<Entity> | null = null;
 
     @validate<SendEmailTaskEntity>(t => isSetOnlyWhen(
         t.targetsFromUserQuery, t.targetFrom == EmailTemplateTargetFrom.UserQuery,
-        SendEmailTaskEntity.nicePropertyName(a => a.targetsFromUserQuery)))
+        SendEmailTaskEntity.nicePropertyName(q(a => a.targetsFromUserQuery))))
     targetsFromUserQuery: Lite<UserQueryEntity> | null = null;
 
     modelConverter: ModelConverterSymbol | null = null;

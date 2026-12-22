@@ -88,7 +88,7 @@ export default function ProcessPanelPage(): React.JSX.Element {
             <h2 className="h4 mt-4">{ProcessMessage.LatestProcesses.niceToString()}</h2>
             <SearchControl findOptions={{
                 queryName: ProcessEntity,
-                orderOptions: [{ token: ProcessEntity.token(p => p.creationDate), orderType: "Descending" }],
+                orderOptions: [{ token: ProcessEntity.token(q(p => p.creationDate)), orderType: "Descending" }],
                 pagination: { elementsPerPage: 10, mode: "Firsts" },
             }} />
         </div>

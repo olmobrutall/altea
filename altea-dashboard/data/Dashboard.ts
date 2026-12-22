@@ -422,7 +422,7 @@ export class DashboardLite extends LiteImp<DashboardEntity> {
 // The DEFAULT custom lite for DashboardEntity: `toLite(d)` (and query projections) yield a DashboardLite.
 // The `fromEntity` lambda is transformer-quoted so the query provider can project the columns in SQL.
 registerCustomLite(DashboardEntity, DashboardLite,
-    d => new DashboardLite(d.id, d.displayName, d.hideQuickLink), true);
+    q(d => new DashboardLite(d.id, d.displayName, d.hideQuickLink)), true);
 
 // Signum's `[AutoInit] static class DashboardPermission`.
 export namespace DashboardPermission {

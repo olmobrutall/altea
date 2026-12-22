@@ -40,7 +40,7 @@ function asQuoted<T>(q: Quoted<(e: T) => boolean>): Quoted<(e: T) => boolean> { 
 
 /** Runs `fn` with an AlbumEntity queryFilter of `id = 4242`, a marker easy to count in the SQL. */
 function withAlbumFilter<R>(fn: () => R): R {
-    const predicate = asQuoted<AlbumEntity>(a => a.id == 4242);
+    const predicate = asQuoted<AlbumEntity>(q(a => a.id == 4242));
     const hooks = sb.schema.entityEvents(AlbumEntity).queryFilter;
     hooks.push(({ elementType }) => Expression.fromQuotedLambda(predicate as never, [elementType]));
     try {
@@ -63,17 +63,17 @@ describe("disableQueryFilter", () => {
     });
 
     test("after a filter, as Signum's `.Where(...).DisableQueryFilter().Count()` is written", () => {
-        withAlbumFilter(() => assert.equal(markers(sqlOf(table(AlbumEntity).filter(a => a.year != 0).disableQueryFilter())), 0));
+        withAlbumFilter(() => assert.equal(markers(sqlOf(table(AlbumEntity).filter(q(a => a.year != 0)).disableQueryFilter())), 0));
     });
 
     // The SM case: an expression column counting everybody's rows inside a search that stays filtered.
     test("a nested unfiltered count keeps the outer query filtered", () => {
         withAlbumFilter(() => {
-            const sql = sqlOf(table(AlbumEntity).map(a => ({
+            const sql = sqlOf(table(AlbumEntity).map(q(a => ({
                 id: a.id,
                 all: table(AlbumEntity).disableQueryFilter().count().$v,
                 visible: table(AlbumEntity).count().$v,
-            })));
+            }))));
             assert.equal(markers(sql), 2, "the outer source and the filtered count, not the disabled one");
         });
     });

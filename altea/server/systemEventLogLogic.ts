@@ -46,12 +46,12 @@ export namespace SystemEventLogLogic {
             const dateLimit = parameters.getDateLimitDelete(typeEntity);
             if (dateLimit != null)
                 await ExceptionLogic.deleteChunksLog(SystemEventLogEntity, table(SystemEventLogEntity)
-                    .filter(s => Temporal.PlainDateTime.compare(s.date, dateLimit) < 0), parameters, ctx);
+                    .filter(q(s => Temporal.PlainDateTime.compare(s.date, dateLimit) < 0)), parameters, ctx);
 
             const exceptionsDateLimit = parameters.getDateLimitDeleteWithExceptions(typeEntity);
             if (exceptionsDateLimit != null)
                 await ExceptionLogic.deleteChunksLog(SystemEventLogEntity, table(SystemEventLogEntity)
-                    .filter(s => Temporal.PlainDateTime.compare(s.date, exceptionsDateLimit) < 0 && s.exception != null),
+                    .filter(q(s => Temporal.PlainDateTime.compare(s.date, exceptionsDateLimit) < 0 && s.exception != null)),
                     parameters, ctx);
         });
 

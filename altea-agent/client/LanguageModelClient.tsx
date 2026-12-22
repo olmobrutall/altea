@@ -14,12 +14,12 @@ export namespace LanguageModelClient {
             .withView(() => import("./Templates/ChatbotLanguageModel"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.isDefault),
-                    token(a => a.provider),
-                    token(a => a.model),
-                    token(a => a.temperature),
-                    token(a => a.maxTokens),
+                    token(q(a => a.id)),
+                    token(q(a => a.isDefault)),
+                    token(q(a => a.provider)),
+                    token(q(a => a.model)),
+                    token(q(a => a.temperature)),
+                    token(q(a => a.maxTokens)),
                 ],
             }));
 
@@ -27,19 +27,19 @@ export namespace LanguageModelClient {
             .withView(() => import("./Templates/EmbeddingsLanguageModel"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.isDefault),
-                    token(a => a.provider),
-                    token(a => a.model),
-                    token(a => a.dimensions),
+                    token(q(a => a.id)),
+                    token(q(a => a.isDefault)),
+                    token(q(a => a.provider)),
+                    token(q(a => a.model)),
+                    token(q(a => a.dimensions)),
                 ],
             }));
 
         cb.configure(LanguageModelProviderSymbol)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.key),
+                    token(q(a => a.id)),
+                    token(q(a => a.key)),
                 ],
             }));
     }

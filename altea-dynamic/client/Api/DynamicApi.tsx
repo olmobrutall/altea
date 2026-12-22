@@ -18,10 +18,10 @@ export default function DynamicApiComponent(p: { ctx: TypeContext<DynamicApiEnti
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(a => a.name)} />
-            <CheckboxLine ctx={ctx.subCtx(a => a.isDisabled)} onChange={forceUpdate} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.name))} />
+            <CheckboxLine ctx={ctx.subCtx(q(a => a.isDisabled))} onChange={forceUpdate} />
 
-            <EvalLine ctx={ctx.subCtx(a => a.eval)} parameters="ws: WebBuilder" returnType="void"
+            <EvalLine ctx={ctx.subCtx(q(a => a.eval))} parameters="ws: WebBuilder" returnType="void"
                 height={400} />
         </div>
     );

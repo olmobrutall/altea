@@ -42,13 +42,13 @@ export default function NamespaceHelpPage(): React.JSX.Element {
                 <h1 className="display-6">
                     <Link to={HelpClient.Urls.indexUrl()}>{HelpMessage.Help.niceToString()}</Link>
                     {" > "}
-                    <EditableText ctx={ctx.subCtx(a => a.title, { formSize: "lg" })} defaultText={nh.title} onChange={forceUpdate} />
+                    <EditableText ctx={ctx.subCtx(q(a => a.title), { formSize: "lg" })} defaultText={nh.title} onChange={forceUpdate} />
                     <small className="ms-5 text-muted display-7">({ctx.value.culture.englishName})</small>
                 </h1>
                 <Shortcut text={`[n:${ctx.value.name}]`} />
             </div>
 
-            <EditableHtml ctx={ctx.subCtx(a => a.description)} onChange={forceUpdate} />
+            <EditableHtml ctx={ctx.subCtx(q(a => a.description))} onChange={forceUpdate} />
 
             <div className={classes("btn-toolbar", "sf-button-bar", "mt-4")}>
                 {ctx.value.isDirty() && <SaveButton ctx={ctx} onSuccess={reload} />}

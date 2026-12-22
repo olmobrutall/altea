@@ -1,8 +1,7 @@
 {
   // TYPE-CHECK only. The suites run from SOURCE — vitest transforms this package's TypeScript itself,
   // because these tests INVOKE the quote-transformer programmatically rather than being subject to it, so
-  // there is nothing to stamp and nothing to pre-compile. (Every other package's suites must run tspc's
-  // output; see @altea/altea/vitest.shared.mjs.) Hence noEmit, and no dist.
+  // there is nothing to stamp. Hence noEmit, and no dist.
   "exclude": [
     "node_modules",
     "lib",

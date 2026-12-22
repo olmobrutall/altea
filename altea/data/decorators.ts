@@ -11,8 +11,8 @@ import type { BaseEntity } from "./entity";
 
 export type { ColumnOptions, TranslatableRouteType } from './reflection';
 
-// `@quoted` / `withQuoted` mark a method (or function) whose body the quote-transformer
-// captures as a translatable expression, stored on `__quoted`. They live here (entities)
+// `@quoted` marks a method whose body the quote-transformer
+// captures as a translatable expression, stored on `__quoted`. It lives here (entities)
 // so the entity model can annotate expression members without depending on the query
 // layer. The query-layer's richer carrier (QuotedFunction, with __resultType/__sqlMethod)
 // + cast helper (quotedFunction) stay in logic/query. Here we only touch `__quoted`, so the
@@ -52,12 +52,12 @@ export function quoted(arg1?: unknown, arg2?: unknown, _arg3?: unknown): unknown
     // Bare @quoted reached runtime (applied directly as a decorator: arg2 is a
     // property key). The transformer should have rewritten it to @quoted(() => <expr>).
     if (typeof arg2 === "string" || typeof arg2 === "symbol")
-        throw new Error(`Unable to add the quoted expression to "${String(arg2)}". Are you using ts-patch and quote-transformer?`);
+        throw new Error(`Unable to add the quoted expression to "${String(arg2)}". Did the quote-transformer run on this file?`);
 
     const exp = arg1 as (() => ExLambda) | undefined;
     return function (_target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor): void {
         if (exp == undefined)
-            throw new Error(`Unable to add the quoted expression to "${String(propertyKey)}". Are you using ts-patch and quote-transformer?`);
+            throw new Error(`Unable to add the quoted expression to "${String(propertyKey)}". Did the quote-transformer run on this file?`);
 
         const fn = descriptor.value;
         if (typeof fn != "function")
@@ -67,29 +67,6 @@ export function quoted(arg1?: unknown, arg2?: unknown, _arg3?: unknown): unknown
     };
 }
 
-// Functional form of @quoted, for attaching a quoted expression to a function value (e.g. a prototype
-// method added outside a class — which is how every registered expression is stamped). The transformer
-// rewrites `withQuoted(fn)` to inject the captured expression as the second argument.
-//
-// `withQuoted(fn, expression)` is the counterpart of `@quoted(<lambda>)`: the expression written OUT
-// because the runtime body has to DIVERGE from it — a guard against the nulls SQL propagates by itself,
-// say. The transformer quotes the second argument and replaces it with the thunk, so the expression is
-// never CALLED; it is there to be read and type-checked. It must have the same signature as `fn`, `this`
-// included, which is what the first overload says:
-//
-//     Entity.prototype.alerts = withQuoted(
-//         function (this: Entity): IQuery<AlertEntity> {
-//             return this.id == null ? emptyQuery() : table(AlertEntity).filter(a => a.target!.is(this));
-//         },
-//         function (this: Entity): IQuery<AlertEntity> {
-//             return table(AlertEntity).filter(a => a.target!.is(this));
-//         });
-export function withQuoted<T extends (this: any, ...args: any[]) => any>(f: T, expression: T): T;
-export function withQuoted<T extends Function>(f: T, quoted?: () => ExLambda): T;
-export function withQuoted<T extends Function>(f: T, quoted?: () => ExLambda): T {
-    (f as Quoted<T>).__quoted = quoted;
-    return f;
-}
 
 export type { PrimaryKeyType } from './reflection';
 

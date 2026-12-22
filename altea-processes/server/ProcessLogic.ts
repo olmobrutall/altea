@@ -62,7 +62,7 @@ export namespace ProcessLogic {
 
         sb.include(ProcessAlgorithmSymbol).withQuery();
         sb.include(ProcessEntity)
-            .withStateMachine(p => p.state, registerProcessOperations)
+            .withStateMachine(q(p => p.state), registerProcessOperations)
             .withQuery();
         // Signum's `Duration` column on the process: how long the run took. Signum gets the token from
         // the `[ExpressionField]` property itself; altea registers it, because a `@quoted` method is not a
@@ -71,7 +71,7 @@ export namespace ProcessLogic {
         // member) and a quoted method has no translatable <Member> entry, so it would humanise to
         // "Duration milliseconds" in every culture. Signum's second expression, `DurationSpan`, is not
         // ported — see the note in data/Processes.
-        QueryLogic.expressions.register(ProcessEntity, p => p.durationMilliseconds(),
+        QueryLogic.expressions.register(ProcessEntity, q(p => p.durationMilliseconds()),
             ProcessMessage.Duration);
 
         sb.include(ProcessExceptionLineEntity).withQuery();
@@ -98,53 +98,53 @@ export namespace ProcessLogic {
         // call inside a query lambda has no SQL translation, so the repetition is the price of the
         // two expressions this module does not register.
         QueryLogic.queries.register(PackageLastProcessRowModel, () => new AutoDynamicQueryCore(() =>
-            table(PackageEntity).map(pk => PackageLastProcessRowModel.create({
+            table(PackageEntity).map(q(pk => PackageLastProcessRowModel.create({
                 entity: pk.toLite(),
                 id: pk.id as int,
                 name: pk.name,
-                numLines: table(PackageLineEntity).filter(l => l.package.is(pk.toLite())).count().$v as int,
-                lastProcess: table(ProcessEntity).filter(p => p.data!.is(pk.toLite()))
-                    .orderByDescending(p => p.executionStart!).firstOrNull().$v?.toLite() ?? null,
+                numLines: table(PackageLineEntity).filter(q(l => l.package.is(pk.toLite()))).count().$v as int,
+                lastProcess: table(ProcessEntity).filter(q(p => p.data!.is(pk.toLite())))
+                    .orderByDescending(q(p => p.executionStart!)).firstOrNull().$v?.toLite() ?? null,
                 numErrors: table(PackageLineEntity)
-                    .filter(l => l.package.is(pk.toLite()) && table(ProcessExceptionLineEntity)
-                        .filter(el => el.line!.is(l.toLite()) && el.process.is(table(ProcessEntity).filter(p => p.data!.is(pk.toLite()))
-                            .orderByDescending(p => p.executionStart!).firstOrNull().$v!.toLite()))
-                        .count().$v > 0)
+                    .filter(q(l => l.package.is(pk.toLite()) && table(ProcessExceptionLineEntity)
+                        .filter(q(el => el.line!.is(l.toLite()) && el.process.is(table(ProcessEntity).filter(q(p => p.data!.is(pk.toLite())))
+                            .orderByDescending(q(p => p.executionStart!)).firstOrNull().$v!.toLite())))
+                        .count().$v > 0))
                     .count().$v as int,
-            }))));
+            })))));
 
         QueryLogic.queries.register(PackageOperationLastProcessRowModel, () => new AutoDynamicQueryCore(() =>
-            table(PackageOperationEntity).map(pk => PackageOperationLastProcessRowModel.create({
+            table(PackageOperationEntity).map(q(pk => PackageOperationLastProcessRowModel.create({
                 entity: pk.toLite(),
                 id: pk.id as int,
                 name: pk.name,
                 operation: pk.operation,
-                numLines: table(PackageLineEntity).filter(l => l.package.is(pk.toLite())).count().$v as int,
-                lastProcess: table(ProcessEntity).filter(p => p.data!.is(pk.toLite()))
-                    .orderByDescending(p => p.executionStart!).firstOrNull().$v?.toLite() ?? null,
+                numLines: table(PackageLineEntity).filter(q(l => l.package.is(pk.toLite()))).count().$v as int,
+                lastProcess: table(ProcessEntity).filter(q(p => p.data!.is(pk.toLite())))
+                    .orderByDescending(q(p => p.executionStart!)).firstOrNull().$v?.toLite() ?? null,
                 numErrors: table(PackageLineEntity)
-                    .filter(l => l.package.is(pk.toLite()) && table(ProcessExceptionLineEntity)
-                        .filter(el => el.line!.is(l.toLite()) && el.process.is(table(ProcessEntity).filter(p => p.data!.is(pk.toLite()))
-                            .orderByDescending(p => p.executionStart!).firstOrNull().$v!.toLite()))
-                        .count().$v > 0)
+                    .filter(q(l => l.package.is(pk.toLite()) && table(ProcessExceptionLineEntity)
+                        .filter(q(el => el.line!.is(l.toLite()) && el.process.is(table(ProcessEntity).filter(q(p => p.data!.is(pk.toLite())))
+                            .orderByDescending(q(p => p.executionStart!)).firstOrNull().$v!.toLite())))
+                        .count().$v > 0))
                     .count().$v as int,
-            }))));
+            })))));
 
         QueryLogic.queries.register(PackageLineLastProcessRowModel, () => new AutoDynamicQueryCore(() =>
-            table(PackageLineEntity).map(pl => PackageLineLastProcessRowModel.create({
+            table(PackageLineEntity).map(q(pl => PackageLineLastProcessRowModel.create({
                 entity: pl.toLite(),
                 package: pl.package,
                 id: pl.id as int,
                 target: pl.target,
                 result: pl.result,
                 finishTime: pl.finishTime,
-                lastProcess: table(ProcessEntity).filter(p => p.data!.is(pl.package))
-                    .orderByDescending(p => p.executionStart!).firstOrNull().$v?.toLite() ?? null,
+                lastProcess: table(ProcessEntity).filter(q(p => p.data!.is(pl.package)))
+                    .orderByDescending(q(p => p.executionStart!)).firstOrNull().$v?.toLite() ?? null,
                 exception: table(ProcessExceptionLineEntity)
-                    .filter(el => el.line!.is(pl.toLite()) && el.process.is(table(ProcessEntity).filter(p => p.data!.is(pl.package))
-                        .orderByDescending(p => p.executionStart!).firstOrNull().$v!.toLite()))
+                    .filter(q(el => el.line!.is(pl.toLite()) && el.process.is(table(ProcessEntity).filter(q(p => p.data!.is(pl.package)))
+                        .orderByDescending(q(p => p.executionStart!)).firstOrNull().$v!.toLite())))
                     .singleOrNull().$v?.exception ?? null,
-            }))));
+            })))));
         if (sb.webBuilder)
             ProcessesServer.start(sb.webBuilder);
     }
@@ -161,20 +161,20 @@ export namespace ProcessLogic {
     async function deleteProcessLogs(parameters: DeleteLogParametersEmbedded, ctx: ExceptionLogic.DeleteLogsContext): Promise<void> {
         const remove = async (state: ProcessState, dateLimit: Temporal.PlainDateTime, withExceptions: boolean): Promise<void> => {
             await ExceptionLogic.deleteChunksLog(ProcessExceptionLineEntity, withExceptions
-                ? table(ProcessExceptionLineEntity).filter(el => el.process.entity.state == state
+                ? table(ProcessExceptionLineEntity).filter(q(el => el.process.entity.state == state
                     && Temporal.PlainDateTime.compare(el.process.entity.creationDate, dateLimit) < 0
-                    && el.process.entity.exception != null)
-                : table(ProcessExceptionLineEntity).filter(el => el.process.entity.state == state
-                    && Temporal.PlainDateTime.compare(el.process.entity.creationDate, dateLimit) < 0),
+                    && el.process.entity.exception != null))
+                : table(ProcessExceptionLineEntity).filter(q(el => el.process.entity.state == state
+                    && Temporal.PlainDateTime.compare(el.process.entity.creationDate, dateLimit) < 0)),
                 parameters, ctx);
 
             await ExceptionLogic.deleteChunksLog(ProcessEntity, withExceptions
-                ? table(ProcessEntity).filter(p => p.state == state
+                ? table(ProcessEntity).filter(q(p => p.state == state
                     && Temporal.PlainDateTime.compare(p.creationDate, dateLimit) < 0 && p.exception != null
-                    && !table(ProcessExceptionLineEntity).some(el => el.process.is(p)).$v)
-                : table(ProcessEntity).filter(p => p.state == state
+                    && !table(ProcessExceptionLineEntity).some(q(el => el.process.is(p))).$v))
+                : table(ProcessEntity).filter(q(p => p.state == state
                     && Temporal.PlainDateTime.compare(p.creationDate, dateLimit) < 0
-                    && !table(ProcessExceptionLineEntity).some(el => el.process.is(p)).$v),
+                    && !table(ProcessExceptionLineEntity).some(q(el => el.process.is(p))).$v)),
                 parameters, ctx);
         };
 
@@ -198,18 +198,18 @@ export namespace ProcessLogic {
      */
     async function deletePackages(parameters: DeleteLogParametersEmbedded, ctx: ExceptionLogic.DeleteLogsContext): Promise<void> {
         await ExceptionLogic.deleteChunksLog(PackageLineEntity, table(PackageLineEntity)
-            .filter(l => table(PackageEntity).some(pack => l.package.is(pack)
-                && !table(ProcessEntity).some(pr => pr.data != null && pr.data.is(pack)).$v).$v), parameters, ctx);
+            .filter(q(l => table(PackageEntity).some(q(pack => l.package.is(pack)
+                && !table(ProcessEntity).some(q(pr => pr.data != null && pr.data.is(pack))).$v)).$v)), parameters, ctx);
         await ExceptionLogic.deleteChunksLog(PackageEntity, table(PackageEntity)
-            .filter(pack => !table(ProcessEntity).some(pr => pr.data != null && pr.data.is(pack)).$v
-                && !table(PackageLineEntity).some(l => l.package.is(pack)).$v), parameters, ctx);
+            .filter(q(pack => !table(ProcessEntity).some(q(pr => pr.data != null && pr.data.is(pack))).$v
+                && !table(PackageLineEntity).some(q(l => l.package.is(pack))).$v)), parameters, ctx);
 
         await ExceptionLogic.deleteChunksLog(PackageLineEntity, table(PackageLineEntity)
-            .filter(l => table(PackageOperationEntity).some(pack => l.package.is(pack)
-                && !table(ProcessEntity).some(pr => pr.data != null && pr.data.is(pack)).$v).$v), parameters, ctx);
+            .filter(q(l => table(PackageOperationEntity).some(q(pack => l.package.is(pack)
+                && !table(ProcessEntity).some(q(pr => pr.data != null && pr.data.is(pack))).$v)).$v)), parameters, ctx);
         await ExceptionLogic.deleteChunksLog(PackageOperationEntity, table(PackageOperationEntity)
-            .filter(pack => !table(ProcessEntity).some(pr => pr.data != null && pr.data.is(pack)).$v
-                && !table(PackageLineEntity).some(l => l.package.is(pack)).$v), parameters, ctx);
+            .filter(q(pack => !table(ProcessEntity).some(q(pr => pr.data != null && pr.data.is(pack))).$v
+                && !table(PackageLineEntity).some(q(l => l.package.is(pack))).$v)), parameters, ctx);
     }
 
     /** Register an algorithm. Call BEFORE start — the symbol table is seeded from

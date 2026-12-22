@@ -76,9 +76,9 @@ export default function PropertyRulePackControl({ ctx, initialTypeConditions, re
     return (
         <div>
             <div className="form-compact mb-2">
-                <EntityLine ctx={ctx.subCtx(f => f.role)} readOnly={true} />
-                <EntityLine ctx={ctx.subCtx(f => f.type)} readOnly={true} />
-                <AutoLine ctx={ctx.subCtx(f => f.strategy)} readOnly={true} />
+                <EntityLine ctx={ctx.subCtx(q(f => f.role))} readOnly={true} />
+                <EntityLine ctx={ctx.subCtx(q(f => f.type))} readOnly={true} />
+                <AutoLine ctx={ctx.subCtx(q(f => f.strategy))} readOnly={true} />
             </div>
             {ctx.value.availableTypeConditions.length > 0 &&
                 <div className="mb-2 d-flex align-items-center gap-2">

@@ -97,22 +97,22 @@ export function WorkflowScriptRunnerTab(): React.JSX.Element {
                 view={false}
                 findOptions={CaseActivityEntity.findOptions(token => ({
                     filterOptions: [
-                        token(a => a.workflowActivity).cast(WorkflowActivityEntity).append(a => a.type)
+                        token(q(a => a.workflowActivity)).cast(WorkflowActivityEntity).append(q(a => a.type))
                             .filter("EqualTo", WorkflowActivityType.Script),
-                        token(e => e.doneDate).filter("EqualTo", null),
+                        token(q(e => e.doneDate)).filter("EqualTo", null),
                     ],
                     columnOptionsMode: "ReplaceAll",
                     columnOptions: [
-                        token(e => e.id),
-                        token(e => e.startDate),
-                        token(e => e.workflowActivity).cast(WorkflowActivityEntity).append(a => a.lane.pool.workflow),
-                        token(e => e.workflowActivity),
-                        token(e => e.case),
-                        token(e => e.scriptExecution!.nextExecution),
-                        token(e => e.scriptExecution!.retryCount),
+                        token(q(e => e.id)),
+                        token(q(e => e.startDate)),
+                        token(q(e => e.workflowActivity)).cast(WorkflowActivityEntity).append(q(a => a.lane.pool.workflow)),
+                        token(q(e => e.workflowActivity)),
+                        token(q(e => e.case)),
+                        token(q(e => e.scriptExecution!.nextExecution)),
+                        token(q(e => e.scriptExecution!.retryCount)),
                     ],
                     orderOptions: [
-                        token(e => e.scriptExecution!.nextExecution).order("Ascending"),
+                        token(q(e => e.scriptExecution!.nextExecution)).order("Ascending"),
                     ],
                     pagination: { elementsPerPage: 10, mode: "Firsts" },
                 }))} />
@@ -120,7 +120,7 @@ export function WorkflowScriptRunnerTab(): React.JSX.Element {
                 <Tab title="Last operation logs" eventKey="logs">
                     <SearchControl findOptions={OperationLogEntity.findOptions(token => ({
                         filterOptions: [
-                            token(e => e.operation).filter("IsIn", [
+                            token(q(e => e.operation)).filter("IsIn", [
                                 CaseActivityOperation.ScriptExecute,
                                 CaseActivityOperation.ScriptScheduleRetry,
                                 CaseActivityOperation.ScriptFailureJump,
@@ -135,24 +135,24 @@ export function WorkflowScriptRunnerTab(): React.JSX.Element {
                         view={false}
                         findOptions={CaseActivityEntity.findOptions(token => ({
                             filterOptions: [
-                                token(e => e.workflowActivity).cast(WorkflowActivityEntity).append(a => a.type)
+                                token(q(e => e.workflowActivity)).cast(WorkflowActivityEntity).append(q(a => a.type))
                                     .filter("EqualTo", WorkflowActivityType.Script),
-                                token(e => e.doneDate).filter("DistinctTo", null),
+                                token(q(e => e.doneDate)).filter("DistinctTo", null),
                             ],
                             columnOptionsMode: "ReplaceAll",
                             columnOptions: [
-                                token(a => a.id),
-                                token(e => e.startDate),
-                                token(a => a.workflowActivity).cast(WorkflowActivityEntity).append(a => a.lane.pool.workflow),
-                                token(a => a.workflowActivity),
-                                token(a => a.case),
-                                token(e => e.doneDate),
-                                token(e => e.doneType),
-                                token(a => a.scriptExecution!.nextExecution),
-                                token(a => a.scriptExecution!.retryCount),
+                                token(q(a => a.id)),
+                                token(q(e => e.startDate)),
+                                token(q(a => a.workflowActivity)).cast(WorkflowActivityEntity).append(q(a => a.lane.pool.workflow)),
+                                token(q(a => a.workflowActivity)),
+                                token(q(a => a.case)),
+                                token(q(e => e.doneDate)),
+                                token(q(e => e.doneType)),
+                                token(q(a => a.scriptExecution!.nextExecution)),
+                                token(q(a => a.scriptExecution!.retryCount)),
                             ],
                             orderOptions: [
-                                token(e => e.doneDate).order("Descending"),
+                                token(q(e => e.doneDate)).order("Descending"),
                             ],
                             pagination: { elementsPerPage: 10, mode: "Firsts" },
                         }))} />

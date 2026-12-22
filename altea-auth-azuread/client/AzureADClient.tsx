@@ -52,12 +52,12 @@ export namespace AzureADClient {
         cb.configure(CachedProfilePhotoEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(p => p.id),
-                    token(p => p.user),
-                    token(p => p.size),
-                    token(p => p.photo),
-                    token(p => p.invalidationDate),
-                    token(p => p.creationDate),
+                    token(q(p => p.id)),
+                    token(q(p => p.user)),
+                    token(q(p => p.size)),
+                    token(q(p => p.photo)),
+                    token(q(p => p.invalidationDate)),
+                    token(q(p => p.creationDate)),
                 ],
             }));
 
@@ -79,8 +79,8 @@ export namespace AzureADClient {
                 .withView(() => import("./ADGroup"))
                 .withQuerySettings(token => ({
                     defaultColumns: [
-                        token(a => a.id),
-                        token(a => a.displayName),
+                        token(q(a => a.id)),
+                        token(q(a => a.displayName)),
                     ],
                 }));
 

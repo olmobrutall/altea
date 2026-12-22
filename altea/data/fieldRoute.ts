@@ -142,7 +142,7 @@ export class FieldRoute {
 export function accessedRoutes(type: Type<Entity> | ViewType<View>, selector: Quoted<(element: any) => unknown>): FieldRoute[] {
     const quoted = selector.__quoted;
     if (quoted == null)
-        throw new Error("An index selector must be @quoted (e => e.code or e => [e.a, e.b]). Is ts-patch + quote-transformer configured?");
+        throw new Error("An index selector must be @quoted (e => e.code or e => [e.a, e.b]). Did the quote-transformer run on this file?");
 
     const body = quoted()[2]; // ExLambda = ["=>", params, body]
     const elements = body[0] === "[]" ? (body as ExArray)[1] : [body];

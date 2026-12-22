@@ -54,9 +54,9 @@ export default function Tour(p: { ctx: TypeContext<TourEntity> }): React.JSX.Ele
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(a => a.trigger)} onChange={forceUpdate} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.trigger))} onChange={forceUpdate} />
 
-            <EntityTabRepeater ctx={ctx.subCtx(a => a.steps)} avoidFieldSet="h4"
+            <EntityTabRepeater ctx={ctx.subCtx(q(a => a.steps))} avoidFieldSet="h4"
                 onCreate={() => Promise.resolve(TourStepEntity.create({ side: PopoverSide.Bottom }))}
                 getComponent={sctx => <TourStep ctx={sctx} invalidate={forceUpdate}
                     rootType={rootType} dashboard={dashboard ?? null} userQuery={userQuery ?? null} />}
@@ -64,13 +64,13 @@ export default function Tour(p: { ctx: TypeContext<TourEntity> }): React.JSX.Ele
 
             <div className="row mt-4">
                 <div className="col-sm-4">
-                    <CheckboxLine ctx={ctx.subCtx(a => a.showProgress)} inlineCheckbox={true} />
+                    <CheckboxLine ctx={ctx.subCtx(q(a => a.showProgress))} inlineCheckbox={true} />
                 </div>
                 <div className="col-sm-4">
-                    <CheckboxLine ctx={ctx.subCtx(a => a.animate)} inlineCheckbox={true} />
+                    <CheckboxLine ctx={ctx.subCtx(q(a => a.animate))} inlineCheckbox={true} />
                 </div>
                 <div className="col-sm-4">
-                    <CheckboxLine ctx={ctx.subCtx(a => a.showCloseButton)} inlineCheckbox={true} />
+                    <CheckboxLine ctx={ctx.subCtx(q(a => a.showCloseButton))} inlineCheckbox={true} />
                 </div>
             </div>
         </div>

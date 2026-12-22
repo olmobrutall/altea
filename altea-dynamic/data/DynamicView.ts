@@ -49,7 +49,7 @@ function propNameError(prop: DynamicViewEntity_Prop): string | null {
     if (name == undefined || name === "")
         return null;
 
-    const niceName = DynamicViewEntity_Prop.nicePropertyName(p => p.name);
+    const niceName = DynamicViewEntity_Prop.nicePropertyName(q(p => p.name));
 
     // An ASCII identifier that "should start by lowercase", as one
     // check: a prop name becomes a JavaScript identifier in the generated scope.
@@ -69,7 +69,7 @@ function propNameError(prop: DynamicViewEntity_Prop): string | null {
 
 /** One named view for one entity type. */
 @entity("Main", "Master")
-@uniqueIndex<DynamicViewEntity>(v => [v.viewName, v.entityType])
+@uniqueIndex<DynamicViewEntity>(q(v => [v.viewName, v.entityType]))
 export class DynamicViewEntity extends Entity {
 
     @stringLengthValidator({ min: 3, max: 100 })
@@ -119,7 +119,7 @@ function noRepeatedPropNames(view: DynamicViewEntity): string | null {
         return null;
 
     return ValidationMessage._0HasSomeRepeatedElements1.niceToString(
-        DynamicViewEntity.nicePropertyName(v => v.props), dups.join(", "));
+        DynamicViewEntity.nicePropertyName(q(v => v.props)), dups.join(", "));
 }
 
 export namespace DynamicViewOperation {

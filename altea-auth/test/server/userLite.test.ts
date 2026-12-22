@@ -22,7 +22,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
     beforeAll(async () => { await start(); });
 
     test("a query projects user lites as UserLite", () => withUser(async () => {
-        const rows = await table(UserEntity).map(u => ({ lite: u.toLite(), userName: u.userName, externalId: u.externalId })).toArray();
+        const rows = await table(UserEntity).map(q(u => ({ lite: u.toLite(), userName: u.userName, externalId: u.externalId }))).toArray();
         assert.ok(rows.length > 0);
         for (const r of rows) {
             assert.ok(r.lite instanceof UserLite);

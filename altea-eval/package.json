@@ -20,7 +20,7 @@
     }
   },
   "scripts": {
-    "build": "tspc -b"
+    "build": "tsc -b"
   },
   "keywords": [],
   "author": "Olmo del Corral",
@@ -29,7 +29,7 @@
     "@altea/altea": "workspace:*",
     "@altea/altea-auth": "workspace:*",
     "quote-transformer": "workspace:*",
-    "typescript": "*",
-    "@altea/altea-monaco": "workspace:*"
+    "@altea/altea-monaco": "workspace:*",
+    "typescript": "^7.1.2"
   }
 }

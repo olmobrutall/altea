@@ -57,7 +57,7 @@ export default function SkillCustomization(p: { ctx: TypeContext<SkillCustomizat
         <div>
             <div className="row">
                 <div className="col-sm-6">
-                    <EntityCombo ctx={ctx4.subCtx(e => e.skillCode)} onChange={() => {
+                    <EntityCombo ctx={ctx4.subCtx(q(e => e.skillCode))} onChange={() => {
                         ctx.value.shortDescription = null;
                         ctx.value.instructions = null;
                         ctx.value.properties = [];
@@ -65,7 +65,7 @@ export default function SkillCustomization(p: { ctx: TypeContext<SkillCustomizat
                     }} />
                 </div>
                 <div className="col-sm-6">
-                    <TextBoxLine ctx={ctx4.subCtx(e => e.shortDescription)}
+                    <TextBoxLine ctx={ctx4.subCtx(q(e => e.shortDescription))}
                         helpText={skillCodeInfo && ctx.value.shortDescription == null
                             ? `Default: ${skillCodeInfo.defaultShortDescription}`
                             : undefined} />
@@ -74,13 +74,13 @@ export default function SkillCustomization(p: { ctx: TypeContext<SkillCustomizat
 
             <InstructionsField ctx={ctx} info={skillCodeInfo} />
 
-            <EntityTable ctx={ctx.subCtx(e => e.subSkills)} avoidFieldSet="h5" columns={[
-                { property: e => e.instructions, template: ectx => <EnumLine ctx={ectx.subCtx(e => e.instructions)} /> },
+            <EntityTable ctx={ctx.subCtx(q(e => e.subSkills))} avoidFieldSet="h5" columns={c => [
+                { property: q(e => e.instructions), template: ectx => <EnumLine ctx={ectx.subCtx(q(e => e.instructions))} /> },
                 {
-                    property: e => e.skill,
+                    property: q(e => e.skill),
                     template: ectx => (
                         <div className="d-flex align-items-center gap-1">
-                            <EntityLine ctx={ectx.subCtx(e => e.skill)} />
+                            <EntityLine ctx={ectx.subCtx(q(e => e.skill))} />
                             {ectx.value.skill instanceof SkillCodeEntity &&
                                 <button type="button" className="btn btn-sm btn-link p-0"
                                     title={SkillCustomizationEntity.niceName()}
@@ -95,18 +95,18 @@ export default function SkillCustomization(p: { ctx: TypeContext<SkillCustomizat
             {skillCodeInfo && <ToolsView tools={skillCodeInfo.tools} />}
 
             {skillCodeInfo && skillCodeInfo.properties.length > 0 && (
-                <EntityTable ctx={ctx.subCtx(e => e.properties)} avoidFieldSet="h5" columns={[
+                <EntityTable ctx={ctx.subCtx(q(e => e.properties))} avoidFieldSet="h5" columns={c => [
                     {
-                        property: e => e.propertyName,
+                        property: q(e => e.propertyName),
                         template: ectx => (
-                            <EnumLine ctx={ectx.subCtx(e => e.propertyName)}
+                            <EnumLine ctx={ectx.subCtx(q(e => e.propertyName))}
                                 optionItems={skillCodeInfo.properties.map(m => m.propertyName)}
                                 onChange={() => { ectx.value.value = null; forceUpdate(); }} />
                         ),
                     },
                     {
-                        property: e => e.value,
-                        template: ectx => <PropertyValueControl ctx={ectx.subCtx(e => e.value)}
+                        property: q(e => e.value),
+                        template: ectx => <PropertyValueControl ctx={ectx.subCtx(q(e => e.value))}
                             properties={skillCodeInfo.properties}
                             propertyName={ectx.value.propertyName} />,
                     },
@@ -127,7 +127,7 @@ function InstructionsField(p: {
     return (
         <div className="mb-3">
             <div className="d-flex justify-content-between align-items-center">
-                <strong className="small">{ctx.niceName(e => e.instructions)}</strong>
+                <strong className="small">{ctx.niceName(q(e => e.instructions))}</strong>
                 <div>
                     {p.info &&
                         <button type="button" className="btn btn-sm btn-link"
@@ -145,7 +145,7 @@ function InstructionsField(p: {
             </div>
             {showDiff && p.info
                 ? <DiffDocument first={p.info.defaultInstructions} second={ctx.value.instructions ?? ""} />
-                : <MarkdownLine ctx={ctx.subCtx(e => e.instructions)} onChange={forceUpdate} />}
+                : <MarkdownLine ctx={ctx.subCtx(q(e => e.instructions))} onChange={forceUpdate} />}
         </div>
     );
 }

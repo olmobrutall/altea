@@ -1,26 +1,34 @@
 {
   "name": "quote-transformer",
   "version": "0.0.2",
-  "main": "./dist/transformerFactory.js",
-  "types": "./dist/transformerFactory.d.ts",
+  "type": "module",
+  "main": "./dist/transformSource.js",
+  "types": "./dist/transformSource.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/transformerFactory.d.ts",
-      "default": "./dist/transformerFactory.js"
+      "types": "./dist/transformSource.d.ts",
+      "default": "./dist/transformSource.js"
     },
     "./quoted": {
       "types": "./dist/quoted.d.ts",
       "default": "./dist/quoted.js"
+    },
+    "./transformSource": {
+      "types": "./dist/transformSource.d.ts",
+      "default": "./dist/transformSource.js"
     }
   },
   "typesVersions": {
     "*": {
       "quoted": [
         "./dist/quoted.d.ts"
+      ],
+      "transformSource": [
+        "./dist/transformSource.d.ts"
       ]
     }
   },
-  "description": "TypeScript transforms that is able to convert any arrow-function assigned to a Quote<T> into a AST that can be consumed at run-time. This enables libraries like altea to translate natural query expressions into SQL. Much like LINQ to SQL / Entity Framework but for node.js",
+  "description": "Turns a lambda written inside q(...) into a lambda that carries its own expression tree, so a library like altea can translate natural query expressions into SQL: LINQ for TypeScript. A per-file text rewrite on the TypeScript 7 parser, with no type information.",
   "scripts": {
     "build": "tsc"
   },
@@ -42,7 +50,6 @@
   "author": "Olmo del Corral",
   "license": "MIT",
   "dependencies": {
-    "ts-patch": "4.0.1",
-    "typescript": "^6.0.3"
+    "typescript": "^7.1.2"
   }
 }

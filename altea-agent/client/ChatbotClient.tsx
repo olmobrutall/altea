@@ -41,14 +41,14 @@ export namespace ChatbotClient {
             .withView(() => import("./Templates/ChatSession"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.title),
-                    token(a => a.user),
-                    token(a => a.startDate),
-                    token(a => a.languageModel),
-                    token(a => a.totalInputTokens),
-                    token(a => a.totalOutputTokens),
-                    token(a => a.totalToolCalls),
+                    token(q(a => a.id)),
+                    token(q(a => a.title)),
+                    token(q(a => a.user)),
+                    token(q(a => a.startDate)),
+                    token(q(a => a.languageModel)),
+                    token(q(a => a.totalInputTokens)),
+                    token(q(a => a.totalOutputTokens)),
+                    token(q(a => a.totalToolCalls)),
                 ],
             }));
 
@@ -56,19 +56,19 @@ export namespace ChatbotClient {
             .withView(() => import("./Templates/ChatMessage"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.chatSession),
-                    token(a => a.role),
-                    token(a => a.toolID),
-                    token(a => a.content),
-                    token(a => a.exception),
+                    token(q(a => a.id)),
+                    token(q(a => a.chatSession)),
+                    token(q(a => a.role)),
+                    token(q(a => a.toolID)),
+                    token(q(a => a.content)),
+                    token(q(a => a.exception)),
                 ],
             }));
 
         cb.configure(ChatMessageEntity_ToolCall).withQuerySettings();
 
         // A message's `content` is markdown or JSON, not a plain string — render it as such in a grid cell.
-        Finder.registerPropertyFormatter(PropertyRoute.root(ChatMessageEntity).addLambda(a => a.content),
+        Finder.registerPropertyFormatter(PropertyRoute.root(ChatMessageEntity).addLambda(q(a => a.content)),
             new Finder.CellFormatter((cell: string | undefined) => cell ? <MarkdownOrJson content={cell} /> : undefined, true));
     }
 

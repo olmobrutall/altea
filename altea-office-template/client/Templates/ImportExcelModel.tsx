@@ -67,7 +67,7 @@ export default function ImportExcel(p: {
             && !a.token.fullKey().after(elementToken).split(".").includes("Element"));
     }
 
-    const collectionCtxs = mlistItemContext(ctx.subCtx(a => a.collections))
+    const collectionCtxs = mlistItemContext(ctx.subCtx(q(a => a.collections)))
         .filter((_ctxe, i, arr) => ctx.value.mode === ImportExcelMode.Update
             || ctx.value.mode === ImportExcelMode.InsertOrUpdate
             || ctx.value.mode === ImportExcelMode.Insert && i < arr.length - 1);
@@ -76,14 +76,14 @@ export default function ImportExcel(p: {
         <div>
             <div className="row">
                 <div className="col-sm-4">
-                    <EnumLine ctx={ctx.subCtx(f => f.operationKey)}
+                    <EnumLine ctx={ctx.subCtx(q(f => f.operationKey))}
                         optionItems={getSaveOperations(p.ctx.value.typeName, ctx.value.mode)
                             .map(a => softCast<OptionItem>({ value: a.key, label: a.niceName }))}
                     />
-                    <CheckboxLine ctx={ctx.subCtx(f => f.transactional)} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(f => f.transactional))} inlineCheckbox="block" />
                 </div>
                 <div className="col-sm-4">
-                    <AutoLine ctx={ctx.subCtx(f => f.mode)} onChange={() => {
+                    <AutoLine ctx={ctx.subCtx(q(f => f.mode))} onChange={() => {
                         if (ctx.value.mode === ImportExcelMode.Insert && ctx.value.collections.length === 0)
                             ctx.value.matchByColumn = null;
                         else
@@ -100,18 +100,18 @@ export default function ImportExcel(p: {
                         forceUpdate();
                     }} />
                     {(ctx.value.mode === ImportExcelMode.Insert || ctx.value.mode === ImportExcelMode.InsertOrUpdate) &&
-                        <CheckboxLine ctx={ctx.subCtx(f => f.identityInsert)} inlineCheckbox="block" />}
+                        <CheckboxLine ctx={ctx.subCtx(q(f => f.identityInsert))} inlineCheckbox="block" />}
                 </div>
                 <div className="col-sm-4">
                     {(ctx.value.mode === ImportExcelMode.Update || ctx.value.mode === ImportExcelMode.InsertOrUpdate || ctx.value.collections.length > 0) &&
-                        <EnumLine ctx={ctx.subCtx(f => f.matchByColumn)} mandatory
+                        <EnumLine ctx={ctx.subCtx(q(f => f.matchByColumn))} mandatory
                             optionItems={p.fop.columnOptions.filter(a => a.token != null && !a.token.hasElement())
                                 .map(c => softCast<OptionItem>({ value: c.token!.fullKey(), label: c.displayName ?? c.token!.niceName() }))}
                         />}
                     {collectionCtxs.map((ctxe, i) => {
-                        const label = ctxe.niceName(a => a.matchByColumn) + ": " + parentTokens[ctxe.value.collectionElement].niceName();
+                        const label = ctxe.niceName(q(a => a.matchByColumn)) + ": " + parentTokens[ctxe.value.collectionElement].niceName();
                         return (
-                            <EnumLine key={i} ctx={ctxe.subCtx(a => a.matchByColumn)} label={label}
+                            <EnumLine key={i} ctx={ctxe.subCtx(q(a => a.matchByColumn))} label={label}
                                 optionItems={potentialKeys(ctxe.value.collectionElement)
                                     .map(c => softCast<OptionItem>({ value: c.token!.fullKey(), label: c.displayName ?? c.token!.niceName() }))}
                             />
@@ -122,7 +122,7 @@ export default function ImportExcel(p: {
 
             <br />
 
-            <FileLine ctx={ctx.subCtx(f => f.excelFile)} />
+            <FileLine ctx={ctx.subCtx(q(f => f.excelFile))} />
 
             <button type="button" className="btn btn-xs btn-info" onClick={handlePlainExcelForImport}>
                 <FontAwesomeIcon aria-hidden={true} icon="download" /> {ImportFromExcelMessage.DownloadTemplate.niceToString()}

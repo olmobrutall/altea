@@ -3,7 +3,7 @@
 Each file in `old/Framework/Signum.Test/LinqProvider/*.cs` becomes
 `altea/altea-test/test/<name>.test.ts`. Goal of this phase: **lock a stable
 `Query<T>` API** by translating every test so the suite *compiles* (the
-quote-transformer runs under `tspc`). Tests run live only with `ALTEA_TEST_DB`
+quote-transformer runs under `tsc`). Tests run live only with `ALTEA_TEST_DB`
 set; until the translator lands they SKIP, so compile-clean is the bar.
 
 Reference file: `where.test.ts`. Match its structure exactly.

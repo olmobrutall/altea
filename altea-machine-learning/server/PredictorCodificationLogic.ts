@@ -74,7 +74,7 @@ export namespace PredictorCodificationLogic {
     export async function deleteCodifications(predictor: PredictorEntity): Promise<void> {
         await ExecutionMode.global(async () => {
             const id = predictor.id;
-            await table(PredictorCodificationEntity).filter(c => c.predictor.id == id).executeDelete();
+            await table(PredictorCodificationEntity).filter(q(c => c.predictor.id == id)).executeDelete();
         });
     }
 
@@ -89,7 +89,7 @@ export namespace PredictorCodificationLogic {
     export async function retrieveCodifications(predictor: PredictorEntity): Promise<PredictorCodification[]> {
         const id = predictor.id;
         const rows = await ExecutionMode.global(async () =>
-            await table(PredictorCodificationEntity).filter(c => c.predictor.id == id)
+            await table(PredictorCodificationEntity).filter(q(c => c.predictor.id == id))
                 .toArray());
 
         const mainQueryName = PredictorLogicQuery.queryNameOf(predictor);

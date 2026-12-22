@@ -43,7 +43,7 @@ export namespace TimeMachineLogic {
             const entity = await SystemTime.override(new SystemTime.AsOf(lastVersion), () =>
                 Database.retrieve(type, id));
 
-            const ticks = await table(type).filter(a => a.id == id).map(a => a.rowVersion).single();
+            const ticks = await table(type).filter(q(a => a.id == id)).map(q(a => a.rowVersion)).single();
 
             entity.rowVersion = ticks;
             setSelfModified(entity);
@@ -63,9 +63,9 @@ export namespace TimeMachineLogic {
         // `max` is typed for scalar values only (a Temporal is not one), hence ORDER BY + first.
         const lastVersion = await SystemTime.override(new SystemTime.All(SystemTimeJoinModeKeys.AllCompatible), () =>
             table(type)
-                .filter(a => a.id == id)
-                .orderByDescending(a => a.systemPeriod().max)
-                .map(a => a.systemPeriod().max)
+                .filter(q(a => a.id == id))
+                .orderByDescending(q(a => a.systemPeriod().max))
+                .map(q(a => a.systemPeriod().max))
                 .firstOrNull());
 
         if (lastVersion == null)
@@ -117,7 +117,7 @@ export namespace TimeMachineLogic {
     async function exists(entity: Entity): Promise<boolean> {
         const type = entity.getType();
         const id = entity.id;
-        return await table(type).some(a => a.id == id);
+        return await table(type).some(q(a => a.id == id));
     }
 
     // Force the row to be written even though nothing on it differs from its snapshot. Changes are

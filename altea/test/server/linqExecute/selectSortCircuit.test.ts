@@ -39,8 +39,8 @@ describe.skipIf(!hasDb)("SelectSortCircuitTest", () => {
     test("SortCircuitCoalesce", async () => {
         // ("Hola" ?? throw) == null folds to false → no rows (throw never evaluated).
         const list = await table(AlbumEntity)
-            .filter(a => (holaOrNull ?? Throw<string>()) == null)
-            .map(a => a.year)
+            .filter(q(a => (holaOrNull ?? Throw<string>()) == null))
+            .map(q(a => a.year))
             .toArray();
         assert.equal(list.length, 0);
     });
@@ -53,8 +53,8 @@ describe.skipIf(!hasDb)("SelectSortCircuitTest", () => {
     // constants, so the count isn't asserted (as in the C#, which just .ToList()s).
     test("SortCircuitCoalesceNullable", async () => {
         const list = await table(AlbumEntity)
-            .filter(a => (Temporal.Now.plainDateISO() ?? Throw<Temporal.PlainDate>()) == Temporal.Now.plainDateISO())
-            .map(a => a.year)
+            .filter(q(a => (Temporal.Now.plainDateISO() ?? Throw<Temporal.PlainDate>()) == Temporal.Now.plainDateISO()))
+            .map(q(a => a.year))
             .toArray();
         assert.ok(Array.isArray(list));
     });
@@ -64,8 +64,8 @@ describe.skipIf(!hasDb)("SelectSortCircuitTest", () => {
         // "Hola" == "Hola" ? true : throw folds to true → all rows (throw never evaluated).
         const total = await table(AlbumEntity).count();
         const list = await table(AlbumEntity)
-            .filter(a => "Hola" == "Hola" ? true : Throw<boolean>())
-            .map(a => a.year)
+            .filter(q(a => "Hola" == "Hola" ? true : Throw<boolean>()))
+            .map(q(a => a.year))
             .toArray();
         assert.equal(list.length, total);
     });
@@ -73,8 +73,8 @@ describe.skipIf(!hasDb)("SelectSortCircuitTest", () => {
     // Where(b => b.Name == "Olmo" ? b.Members.Any(a => a.Name == "A") : true).Select(b => b.ToLite()).ToList();
     test("NonSortCircuitCondicional", async () => {
         const list = await table(BandEntity)
-            .filter(b => b.name == "Olmo" ? b.members.some(a => a.member.name == "A") : true)
-            .map(b => b.toLite())
+            .filter(q(b => b.name == "Olmo" ? b.members.some(a => a.member.name == "A") : true))
+            .map(q(b => b.toLite()))
             .toArray();
         assert.ok(Array.isArray(list));
     });
@@ -84,8 +84,8 @@ describe.skipIf(!hasDb)("SelectSortCircuitTest", () => {
         // true || throw folds to true → all rows (throw never evaluated).
         const total = await table(AlbumEntity).count();
         const list = await table(AlbumEntity)
-            .filter(a => true || Throw<boolean>())
-            .map(a => a.year)
+            .filter(q(a => true || Throw<boolean>()))
+            .map(q(a => a.year))
             .toArray();
         assert.equal(list.length, total);
     });
@@ -94,8 +94,8 @@ describe.skipIf(!hasDb)("SelectSortCircuitTest", () => {
     test("SortCircuitOrElse", async () => {
         const total = await table(AlbumEntity).count();
         const list = await table(AlbumEntity)
-            .filter(a => true || Throw<boolean>())
-            .map(a => a.year)
+            .filter(q(a => true || Throw<boolean>()))
+            .map(q(a => a.year))
             .toArray();
         assert.equal(list.length, total);
     });
@@ -104,8 +104,8 @@ describe.skipIf(!hasDb)("SelectSortCircuitTest", () => {
     test("SortCircuitAnd", async () => {
         // false && throw folds to false → no rows (throw never evaluated).
         const list = await table(AlbumEntity)
-            .filter(a => false && Throw<boolean>())
-            .map(a => a.year)
+            .filter(q(a => false && Throw<boolean>()))
+            .map(q(a => a.year))
             .toArray();
         assert.equal(list.length, 0);
     });
@@ -113,8 +113,8 @@ describe.skipIf(!hasDb)("SelectSortCircuitTest", () => {
     // Where(a => false && Throw<bool>()).Select(a => a.Year).ToList();
     test("SortCircuitAndAlso", async () => {
         const list = await table(AlbumEntity)
-            .filter(a => false && Throw<boolean>())
-            .map(a => a.year)
+            .filter(q(a => false && Throw<boolean>()))
+            .map(q(a => a.year))
             .toArray();
         assert.equal(list.length, 0);
     });
@@ -122,8 +122,8 @@ describe.skipIf(!hasDb)("SelectSortCircuitTest", () => {
     // Where(a => true == (a.Year == 1900)).Select(a => a.Year).ToList();
     test("SortEqualsTrue", async () => {
         const list = await table(AlbumEntity)
-            .filter(a => true == (a.year == 1900))
-            .map(a => a.year)
+            .filter(q(a => true == (a.year == 1900)))
+            .map(q(a => a.year))
             .toArray();
         assert.ok(list.every(y => y == 1900));
     });
@@ -131,8 +131,8 @@ describe.skipIf(!hasDb)("SelectSortCircuitTest", () => {
     // Where(a => false == (a.Year == 1900)).Select(a => a.Year).ToList();
     test("SortEqualsFalse", async () => {
         const list = await table(AlbumEntity)
-            .filter(a => false == (a.year == 1900))
-            .map(a => a.year)
+            .filter(q(a => false == (a.year == 1900)))
+            .map(q(a => a.year))
             .toArray();
         assert.ok(list.every(y => y != 1900));
     });

@@ -35,7 +35,7 @@ export default function SimpleResultButton(p: { ctx: TypeContext<PredictorEntity
 
     function chartUrl(): string {
         const filterOptions = [{
-            token: PredictSimpleResultEntity.token(e => e.predictor).toString(),
+            token: PredictSimpleResultEntity.token(q(e => e.predictor)).toString(),
             value: predictor.toLite(),
         }];
 
@@ -46,11 +46,11 @@ export default function SimpleResultButton(p: { ctx: TypeContext<PredictorEntity
                 filterOptions,
                 columnOptions: [
                     {
-                        token: PredictSimpleResultEntity.token(e => e.originalCategory).toString(),
+                        token: PredictSimpleResultEntity.token(q(e => e.originalCategory)).toString(),
                         displayName: `Original ${outName}`,
                     },
                     {
-                        token: PredictSimpleResultEntity.token(e => e.predictedCategory).toString(),
+                        token: PredictSimpleResultEntity.token(q(e => e.predictedCategory)).toString(),
                         displayName: `Predicted ${outName}`,
                     },
                     { token: "Count" },
@@ -62,13 +62,13 @@ export default function SimpleResultButton(p: { ctx: TypeContext<PredictorEntity
             chartScript: "Scatterplot",
             filterOptions,
             columnOptions: [
-                { token: PredictSimpleResultEntity.token(e => e.type).toString() },
+                { token: PredictSimpleResultEntity.token(q(e => e.type)).toString() },
                 {
-                    token: PredictSimpleResultEntity.token(e => e.originalValue).toString(),
+                    token: PredictSimpleResultEntity.token(q(e => e.originalValue)).toString(),
                     displayName: `Original ${outName}`,
                 },
                 {
-                    token: PredictSimpleResultEntity.token(e => e.predictedValue).toString(),
+                    token: PredictSimpleResultEntity.token(q(e => e.predictedValue)).toString(),
                     displayName: `Predicted ${outName}`,
                 },
             ],

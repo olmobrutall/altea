@@ -51,7 +51,7 @@ export namespace ExcelReportLogic {
         const key = getKey(queryName);
 
         const reports = await table(ExcelReportEntity)
-            .filter(er => er.query.key == key)
+            .filter(q(er => er.query.key == key))
             .toArray();
 
         return reports.map(er => er.toLite());

@@ -19,17 +19,17 @@ export default function ChatSession(p: { ctx: TypeContext<ChatSessionEntity> }):
 
     return (
         <div>
-            <AutoLine ctx={ctx4.subCtx(n => n.title)} />
+            <AutoLine ctx={ctx4.subCtx(q(n => n.title))} />
 
             <div className="row">
                 <div className="col-sm-4">
-                    <AutoLine ctx={ctx4.subCtx(n => n.languageModel)} />
+                    <AutoLine ctx={ctx4.subCtx(q(n => n.languageModel))} />
                 </div>
                 <div className="col-sm-4">
-                    <AutoLine ctx={ctx4.subCtx(n => n.user)} />
+                    <AutoLine ctx={ctx4.subCtx(q(n => n.user))} />
                 </div>
                 <div className="col-sm-4">
-                    <AutoLine ctx={ctx4.subCtx(n => n.startDate)} />
+                    <AutoLine ctx={ctx4.subCtx(q(n => n.startDate))} />
                 </div>
             </div>
 
@@ -37,42 +37,42 @@ export default function ChatSession(p: { ctx: TypeContext<ChatSessionEntity> }):
                 <Tab title={ChatMessageEntity.nicePluralName()} eventKey="messages">
                     <SearchControl findOptions={ChatMessageEntity.findOptions(token => ({
                         filterOptions: [
-                            token(a => a.chatSession).filter("EqualTo", ctx.value.toLite(), { frozen: true }),
-                            token(a => a.role).filter("DistinctTo", ChatMessageRole.System, {
+                            token(q(a => a.chatSession)).filter("EqualTo", ctx.value.toLite(), { frozen: true }),
+                            token(q(a => a.role)).filter("DistinctTo", ChatMessageRole.System, {
                                 pinned: { active: "NotCheckbox_Unchecked", column: 1, label: ChatbotMessage.ShowSystem.niceToString() },
                             }),
                         ],
                         columnOptionsMode: "ReplaceAll",
                         columnOptions: [
-                            token(a => a.id),
-                            token(a => a.role),
-                            token(a => a.toolID),
-                            token(a => a.toolCalls).count().column({ displayName: "# Tools" }),
-                            token(a => a.content),
-                            token(a => a.exception),
+                            token(q(a => a.id)),
+                            token(q(a => a.role)),
+                            token(q(a => a.toolID)),
+                            token(q(a => a.toolCalls)).count().column({ displayName: "# Tools" }),
+                            token(q(a => a.content)),
+                            token(q(a => a.exception)),
                         ],
-                        orderOptions: [token(a => a.id).order("Ascending")],
+                        orderOptions: [token(q(a => a.id)).order("Ascending")],
                     }))} />
                 </Tab>
 
                 <Tab title={ChatbotMessage.Price.niceToString()} eventKey="stats">
                     <SearchControl findOptions={ChatMessageEntity.findOptions(token => ({
-                        filterOptions: [token(a => a.chatSession).filter("EqualTo", ctx.value.toLite(), { frozen: true })],
+                        filterOptions: [token(q(a => a.chatSession)).filter("EqualTo", ctx.value.toLite(), { frozen: true })],
                         columnOptionsMode: "ReplaceAll",
                         columnOptions: [
-                            token(a => a.id),
-                            token(a => a.role),
-                            token(a => a.toolID),
-                            token(a => a.toolCalls).count().column({
+                            token(q(a => a.id)),
+                            token(q(a => a.role)),
+                            token(q(a => a.toolID)),
+                            token(q(a => a.toolCalls)).count().column({
                                 displayName: "# Tools",
-                                summaryToken: token(a => a.toolCalls).count().sum(),
+                                summaryToken: token(q(a => a.toolCalls)).count().sum(),
                             }),
-                            token(a => a.inputTokens).column({ summaryToken: token(a => a.inputTokens).sum() }),
-                            token(a => a.cachedInputTokens).column({ summaryToken: token(a => a.cachedInputTokens).sum() }),
-                            token(a => a.outputTokens).column({ summaryToken: token(a => a.outputTokens).sum() }),
-                            token(a => a.reasoningOutputTokens).column({ summaryToken: token(a => a.reasoningOutputTokens).sum() }),
+                            token(q(a => a.inputTokens)).column({ summaryToken: token(q(a => a.inputTokens)).sum() }),
+                            token(q(a => a.cachedInputTokens)).column({ summaryToken: token(q(a => a.cachedInputTokens)).sum() }),
+                            token(q(a => a.outputTokens)).column({ summaryToken: token(q(a => a.outputTokens)).sum() }),
+                            token(q(a => a.reasoningOutputTokens)).column({ summaryToken: token(q(a => a.reasoningOutputTokens)).sum() }),
                         ],
-                        orderOptions: [token(a => a.id).order("Ascending")],
+                        orderOptions: [token(q(a => a.id)).order("Ascending")],
                     }))} />
                 </Tab>
             </Tabs>

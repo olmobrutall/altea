@@ -89,7 +89,7 @@ export class UserQueryDataTableProvider implements IOfficeDataTableProvider {
         const id = firstLine(suffix);
 
         const userQuery = await ExecutionMode.global(() =>
-            tableQuery(UserQueryEntity).filter(uq => uq.id == id).singleOrNull());
+            tableQuery(UserQueryEntity).filter(q(uq => uq.id == id)).singleOrNull());
 
         if (userQuery == null)
             throw new Error(`No UserQuery with id=${id} found`);
@@ -117,7 +117,7 @@ export class UserChartDataTableProvider implements IOfficeDataTableProvider {
         const id = firstLine(suffix);
 
         const userChart = await ExecutionMode.global(() =>
-            tableQuery(UserChartEntity).filter(uc => uc.id == id).singleOrNull());
+            tableQuery(UserChartEntity).filter(q(uc => uc.id == id)).singleOrNull());
 
         if (userChart == null)
             throw new Error(`No UserChart with id=${id} found`);

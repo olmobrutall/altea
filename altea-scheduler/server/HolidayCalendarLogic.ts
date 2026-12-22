@@ -45,9 +45,9 @@ export namespace HolidayCalendarLogic {
                     // The three names are the FIELDS' nice names (Signum's `Entity.NicePropertyName`), not
                     // English labels: the sentence around them is translated, so they have to be too.
                     : HolidayCalendarMessage.ForImport01and2ShouldBeSet.niceToString(
-                        HolidayCalendarEntity.nicePropertyName(a => a.fromYear),
-                        HolidayCalendarEntity.nicePropertyName(a => a.toYear),
-                        HolidayCalendarEntity.nicePropertyName(a => a.countryCode)),
+                        HolidayCalendarEntity.nicePropertyName(q(a => a.fromYear)),
+                        HolidayCalendarEntity.nicePropertyName(q(a => a.toYear)),
+                        HolidayCalendarEntity.nicePropertyName(q(a => a.countryCode))),
                 execute: async (c: HolidayCalendarEntity) => { await importPublicHolidays(c); },
             })
             .withQuery();

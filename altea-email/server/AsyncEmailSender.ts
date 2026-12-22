@@ -172,7 +172,7 @@ export namespace AsyncEmailSender {
 
                 const chunkSize = config.chunkSizeSendingEmails;
                 const items = await table(EmailMessageEntity)
-                    .filter(m => m.processIdentifier == processIdentifier! && m.state == EmailMessageState.RecruitedForSending)
+                    .filter(q(m => m.processIdentifier == processIdentifier! && m.state == EmailMessageState.RecruitedForSending))
                     .top(chunkSize)
                     .toArray();
 
@@ -192,7 +192,7 @@ export namespace AsyncEmailSender {
                 }
 
                 queuedItems = (await table(EmailMessageEntity)
-                    .filter(m => m.processIdentifier == processIdentifier! && m.state == EmailMessageState.RecruitedForSending)
+                    .filter(q(m => m.processIdentifier == processIdentifier! && m.state == EmailMessageState.RecruitedForSending))
                     .toArray()).length;
 
                 // Nothing left in this claim: look for anything queued while we were sending.
@@ -228,13 +228,13 @@ export namespace AsyncEmailSender {
 
         queuedItems = firstDate == undefined
             ? await table(EmailMessageEntity)
-                .filter(m => m.state == EmailMessageState.ReadyToSend && m.creationDate < now)
+                .filter(q(m => m.state == EmailMessageState.ReadyToSend && m.creationDate < now))
                 .top(chunkSize)
-                .executeUpdate(() => ({ processIdentifier: pid, state: EmailMessageState.RecruitedForSending }))
+                .executeUpdate(q(() => ({ processIdentifier: pid, state: EmailMessageState.RecruitedForSending })))
             : await table(EmailMessageEntity)
-                .filter(m => m.state == EmailMessageState.ReadyToSend && m.creationDate < now && m.creationDate >= firstDate)
+                .filter(q(m => m.state == EmailMessageState.ReadyToSend && m.creationDate < now && m.creationDate >= firstDate))
                 .top(chunkSize)
-                .executeUpdate(() => ({ processIdentifier: pid, state: EmailMessageState.RecruitedForSending }));
+                .executeUpdate(q(() => ({ processIdentifier: pid, state: EmailMessageState.RecruitedForSending })));
 
         return queuedItems > 0;
     }
@@ -246,7 +246,7 @@ export namespace AsyncEmailSender {
             return;
 
         await Transaction.forceNew(async () => {
-            const fresh = await table(EmailMessageEntity).filter(m => m.id == email.id).toArray();
+            const fresh = await table(EmailMessageEntity).filter(q(m => m.id == email.id)).toArray();
             const nm = fresh[0];
             if (nm == undefined)
                 return;
@@ -264,8 +264,8 @@ export namespace AsyncEmailSender {
 
         const firstDate = Clock.now.subtract({ hours });
         await ExecutionMode.global(() => table(EmailMessageEntity)
-            .filter(m => m.state == EmailMessageState.ReadyToSend && m.creationDate < firstDate)
-            .executeUpdate(() => ({ state: EmailMessageState.Outdated })));
+            .filter(q(m => m.state == EmailMessageState.ReadyToSend && m.creationDate < firstDate))
+            .executeUpdate(q(() => ({ state: EmailMessageState.Outdated }))));
     }
 
     /** Signum's SetTimer — re-arm for the configured period. */

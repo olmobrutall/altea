@@ -11,9 +11,6 @@ function test<T extends Function>(exp: Quoted<T>): T {
 function asQuoted<T extends Function>(exp: Quoted<T>): Quoted<T> {
     return exp;
 }
-function withQuoted<T extends Function>(f: T, quoted?: () => ExLambda): T {
-    return f;
-}
 `;
 
 let cachedPrintedHeader: string | null = null;
@@ -45,7 +42,7 @@ describe('quote-transformer', () => {
 
     test('simple addition', () => {
         assertSimpleTransform(
-            `test((a: number) => a + 1);`,
+            `test(q((a: number) => a + 1));`,
             `test(Object.assign((a: number) => a + 1, {
     __quoted: () => ((a: ExParam) => ["=>", [a], ["+", a, ["c", 1]]])(["p", "a"])
 }));`
@@ -54,10 +51,8 @@ describe('quote-transformer', () => {
 
     test('property access chain', () => {
         assertSimpleTransform(
-            `test((a: { name: string }) => a.name.length);`,
-            `test(Object.assign((a: {
-    name: string;
-}) => a.name.length, {
+            `test(q((a: { name: string }) => a.name.length));`,
+            `test(Object.assign((a: { name: string }) => a.name.length, {
     __quoted: () => ((a: ExParam) => ["=>", [a], [".", [".", a, "name"], "length"]])(["p", "a"])
 }));`
         );
@@ -65,7 +60,7 @@ describe('quote-transformer', () => {
 
     test('unary minus and equality', () => {
         assertSimpleTransform(
-            `test((a: number) => a - (-a) == 0);`,
+            `test(q((a: number) => a - (-a) == 0));`,
             `test(Object.assign((a: number) => a - (-a) == 0, {
     __quoted: () => ((a: ExParam) => ["=>", [a], ["==", ["-", a, ["-u", a]], ["c", 0]]])(["p", "a"])
 }));`
@@ -74,7 +69,7 @@ describe('quote-transformer', () => {
 
     test('curried lambda', () => {
         assertSimpleTransform(
-            `test((a: number) => (b: number) => a + b);`,
+            `test(q((a: number) => (b: number) => a + b));`,
             `test(Object.assign((a: number) => (b: number) => a + b, {
     __quoted: () => ((a: ExParam) => ["=>", [a], ((b: ExParam) => ["=>", [b], ["+", a, b]])(["p", "b"])])(["p", "a"])
 }));`
@@ -83,7 +78,7 @@ describe('quote-transformer', () => {
 
     test('array literal', () => {
         assertSimpleTransform(
-            `test((a: number) => [a, a]);`,
+            `test(q((a: number) => [a, a]));`,
             `test(Object.assign((a: number) => [a, a], {
     __quoted: () => ((a: ExParam) => ["=>", [a], ["[]", [a, a]]])(["p", "a"])
 }));`
@@ -92,7 +87,7 @@ describe('quote-transformer', () => {
 
     test('element access', () => {
         assertSimpleTransform(
-            `test((a: number[]) => a[0]);`,
+            `test(q((a: number[]) => a[0]));`,
             `test(Object.assign((a: number[]) => a[0], {
     __quoted: () => ((a: ExParam) => ["=>", [a], ["[i]", a, ["c", 0]]])(["p", "a"])
 }));`
@@ -101,7 +96,7 @@ describe('quote-transformer', () => {
 
     test('object literal', () => {
         assertSimpleTransform(
-            `test((a: number) => ({ a, b: a }));`,
+            `test(q((a: number) => ({ a, b: a })));`,
             `test(Object.assign((a: number) => ({ a, b: a }), {
     __quoted: () => ((a: ExParam) => ["=>", [a], ["{}", {
                 a: a,
@@ -114,7 +109,7 @@ describe('quote-transformer', () => {
     test('returned from a function declared to return a Quoted', () => {
         assertSimpleTransform(
             `function f(): Quoted<(a: number) => number> {
-    return (a: number) => a + 1;
+    return q((a: number) => a + 1);
 }`,
             `function f(): Quoted<(a: number) => number> {
     return Object.assign((a: number) => a + 1, {
@@ -137,33 +132,35 @@ describe('quote-transformer', () => {
 
     test('ternary', () => {
         assertSimpleTransform(
-            `test((a: number) => a > 0 ? a : -a);`,
+            `test(q((a: number) => a > 0 ? a : -a));`,
             `test(Object.assign((a: number) => a > 0 ? a : -a, {
     __quoted: () => ((a: ExParam) => ["=>", [a], ["?:", [">", a, ["c", 0]], a, ["-u", a]]])(["p", "a"])
 }));`
         );
     });
 
-    test('post-increment is not transformed', () => {
+    test('post-increment cannot be quoted: the lambda is left plain, and reported', () => {
         assertSimpleTransform(
-            `test((a: number) => a++);`,
+            `test(q((a: number) => a++));`,
             `test((a: number) => a++);`
         );
     });
 
     test('nested call', () => {
         assertSimpleTransform(
-            `test((a: number) => test((b: number) => a + b));`,
-            `test(Object.assign((a: number) => test((b: number) => a + b), {
+            `test(q((a: number) => test(q((b: number) => a + b))));`,
+            `test(Object.assign((a: number) => test(Object.assign((b: number) => a + b, { __quoted: () => ((b: ExParam) => ["=>", [b], ["+", ["c", a], b]])(["p", "b"]) })), {
     __quoted: () => ((a: ExParam) => ["=>", [a], ["()", ["c", test], [((b: ExParam) => ["=>", [b], ["+", a, b]])(["p", "b"])]]])(["p", "a"])
 }));`
         );
     });
 
-    test('nested Quoted call does not inject Object.assign into outer quote body', () => {
+    // The inner lambda carries a tree of its own, where the outer parameter is a captured value; the outer
+    // tree reads through the inner `q` and has the lambda itself.
+    test('nested Quoted call does not inject Object.assign into the outer tree', () => {
         assertSimpleTransform(
-            `test((a: number) => asQuoted((b: number) => b == a));`,
-            `test(Object.assign((a: number) => asQuoted((b: number) => b == a), {
+            `test(q((a: number) => asQuoted(q((b: number) => b == a))));`,
+            `test(Object.assign((a: number) => asQuoted(Object.assign((b: number) => b == a, { __quoted: () => ((b: ExParam) => ["=>", [b], ["==", b, ["c", a]]])(["p", "b"]) })), {
     __quoted: () => ((a: ExParam) => ["=>", [a], ["()", ["c", asQuoted], [((b: ExParam) => ["=>", [b], ["==", b, a]])(["p", "b"])]]])(["p", "a"])
 }));`
         );
@@ -171,7 +168,7 @@ describe('quote-transformer', () => {
 
     test('variable declaration with Quoted type', () => {
         assertSimpleTransform(
-            `var nonEmpty: Quoted<(a: string) => boolean> = (a: string) => a.length > 0;`,
+            `var nonEmpty: Quoted<(a: string) => boolean> = q((a: string) => a.length > 0);`,
             `var nonEmpty: Quoted<(a: string) => boolean> = Object.assign((a: string) => a.length > 0, {
     __quoted: () => ((a: ExParam) => ["=>", [a], [">", [".", a, "length"], ["c", 0]]])(["p", "a"])
 });`
@@ -181,7 +178,7 @@ describe('quote-transformer', () => {
     test('reassignment to Quoted-typed variable', () => {
         assertSimpleTransform(
             `var nonEmpty: Quoted<(a: string) => boolean>;
-nonEmpty = (a: string) => a.length > 0 && a != "";`,
+nonEmpty = q((a: string) => a.length > 0 && a != "");`,
             `var nonEmpty: Quoted<(a: string) => boolean>;
 nonEmpty = Object.assign((a: string) => a.length > 0 && a != "", {
     __quoted: () => ((a: ExParam) => ["=>", [a], ["&&", [">", [".", a, "length"], ["c", 0]], ["!=", a, ["c", ""]]]])(["p", "a"])
@@ -254,25 +251,25 @@ class Person {
         );
     });
 
-    test('withQuoted adds quoted arg for function expression', () => {
+    test('q of a function expression quotes its one return, with this as the first parameter', () => {
         assertSimpleTransform(
             `interface Person { dateOfBirth: Date; }
-Person.prototype.isMillenial = withQuoted(function (this: Person) {
+Person.prototype.isMillenial = q(function (this: Person) {
     return 1981 <= this.dateOfBirth.getFullYear() && this.dateOfBirth.getFullYear() <= 1996;
 });`,
             `interface Person { dateOfBirth: Date; }
-Person.prototype.isMillenial = withQuoted(function (this: Person) {
+Person.prototype.isMillenial = Object.assign(function (this: Person) {
     return 1981 <= this.dateOfBirth.getFullYear() && this.dateOfBirth.getFullYear() <= 1996;
-}, () => ((_this: ExParam) => ["=>", [_this], ["&&", ["<=", ["c", 1981], ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []]], ["<=", ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []], ["c", 1996]]]])(["p", "_this"]));`
+}, { __quoted: () => ((_this: ExParam) => ["=>", [_this], ["&&", ["<=", ["c", 1981], ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []]], ["<=", ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []], ["c", 1996]]]])(["p", "_this"]) });`
         );
     });
 
-    // `withQuoted(fn, <lambda>)` — the prototype-member counterpart of `@quoted(<lambda>)`: the second
-    // argument is quoted and REPLACED, and fn keeps whatever guards its runtime body needs.
-    test('withQuoted with an explicit expression quotes the second argument, not the body', () => {
+    // `q(fn, expression)`: fn is what runs and keeps whatever guards its body needs; the second argument is
+    // quoted and REMOVED, leaving its line breaks behind.
+    test('q with two arguments quotes the second and keeps the first', () => {
         assertSimpleTransform(
             `interface Person { dateOfBirth: Date; }
-Person.prototype.isMillenial = withQuoted(function (this: Person) {
+Person.prototype.isMillenial = q(function (this: Person) {
     if (this.dateOfBirth == null)
         return false;
     return this.dateOfBirth.getFullYear() >= 1981;
@@ -280,24 +277,23 @@ Person.prototype.isMillenial = withQuoted(function (this: Person) {
     return this.dateOfBirth.getFullYear() >= 1981;
 });`,
             `interface Person { dateOfBirth: Date; }
-Person.prototype.isMillenial = withQuoted(function (this: Person) {
+Person.prototype.isMillenial = Object.assign(function (this: Person) {
     if (this.dateOfBirth == null)
         return false;
     return this.dateOfBirth.getFullYear() >= 1981;
-}, () => ((_this: ExParam) => ["=>", [_this], [">=", ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []], ["c", 1981]]])(["p", "_this"]));`
+}, { __quoted: () => ((_this: ExParam) => ["=>", [_this], [">=", ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []], ["c", 1981]]])(["p", "_this"]) })
+
+;`
         );
     });
 
-    // The emitted thunk is a ZERO-parameter arrow, so a second pass must not mistake it for an explicit
-    // expression and quote it again.
-    test('withQuoted leaves an already-emitted thunk alone', () => {
+    test('what runs keeps its own quoted lambdas, and the tree reads through them', () => {
         assertSimpleTransform(
-            `interface Person { dateOfBirth: Date; }
-Person.prototype.isOld = withQuoted(function (this: Person) { return true; }, () => ["=>", [], ["c", true]] as any);`,
-            `interface Person { dateOfBirth: Date; }
-Person.prototype.isOld = withQuoted(function (this: Person) { return true; }, () => ["=>", [], ["c", true]] as any);`
+            `const big = q((a: { items: { n: number }[] }) => test(q((b: number) => b > 1)));`,
+            `const big = Object.assign((a: { items: { n: number }[] }) => test(Object.assign((b: number) => b > 1, { __quoted: () => ((b: ExParam) => ["=>", [b], [">", b, ["c", 1]]])(["p", "b"]) })), { __quoted: () => ((a: ExParam) => ["=>", [a], ["()", ["c", test], [((b: ExParam) => ["=>", [b], [">", b, ["c", 1]]])(["p", "b"])]]])(["p", "a"]) });`
         );
     });
+
     test('does not add an ExParam import (type-only, erased at JS emit)', () => {
         // The quote body's `(a: ExParam) =>` is a type annotation only; it is
         // stripped when tsc emits JS, so the transformer intentionally leaves the
@@ -305,7 +301,7 @@ Person.prototype.isOld = withQuoted(function (this: Person) { return true; }, ()
         assertFullTransform(
             `import { ExLambda, Quoted } from "quote-transformer/quoted";
 function test<T extends Function>(exp: Quoted<T>): T { return exp(); }
-test((a: number) => a + 1);`,
+test(q((a: number) => a + 1));`,
             `import { ExLambda, Quoted } from "quote-transformer/quoted";
 function test<T extends Function>(exp: Quoted<T>): T { return exp(); }
 test(Object.assign((a: number) => a + 1, {
@@ -396,8 +392,8 @@ registerObject(UserMessage, "UserMessage", __fileInfo);`
 });
 
 describe('init() symbol-declaration transform', () => {
-    // Minimal Symbol hierarchy so the type checker can base-walk the kind:
-    // ExecuteSymbol/… base-walk to OperationSymbol (the class extending Symbol), which is
+    // Minimal Symbol hierarchy. The class is picked by the NAME of the declared type:
+    // ExecuteSymbol/… stand for OperationSymbol (the class extending Symbol), which is
     // emitted as the value ref passed to init(). Declared inline here, so it's already in
     // scope — no value-import is injected (that only happens for imported Symbol classes).
     const SYM_DECL =
@@ -407,20 +403,20 @@ describe('init() symbol-declaration transform', () => {
         `class OperationSymbol extends Symbol { }\n` +
         `interface ExecuteSymbol<T> extends OperationSymbol { _execute_: T; }\n` +
         `interface DeleteSymbol<T> extends OperationSymbol { _delete_: T; }\n` +
-        `interface ConstructSymbol_Simple<T> extends OperationSymbol { _construct_: T; }\n` +
+        `interface ConstructSymbol<T> extends OperationSymbol { _construct_: T; }\n` +
         `class UserEntity { id: number; }\n`;
 
     test('init() injects the Symbol class + key + __fileInfo for each namespace member', () => {
         assertSimpleTransform(
             SYM_DECL +
             `export namespace UserOperation {
-    export const Create: ConstructSymbol_Simple<UserEntity> = init();
+    export const Create: ConstructSymbol<UserEntity> = init();
     export const Save: ExecuteSymbol<UserEntity> = init();
     export const Delete: DeleteSymbol<UserEntity> = init();
 }`,
             SYM_DECL +
             `export namespace UserOperation {
-    export const Create: ConstructSymbol_Simple<UserEntity> = init(OperationSymbol, "UserOperation.Create", __fileInfo);
+    export const Create: ConstructSymbol<UserEntity> = init(OperationSymbol, "UserOperation.Create", __fileInfo);
     export const Save: ExecuteSymbol<UserEntity> = init(OperationSymbol, "UserOperation.Save", __fileInfo);
     export const Delete: DeleteSymbol<UserEntity> = init(OperationSymbol, "UserOperation.Delete", __fileInfo);
 }`
@@ -452,14 +448,12 @@ describe('init() symbol-declaration transform', () => {
 
 describe('constructor arguments', () => {
 
-    // `new StateValidator(Entity, a => a.status, …)`: an arrow handed to a Quoted<T> CONSTRUCTOR parameter is
-    // quoted exactly as one handed to a call.
-    test('an arrow passed to a Quoted<T> constructor parameter is quoted', () => {
+    test('a quoted arrow passed to a constructor', () => {
         const result = transformSource(HEADER + `
 class Holder<T extends Function> { constructor(readonly exp: Quoted<T>, readonly plain: T) { } }
-new Holder((a: { name: string }) => a.name, (b: { name: string }) => b.name);`);
+new Holder(q((a: { name: string }) => a.name), (b: { name: string }) => { return b.name; });`);
         const body = normalize(result).slice(normalize(getPrintedHeader()).length);
-        assert.match(body, /new Holder\(Object\.assign\(\(a: \{\s*name: string;\s*\}\) => a\.name, \{\s*__quoted:/);
-        assert.doesNotMatch(body, /Object\.assign\(\(b:/, "a plain parameter stays a plain arrow");
+        assert.match(body, /new Holder\(Object\.assign\(\(a: \{\s*name: string;?\s*\}\) => a\.name, \{\s*__quoted:/);
+        assert.doesNotMatch(body, /Object\.assign\(\(b:/, "a block body stays a plain arrow");
     });
 });

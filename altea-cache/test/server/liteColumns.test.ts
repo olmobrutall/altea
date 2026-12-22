@@ -119,7 +119,7 @@ describe("LiteColumnsFinder", () => {
             }
         }
         registerCustomLite(EmployeeEntity, DepartmentIdLite,
-            e => new DepartmentIdLite(e.id, e.toString(), e.department == null ? null : e.department!.id.toString()), false);
+            q(e => new DepartmentIdLite(e.id, e.toString(), e.department == null ? null : e.department!.id.toString())), false);
 
         const table = sb.schema.table(EmployeeEntity);
         const plan = planLiteColumns(EmployeeEntity, table, DepartmentIdLite);
@@ -149,7 +149,7 @@ describe("LiteColumnsFinder", () => {
             }
         }
         registerCustomLite(EmployeeEntity, NavigatingLite,
-            e => new NavigatingLite(e.id, e.toString(), e.department.entity.name), false);
+            q(e => new NavigatingLite(e.id, e.toString(), e.department.entity.name)), false);
 
         test("navigating a reference is refused", () => {
             assert.throws(

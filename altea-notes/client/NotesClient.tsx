@@ -23,12 +23,12 @@ export namespace NotesClient {
             .withView(() => import("./Templates/Note"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(n => n.id),
-                    token(n => n.createdBy),
-                    token(n => n.creationDate),
-                    token(n => n.title),
-                    token(n => n.text),
-                    token(n => n.target),
+                    token(q(n => n.id)),
+                    token(q(n => n.createdBy)),
+                    token(q(n => n.creationDate)),
+                    token(q(n => n.title)),
+                    token(q(n => n.text)),
+                    token(q(n => n.target)),
                 ],
             }))
             // `From<Entity>` puts the button on every type, so visibility is per type (Signum's
@@ -45,9 +45,9 @@ export namespace NotesClient {
         cb.configure(NoteTypeSymbol)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(t => t.id),
-                    token(t => t.name),
-                    token(t => t.key),
+                    token(q(t => t.id)),
+                    token(q(t => t.name)),
+                    token(q(t => t.key)),
                 ],
             }));
 
@@ -55,7 +55,7 @@ export namespace NotesClient {
             QuickLinkClient.registerGlobalQuickLink(entityType => Promise.resolve([
                 new QuickLinkExplore(NoteEntity,
                     ctx => NoteEntity.findOptions(token => ({
-                        filterOptions: [{ token: token(n => n.target), value: ctx.lite }],
+                        filterOptions: [{ token: token(q(n => n.target)), value: ctx.lite }],
                     })),
                     {
                         isVisible: couldHaveNotes(entityType),

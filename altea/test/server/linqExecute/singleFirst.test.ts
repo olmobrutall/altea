@@ -36,21 +36,21 @@ describe.skipIf(!hasDb)("SingleFirstTest", () => {
     // var bands4b = Database.Query<BandEntity>().Select(b => new { b.Name, Member = b.Members.SingleEx(a => a.Sex == Sex.Female).Name }).ToList();
     test("SelectFirstOrDefault", async () => {
         const bandsCount = await table(BandEntity)
-            .map(b => ({ name: b.name, members: b.members.map(a => ({ name: a.member.name, sex: a.member.sex })).map(p => p.name + " (" + p.sex + ")").join("\n") }))
+            .map(q(b => ({ name: b.name, members: b.members.map(a => ({ name: a.member.name, sex: a.member.sex })).map(p => p.name + " (" + p.sex + ")").join("\n") })))
             .toArray();
         assert.ok(bandsCount.every(b => typeof b.members === "string"));
 
         // Collection-level terminals (firstOrNull/first/singleOrNull/single) inside a projection
         // lower to a correlated APPLY (the UniqueRequest feature).
-        const bands1 = await table(BandEntity).map(b => ({ name: b.name, member: b.members.firstOrNull()!.member.name })).toArray();
-        const bands2 = await table(BandEntity).map(b => ({ name: b.name, member: b.members.first().member.name })).toArray();
-        const bands3 = await table(BandEntity).map(b => ({ name: b.name, member: b.members.singleOrNull()!.member.name })).toArray();
-        const bands4 = await table(BandEntity).map(b => ({ name: b.name, member: b.members.single().member.name })).toArray();
+        const bands1 = await table(BandEntity).map(q(b => ({ name: b.name, member: b.members.firstOrNull()!.member.name }))).toArray();
+        const bands2 = await table(BandEntity).map(q(b => ({ name: b.name, member: b.members.first().member.name }))).toArray();
+        const bands3 = await table(BandEntity).map(q(b => ({ name: b.name, member: b.members.singleOrNull()!.member.name }))).toArray();
+        const bands4 = await table(BandEntity).map(q(b => ({ name: b.name, member: b.members.single().member.name }))).toArray();
 
-        const bands1b = await table(BandEntity).map(b => ({ name: b.name, member: b.members.firstOrNull(a => a.member.sex == Sex.Female)!.member.name })).toArray();
-        const bands2b = await table(BandEntity).map(b => ({ name: b.name, member: b.members.first(a => a.member.sex == Sex.Female).member.name })).toArray();
-        const bands3b = await table(BandEntity).map(b => ({ name: b.name, member: b.members.singleOrNull(a => a.member.sex == Sex.Female)!.member.name })).toArray();
-        const bands4b = await table(BandEntity).map(b => ({ name: b.name, member: b.members.single(a => a.member.sex == Sex.Female).member.name })).toArray();
+        const bands1b = await table(BandEntity).map(q(b => ({ name: b.name, member: b.members.firstOrNull(a => a.member.sex == Sex.Female)!.member.name }))).toArray();
+        const bands2b = await table(BandEntity).map(q(b => ({ name: b.name, member: b.members.first(a => a.member.sex == Sex.Female).member.name }))).toArray();
+        const bands3b = await table(BandEntity).map(q(b => ({ name: b.name, member: b.members.singleOrNull(a => a.member.sex == Sex.Female)!.member.name }))).toArray();
+        const bands4b = await table(BandEntity).map(q(b => ({ name: b.name, member: b.members.single(a => a.member.sex == Sex.Female).member.name }))).toArray();
         assert.ok(Array.isArray(bands1) && Array.isArray(bands2) && Array.isArray(bands3) && Array.isArray(bands4));
         assert.ok(Array.isArray(bands1b) && Array.isArray(bands2b) && Array.isArray(bands3b) && Array.isArray(bands4b));
     });
@@ -58,30 +58,30 @@ describe.skipIf(!hasDb)("SingleFirstTest", () => {
     // Database.Query<BandEntity>().Where(b => b.Members.OrderBy(a => a.Sex).Select(a => a.Sex).FirstEx() == Sex.Male).Select(a => a.Name).ToList();
     test("SelectSingleCellWhere", async () => {
         const list = await table(BandEntity)
-            .filter(b => b.members.orderBy(a => a.member.sex).map(a => a.member.sex).first() == Sex.Male)
-            .map(a => a.name)
+            .filter(q(b => b.members.orderBy(a => a.member.sex).map(a => a.member.sex).first() == Sex.Male))
+            .map(q(a => a.name))
             .toArray();
         assert.ok(Array.isArray(list));
     });
 
     // Database.Query<BandEntity>().Select(b => new { FirstName = b.Members.Select(m => m.Name).FirstEx(), FirstOrDefaultName = b.Members.Select(m => m.Name).FirstOrDefault(), SingleName = b.Members.Select(m => m.Name).SingleEx(), SingleOrDefaultName = b.Members.Select(m => m.Name).SingleOrDefaultEx() }).ToList();
     test("SelectSingleCellSingle", async () => {
-        const list = await table(BandEntity).map(b => ({
+        const list = await table(BandEntity).map(q(b => ({
             firstName: b.members.map(m => m.member.name).first(),
             firstOrDefaultName: b.members.map(m => m.member.name).firstOrNull(),
             singleName: b.members.map(m => m.member.name).single(),
             singleOrDefaultName: b.members.map(m => m.member.name).singleOrNull(),
-        })).toArray();
+        }))).toArray();
         assert.ok(Array.isArray(list));
     });
 
     // var query = Database.Query<BandEntity>().Select(b => new { b.Members.FirstEx().Name, b.Members.FirstEx().Dead, b.Members.FirstEx().Sex }); query.ToList(); Assert.Equal(1, query.QueryText().CountRepetitions(IsPostgres ? "LATERAL" : "APPLY"));
     test("SelectDoubleSingle", async () => {
-        const query = table(BandEntity).map(b => ({
+        const query = table(BandEntity).map(q(b => ({
             name: b.members.first().member.name,
             dead: b.members.first().member.dead,
             sex: b.members.first().member.sex,
-        }));
+        })));
         await query.toArray();
 
         // The three .first() member accesses share ONE correlated apply (dedup) — CROSS APPLY on
@@ -97,12 +97,12 @@ describe.skipIf(!hasDb)("SingleFirstTest", () => {
     // (over-dedup: it failed to tell `> 100` from `< 100`) nor four (no dedup). Guards the
     // canonical-signature key against similar-but-different predicates.
     test("SelectTwoDistinctFirstOrDefault", async () => {
-        const query = table(AlbumEntity).map(a => ({
+        const query = table(AlbumEntity).map(q(a => ({
             longName: a.songs.firstOrNull(s => s.seconds! > 100)!.name,
             longIndex: a.songs.firstOrNull(s => s.seconds! > 100)!.index,
             shortName: a.songs.firstOrNull(s => s.seconds! < 100)!.name,
             shortIndex: a.songs.firstOrNull(s => s.seconds! < 100)!.index,
-        }));
+        })));
         const rows = await query.toArray();
         assert.ok(Array.isArray(rows));
 
@@ -117,7 +117,7 @@ describe.skipIf(!hasDb)("SingleFirstTest", () => {
     // var neasted = (from b in Database.Query<BandEntity>() select b.Members.Select(a => a.Sex).FirstOrDefault()).ToList();
     test("SelecteNestedFirstOrDefault", async () => {
         const neasted = await table(BandEntity)
-            .map(b => b.members.map(a => a.member.sex).firstOrNull())
+            .map(q(b => b.members.map(a => a.member.sex).firstOrNull()))
             .toArray();
         assert.ok(Array.isArray(neasted));
     });
@@ -125,7 +125,7 @@ describe.skipIf(!hasDb)("SingleFirstTest", () => {
     // var neasted = (from b in Database.Query<BandEntity>() select b.Members.Where(a => a.Name.StartsWith("a")).Select(a => (Sex?)a.Sex).FirstOrDefault()).ToList();
     test("SelecteNestedFirstOrDefaultNullify", async () => {
         const neasted = await table(BandEntity)
-            .map(b => b.members.filter(a => a.member.name.startsWith("a")).map(a => (a.member.sex as Sex | null)).firstOrNull())
+            .map(q(b => b.members.filter(a => a.member.name.startsWith("a")).map(a => (a.member.sex as Sex | null)).firstOrNull()))
             .toArray();
         assert.ok(Array.isArray(neasted));
     });
@@ -138,19 +138,19 @@ describe.skipIf(!hasDb)("SingleFirstTest", () => {
         const result = await table(LabelEntity)
             .innerJoin(
                 table(AlbumEntity),
-                lab => lab,
-                al => al.label,
-                (lab, al) => ({ lab, al }))
-            .groupBy(x => ({ id: x.lab.id, name: x.lab.name }), x => x.al)
-            .map(g => ({
+                q(lab => lab),
+                q(al => al.label),
+                q((lab, al) => ({ lab, al })))
+            .groupBy(q(x => ({ id: x.lab.id, name: x.lab.name })), q(x => x.al))
+            .map(q(g => ({
                 id: g.key.id,
                 name: g.key.name,
                 numExecutions: (g.elements.length as number | null),
                 lastExecution: table(AlbumEntity)
-                    .filter(al2 => (al2.id as number | null) == g.elements.map(a => (a.id as number | null)).max())
-                    .map(al2 => al2.toLite())
+                    .filter(q(al2 => (al2.id as number | null) == g.elements.map(a => (a.id as number | null)).max()))
+                    .map(q(al2 => al2.toLite()))
                     .firstOrNull(),
-            }))
+            })))
             .toArray();
         assert.ok(Array.isArray(result));
     });
@@ -164,8 +164,8 @@ describe.skipIf(!hasDb)("SingleFirstTest", () => {
     // var firstMembers = Database.Query<BandEntity>().Where(a => a.Members.FirstEx().Name.StartsWith("a")).Select(a => a.Members.FirstEx()).ToList();
     test("FirstInSelectAndWhere", async () => {
         const firstMembers = await table(BandEntity)
-            .filter(a => a.members.first().member.name.startsWith("a"))
-            .map(a => a.members.first())
+            .filter(q(a => a.members.first().member.name.startsWith("a")))
+            .map(q(a => a.members.first()))
             .toArray();
         assert.ok(Array.isArray(firstMembers));
     });
@@ -177,11 +177,11 @@ describe.skipIf(!hasDb)("SingleFirstTest", () => {
         // michael.inDB(selector) expands to a correlated single-row subquery (the InDB bridge);
         // used inside a collection filter whose count()/some() lowers to a correlated APPLY.
         const result = await table(BandEntity)
-            .map(a => ({
+            .map(q(a => ({
                 id: a.id,
-                count: a.members.filter(m => m.member.sex == michael.inDB(x => x.sex)).length,
-                any: a.members.filter(m => m.member.sex == michael.inDB(x => x.sex)).some(a => a.member.name.startsWith("a")),
-            }))
+                count: a.members.filter(m => m.member.sex == michael.inDB(q(x => x.sex))).length,
+                any: a.members.filter(m => m.member.sex == michael.inDB(q(x => x.sex))).some(a => a.member.name.startsWith("a")),
+            })))
             .toArray();
         assert.ok(Array.isArray(result));
         assert.ok(michael != null);

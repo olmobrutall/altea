@@ -12,7 +12,7 @@ export default function ADGroup(p: { ctx: TypeContext<ADGroupEntity> }): React.J
     const ctx = p.ctx;
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(n => n.displayName)} />
+            <AutoLine ctx={ctx.subCtx(q(n => n.displayName))} />
             <SearchValueLine ctx={ctx} findOptions={{
                 queryName: ActiveDirectoryUsersRowModel,
                 filterOptions: [{ token: "inGroup", value: ctx.value }],

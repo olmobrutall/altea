@@ -528,7 +528,7 @@ export function FilterTextArea(p: {
 // ---- Domain-restricted filter-value pickers (Signum's getDomainFindOptions) ----
 // A Lite/entity filter-value picker can be DOMAIN-restricted: when the query ALREADY filters an ancestor
 // entity's domain field to a value, the picker only offers entities whose OWN domain field matches. E.g.
-// with `Finder.registerDomainForTokens(NeighborhoodEntity, n => n.city)`, a Neighborhood filter is
+// with `Finder.registerDomainForTokens(NeighborhoodEntity, q(n => n.city))`, a Neighborhood filter is
 // restricted to the City already filtered elsewhere in the same query. Dormant until an app registers a
 // domain (eastwind registers none yet), but kept faithful to Signum so it lights up when one does.
 //

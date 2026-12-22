@@ -37,19 +37,19 @@ export default function WorkflowScript(p: { ctx: TypeContext<WorkflowScriptEntit
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(d => d.name)} />
-            <EntityLine ctx={ctx.subCtx(d => d.mainEntityType)}
+            <AutoLine ctx={ctx.subCtx(q(d => d.name))} />
+            <EntityLine ctx={ctx.subCtx(q(d => d.mainEntityType))}
                 onChange={handleMainEntityTypeChange}
                 autocomplete={new LiteAutocompleteConfig((signal, str) =>
                     WorkflowClient.API.findMainEntityType({ subString: str, count: 5 }, signal))}
                 find={false} />
             {cleanName != null && ctx.value.eval != null && <>
-                <EvalLine ctx={ctx.subCtx(d => d.eval)}
+                <EvalLine ctx={ctx.subCtx(q(d => d.eval))}
                     parameters={`e: ${cleanName}, ctx: WorkflowScriptContext`}
                     returnType="void" isAsync
                     declarations={ctx.value.eval.customTypesTS?.trim() ? ctx.value.eval.customTypesTS.split("\n") : undefined} />
-                <AutoLine ctx={ctx.subCtx(d => d.eval.customTypesTS)} onChange={forceUpdate} />
-                {isLegacyMode() && <AutoLine ctx={ctx.subCtx(d => d.eval.customTypesCS)} />}
+                <AutoLine ctx={ctx.subCtx(q(d => d.eval.customTypesTS))} onChange={forceUpdate} />
+                {isLegacyMode() && <AutoLine ctx={ctx.subCtx(q(d => d.eval.customTypesCS))} />}
             </>}
         </div>
     );

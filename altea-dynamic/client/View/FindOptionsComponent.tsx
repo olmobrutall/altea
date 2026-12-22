@@ -286,13 +286,13 @@ export function FindOptionsComponent(p: FindOptionsComponentProps): React.JSX.El
 
             {fo.queryName &&
                 <div>
-                    <FilterOptionsComponent dn={dn} binding={Binding.create(fo, f => f.filterOptions)} queryKey={fo.queryName} refreshView={forceUpdate} extraButtons={() =>
-                        <ExpressionOrValueComponent dn={dn} binding={Binding.create(fo, f => f.includeDefaultFilters)} refreshView={forceUpdate} type="boolean" defaultValue={null} />
+                    <FilterOptionsComponent dn={dn} binding={Binding.create(fo, q(f => f.filterOptions))} queryKey={fo.queryName} refreshView={forceUpdate} extraButtons={() =>
+                        <ExpressionOrValueComponent dn={dn} binding={Binding.create(fo, q(f => f.includeDefaultFilters))} refreshView={forceUpdate} type="boolean" defaultValue={null} />
                     } />
-                    <ColumnOptionsComponent dn={dn} binding={Binding.create(fo, f => f.columnOptions)} queryKey={fo.queryName} refreshView={forceUpdate} extraButtons={() =>
-                        <ExpressionOrValueComponent dn={dn} binding={Binding.create(fo, f => f.columnOptionsMode)} refreshView={forceUpdate} type="string" options={Enum.values(ColumnOptionsMode) as string[]} defaultValue={"Add"} />
+                    <ColumnOptionsComponent dn={dn} binding={Binding.create(fo, q(f => f.columnOptions))} queryKey={fo.queryName} refreshView={forceUpdate} extraButtons={() =>
+                        <ExpressionOrValueComponent dn={dn} binding={Binding.create(fo, q(f => f.columnOptionsMode))} refreshView={forceUpdate} type="string" options={Enum.values(ColumnOptionsMode) as string[]} defaultValue={"Add"} />
                     } />
-                    <OrderOptionsComponent dn={dn} binding={Binding.create(fo, f => f.orderOptions)} queryKey={fo.queryName} refreshView={forceUpdate} />
+                    <OrderOptionsComponent dn={dn} binding={Binding.create(fo, q(f => f.orderOptions))} queryKey={fo.queryName} refreshView={forceUpdate} />
                     <PaginationComponent dn={dn} findOptions={fo} refreshView={forceUpdate} />
                 </div>}
         </div>
@@ -508,10 +508,10 @@ class FilterOptionsComponent extends BaseOptionsComponent<FilterOptionExpr> {
                     onChange={newToken => this.handleColumnChange(item, newToken)}
                     queryKey={this.props.queryKey}
                     subTokenOptions={SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement} hideLabel={true} /></td>
-                <td>{item.parsedToken && <ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, f => f.operation)} type="string" defaultValue={null} options={getFilterOperations(item.parsedToken) as string[]} />}</td>
-                <td>{item.parsedToken && <ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, f => f.value)} type={FilterOptionsComponent.getValueType(item.parsedToken)} defaultValue={null} />}</td>
-                <td><ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, f => f.frozen)} type="boolean" defaultValue={false} /></td>
-                <td><ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, f => f.applicable)} type="boolean" defaultValue={true} /></td>
+                <td>{item.parsedToken && <ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, q(f => f.operation))} type="string" defaultValue={null} options={getFilterOperations(item.parsedToken) as string[]} />}</td>
+                <td>{item.parsedToken && <ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, q(f => f.value))} type={FilterOptionsComponent.getValueType(item.parsedToken)} defaultValue={null} />}</td>
+                <td><ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, q(f => f.frozen))} type="boolean" defaultValue={false} /></td>
+                <td><ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, q(f => f.applicable))} type="boolean" defaultValue={true} /></td>
             </tr>
         );
     }
@@ -571,8 +571,8 @@ class OrderOptionsComponent extends BaseOptionsComponent<OrderOptionExpr> {
                 <td><QueryTokenBuilderString label="columnName" parsedToken={item.parsedToken} token={item.token}
                     onChange={newToken => this.handleColumnChange(item, newToken)} queryKey={this.props.queryKey}
                     subTokenOptions={SubTokensOptions.CanElement} hideLabel={true} /></td>
-                <td>{item.parsedToken && !item.parsedToken.type.is(EmbeddedEntity) && <ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, f => f.orderType)} type="string" defaultValue={null} options={Enum.values(OrderType) as string[]} />}</td>
-                <td><ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, f => f.applicable)} type="boolean" defaultValue={true} /></td>
+                <td>{item.parsedToken && !item.parsedToken.type.is(EmbeddedEntity) && <ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, q(f => f.orderType))} type="string" defaultValue={null} options={Enum.values(OrderType) as string[]} />}</td>
+                <td><ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, q(f => f.applicable))} type="boolean" defaultValue={true} /></td>
             </tr>
         );
     }
@@ -615,8 +615,8 @@ class ColumnOptionsComponent extends BaseOptionsComponent<ColumnOptionExpr> {
                         subTokenOptions={SubTokensOptions.CanElement | SubTokensOptions.CanOperation | SubTokensOptions.CanManual}
                         hideLabel={true} />
                 </td>
-                <td>{item.parsedToken && <ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, f => f.displayName)} type="string" defaultValue={null} />}</td>
-                <td><ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, f => f.applicable)} type="boolean" defaultValue={true} /></td>
+                <td>{item.parsedToken && <ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, q(f => f.displayName))} type="string" defaultValue={null} />}</td>
+                <td><ExpressionOrValueComponent dn={dn} hideLabel={true} refreshView={() => this.forceUpdate()} binding={Binding.create(item, q(f => f.applicable))} type="boolean" defaultValue={true} /></td>
             </tr>
         );
     }
@@ -634,11 +634,11 @@ function PaginationComponent(p: { findOptions: FindOptionsExpr; dn: DesignerNode
     return (
         <fieldset>
             <legend>Pagination</legend>
-            <ExpressionOrValueComponent dn={dn} refreshView={p.refreshView} binding={Binding.create(fo, f => f.paginationMode)} type="string" options={Enum.values(PaginationMode) as string[]} defaultValue={null} allowsExpression={false} />
+            <ExpressionOrValueComponent dn={dn} refreshView={p.refreshView} binding={Binding.create(fo, q(f => f.paginationMode))} type="string" options={Enum.values(PaginationMode) as string[]} defaultValue={null} allowsExpression={false} />
             {(mode === "Firsts" || mode === "Paginate") &&
-                <ExpressionOrValueComponent dn={dn} refreshView={p.refreshView} binding={Binding.create(fo, f => f.elementsPerPage)} type="number" defaultValue={null} />}
+                <ExpressionOrValueComponent dn={dn} refreshView={p.refreshView} binding={Binding.create(fo, q(f => f.elementsPerPage))} type="number" defaultValue={null} />}
             {mode === "Paginate" &&
-                <ExpressionOrValueComponent dn={dn} refreshView={p.refreshView} binding={Binding.create(fo, f => f.currentPage)} type="number" defaultValue={null} />}
+                <ExpressionOrValueComponent dn={dn} refreshView={p.refreshView} binding={Binding.create(fo, q(f => f.currentPage))} type="number" defaultValue={null} />}
         </fieldset>
     );
 }

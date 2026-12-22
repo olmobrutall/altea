@@ -22,9 +22,9 @@ const NUMERIC_OID = 1700;
 
 export async function getDatabaseDescription(): Promise<Map<string, DiffTable>> {
     const tables = await view(PgNamespace)
-        .filter(ns => !ns.isInternal())
-        .flatMap(ns => ns.tables().map(t => ({ ns, t })))
-        .map(x => DiffTable.create({
+        .filter(q(ns => !ns.isInternal()))
+        .flatMap(q(ns => ns.tables().map(q(t => ({ ns, t })))))
+        .map(q(x => DiffTable.create({
             schemaName: x.ns.nspname,
             tableName: x.t.relname,
             owner: x.t.owner().$v!.rolname,
@@ -36,18 +36,18 @@ export async function getDatabaseDescription(): Promise<Map<string, DiffTable>> 
             // empty set projects a NULL-filled sentinel row rather than a null object, so map the
             // sentinel (null tgname) back to null. tgargs (the raw bytea) is decoded below.
             versioningTrigger: x.t.triggers()
-                .filter(tr => tr.proc().$v.proname == "versioning")
-                .map(tr => tr.tgname == null ? null : ({ tgname: tr.tgname, tgargsRaw: tr.tgargs }))
+                .filter(q(tr => tr.proc().$v.proname == "versioning"))
+                .map(q(tr => tr.tgname == null ? null : ({ tgname: tr.tgname, tgargsRaw: tr.tgargs })))
                 .firstOrNull().$v,
 
             primaryKeyName: x.t.constraints()
-                .filter(c => c.contype == "p")
-                .map(c => c.conname)
+                .filter(q(c => c.contype == "p"))
+                .map(q(c => c.conname))
                 .firstOrNull().$v,
 
             columns: x.t.attributes()
-                .filter(a => !a.attisdropped && a.attnum > 0)
-                .map(a => DiffColumn.create({
+                .filter(q(a => !a.attisdropped && a.attnum > 0))
+                .map(q(a => DiffColumn.create({
                     name: a.attname,
                     typeName: a.type().$v.typname,
                     nullable: !a.attnotnull,
@@ -64,12 +64,12 @@ export async function getDatabaseDescription(): Promise<Map<string, DiffTable>> 
                     // clause, not a DEFAULT — reading it as a default would make the synchronizer
                     // churn (drop/re-add a phantom default), so skip it for generated columns.
                     defaultDefinition: a.attgenerated == "s" ? null : PostgresFunctions.pg_get_expr(a.attrDef().$v!.adbin, a.attrelid),
-                }))
+                })))
                 .toArray().$v,
 
             multiForeignKeys: x.t.constraints()
-                .filter(c => c.contype == "f")
-                .map(fk => DiffForeignKey.create({
+                .filter(q(c => c.contype == "f"))
+                .map(q(fk => DiffForeignKey.create({
                     schemaName: x.ns.nspname,
                     conname: fk.conname,
                     targetSchema: fk.targetTable().$v.namespace().$v.nspname,
@@ -77,29 +77,29 @@ export async function getDatabaseDescription(): Promise<Map<string, DiffTable>> 
                     // generate_subscripts(conkey, 1) iterates the FK's columns (Signum); conkey[i]
                     // / confkey[i] give the parent/referenced attnums, resolved to names via the
                     // attribute tables.
-                    columns: generateSubscripts(fk.conkey, 1).map(i => DiffForeignKeyColumn.create({
-                        parent: x.t.attributes().single(c => c.attnum == fk.conkey[i]).$v.attname,
-                        referenced: fk.targetTable().$v.attributes().single(c => c.attnum == fk.confkey[i]).$v.attname,
-                    })).toArray().$v,
-                }))
+                    columns: generateSubscripts(fk.conkey, 1).map(q(i => DiffForeignKeyColumn.create({
+                        parent: x.t.attributes().single(q(c => c.attnum == fk.conkey[i])).$v.attname,
+                        referenced: fk.targetTable().$v.attributes().single(q(c => c.attnum == fk.confkey[i])).$v.attname,
+                    }))).toArray().$v,
+                })))
                 .toArray().$v,
 
             indices: x.t.indices()
-                .map(ix => DiffIndex.create({
+                .map(q(ix => DiffIndex.create({
                     indexName: ix.class().$v.relname,
                     isUnique: ix.indisunique,
                     isPrimary: ix.indisprimary,
                     filterDefinition: PostgresFunctions.pg_get_expr(ix.indpred, ix.indrelid),
                     // indkey is a 0-based int2vector; generate_subscripts yields 0..n-1, and a
                     // subscript >= indnkeyatts is an INCLUDE column (Signum).
-                    columns: generateSubscripts(ix.indkey, 1).map(i => DiffIndexColumn.create({
+                    columns: generateSubscripts(ix.indkey, 1).map(q(i => DiffIndexColumn.create({
                         index: i,
-                        columnName: x.t.attributes().single(a => a.attnum == ix.indkey[i]).$v.attname,
+                        columnName: x.t.attributes().single(q(a => a.attnum == ix.indkey[i])).$v.attname,
                         included: i >= ix.indnkeyatts,
-                    })).toArray().$v,
-                }))
+                    }))).toArray().$v,
+                })))
                 .toArray().$v,
-        }))
+        })))
         .toArray();
 
     // Decode each versioning trigger's tgargs (Signum's ParseVersionFunctionParam, done client-
@@ -116,8 +116,8 @@ export async function getDatabaseDescription(): Promise<Map<string, DiffTable>> 
 // Signum's PostgresCatalogSchema.GetSchemaNames.
 export async function getSchemaNames(): Promise<Map<string, DiffSchema>> {
     const schemas = await view(PgNamespace)
-        .filter(ns => !ns.isInternal())
-        .map(ns => ({ schemaName: ns.nspname, owner: ns.owner().$v!.rolname }))
+        .filter(q(ns => !ns.isInternal()))
+        .map(q(ns => ({ schemaName: ns.nspname, owner: ns.owner().$v!.rolname })))
         .toArray();
 
     return schemas.map(s => DiffSchema.create(s)).toMap(s => s.name.toString());

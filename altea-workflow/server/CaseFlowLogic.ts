@@ -32,7 +32,7 @@ export namespace CaseFlowLogic {
         const gr = await WorkflowLogic.getWorkflowNodeGraph(caseEntity.workflow.toLite());
 
         // The averages are two queries over the workflow's nodes.
-        // NOTE the two loops query directly rather than through the `withQuoted` members
+        // NOTE the two loops query directly rather than through the `q` members
         // (`workflow.workflowActivities()`, `a.averageDuration()`): those are QUERY-ONLY in altea — the
         // transformer emits the quoted AST beside the body and leaves the body's inner lambdas unstamped, so
         // calling one in memory THROWS — see port/Workflow.md.
@@ -40,26 +40,26 @@ export namespace CaseFlowLogic {
         const averages = new Map<string, number | null>();
 
         const activityAverages = await table(WorkflowActivityEntity)
-            .filter(a => a.lane.pool.workflow.is(workflow))
-            .map(a => ({
+            .filter(q(a => a.lane.pool.workflow.is(workflow)))
+            .map(q(a => ({
                 node: a.toLite(),
-                average: table(CaseActivityEntity).filter(ca => ca.workflowActivity.is(a)).avg(ca => ca.duration),
-            }))
+                average: table(CaseActivityEntity).filter(q(ca => ca.workflowActivity.is(a))).avg(q(ca => ca.duration)),
+            })))
             .toArray();
         for (const row of activityAverages)
             averages.set(row.node.key(), row.average as unknown as number | null);
 
         const eventAverages = await table(WorkflowEventEntity)
-            .filter(e => e.lane.pool.workflow.is(workflow) && e.type === WorkflowEventType.IntermediateTimer)
-            .map(e => ({
+            .filter(q(e => e.lane.pool.workflow.is(workflow) && e.type === WorkflowEventType.IntermediateTimer))
+            .map(q(e => ({
                 node: e.toLite(),
-                average: table(CaseActivityEntity).filter(ca => ca.workflowActivity.is(e)).avg(ca => ca.duration),
-            }))
+                average: table(CaseActivityEntity).filter(q(ca => ca.workflowActivity.is(e))).avg(q(ca => ca.duration)),
+            })))
             .toArray();
         for (const row of eventAverages)
             averages.set(row.node.key(), row.average as unknown as number | null);
 
-        const activityRows = await table(CaseActivityEntity).filter(a => a.case.is(caseEntity)).toArray();
+        const activityRows = await table(CaseActivityEntity).filter(q(a => a.case.is(caseEntity))).toArray();
         const caseActivities = new Map<string, CaseActivityStats>();
 
         for (const ca of activityRows) {
@@ -75,7 +75,7 @@ export namespace CaseFlowLogic {
                 workflowEventType: we?.type ?? null,
                 subWorkflow: wa?.subWorkflow?.workflow.toLite() ?? null,
                 bpmnElementId: node.bpmnElementId,
-                notifications: (await table(CaseNotificationEntity).filter(n => n.caseActivity.is(ca)).count()) as never,
+                notifications: (await table(CaseNotificationEntity).filter(q(n => n.caseActivity.is(ca))).count()) as never,
                 startDate: ca.startDate.toString(),
                 doneDate: ca.doneDate?.toString() ?? null,
                 doneType: ca.doneType,
@@ -298,20 +298,20 @@ export namespace CaseFlowLogic {
         const caseLite = caseEntity.toLite();
 
         const wet = await table(OperationLogEntity)
-            .filter(l => l.operation.key === fromTaskKey && l.target!.is(caseLite))
-            .map(l => l.origin)
+            .filter(q(l => l.operation.key === fromTaskKey && l.target!.is(caseLite)))
+            .map(q(l => l.origin))
             .singleOrNull();
 
         if (wet != null) {
             const taskLite = wet as Lite<InstanceType<typeof WorkflowEventTaskEntity>>;
             const eventLite = await table(WorkflowEventTaskEntity)
-                .filter(a => a.id === taskLite.id).map(a => a.event).singleOrNull();
+                .filter(q(a => a.id === taskLite.id)).map(q(a => a.event)).singleOrNull();
             return eventLite == null ? null : gr.getEvent(eventLite);
         }
 
         const registerKey = CaseActivityOperation.Register.key;
         const register = await table(OperationLogEntity)
-            .some(l => l.operation.key === registerKey && l.target!.is(firstActivity) && l.exception == null);
+            .some(q(l => l.operation.key === registerKey && l.target!.is(firstActivity) && l.exception == null));
 
         if (register)
             return [...gr.events.values()].single(a => a.type === WorkflowEventType.Start);

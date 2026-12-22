@@ -16,6 +16,6 @@ export namespace ProcessSchedulerBridgeOverrides {
      *  every OTHER task type the app uses: an override REPLACES the declared list, so omitting
      *  SimpleTaskSymbol would unschedule the simple tasks. */
     export function overrideTaskImplementations(otherTaskTypes: Type<Entity>[]): void {
-        ScheduledTaskEntity.decorateField(s => s.task, implementedBy(() => [ProcessAlgorithmSymbol, ...otherTaskTypes]));
+        ScheduledTaskEntity.decorateField(q(s => s.task), implementedBy(() => [ProcessAlgorithmSymbol, ...otherTaskTypes]));
     }
 }

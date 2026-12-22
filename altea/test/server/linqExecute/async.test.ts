@@ -36,21 +36,21 @@ describe.skipIf(!hasDb)("AsyncTest", () => {
 
     // var artistsInBands = await Database.Query<BandEntity>().AverageAsync(a => a.Members.Count);
     test("AverageAsync", async () => {
-        const artistsInBands = await table(BandEntity).avg(a => a.members.length);
+        const artistsInBands = await table(BandEntity).avg(q(a => a.members.length));
         assert.ok(artistsInBands! > 0);
     });
 
     // var artistsInBands = await Database.Query<BandEntity>().MinAsync(a => a.Members.Count);
     test("MinAsync", async () => {
-        const artistsInBands = await table(BandEntity).min(a => a.members.length);
+        const artistsInBands = await table(BandEntity).min(q(a => a.members.length));
         assert.ok(artistsInBands! >= 0);
     });
 
     // Signum's `Max(ca => ca.DoneDate)`: MIN / MAX over a date/time selector (SQL orders dates). Typed by the
     // TemporalValue overloads of min/max; the value comes back a PlainDateTime.
     test("MIN / MAX over a date", async () => {
-        const max = await table(NoteWithDateEntity).max(n => n.creationTime);
-        const min = await table(NoteWithDateEntity).min(n => n.creationTime);
+        const max = await table(NoteWithDateEntity).max(q(n => n.creationTime));
+        const min = await table(NoteWithDateEntity).min(q(n => n.creationTime));
         assert.ok(max instanceof Temporal.PlainDateTime, "max is a PlainDateTime");
         assert.ok(min instanceof Temporal.PlainDateTime, "min is a PlainDateTime");
         assert.ok(Temporal.PlainDateTime.compare(min, max) <= 0);

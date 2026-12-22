@@ -1,5 +1,5 @@
-// Node module resolver hook for running the tspc-emitted JS directly — the ONE copy for the whole workspace
-// (every other package and the app reach it as `node --import @altea/altea/register.mjs`).
+// Node module resolver hook for JavaScript that was emitted with bundler-style imports. loader.source.mjs,
+// which runs the workspace from its sources, falls back to it for everything that is not a source.
 //
 // Why it is needed: the shared preset compiles with moduleResolution "bundler" (presets/base.json), so
 // sources use extensionless relative imports (`./sync/sqlBuilder`) and tsc emits them VERBATIM — while
@@ -18,7 +18,7 @@
 // still names what the source actually wrote.
 //
 // Note this is a SYNCHRONOUS hook (module.registerHooks), not module.register's off-thread one — see
-// register.mjs.
+// register.source.mjs.
 
 const RELATIVE = /^(?:\.{1,2}\/|\/|[a-zA-Z]:[\\/])/;
 const LOADABLE = /\.(?:[mc]?js|json|node|wasm)$/;

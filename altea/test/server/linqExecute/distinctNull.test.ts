@@ -25,7 +25,7 @@ describe.skipIf(!hasDb)("distinctNull in SQL", () => {
         assert.ok(artists.some(a => a.status == null) && artists.some(a => a.status != null), "the fixture has both");
 
         for (const other of [null, Status.Married]) {
-            const inSql = await table(ArtistEntity).filter(a => distinctNull(a.status, other)).map(a => a.name).toArray();
+            const inSql = await table(ArtistEntity).filter(q(a => distinctNull(a.status, other))).map(q(a => a.name)).toArray();
             const inMemory = artists.filter(a => distinctNull(a.status, other)).map(a => a.name);
             assert.deepEqual([...inSql].sort(), [...inMemory].sort(), `against ${other}`);
         }

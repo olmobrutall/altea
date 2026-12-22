@@ -78,7 +78,7 @@ export class EmployeeLite extends LiteImp<EmployeeEntity> {
     }
 }
 
-registerCustomLite(EmployeeEntity, EmployeeLite, e => new EmployeeLite(e.id, e.toString(), e.email), true);
+registerCustomLite(EmployeeEntity, EmployeeLite, q(e => new EmployeeLite(e.id, e.toString(), e.email)), true);
 
 @entity("Main", "Transactional")
 export class OrderEntity extends Entity {

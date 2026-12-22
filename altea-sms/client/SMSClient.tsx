@@ -22,14 +22,14 @@ export namespace SMSClient {
             .withView(() => import("./Templates/SMSMessage"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.from),
-                    token(a => a.destinationNumber),
-                    token(a => a.state),
-                    token(a => a.sendDate),
-                    token(a => a.template),
-                    token(a => a.referred),
-                    token(a => a.exception),
+                    token(q(a => a.id)),
+                    token(q(a => a.from)),
+                    token(q(a => a.destinationNumber)),
+                    token(q(a => a.state)),
+                    token(q(a => a.sendDate)),
+                    token(q(a => a.template)),
+                    token(q(a => a.referred)),
+                    token(q(a => a.exception)),
                 ],
             }));
 
@@ -37,12 +37,12 @@ export namespace SMSClient {
             .withView(() => import("./Templates/SMSTemplate"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.name),
-                    token(a => a.isActive),
-                    token(a => a.from),
-                    token(a => a.query),
-                    token(a => a.model),
+                    token(q(a => a.id)),
+                    token(q(a => a.name)),
+                    token(q(a => a.isActive)),
+                    token(q(a => a.from)),
+                    token(q(a => a.query)),
+                    token(q(a => a.model)),
                 ],
             }));
 
@@ -69,9 +69,9 @@ export namespace SMSClient {
      *  column removed. */
     function openSMSMessages(referred: Lite<Entity>): Promise<unknown> {
         return Finder.find(SMSMessageEntity.findOptions(token => ({
-            filterOptions: [{ token: token(a => a.referred), value: referred }],
+            filterOptions: [{ token: token(q(a => a.referred)), value: referred }],
             columnOptionsMode: "Remove",
-            columnOptions: [{ token: token(a => a.referred) }],
+            columnOptions: [{ token: token(q(a => a.referred)) }],
         })));
     }
 

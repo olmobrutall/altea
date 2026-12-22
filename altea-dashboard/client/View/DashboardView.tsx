@@ -49,7 +49,7 @@ export default function DashboardView(p: {
             <div>
                 <div className="sf-dashboard-view">
                     {
-                        mlistItemContext(ctx.subCtx(a => a.parts))
+                        mlistItemContext(ctx.subCtx(q(a => a.parts)))
                             .groupBy(c => (c.value.row as number).toString())
                             .orderBy(gr => Number(gr.key))
                             .map(gr =>
@@ -76,7 +76,7 @@ export default function DashboardView(p: {
     function renderCombinedRows(): React.JSX.Element {
         const ctx = TypeContext.root(p.dashboard);
 
-        const rows = mlistItemContext(ctx.subCtx(a => a.parts))
+        const rows = mlistItemContext(ctx.subCtx(q(a => a.parts)))
             .groupBy(c => (c.value.row as number).toString())
             .orderBy(g => Number(g.key))
             .map(g => ({

@@ -137,7 +137,7 @@ export namespace DashboardLogic {
 
         // `isOpen` is the panel's CURRENT expanded state, which only the browser has an opinion about —
         // Signum marks it [Ignore]. Before the include, as the ordering rule requires.
-        sb.settings.ignoreFieldRoute(DashboardEntity_Part, p => p.isOpen);
+        sb.settings.ignoreFieldRoute(DashboardEntity_Part, q(p => p.isOpen));
 
         sb.include(DashboardEntity)
             .withOperations(registerDashboardOperations)
@@ -238,7 +238,7 @@ export namespace DashboardLogic {
     function declarePartCondition<T extends Entity>(typeCondition: TypeConditionSymbol, partType: Type<T>): void {
         // A standalone read would see every row — which is why a Part is never retrieved on its own
         // (StandaloneRetrieval, on the generic entity routes).
-        TypeConditionLogic.registerCompile<T>(typeCondition, partType, _ => true);
+        TypeConditionLogic.registerCompile<T>(typeCondition, partType, q(_ => true));
     }
 
     // ---- Lookups (Signum's GetHomePageDashboard / GetDashboards / GetEmbeddedDashboards) --------------

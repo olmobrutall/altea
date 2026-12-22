@@ -36,7 +36,7 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
     // var artist = Database.Query<ArtistEntity>().Where(a => ids.Contains(a.Id)).ToList();
     test("ContainsIEnumerableId", async () => {
         const ids = [1, 2, 3];
-        const artist = await table(ArtistEntity).filter(a => ids.includes(a.id as number)).toArray();
+        const artist = await table(ArtistEntity).filter(q(a => ids.includes(a.id as number))).toArray();
         assert.ok(Array.isArray(artist));
     });
 
@@ -44,7 +44,7 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
     // var artist = Database.Query<ArtistEntity>().Where(a => ids.Contains(a.Id)).ToList();
     test("ContainsArrayId", async () => {
         const ids = [1, 2, 3];
-        const artist = await table(ArtistEntity).filter(a => ids.includes(a.id as number)).toArray();
+        const artist = await table(ArtistEntity).filter(q(a => ids.includes(a.id as number))).toArray();
         assert.ok(Array.isArray(artist));
     });
 
@@ -52,23 +52,23 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
     // var artist = Database.Query<ArtistEntity>().Where(a => ids.Contains(a.Id)).ToList();
     test("ContainsListId", async () => {
         const ids = [1, 2, 3];
-        const artist = await table(ArtistEntity).filter(a => ids.includes(a.id as number)).toArray();
+        const artist = await table(ArtistEntity).filter(q(a => ids.includes(a.id as number))).toArray();
         assert.ok(Array.isArray(artist));
     });
 
     // var artistsInBands = Database.Query<BandEntity>().SelectMany(b => b.Members).Select(a => a.ToLite()).ToList();
     // var michael = Database.Query<ArtistEntity>().SingleEx(a => !artistsInBands.Contains(a.ToLite()));
     test("ContainsListLite", async () => {
-        const artistsInBands = await table(BandEntity).flatMap(b => b.members).map(a => a.member.toLite()).toArray();
-        const michael = await table(ArtistEntity).single(a => !artistsInBands.includes(a.toLite()));
+        const artistsInBands = await table(BandEntity).flatMap(q(b => b.members)).map(q(a => a.member.toLite())).toArray();
+        const michael = await table(ArtistEntity).single(q(a => !artistsInBands.includes(a.toLite())));
         assert.ok(michael != null);
     });
 
     // var artistsInBands = Database.Query<BandEntity>().SelectMany(b => b.Members).Select(a => a).ToList();
     // var michael = Database.Query<ArtistEntity>().SingleEx(a => !artistsInBands.Contains(a));
     test("ContainsListEntities", async () => {
-        const artistsInBands = await table(BandEntity).flatMap(b => b.members).map(a => a.member).toArray();
-        const michael = await table(ArtistEntity).single(a => !artistsInBands.includes(a));
+        const artistsInBands = await table(BandEntity).flatMap(q(b => b.members)).map(q(a => a.member)).toArray();
+        const michael = await table(ArtistEntity).single(q(a => !artistsInBands.includes(a)));
         assert.ok(michael != null);
     });
 
@@ -80,8 +80,8 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
     test("ContainsListLiteIB", async () => {
         const bands: any[] = [];
         const albums = await table(AlbumEntity)
-            .filter(a => !bands.includes(a.author.toLite()))
-            .map(a => a.toLite())
+            .filter(q(a => !bands.includes(a.author.toLite())))
+            .map(q(a => a.toLite()))
             .toArray();
         const total = await table(AlbumEntity).count();
         assert.equal(albums.length, total);
@@ -94,12 +94,12 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
     // via Database.Retrieve (altea's `retrieve`). Ids are read from the DB first so the test
     // doesn't depend on loader ordering.
     test("ContainsListEntityIB", async () => {
-        const artist = await table(ArtistEntity).orderBy(a => a.name).first();
-        const band = await table(BandEntity).orderBy(a => a.name).first();
+        const artist = await table(ArtistEntity).orderBy(q(a => a.name)).first();
+        const band = await table(BandEntity).orderBy(q(a => a.name)).first();
         const bands: any[] = [await retrieve(ArtistEntity, artist.id), await retrieve(BandEntity, band.id)];
         const albums = await table(AlbumEntity)
-            .filter(a => !bands.includes(a.author))
-            .map(a => a.toLite())
+            .filter(q(a => !bands.includes(a.author)))
+            .map(q(a => a.toLite()))
             .toArray();
         assert.ok(Array.isArray(albums));
     });
@@ -111,12 +111,12 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
     // built as bare (Artist/Band) lites into an untyped list — the heterogeneous in-memory-list
     // Contains against a polymorphic Target still runs.
     test("ContainsListLiteIBA", async () => {
-        const dead = await table(ArtistEntity).filter(a => a.dead).map(a => a.toLite()).toArray();
-        const smash = await table(BandEntity).filter(a => a.name.startsWith("Smash")).map(a => a.toLite()).toArray();
+        const dead = await table(ArtistEntity).filter(q(a => a.dead)).map(q(a => a.toLite())).toArray();
+        const smash = await table(BandEntity).filter(q(a => a.name.startsWith("Smash"))).map(q(a => a.toLite())).toArray();
         const lites: any[] = [...dead, ...smash];
         const albums = await table(NoteWithDateEntity)
-            .filter(a => lites.includes(a.target.toLite()))
-            .map(a => a.toLite())
+            .filter(q(a => lites.includes(a.target.toLite())))
+            .map(q(a => a.toLite()))
             .toArray();
         assert.ok(albums.every(l => l.entityType === NoteWithDateEntity));
     });
@@ -128,12 +128,12 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
     // (an artist + a band) is built untyped and the entity-level Contains against the polymorphic
     // Target still runs.
     test("ContainsListEntityIBA", async () => {
-        const dead = await table(ArtistEntity).filter(a => a.dead).toArray();
-        const smash = await table(BandEntity).filter(a => a.name.startsWith("Smash")).toArray();
+        const dead = await table(ArtistEntity).filter(q(a => a.dead)).toArray();
+        const smash = await table(BandEntity).filter(q(a => a.name.startsWith("Smash"))).toArray();
         const entities: any[] = [...dead, ...smash];
         const albums = await table(NoteWithDateEntity)
-            .filter(a => entities.includes(a.target))
-            .map(a => a.toLite())
+            .filter(q(a => entities.includes(a.target)))
+            .map(q(a => a.toLite()))
             .toArray();
         assert.ok(albums.every(l => l.entityType === NoteWithDateEntity));
     });
@@ -143,8 +143,8 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
     test("ContainsEnum", async () => {
         const singles = [Status.Single];
         const artists = await table(ArtistEntity)
-            .filter(r => singles.includes(r.status!))
-            .map(a => a.toLite())
+            .filter(q(r => singles.includes(r.status!)))
+            .map(q(a => a.toLite()))
             .toArray();
         assert.ok(Array.isArray(artists));
     });
@@ -153,8 +153,8 @@ describe.skipIf(!hasDb)("AllAnyContainsTest", () => {
     // is not SQL: a travel request with no travelers queried its travelers by id and failed.
     test("ContainsEmptyListId", async () => {
         const ids: number[] = [];
-        assert.deepEqual(await table(ArtistEntity).filter(a => ids.includes(a.id as number)).toArray(), []);
-        assert.equal(await table(ArtistEntity).filter(a => !ids.includes(a.id as number)).count(),
+        assert.deepEqual(await table(ArtistEntity).filter(q(a => ids.includes(a.id as number))).toArray(), []);
+        assert.equal(await table(ArtistEntity).filter(q(a => !ids.includes(a.id as number))).count(),
             await table(ArtistEntity).count());
     });
 });

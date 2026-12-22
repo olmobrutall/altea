@@ -24,20 +24,20 @@ export default function WorkflowReplacementComponent(
                 <table className="table">
                     <thead>
                         <tr>
-                            <th>{WorkflowReplacementModel.nicePropertyName(a => a.replacements[0].oldNode)}</th>
-                            <th>{WorkflowReplacementModel.nicePropertyName(a => a.replacements[0].newNode)}</th>
+                            <th>{WorkflowReplacementModel.nicePropertyName(q(a => a.replacements[0].oldNode))}</th>
+                            <th>{WorkflowReplacementModel.nicePropertyName(q(a => a.replacements[0].newNode))}</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {mlistItemContext(ctx.subCtx(a => a.replacements)).map((ectx, i) =>
+                        {mlistItemContext(ctx.subCtx(q(a => a.replacements))).map((ectx, i) =>
                             <tr key={i}>
                                 <td>
                                     <SearchValueLine ctx={ectx}
                                         label={ectx.value.oldNode.toString() ?? ""}
                                         findOptions={CaseActivityEntity.findOptions(token => ({
                                             filterOptions: [
-                                                token(e => e.workflowActivity).filter("EqualTo", ectx.value.oldNode),
-                                                token(e => e.doneDate).filter("EqualTo", null),
+                                                token(q(e => e.workflowActivity)).filter("EqualTo", ectx.value.oldNode),
+                                                token(q(e => e.doneDate)).filter("EqualTo", null),
                                             ],
                                         }))} />
                                 </td>

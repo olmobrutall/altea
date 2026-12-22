@@ -49,7 +49,7 @@ describe("nice-name overrides (no translation file)", () => {
         assert.equal(ti.fields["email"].niceToString(), "e-Mail");
         assert.equal(ti.fields["firstName"].niceToString(), "First name");
         // Same answers through the fluent property surface (both overloads).
-        assert.equal(PersonThing.nicePropertyName(a => a.email), "e-Mail");
+        assert.equal(PersonThing.nicePropertyName(q(a => a.email)), "e-Mail");
         assert.equal(PersonThing.nicePropertyName("firstName"), "First name");
     });
 

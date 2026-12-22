@@ -152,7 +152,7 @@ export namespace IsolationLogic {
         });
 
         isolations = sb.globalLazy(
-            async () => await table(IsolationEntity).map(i => i.toLite()).toArray(),
+            async () => await table(IsolationEntity).map(q(i => i.toLite())).toArray(),
             { invalidateWith: [IsolationEntity] });
 
         // On `schemaCompleted`, which is also where every
@@ -298,13 +298,13 @@ export namespace IsolationLogic {
     // identifier, which the transformer captures BY VALUE where the lambda literal is evaluated — i.e. per
     // query, with whatever is ambient then.
     function isolatedPredicate(curr: Lite<IsolationEntity>): Quoted<(e: IsolationMixin) => boolean> {
-        return (e: IsolationMixin) => e.isolation!.is(curr);
+        return q((e: IsolationMixin) => e.isolation!.is(curr));
     }
     function optionalPredicate(curr: Lite<IsolationEntity>): Quoted<(e: IsolationMixin) => boolean> {
-        return (e: IsolationMixin) => e.isolation!.is(curr) || e.isolation == null;
+        return q((e: IsolationMixin) => e.isolation!.is(curr) || e.isolation == null);
     }
     function isolationRowPredicate(curr: Lite<IsolationEntity>): Quoted<(e: IsolationEntity) => boolean> {
-        return (e: IsolationEntity) => e.toLite().is(curr);
+        return q((e: IsolationEntity) => e.toLite().is(curr));
     }
 
     // Re-type a quoted predicate's parameter as the queried element type: the body only reads the flattened
@@ -412,7 +412,7 @@ export namespace IsolationLogic {
         // Chunked by 100, so the generated `IN (…)` list stays reasonable.
         for (let i = 0; i < lites.length; i += 100) {
             const ids = lites.slice(i, i + 100).map(l => l.id!);
-            const rows = await table(ctor).filter(e => ids.includes(e.id)).toArray();
+            const rows = await table(ctor).filter(q(e => ids.includes(e.id))).toArray();
             for (const row of rows) {
                 const iso = Isolation.tryIsolation(row);
                 if (iso != null)

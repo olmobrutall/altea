@@ -119,7 +119,7 @@ class EcApp_Tag extends Entity {
 }
 
 // What the application's EntityOverrides does.
-EcApp_Tag.decorateField(t => t.owner, implementedBy(() => [EcAppOwner]));
+EcApp_Tag.decorateField(q(t => t.owner), implementedBy(() => [EcAppOwner]));
 
 function build(configure?: (sb: SchemaBuilder) => void): SchemaBuilder {
     const sb = new SchemaBuilder();
@@ -295,7 +295,7 @@ class EcTagElement extends EmbeddedEntity {
 }
 
 @part
-@uniqueIndex<EcMixinOwner_Tag>(r => [r.owner, r.element.label], r => r.element.tag != null)
+@uniqueIndex<EcMixinOwner_Tag>(q(r => [r.owner, r.element.label]), q(r => r.element.tag != null))
 class EcMixinOwner_Tag extends Entity {
     @backReference owner: Lite<EcMixinOwner>;
     @rowOrder rowOrder: number;

@@ -157,7 +157,7 @@ export class MoveTreeModel extends ModelEntity {
 
     // Signum's PropertyValidation: a Before/After move needs the sibling it goes next to.
     @validate<MoveTreeModel>(m => (m.insertPlace === InsertPlace.After || m.insertPlace === InsertPlace.Before) && m.sibling == null
-        ? ValidationMessage._0IsNotSet.niceToString(MoveTreeModel.nicePropertyName(a => a.sibling))
+        ? ValidationMessage._0IsNotSet.niceToString(MoveTreeModel.nicePropertyName(q(a => a.sibling)))
         : null)
     @implementedByAll
     sibling: Lite<TreeEntity> | null = null;
@@ -307,7 +307,7 @@ setDefaultDatabaseSchema("tree");
 // IQuery<this>` uses for exactly this shape.
 //
 // OPTIONAL because the stamp is PER TYPE — `TreeLogic.registerExpressions(X)` is what puts them on X — and
-// QUERY-ONLY: a `withQuoted` member cannot be invoked in memory, so the engine calls the twins in
+// QUERY-ONLY: a `q` member cannot be invoked in memory, so the engine calls the twins in
 // TreeLogic instead (see its header).
 declare module "./Tree" {
     interface TreeEntity {

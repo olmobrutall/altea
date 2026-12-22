@@ -17,22 +17,22 @@ export default function EmailConfiguration(p: { ctx: TypeContext<EmailConfigurat
 
     return (
         <div>
-            <AutoLine ctx={sc.subCtx(ca => ca.reciveEmails)} />
-            <AutoLine ctx={sc.subCtx(ca => ca.sendEmails)} />
-            <AutoLine ctx={sc.subCtx(ca => ca.overrideEmailAddress)} />
-            <EntityCombo ctx={sc.subCtx(ca => ca.defaultCulture)} />
-            <AutoLine ctx={sc.subCtx(ca => ca.urlLeft)} />
+            <AutoLine ctx={sc.subCtx(q(ca => ca.reciveEmails))} />
+            <AutoLine ctx={sc.subCtx(q(ca => ca.sendEmails))} />
+            <AutoLine ctx={sc.subCtx(q(ca => ca.overrideEmailAddress))} />
+            <EntityCombo ctx={sc.subCtx(q(ca => ca.defaultCulture))} />
+            <AutoLine ctx={sc.subCtx(q(ca => ca.urlLeft))} />
 
             <fieldset>
                 <legend>Async</legend>
                 <div className="row">
                     <div className="col-sm-6">
-                        <AutoLine ctx={ac.subCtx(ca => ca.avoidSendingEmailsOlderThan)} />
-                        <AutoLine ctx={ac.subCtx(ca => ca.chunkSizeSendingEmails)} />
+                        <AutoLine ctx={ac.subCtx(q(ca => ca.avoidSendingEmailsOlderThan))} />
+                        <AutoLine ctx={ac.subCtx(q(ca => ca.chunkSizeSendingEmails))} />
                     </div>
                     <div className="col-sm-6">
-                        <AutoLine ctx={ac.subCtx(ca => ca.maxEmailSendRetries)} />
-                        <AutoLine ctx={ac.subCtx(ca => ca.asyncSenderPeriod)} />
+                        <AutoLine ctx={ac.subCtx(q(ca => ca.maxEmailSendRetries))} />
+                        <AutoLine ctx={ac.subCtx(q(ca => ca.asyncSenderPeriod))} />
                     </div>
                 </div>
             </fieldset>

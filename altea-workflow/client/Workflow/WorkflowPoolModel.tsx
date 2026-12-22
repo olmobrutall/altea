@@ -11,7 +11,7 @@ import type { WorkflowPoolModel } from "../../data/WorkflowNodes";
 export default function WorkflowPoolModelComponent(p: { ctx: TypeContext<WorkflowPoolModel> }): React.JSX.Element {
     return (
         <div>
-            <AutoLine ctx={p.ctx.subCtx(a => a.name)} />
+            <AutoLine ctx={p.ctx.subCtx(q(a => a.name))} />
         </div>
     );
 }

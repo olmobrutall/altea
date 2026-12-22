@@ -14,11 +14,11 @@ export namespace SystemEventLogClient {
         cb.configure(SystemEventLogEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.date),
-                    token(a => a.machineName),
-                    token(a => a.eventType),
-                    token(a => a.exception),
+                    token(q(a => a.id)),
+                    token(q(a => a.date)),
+                    token(q(a => a.machineName)),
+                    token(q(a => a.eventType)),
+                    token(q(a => a.exception)),
                 ],
             }));
     }

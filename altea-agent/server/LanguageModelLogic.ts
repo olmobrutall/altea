@@ -177,7 +177,7 @@ export namespace LanguageModelLogic {
         sb.include(LanguageModelProviderSymbol).withQuery();
 
         sb.include(ChatbotLanguageModelEntity)
-            .withUniqueIndex(a => a.isDefault, a => a.isDefault == true)
+            .withUniqueIndex(q(a => a.isDefault), q(a => a.isDefault == true))
             .withOperations(registerChatbotLanguageModelOperations)
             .withQuery();
 
@@ -192,7 +192,7 @@ export namespace LanguageModelLogic {
         }, { invalidateWith: [ChatbotLanguageModelEntity] });
 
         sb.include(EmbeddingsLanguageModelEntity)
-            .withUniqueIndex(a => a.isDefault, a => a.isDefault == true)
+            .withUniqueIndex(q(a => a.isDefault), q(a => a.isDefault == true))
             .withOperations(registerEmbeddingsLanguageModelOperations)
             .withQuery();
 
@@ -316,11 +316,11 @@ function registerChatbotLanguageModelOperations(op: FluentOperations<ChatbotLang
             // frozen — the recorded token counts and prices would otherwise describe a different model.
             if (!m.isNew) {
                 const lite = m.toLite();
-                const used = await tableQuery(ChatMessageEntity).some(a => a.languageModel!.is(lite));
+                const used = await tableQuery(ChatMessageEntity).some(q(a => a.languageModel!.is(lite)));
                 if (used) {
                     const inDb = await tableQuery(ChatbotLanguageModelEntity)
-                        .filter(a => a.id == m.id)
-                        .map(a => ({ model: a.model, provider: a.provider }))
+                        .filter(q(a => a.id == m.id))
+                        .map(q(a => ({ model: a.model, provider: a.provider })))
                         .singleOrNull();
                     if (inDb != null && (inDb.model !== m.model || inDb.provider.key !== m.provider.key))
                         throw new Error(ChatbotMessage.UnableToChangeModelOrProviderOnceUsed.niceToString());
@@ -331,9 +331,9 @@ function registerChatbotLanguageModelOperations(op: FluentOperations<ChatbotLang
 
     op.withExecute(ChatbotLanguageModelOperation.MakeDefault, {
         canExecute: a => !a.isDefault ? null
-            : ValidationMessage._0IsSet.niceToString(ChatbotLanguageModelEntity.nicePropertyName(x => x.isDefault)),
+            : ValidationMessage._0IsSet.niceToString(ChatbotLanguageModelEntity.nicePropertyName(q(x => x.isDefault))),
         execute: async e => {
-            const other = await tableQuery(ChatbotLanguageModelEntity).singleOrNull(a => a.isDefault);
+            const other = await tableQuery(ChatbotLanguageModelEntity).singleOrNull(q(a => a.isDefault));
             if (other != null) {
                 other.isDefault = false;
                 await other.save();
@@ -351,9 +351,9 @@ function registerEmbeddingsLanguageModelOperations(op: FluentOperations<Embeddin
 
     op.withExecute(EmbeddingsLanguageModelOperation.MakeDefault, {
         canExecute: a => !a.isDefault ? null
-            : ValidationMessage._0IsSet.niceToString(EmbeddingsLanguageModelEntity.nicePropertyName(x => x.isDefault)),
+            : ValidationMessage._0IsSet.niceToString(EmbeddingsLanguageModelEntity.nicePropertyName(q(x => x.isDefault))),
         execute: async e => {
-            const other = await tableQuery(EmbeddingsLanguageModelEntity).singleOrNull(a => a.isDefault);
+            const other = await tableQuery(EmbeddingsLanguageModelEntity).singleOrNull(q(a => a.isDefault));
             if (other != null) {
                 other.isDefault = false;
                 await other.save();

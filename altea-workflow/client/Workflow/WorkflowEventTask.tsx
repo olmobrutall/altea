@@ -23,22 +23,22 @@ export default function WorkflowEventTaskComponent(
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(wet => wet.workflow)} onChange={() => forceUpdate()} />
+            <EntityLine ctx={ctx.subCtx(q(wet => wet.workflow))} onChange={() => forceUpdate()} />
             {ctx.value.workflow != null &&
                 <div>
-                    <EntityCombo ctx={ctx.subCtx(wet => wet.event)}
+                    <EntityCombo ctx={ctx.subCtx(q(wet => wet.event))}
                         findOptions={WorkflowEventEntity.findOptions(token => ({
                             filterOptions: [
-                                token(a => a.lane.pool.workflow).filter("EqualTo", ctx.value.workflow),
-                                token(e => e.type).filter("EqualTo", WorkflowEventType.ScheduledStart),
+                                token(q(a => a.lane.pool.workflow)).filter("EqualTo", ctx.value.workflow),
+                                token(q(e => e.type)).filter("EqualTo", WorkflowEventType.ScheduledStart),
                             ],
                         }))} />
 
-                    <AutoLine ctx={ctx.subCtx(wet => wet.triggeredOn)} onChange={() => forceUpdate()} />
+                    <AutoLine ctx={ctx.subCtx(q(wet => wet.triggeredOn))} onChange={() => forceUpdate()} />
 
                     {ctx.value.triggeredOn !== TriggeredOn.Always &&
-                        <EventTaskConditionLine ctx={ctx.subCtx(wet => wet.condition)} />}
-                    <EventTaskActionLine ctx={ctx.subCtx(wet => wet.action)} />
+                        <EventTaskConditionLine ctx={ctx.subCtx(q(wet => wet.condition))} />}
+                    <EventTaskActionLine ctx={ctx.subCtx(q(wet => wet.action))} />
                 </div>}
         </div>
     );

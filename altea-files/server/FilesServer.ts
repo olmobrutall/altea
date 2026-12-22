@@ -65,7 +65,7 @@ export namespace FilesServer {
             { params: CustomType<{ fileId: string }>() },
             async (req, res) => {
                 const id = FileEntity.parseId(req.params.fileId);
-                const file = await table(FileEntity).filter(f => f.id == id).firstOrNull();
+                const file = await table(FileEntity).filter(q(f => f.id == id)).firstOrNull();
                 if (file == null) {
                     res.status(404).end();
                     return;

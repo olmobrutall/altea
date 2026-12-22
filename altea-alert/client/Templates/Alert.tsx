@@ -23,32 +23,32 @@ export default function Alert(p: { ctx: TypeContext<AlertEntity> }): React.JSX.E
         <div>
             {!ctx.value.isNew &&
                 <div>
-                    <EntityLine ctx={ctx.subCtx(e => e.createdBy)} readOnly />
-                    <AutoLine ctx={ctx.subCtx(e => e.creationDate)} readOnly />
+                    <EntityLine ctx={ctx.subCtx(q(e => e.createdBy))} readOnly />
+                    <AutoLine ctx={ctx.subCtx(q(e => e.creationDate))} readOnly />
                 </div>}
 
             <div className="row">
                 <div className="col-sm-6">
-                    {ctx.value.target && <EntityLine ctx={ctx.subCtx(a => a.target)} readOnly labelColumns={4} />}
+                    {ctx.value.target && <EntityLine ctx={ctx.subCtx(q(a => a.target))} readOnly labelColumns={4} />}
                 </div>
                 <div className="col-sm-6">
-                    {ctx.value.linkTarget && <EntityLine ctx={ctx.subCtx(a => a.linkTarget)} readOnly labelColumns={4} />}
-                    {ctx.value.groupTarget && <EntityLine ctx={ctx.subCtx(a => a.groupTarget)} readOnly labelColumns={4} />}
+                    {ctx.value.linkTarget && <EntityLine ctx={ctx.subCtx(q(a => a.linkTarget))} readOnly labelColumns={4} />}
+                    {ctx.value.groupTarget && <EntityLine ctx={ctx.subCtx(q(a => a.groupTarget))} readOnly labelColumns={4} />}
                 </div>
             </div>
 
-            <EntityLine ctx={ctx.subCtx(a => a.recipient)} />
+            <EntityLine ctx={ctx.subCtx(q(a => a.recipient))} />
             <hr />
 
-            <EntityCombo ctx={ctx.subCtx(a => a.alertType)} onChange={forceUpdate} />
-            <AutoLine ctx={ctx.subCtx(a => a.alertDate)} />
-            <TextBoxLine ctx={ctx.subCtx(a => a.titleField)} label={AlertMessage.Title.niceToString()}
+            <EntityCombo ctx={ctx.subCtx(q(a => a.alertType))} onChange={forceUpdate} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.alertDate))} />
+            <TextBoxLine ctx={ctx.subCtx(q(a => a.titleField))} label={AlertMessage.Title.niceToString()}
                 valueHtmlAttributes={{
                     placeholder: (ctx.value.alertType && AlertsClient.getTitle(null, ctx.value.alertType)) ?? undefined,
                 }} />
 
             {!ctx.value.isNew && !edit
-                ? <FormGroup ctx={ctx.subCtx(a => a.titleField)} label={AlertMessage.Text.niceToString()}>
+                ? <FormGroup ctx={ctx.subCtx(q(a => a.titleField))} label={AlertMessage.Text.niceToString()}>
                     {() => <div style={{ whiteSpace: "pre-wrap" }}>
                         {AlertsClient.format(ctx.value.textField || ctx.value.textFromAlertType || "", ctx.value)}
                         <br />
@@ -56,14 +56,14 @@ export default function Alert(p: { ctx: TypeContext<AlertEntity> }): React.JSX.E
                             onClick={() => setEdit(true)}>Edit</button>
                     </div>}
                 </FormGroup>
-                : <TextAreaLine ctx={ctx.subCtx(a => a.textField)} label={AlertMessage.Text.niceToString()}
+                : <TextAreaLine ctx={ctx.subCtx(q(a => a.textField))} label={AlertMessage.Text.niceToString()}
                     valueHtmlAttributes={{ style: { height: "180px" } }} />}
 
             {ctx.value.state === AlertState.Attended &&
                 <div>
                     <hr />
-                    <AutoLine ctx={ctx.subCtx(a => a.attendedDate)} readOnly />
-                    <EntityLine ctx={ctx.subCtx(a => a.attendedBy)} readOnly />
+                    <AutoLine ctx={ctx.subCtx(q(a => a.attendedDate))} readOnly />
+                    <EntityLine ctx={ctx.subCtx(q(a => a.attendedBy))} readOnly />
                 </div>}
         </div>
     );

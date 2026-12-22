@@ -7,18 +7,18 @@ import { DeleteLogsTaskEntity } from "../../data/DeleteLogsTask";
 // The retention policy: one row per log type that is trimmed at all, plus the chunking the run is
 // allowed. A type with NO row here is never swept.
 export default function DeleteLogsTask(p: { ctx: TypeContext<DeleteLogsTaskEntity> }): React.JSX.Element {
-    const ctx = p.ctx.subCtx(t => t.parameters).subCtx({ labelColumns: { sm: 3 } });
+    const ctx = p.ctx.subCtx(q(t => t.parameters)).subCtx({ labelColumns: { sm: 3 } });
     return (
         <div>
             <div className="row">
-                <div className="col-sm-4"><AutoLine ctx={ctx.subCtx(c => c.chunkSize)} /></div>
-                <div className="col-sm-4"><AutoLine ctx={ctx.subCtx(c => c.maxChunks)} /></div>
-                <div className="col-sm-4"><AutoLine ctx={ctx.subCtx(c => c.pauseTime)} /></div>
+                <div className="col-sm-4"><AutoLine ctx={ctx.subCtx(q(c => c.chunkSize))} /></div>
+                <div className="col-sm-4"><AutoLine ctx={ctx.subCtx(q(c => c.maxChunks))} /></div>
+                <div className="col-sm-4"><AutoLine ctx={ctx.subCtx(q(c => c.pauseTime))} /></div>
             </div>
-            <EntityTable ctx={ctx.subCtx(c => c.deleteLogs)} columns={[
-                { property: o => o.type },
-                { property: o => o.deleteLogsOlderThan },
-                { property: o => o.deleteLogsWithExceptionsOlderThan },
+            <EntityTable ctx={ctx.subCtx(q(c => c.deleteLogs))} columns={c => [
+                { property: q(o => o.type) },
+                { property: q(o => o.deleteLogsOlderThan) },
+                { property: q(o => o.deleteLogsWithExceptionsOlderThan) },
             ]} />
         </div>
     );

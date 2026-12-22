@@ -10,10 +10,10 @@ Inbox, the case flow view, the activity monitor and the script runner.
 
 The module ports WHOLE. What follows is what a reader needs at the point of edit.
 
-## The one thing that reshapes the port: `withQuoted` is QUERY-ONLY
+## The one thing that reshapes the port: `q` is QUERY-ONLY
 
 The transformer emits the quoted AST *beside* the body and leaves the body's inner lambdas unstamped, so
-calling a `withQuoted` prototype member IN MEMORY throws "The following lambda has not been quoted" —
+calling a `q` prototype member IN MEMORY throws "The following lambda has not been quoted" —
 where Signum's `[AutoExpressionField]` members work both ways.
 
 Every other module only uses them inside queries, so the asymmetry never showed. The workflow ENGINE needs

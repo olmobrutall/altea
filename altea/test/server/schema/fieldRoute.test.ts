@@ -48,7 +48,7 @@ MixinDeclarations.register(FrAddressEmbedded, FrStampMixin);
 
 describe("FieldRoute", () => {
     test("spelled one way, however it is built", () => {
-        const fromLambda = FrEntity.fieldRoute(e => e.address!.city);
+        const fromLambda = FrEntity.fieldRoute(q(e => e.address!.city));
         const stepByStep = FieldRoute.root(FrEntity).add("address").add("city");
         assert.equal(fromLambda.toString(), "(Fr).address.city");
         assert.ok(fromLambda.equals(stepByStep));
@@ -57,8 +57,8 @@ describe("FieldRoute", () => {
     });
 
     test("a mixin is an explicit step — on the entity, and on an embedded", () => {
-        assert.equal(FrEntity.fieldRoute(e => e.mixin(FrFlagMixin).flag).toString(), "(Fr).[FrFlagMixin].flag");
-        const stamp = FrEntity.fieldRoute(e => e.address).addLambda((a: FrAddressEmbedded) => a.mixin(FrStampMixin).stampedBy);
+        assert.equal(FrEntity.fieldRoute(q(e => e.mixin(FrFlagMixin).flag)).toString(), "(Fr).[FrFlagMixin].flag");
+        const stamp = FrEntity.fieldRoute(q(e => e.address)).addLambda(q((a: FrAddressEmbedded) => a.mixin(FrStampMixin).stampedBy));
         assert.equal(stamp.toString(), "(Fr).address.[FrStampMixin].stampedBy");
         // …but the value is read off the instance by field names alone (mixins are inlined).
         assert.deepEqual(stamp.fieldPath, ["address", "stampedBy"]);
@@ -74,14 +74,14 @@ describe("FieldRoute", () => {
     test("ignoreFieldRoute takes the route: an own field, a mixin field, an embedded's mixin field", () => {
         const sb = new SchemaBuilder();
         sb.include(FrTarget);
-        sb.settings.ignoreFieldRoute(FrEntity, e => e.address!.zip);
+        sb.settings.ignoreFieldRoute(FrEntity, q(e => e.address!.zip));
         sb.settings.ignoreFieldRoute(FieldRoute.root(FrEntity).addMixin(FrFlagMixin).add("flag"));
-        sb.settings.ignoreFieldRoute(FrEntity.fieldRoute(e => e.address).addLambda((a: FrAddressEmbedded) => a.mixin(FrStampMixin).stampedBy));
+        sb.settings.ignoreFieldRoute(FrEntity.fieldRoute(q(e => e.address)).addLambda(q((a: FrAddressEmbedded) => a.mixin(FrStampMixin).stampedBy)));
         const table = sb.include(FrEntity).table;
 
-        assert.throws(() => table.field(FrEntity.fieldRoute(e => e.address!.zip)), /has no column/);
-        assert.throws(() => table.field(FrEntity.fieldRoute(e => e.mixin(FrFlagMixin).flag)), /has no column/);
-        assert.throws(() => table.field(FrEntity.fieldRoute(e => e.address).addLambda((a: FrAddressEmbedded) => a.mixin(FrStampMixin).stampedBy)), /has no column/);
-        assert.equal(table.field(FrEntity.fieldRoute(e => e.address!.city)).fieldInfo.name, "city");
+        assert.throws(() => table.field(FrEntity.fieldRoute(q(e => e.address!.zip))), /has no column/);
+        assert.throws(() => table.field(FrEntity.fieldRoute(q(e => e.mixin(FrFlagMixin).flag))), /has no column/);
+        assert.throws(() => table.field(FrEntity.fieldRoute(q(e => e.address)).addLambda(q((a: FrAddressEmbedded) => a.mixin(FrStampMixin).stampedBy))), /has no column/);
+        assert.equal(table.field(FrEntity.fieldRoute(q(e => e.address!.city))).fieldInfo.name, "city");
     });
 });

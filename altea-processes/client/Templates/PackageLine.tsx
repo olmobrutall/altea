@@ -11,15 +11,15 @@ export default function PackageLine(p: { ctx: TypeContext<PackageLineEntity> }):
     const ctx = p.ctx.subCtx({ readOnly: true });
     const exceptions: FindOptions = {
         queryName: ProcessExceptionLineEntity,
-        filterOptions: [{ token: ProcessExceptionLineEntity.token(e => e.line), operation: "EqualTo", value: ctx.value }],
+        filterOptions: [{ token: ProcessExceptionLineEntity.token(q(e => e.line)), operation: "EqualTo", value: ctx.value }],
     };
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(f => f.package)} />
-            <EntityLine ctx={ctx.subCtx(f => f.target)} />
-            <EntityLine ctx={ctx.subCtx(f => f.result)} />
-            <AutoLine ctx={ctx.subCtx(f => f.finishTime)} />
+            <EntityLine ctx={ctx.subCtx(q(f => f.package))} />
+            <EntityLine ctx={ctx.subCtx(q(f => f.target))} />
+            <EntityLine ctx={ctx.subCtx(q(f => f.result))} />
+            <AutoLine ctx={ctx.subCtx(q(f => f.finishTime))} />
             <SearchValueLine ctx={ctx} badgeColor="danger" findOptions={exceptions} />
         </div>
     );

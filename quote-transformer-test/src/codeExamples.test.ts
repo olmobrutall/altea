@@ -1,9 +1,8 @@
 import { describe, test } from "vitest";
 import * as assert from 'node:assert/strict';
-import * as ts from 'typescript';
 import * as fs from 'fs';
 import * as path from 'path';
-import transformerFactory from 'quote-transformer';
+import { transformSource } from 'quote-transformer/transformSource';
 
 const sourceFilePath = path.resolve(import.meta.dirname, '../examples/codeExamples.source.ts');
 const transformedFilePath = path.resolve(import.meta.dirname, '../examples/codeExamples.transformed.ts');
@@ -13,31 +12,16 @@ const transformedFilePath = path.resolve(import.meta.dirname, '../examples/codeE
 const candidateFilePath = path.resolve(import.meta.dirname, '../examples/codeExamples.transformed.new.ts');
 
 function transformFile(filePath: string): string {
-    const program = ts.createProgram([filePath], {
-        target: ts.ScriptTarget.ESNext,
-        module: ts.ModuleKind.CommonJS,
-        moduleResolution: ts.ModuleResolutionKind.Node10,
-        experimentalDecorators: true,
-        skipLibCheck: true,
-    });
-
-    const sourceFile = program.getSourceFile(filePath);
-    if (!sourceFile)
-        throw new Error(`Source file not found: ${filePath}`);
-
-    const transformer = transformerFactory(program, undefined, {
-        ts,
-        addDiagnostic: () => 0,
-    } as any);
-
-    const result = ts.transform(sourceFile, [transformer]);
-    return ts.createPrinter().printFile(result.transformed[0]);
+    const result = transformSource(filePath, fs.readFileSync(filePath, 'utf8'));
+    assert.deepEqual(result.errors.map(e => e.message), ["Unable to quote postfix unary operator ++"]);
+    return result.code;
 }
 
 describe('codeExamples', () => {
     test('matches codeExamples.transformed.ts', () => {
-        const actual = transformFile(sourceFilePath);
-        const expected = fs.readFileSync(transformedFilePath, 'utf8');
+        // A checkout with core.autocrlf has CRLF in the fixture.
+        const actual = transformFile(sourceFilePath).replace(/\r\n/g, "\n");
+        const expected = fs.readFileSync(transformedFilePath, 'utf8').replace(/\r\n/g, "\n");
 
         if (actual === expected) {
             // A candidate left over from an earlier failing run is stale the moment this passes, and a

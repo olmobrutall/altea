@@ -1,6 +1,6 @@
 {
   // TEST layer — node-only test files + their fixture model, INSIDE the package they test (so a module's
-  // tests live and move with it). Compiled by the same `tspc -b`, into the same dist/ (as dist/test/**),
+  // tests live and move with it). Compiled by the same `tsc -b`, into the same dist/ (as dist/test/**),
   // and it references every layer it exercises: the fixtures are DATA, the suites drive SERVER.
   //
   // Its files are excluded from the three shipping presets (see presets/*.json), so a fixture named

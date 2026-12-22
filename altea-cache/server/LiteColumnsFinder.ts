@@ -92,11 +92,11 @@ class LiteColumnsFinder extends ExpressionVisitor {
             this.usesToStr = true;
             return;
         }
-        const toString = (this.type.prototype as { toString: Quoted<() => string> }).toString;
+        const toString = this.type.prototype.toString as (() => string) & Partial<Pick<Quoted<() => string>, "__quoted">>;
         if (toString.__quoted == null)
             throw new Error(this.unsupported(`${this.type.name}.toString() is neither '@quoted' nor backed by a ToStr column`));
         // A method's quoted lambda takes the receiver as its first parameter.
-        const lambda = Expression.fromQuotedLambda(toString, [new ClassType(this.type)]);
+        const lambda = Expression.fromQuotedLambda(toString as Quoted<() => string>, [new ClassType(this.type)]);
         const previous = this.param;
         this.param = lambda.parameters[0];
         this.visit(lambda.body);

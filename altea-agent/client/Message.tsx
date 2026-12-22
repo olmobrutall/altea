@@ -90,7 +90,7 @@ export function AssistantMessage(p: { msg: ChatMessageEntity; sendToolResponse: 
 
     async function openFeedbackModal(): Promise<void> {
         const newMessage = await AutoLineModal.show<string>({
-            propertyRoute: ChatMessageEntity.propertyRoute(a => a.userFeedbackMessage),
+            propertyRoute: ChatMessageEntity.propertyRoute(q(a => a.userFeedbackMessage)),
             initialValue: p.msg.userFeedbackMessage ?? "",
             title: ChatbotMessage.ProvideFeedback.niceToString(),
             message: ChatbotMessage.WhatWentWrong.niceToString(),

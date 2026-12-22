@@ -23,7 +23,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
     beforeAll(() => start());
 
     async function targets(): Promise<{ pub: Lite<SampleEntity>; conf: Lite<SampleEntity> }> {
-        const rows = await table(SampleEntity).filter(s => s.name == "PublicSample" || s.name == "ConfidentialSample").toArray();
+        const rows = await table(SampleEntity).filter(q(s => s.name == "PublicSample" || s.name == "ConfidentialSample")).toArray();
         return {
             pub: rows.find(r => r.name === "PublicSample")!.toLite(),
             conf: rows.find(r => r.name === "ConfidentialSample")!.toLite(),
@@ -31,7 +31,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
     }
 
     async function logId(action: string): Promise<number> {
-        const log = await table(SampleLogEntity).filter(l => l.action == action).single();
+        const log = await table(SampleLogEntity).filter(q(l => l.action == action)).single();
         return log.id as number;
     }
 
@@ -44,14 +44,14 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
     test("pinning the target to a READABLE row opens exactly that row", async () => {
         const { pub } = await targets();
         const r = await role(Roles.LogReader);
-        const rows = await asRole(r, () => table(SampleLogEntity).filter(l => l.target!.is(pub)).toArray()) as SampleLogEntity[];
+        const rows = await asRole(r, () => table(SampleLogEntity).filter(q(l => l.target!.is(pub))).toArray()) as SampleLogEntity[];
         assert.deepEqual(rows.map(l => l.action), ["log-public"]);
     });
 
     test("pinning the target to an UNREADABLE row still sees nothing", async () => {
         const { conf } = await targets();
         const r = await role(Roles.LogReader);
-        const rows = await asRole(r, () => table(SampleLogEntity).filter(l => l.target!.is(conf)).toArray()) as SampleLogEntity[];
+        const rows = await asRole(r, () => table(SampleLogEntity).filter(q(l => l.target!.is(conf))).toArray()) as SampleLogEntity[];
         assert.equal(rows.length, 0, "the caller pinned a target the role may not read");
     });
 
@@ -62,24 +62,24 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
         const pubId = await logId("log-public");
         const confId = await logId("log-confidential");
 
-        const allowed = await asRole(r, () => table(SampleLogEntity).filter(l => l.id == pubId).toArray()) as SampleLogEntity[];
+        const allowed = await asRole(r, () => table(SampleLogEntity).filter(q(l => l.id == pubId)).toArray()) as SampleLogEntity[];
         assert.deepEqual(allowed.map(l => l.action), ["log-public"]);
 
-        const denied = await asRole(r, () => table(SampleLogEntity).filter(l => l.id == confId).toArray()) as SampleLogEntity[];
+        const denied = await asRole(r, () => table(SampleLogEntity).filter(q(l => l.id == confId)).toArray()) as SampleLogEntity[];
         assert.equal(denied.length, 0, "the id names a log whose target is not readable");
     });
 
     // The caller pinned the ROW itself (a lite), so the target comes from that row.
     test("pinning the row itself reads the target from it", async () => {
         const r = await role(Roles.LogReader);
-        const pub = await table(SampleLogEntity).filter(l => l.action == "log-public").single();
-        const conf = await table(SampleLogEntity).filter(l => l.action == "log-confidential").single();
+        const pub = await table(SampleLogEntity).filter(q(l => l.action == "log-public")).single();
+        const conf = await table(SampleLogEntity).filter(q(l => l.action == "log-confidential")).single();
         const pubLite = pub.toLite(), confLite = conf.toLite();
 
-        const allowed = await asRole(r, () => table(SampleLogEntity).filter(l => l.is(pubLite)).toArray()) as SampleLogEntity[];
+        const allowed = await asRole(r, () => table(SampleLogEntity).filter(q(l => l.is(pubLite))).toArray()) as SampleLogEntity[];
         assert.deepEqual(allowed.map(l => l.action), ["log-public"]);
 
-        const denied = await asRole(r, () => table(SampleLogEntity).filter(l => l.is(confLite)).toArray()) as SampleLogEntity[];
+        const denied = await asRole(r, () => table(SampleLogEntity).filter(q(l => l.is(confLite))).toArray()) as SampleLogEntity[];
         assert.equal(denied.length, 0);
     });
 
@@ -90,11 +90,11 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
         const r = await role(Roles.LogReader);
 
         const anded = await asRole(r, () =>
-            table(SampleLogEntity).filter(l => l.action != "" && l.target!.is(pub)).toArray()) as SampleLogEntity[];
+            table(SampleLogEntity).filter(q(l => l.action != "" && l.target!.is(pub))).toArray()) as SampleLogEntity[];
         assert.deepEqual(anded.map(l => l.action), ["log-public"], "the pin is one conjunct of two");
 
         const unrelated = await asRole(r, () =>
-            table(SampleLogEntity).filter(l => l.action == "log-public").toArray()) as SampleLogEntity[];
+            table(SampleLogEntity).filter(q(l => l.action == "log-public")).toArray()) as SampleLogEntity[];
         assert.equal(unrelated.length, 0, "filtering by action pins no target");
     });
 
@@ -111,8 +111,8 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
     // what keeps the synchronous `inTypeCondition` able to answer for an auditor condition at all.
     test("the per-instance path answers from the row's own target", async () => {
         const r = await role(Roles.LogReader);
-        const pub = await table(SampleLogEntity).filter(l => l.action == "log-public").single();
-        const conf = await table(SampleLogEntity).filter(l => l.action == "log-confidential").single();
+        const pub = await table(SampleLogEntity).filter(q(l => l.action == "log-public")).single();
+        const conf = await table(SampleLogEntity).filter(q(l => l.action == "log-confidential")).single();
 
         await asRole(r, async () => {
             await TypeConditionLogic.fillTypeConditions([pub, conf]);

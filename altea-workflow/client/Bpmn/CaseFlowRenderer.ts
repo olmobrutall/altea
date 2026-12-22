@@ -207,13 +207,13 @@ function getDoneColor(doneType: DoneType | null): string {
 
 function getTitle(stats: CaseActivityStats): string {
     let result = `${stats.workflowActivity.toString()} (${CaseNotificationEntity.nicePluralName()} ${stats.notifications})
-${CaseActivityEntity.nicePropertyName(a => a.startDate)}: ${stats.startDate}`;
+${CaseActivityEntity.nicePropertyName(q(a => a.startDate))}: ${stats.startDate}`;
 
     if (stats.doneDate != null)
         result += `
-${CaseActivityEntity.nicePropertyName(a => a.doneDate)}: ${stats.doneDate}
-${CaseActivityEntity.nicePropertyName(a => a.doneBy)}: ${stats.doneBy?.toString()} (${Enum.niceName(DoneType, stats.doneType!)})
-${CaseActivityEntity.nicePropertyName(a => a.duration)}: ${formatMinutes(stats.duration)}`;
+${CaseActivityEntity.nicePropertyName(q(a => a.doneDate))}: ${stats.doneDate}
+${CaseActivityEntity.nicePropertyName(q(a => a.doneBy))}: ${stats.doneBy?.toString()} (${Enum.niceName(DoneType, stats.doneType!)})
+${CaseActivityEntity.nicePropertyName(q(a => a.duration))}: ${formatMinutes(stats.duration)}`;
 
     result += `
 ${Enum.niceName(CaseFlowColor, CaseFlowColor.AverageDuration)}: ${formatMinutes(stats.averageDuration)}

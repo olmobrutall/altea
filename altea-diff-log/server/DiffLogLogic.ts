@@ -66,7 +66,7 @@ export namespace DiffLogLogic {
         // (the log always carries it) rather than going back to the database for it.
         TypeConditionLogic.registerWhenAlreadyFilteringBy(
             OperationLogTypeCondition.FilteringByTarget, OperationLogEntity, {
-            property: ol => ol.target,
+            property: q(ol => ol.target),
             isConstantAuthorized: async target => target != null
                 && await TypeAuthLogic.isAllowedForLite(target, TypeAllowedBasic.Read, true, FilterQueryArgs.fromLite(target)),
             useInDBForInMemoryCondition: false,

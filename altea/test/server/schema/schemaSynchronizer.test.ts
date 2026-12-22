@@ -15,7 +15,7 @@ import type { Quoted } from "quote-transformer/quoted";
 // A filtered-index predicate, captured by the quote-transformer (assigned to a Quoted-typed
 // const). Used to build a *filtered* controlled index in the DB and prove the reader reads it
 // back (filter_definition / indpred) and the synchronizer round-trips it.
-const albumRecent: Quoted<(a: AlbumEntity) => boolean> = a => a.year == 2000;
+const albumRecent: Quoted<(a: AlbumEntity) => boolean> = q(a => a.year == 2000);
 import { AbstractDbType, IsNullable } from "@altea/altea/server/schema/dbType";
 import { AlbumEntity, ArtistEntity_Friend, FolderEntity } from "../../data/music";
 import { getBoundEnum } from "@altea/altea/data/enumEntity";

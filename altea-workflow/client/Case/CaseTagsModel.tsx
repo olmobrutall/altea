@@ -9,7 +9,7 @@ import Tag from "./Tag";
 
 export default function CaseTagsModelComponent(p: { ctx: TypeContext<CaseTagsModel> }): React.JSX.Element {
     return (
-        <EntityStrip ctx={p.ctx.subCtx(a => a.caseTags)}
+        <EntityStrip ctx={p.ctx.subCtx(q(a => a.caseTags))}
             onItemHtmlAttributes={() => ({ style: { textDecoration: "none" } })}
             onRenderItem={tag => <Tag tag={tag as CaseTagTypeEntity} />} />
     );

@@ -72,7 +72,7 @@ export namespace RemoteEmailsLogic {
      */
     export async function mailboxOfUserId(id: string | number | null, display?: string): Promise<string> {
         const userId = id;
-        const externalId = await table(UserEntity).filter(u => u.id == userId).map(u => u.externalId).firstOrNull();
+        const externalId = await table(UserEntity).filter(q(u => u.id == userId)).map(q(u => u.externalId)).firstOrNull();
 
         if (externalId == null || externalId === "")
             throw new Error(RemoteEmailMessageMessage.User0HasNoMailbox.niceToString(display ?? String(id)));
@@ -391,8 +391,8 @@ RemoteEmailsLogic.converter = new MessageMicrosoftGraphQueryConverter();
  * The selectors go through the quote-transformer (`memberPath`), so they are compiler-checked and follow a
  * rename — the counterpart of Signum's `GetPropertyInfo((RecipientEmbedded re) => re.EmailAddress)`.
  */
-const recipientAddress = memberPath((r: RecipientEmbedded) => r.emailAddress);
-const recipientName = memberPath((r: RecipientEmbedded) => r.name);
+const recipientAddress = memberPath(q((r: RecipientEmbedded) => r.emailAddress));
+const recipientName = memberPath(q((r: RecipientEmbedded) => r.name));
 
 /** One step of a token path, as the Graph field name it contributes. */
 function graphPart(t: QueryToken): string {

@@ -42,7 +42,7 @@ namespace CellOp {
 }
 
 const sb = new SchemaBuilder();
-sb.include(AlbumEntity).withStateMachine(a => a.state, sm => {
+sb.include(AlbumEntity).withStateMachine(q(a => a.state), sm => {
     // Eligible: a state guard, no other can-execute — the refusal is a CASE over the state column.
     sm.withExecute(CellOp.Publish, {
         fromStates: [AlbumState.New],
@@ -68,7 +68,7 @@ sb.include(AlbumEntity).withStateMachine(a => a.state, sm => {
         // Eligible: the guard is QUOTED, so it lowers to SQL (Signum's CanDeleteExpression).
         .withDelete(CellOp.Remove, {
             fromStates: [AlbumState.Saved],
-            canExecuteExpression: a => a.year > 2000 ? "too recent" : null,
+            canExecuteExpression: q(a => a.year > 2000 ? "too recent" : null),
         })
         // Eligible: a ConstructFrom is an IEntityOperation too, and `toStates` never guards the SOURCE row.
         .withConstructFrom(AlbumEntity, CellOp.Clone2, {

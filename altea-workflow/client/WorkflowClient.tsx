@@ -228,18 +228,18 @@ export namespace WorkflowClient {
             .withQuerySettings(token => ({
                 defaultFilters: [
                     {
-                        token: token(a => a.doneDate).hasValue(), value: null,
+                        token: token(q(a => a.doneDate)).hasValue(), value: null,
                         pinned: { active: "WhenHasValue", column: 1, label: "Is Done" },
                     },
                     {
-                        token: token(a => a.workflowActivity).cast(WorkflowActivityEntity),
+                        token: token(q(a => a.workflowActivity)).cast(WorkflowActivityEntity),
                         pinned: { active: "WhenHasValue", column: 2, label: () => WorkflowActivityEntity.niceName() },
                     },
                     {
-                        token: token(a => a.workflowActivity).cast(WorkflowActivityEntity).append(a => a.lane.pool.workflow),
+                        token: token(q(a => a.workflowActivity)).cast(WorkflowActivityEntity).append(q(a => a.lane.pool.workflow)),
                         pinned: { active: "WhenHasValue", column: 3 },
                     },
-                    { token: token(a => a.case), pinned: { active: "WhenHasValue", column: 4 } },
+                    { token: token(q(a => a.case)), pinned: { active: "WhenHasValue", column: 4 } },
                 ],
             }));
 
@@ -256,10 +256,10 @@ export namespace WorkflowClient {
         Finder.addSettings({
             queryName: InboxRowModel,
             hiddenColumns: [
-                { token: InboxRowModel.token(a => a.state) },
+                { token: InboxRowModel.token(q(a => a.state)) },
             ],
             rowAttributes: (row, sc) => {
-                const rowState = sc.tryGetRowValue(row, InboxRowModel.token(a => a.state));
+                const rowState = sc.tryGetRowValue(row, InboxRowModel.token(q(a => a.state)));
                 switch (rowState?.value as CaseNotificationState | undefined) {
                     case CaseNotificationState.New: return { className: "new-row" };
                     case CaseNotificationState.Opened: return { className: "opened-row" };
@@ -280,7 +280,7 @@ export namespace WorkflowClient {
                 "Sender": new Finder.CellFormatter(cell => cell && <span>{cell.toString()}</span>, true),
                 "Workflow": new Finder.CellFormatter(cell => <span>{cell?.toString()}</span>, true),
             },
-            defaultOrders: [{ token: InboxRowModel.token(a => a.startDate), orderType: "Ascending" }],
+            defaultOrders: [{ token: InboxRowModel.token(q(a => a.startDate)), orderType: "Ascending" }],
             simpleFilterBuilder: sfbc => {
                 const model = InboxFilter.extract(sfbc.initialFilterOptions);
 
@@ -642,7 +642,7 @@ export namespace WorkflowClient {
 
         Navigator.getOrAddSettings(type).overrideView(vr => {
             vr.insertAfterLine(afterLine, ctx => [
-                <EntityLine ctx={ctx.subCtx(a => a.mixin(CaseActivityMixin)).subCtx(m => m.caseActivity)}
+                <EntityLine ctx={ctx.subCtx(q(a => a.mixin(CaseActivityMixin))).subCtx(q(m => m.caseActivity))}
                     readOnly={true} />,
             ]);
         });
@@ -877,7 +877,7 @@ export namespace WorkflowClient {
     function getWorkflowFreeJump(workflow: WorkflowEntity): Promise<Lite<WorkflowActivityEntity> | undefined> {
 
         return Finder.find(WorkflowActivityEntity.findOptions(token => ({
-            filterOptions: [token(w => w.lane.pool.workflow).filter("EqualTo", workflow)],
+            filterOptions: [token(q(w => w.lane.pool.workflow)).filter("EqualTo", workflow)],
         })), {
             message: <span className="text-danger">
                 FreeJump is an unrestricted but dangerous operation! If you don&apos;t know what you&apos;re

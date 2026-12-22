@@ -50,9 +50,9 @@ export namespace DynamicViewClient {
 
         cb.configure(DynamicViewEntity).withView(() => import("./View/DynamicView")).withQuerySettings(token => ({
             defaultColumns: [
-                token(a => a.id),
-                token(a => a.viewName),
-                token(a => a.entityType),
+                token(q(a => a.id)),
+                token(q(a => a.viewName)),
+                token(q(a => a.entityType)),
             ],
         }))
             .withEntityOperation(DynamicViewOperation.Save, invalidateCaches)
@@ -60,8 +60,8 @@ export namespace DynamicViewClient {
 
         cb.configure(DynamicViewSelectorEntity).withView(() => import("./View/DynamicViewSelector")).withQuerySettings(token => ({
             defaultColumns: [
-                token(a => a.id),
-                token(a => a.entityType),
+                token(q(a => a.id)),
+                token(q(a => a.entityType)),
             ],
         }))
             .withEntityOperation(DynamicViewSelectorOperation.Save, invalidateCaches)
@@ -69,9 +69,9 @@ export namespace DynamicViewClient {
 
         cb.configure(DynamicViewOverrideEntity).withView(() => import("./View/DynamicViewOverride")).withQuerySettings(token => ({
             defaultColumns: [
-                token(a => a.id),
-                token(a => a.entityType),
-                token(a => a.viewName),
+                token(q(a => a.id)),
+                token(q(a => a.entityType)),
+                token(q(a => a.viewName)),
             ],
         }))
             .withEntityOperation(DynamicViewOverrideOperation.Save, invalidateCaches)

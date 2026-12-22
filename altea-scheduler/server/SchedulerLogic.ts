@@ -66,7 +66,7 @@ export namespace SchedulerLogic {
             .withQuery();
 
         sb.include(ScheduledTaskLogEntity)
-            .withIndex(l => l.scheduledTask, undefined, l => l.startTime)
+            .withIndex(q(l => l.scheduledTask), undefined, q(l => l.startTime))
             .withQuery();
 
         // Signum's `Duration` column on the log: how long the run took. Signum gets the token from the
@@ -75,7 +75,7 @@ export namespace SchedulerLogic {
         // `nicePropertyName(l => l.durationMilliseconds())` — that resolves under (declaring type, member)
         // and a quoted method has no translatable <Member> entry, so it would humanise to "Duration
         // milliseconds" in every culture.
-        QueryLogic.expressions.register(ScheduledTaskLogEntity, l => l.durationMilliseconds(),
+        QueryLogic.expressions.register(ScheduledTaskLogEntity, q(l => l.durationMilliseconds()),
             ScheduledTaskMessage.Duration);
 
         sb.include(SchedulerTaskExceptionLineEntity)
@@ -87,26 +87,26 @@ export namespace SchedulerLogic {
         ExceptionLogic.registerDeleteLogs(async (parameters, ctx) => {
             // Lines whose log is already gone (Signum sweeps these unconditionally).
             await ExceptionLogic.deleteChunksLog(SchedulerTaskExceptionLineEntity,
-                table(SchedulerTaskExceptionLineEntity).filter(l => l.schedulerTaskLog == null), parameters, ctx);
+                table(SchedulerTaskExceptionLineEntity).filter(q(l => l.schedulerTaskLog == null)), parameters, ctx);
 
             const remove = async (dateLimit: Temporal.PlainDateTime | null, withExceptions: boolean): Promise<void> => {
                 if (dateLimit == null)
                     return;
 
                 await ExceptionLogic.deleteChunksLog(SchedulerTaskExceptionLineEntity, withExceptions
-                    ? table(SchedulerTaskExceptionLineEntity).filter(el => el.schedulerTaskLog != null
+                    ? table(SchedulerTaskExceptionLineEntity).filter(q(el => el.schedulerTaskLog != null
                         && Temporal.PlainDateTime.compare(el.schedulerTaskLog!.entity.startTime, dateLimit) < 0
-                        && el.schedulerTaskLog!.entity.exception != null)
-                    : table(SchedulerTaskExceptionLineEntity).filter(el => el.schedulerTaskLog != null
-                        && Temporal.PlainDateTime.compare(el.schedulerTaskLog!.entity.startTime, dateLimit) < 0),
+                        && el.schedulerTaskLog!.entity.exception != null))
+                    : table(SchedulerTaskExceptionLineEntity).filter(q(el => el.schedulerTaskLog != null
+                        && Temporal.PlainDateTime.compare(el.schedulerTaskLog!.entity.startTime, dateLimit) < 0)),
                     parameters, ctx);
 
                 await ExceptionLogic.deleteChunksLog(ScheduledTaskLogEntity, withExceptions
-                    ? table(ScheduledTaskLogEntity).filter(l => Temporal.PlainDateTime.compare(l.startTime, dateLimit) < 0
+                    ? table(ScheduledTaskLogEntity).filter(q(l => Temporal.PlainDateTime.compare(l.startTime, dateLimit) < 0
                         && l.exception != null
-                        && !table(SchedulerTaskExceptionLineEntity).some(el => el.schedulerTaskLog!.is(l)).$v)
-                    : table(ScheduledTaskLogEntity).filter(l => Temporal.PlainDateTime.compare(l.startTime, dateLimit) < 0
-                        && !table(SchedulerTaskExceptionLineEntity).some(el => el.schedulerTaskLog!.is(l)).$v),
+                        && !table(SchedulerTaskExceptionLineEntity).some(q(el => el.schedulerTaskLog!.is(l))).$v))
+                    : table(ScheduledTaskLogEntity).filter(q(l => Temporal.PlainDateTime.compare(l.startTime, dateLimit) < 0
+                        && !table(SchedulerTaskExceptionLineEntity).some(q(el => el.schedulerTaskLog!.is(l))).$v)),
                     parameters, ctx);
             };
 
@@ -120,8 +120,8 @@ export namespace SchedulerLogic {
         new Graph.Delete(ScheduledTaskEntity, ScheduledTaskOperation.Delete, {
             delete: async (scheduledTask: ScheduledTaskEntity) => {
                 await table(ScheduledTaskLogEntity)
-                    .filter(l => l.scheduledTask!.is(scheduledTask))
-                    .executeUpdate(l => ({ scheduledTask: null }));
+                    .filter(q(l => l.scheduledTask!.is(scheduledTask)))
+                    .executeUpdate(q(l => ({ scheduledTask: null })));
 
                 const rule = scheduledTask.rule;
                 await scheduledTask.delete();
@@ -196,8 +196,8 @@ export namespace SchedulerLogic {
      *  id as a string (a PrimaryKey may be a number or a uuid). */
     export async function lastExecutionByTask(): Promise<Map<string, Temporal.PlainDateTime>> {
         const rows = await ExecutionMode.global(async () => await table(ScheduledTaskLogEntity)
-            .filter(l => l.scheduledTask != null)
-            .map(l => ({ scheduledTask: l.scheduledTask, startTime: l.startTime }))
+            .filter(q(l => l.scheduledTask != null))
+            .map(q(l => ({ scheduledTask: l.scheduledTask, startTime: l.startTime })))
             .toArray());
 
         const result = new Map<string, Temporal.PlainDateTime>();

@@ -582,7 +582,7 @@ export namespace ToolbarLogic {
 
     export function registerDelete<T extends Entity>(sb: SchemaBuilder, type: Type<T>): void {
         sb.schema.entityEvents(type).preUnsafeDelete.push(async query => {
-            const doomed = (await query.map(e => e.id).toArray()) as unknown[];
+            const doomed = (await query.map(q(e => e.id)).toArray()) as unknown[];
             if (doomed.length === 0)
                 return;
 

@@ -152,7 +152,7 @@ export class EmailMessageEntity extends Entity {
 }
 
 export const emailMessageStates = new StateValidator(EmailMessageEntity,
-    m => m.state,                              "exception", "sent", "receptionNotified")
+    q(m => m.state),                              "exception", "sent", "receptionNotified")
     .add(EmailMessageState.Created,             false,       false,  false              )
     .add(EmailMessageState.Draft,               false,       false,  false              )
     .add(EmailMessageState.ReadyToSend,         false,       false,  false              )

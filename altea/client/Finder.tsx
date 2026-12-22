@@ -1697,9 +1697,15 @@ export namespace Finder {
 
       const subs = await generateSubTokens(parent, SubTokensOptionsAll);
       subs.forEach(t => this.cache.set(t.fullKey().toLowerCase(), t));
-      const found = this.cache.get(fullKey.toLowerCase());
-      if (found != null)
+      // Matched by the LAST key among the parent's sub-tokens, not by fullKey: under a legacy hop (below) the
+      // parent's real fullKey carries the `@valueField` the stored key leaves out, so its sub-tokens are cached
+      // as `X.Any.Element.Date.Year` while the stored key asks for `X.Any.Date.Year`.
+      const lastKey = splitTokenKey(fullKey).at(-1)!.toLowerCase();
+      const found = this.cache.get(fullKey.toLowerCase()) ?? subs.find(t => t.key.toLowerCase() == lastKey);
+      if (found != null) {
+        this.cache.set(fullKey.toLowerCase(), found);
         return found;
+      }
 
       // LEGACY MODE: Signum navigates on from a `@valueField` row's element without naming the field
       // (`X.SeparatedByComma.Begriff` is altea's `X.SeparatedByComma.TargetObjectCategory.Begriff`) — the
@@ -1710,7 +1716,6 @@ export namespace Finder {
         return undefined;
       const vfSubs = await generateSubTokens(vf, SubTokensOptionsAll);
       vfSubs.forEach(t => this.cache.set(t.fullKey().toLowerCase(), t));
-      const lastKey = splitTokenKey(fullKey).at(-1)!.toLowerCase();
       const hopped = vfSubs.find(t => t.key.toLowerCase() == lastKey);
       if (hopped != null)
         this.cache.set(fullKey.toLowerCase(), hopped);
@@ -2851,7 +2856,7 @@ export namespace Finder {
 
   export interface DomainRegistryEntry {
     type: Type<any>;
-    getDomainField: (e: any) => any;
+    getDomainField: Quoted<(e: any) => any>;
     extraFilters?: (queryKey: string) => (FilterOption | null | undefined)[] | undefined;
   }
 
@@ -2864,7 +2869,7 @@ export namespace Finder {
    * @param extraFilters further restrictions, by the key of that query. Unlike the domain they apply even
    * when the query carries no domain filter.
    */
-  export function registerDomainForTokens<T extends Entity, D extends Entity = Entity>(type: Type<T>, getDomainField: (a: T) => Lite<D> | string | number | null | undefined,
+  export function registerDomainForTokens<T extends Entity, D extends Entity = Entity>(type: Type<T>, getDomainField: Quoted<(a: T) => Lite<D> | string | number | null | undefined>,
     extraFilters?: (queryKey: string) => (FilterOption | null | undefined)[] | undefined): void {
     domainRegistry.set(getTypeName(type), { type, getDomainField, extraFilters });
   }

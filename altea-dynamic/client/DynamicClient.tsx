@@ -42,9 +42,9 @@ export namespace DynamicClient {
             .withView(() => import("./CSS/DynamicCSSOverride"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.name),
-                    token(a => a.isDisabled),
+                    token(q(a => a.id)),
+                    token(q(a => a.name)),
+                    token(q(a => a.isDisabled)),
                 ],
             }));
 
@@ -52,12 +52,12 @@ export namespace DynamicClient {
             .withView(() => import("./SqlMigrations/DynamicSqlMigration"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.creationDate),
-                    token(a => a.createdBy),
-                    token(a => a.executionDate),
-                    token(a => a.executedBy),
-                    token(a => a.comment),
+                    token(q(a => a.id)),
+                    token(q(a => a.creationDate)),
+                    token(q(a => a.createdBy)),
+                    token(q(a => a.executionDate)),
+                    token(q(a => a.executedBy)),
+                    token(q(a => a.comment)),
                 ],
             }))
             // The script is generated in a web console, so the synchronizer can ask its rename questions.
@@ -94,9 +94,9 @@ export namespace DynamicClient {
             .withView(() => import("./Type/DynamicType"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.typeName),
-                    token(a => a.baseType),
+                    token(q(a => a.id)),
+                    token(q(a => a.typeName)),
+                    token(q(a => a.baseType)),
                 ],
             }))
             // A saved type does nothing until the server restarts, so Save points at the dynamic panel.
@@ -129,9 +129,9 @@ export namespace DynamicClient {
             .withView(() => import("./Type/DynamicMixinConnection"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.entityType),
-                    token(a => a.mixinName),
+                    token(q(a => a.id)),
+                    token(q(a => a.entityType)),
+                    token(q(a => a.mixinName)),
                 ],
             }));
 
@@ -139,10 +139,10 @@ export namespace DynamicClient {
             .withView(() => import("./Expression/DynamicExpression"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.name),
-                    token(a => a.fromType),
-                    token(a => a.returnType),
+                    token(q(a => a.id)),
+                    token(q(a => a.name)),
+                    token(q(a => a.fromType)),
+                    token(q(a => a.returnType)),
                 ],
             }));
 
@@ -150,11 +150,11 @@ export namespace DynamicClient {
             .withView(() => import("./Validation/DynamicValidation"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.name),
-                    token(a => a.entityType),
-                    token(a => a.subEntity),
-                    token(a => a.isDisabled),
+                    token(q(a => a.id)),
+                    token(q(a => a.name)),
+                    token(q(a => a.entityType)),
+                    token(q(a => a.subEntity)),
+                    token(q(a => a.isDisabled)),
                 ],
             }));
 
@@ -162,17 +162,17 @@ export namespace DynamicClient {
             .withView(() => import("./TypeCondition/DynamicTypeCondition"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.symbolName),
-                    token(a => a.entityType),
+                    token(q(a => a.id)),
+                    token(q(a => a.symbolName)),
+                    token(q(a => a.entityType)),
                 ],
             }));
 
         cb.configure(DynamicTypeConditionSymbolEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.name),
+                    token(q(a => a.id)),
+                    token(q(a => a.name)),
                 ],
             }));
 
@@ -180,9 +180,9 @@ export namespace DynamicClient {
             .withView(() => import("./Api/DynamicApi"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.name),
-                    token(a => a.isDisabled),
+                    token(q(a => a.id)),
+                    token(q(a => a.name)),
+                    token(q(a => a.isDisabled)),
                 ],
             }));
 

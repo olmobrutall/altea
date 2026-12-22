@@ -10,7 +10,7 @@ export default function WorkflowScriptRetryStrategy(
 
     return (
         <div>
-            <AutoLine ctx={p.ctx.subCtx(e => e.rule)} />
+            <AutoLine ctx={p.ctx.subCtx(q(e => e.rule))} />
         </div>
     );
 }

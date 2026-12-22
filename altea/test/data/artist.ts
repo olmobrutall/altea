@@ -98,7 +98,7 @@ export class ArtistLite extends LiteImp<ArtistEntity> {
 
 // `fromEntity` is a Quoted lambda: it runs verbatim in memory (toLite/toCustomLite) and the query
 // provider translates its body — `new ArtistLite(a.id, a.toString(), a.sex)` — into projected columns.
-registerCustomLite(ArtistEntity, ArtistLite, a => new ArtistLite(a.id, a.toString(), a.sex), true);
+registerCustomLite(ArtistEntity, ArtistLite, q(a => new ArtistLite(a.id, a.toString(), a.sex)), true);
 
 // ---- Operations (Signum's [AutoInit] static class) --------------------------
 // Declared exactly as a real one would be. The quote-transformer rewrites each `init()` into

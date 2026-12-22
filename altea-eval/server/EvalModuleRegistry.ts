@@ -1,6 +1,7 @@
 import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
+import { sourcePaths } from "@altea/altea/sourcePaths.mjs";
 import { getRegisteredTypes, getRegisteredEnums, getLocation } from "@altea/altea/data/registration";
 import type { FileInfo } from "@altea/altea/data/registration";
 import type { EvalImports, ModuleImport, NameList, SchemaImportOptions } from "../data/EvalImports";
@@ -49,6 +50,8 @@ export interface ResolveContext {
 }
 
 export namespace EvalModuleRegistry {
+
+    const { packageSource } = sourcePaths();
 
     export function resolve(imports: EvalImports, ctx: ResolveContext): ResolvedImports {
         const modules = [...imports.modules, ...fromSchema(imports.schemaSources, ctx)];
@@ -194,6 +197,11 @@ export namespace EvalModuleRegistry {
         // Already a URL or an absolute path: nothing to resolve.
         if (specifier.startsWith("file:") || path.isAbsolute(specifier))
             return await import(specifier);
+
+        // A workspace package runs from its sources: what its `exports` name is not built.
+        const source = packageSource(specifier, baseDirectory.split(path.sep).join("/"));
+        if (source != null)
+            return await import(pathToFileURL(source).href);
 
         try {
             const require = createRequire(path.join(baseDirectory, "package.json"));

@@ -27,8 +27,8 @@ export namespace AgentClient {
             .withView(() => import("./Templates/SkillCode"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.className),
+                    token(q(a => a.id)),
+                    token(q(a => a.className)),
                 ],
             }));
 
@@ -36,9 +36,9 @@ export namespace AgentClient {
             .withView(() => import("./Templates/SkillCustomization"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.skillCode),
-                    token(a => a.shortDescription),
+                    token(q(a => a.id)),
+                    token(q(a => a.skillCode)),
+                    token(q(a => a.shortDescription)),
                 ],
             }))
             // Driven by the Agent view's own "create the overlay" control, not a toolbar entry.
@@ -53,9 +53,9 @@ export namespace AgentClient {
             .withView(() => import("./Templates/Agent"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.key),
-                    token(a => a.skillCustomization),
+                    token(q(a => a.id)),
+                    token(q(a => a.key)),
+                    token(q(a => a.skillCustomization)),
                 ],
             }));
 

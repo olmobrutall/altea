@@ -13,18 +13,18 @@ describe.skipIf(!hasDb)("MoveAllForeignKeys", () => {
 
     txTest("MovesEveryReferencingColumn", async () => {
         const country = await table(CountryEntity).first();
-        const from = await table(AlbumEntity).map(a => a.label).first();
+        const from = await table(AlbumEntity).map(q(a => a.label)).first();
         const to = await LabelEntity.create({ name: "Move target", country, owner: null }).save();
         const sub = await LabelEntity.create({ name: "Sub label", country, owner: from.toLite() }).save();
 
-        const albums = await table(AlbumEntity).count(a => a.label.is(from));
+        const albums = await table(AlbumEntity).count(q(a => a.label.is(from)));
         assert.ok(albums > 0, "the source label has albums");
 
         await moveAllForeignKeys(from.toLite(), to.toLite());
 
-        assert.equal(await table(AlbumEntity).count(a => a.label.is(from)), 0);
-        assert.equal(await table(AlbumEntity).count(a => a.label.is(to)), albums);
-        assert.equal((await table(LabelEntity).single(l => l.id == sub.id)).owner?.id, to.id);
+        assert.equal(await table(AlbumEntity).count(q(a => a.label.is(from))), 0);
+        assert.equal(await table(AlbumEntity).count(q(a => a.label.is(to))), albums);
+        assert.equal((await table(LabelEntity).single(q(l => l.id == sub.id))).owner?.id, to.id);
     });
 
     txTest("RefusesTheSameRow", async () => {

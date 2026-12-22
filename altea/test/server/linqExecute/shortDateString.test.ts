@@ -33,7 +33,7 @@ function schemaFor(isPostgres: boolean): SchemaBuilder {
 
 function formatted(isPostgres: boolean, culture: string): { sql: string } {
     const sb = schemaFor(isPostgres);
-    const query = table(NoteWithDateEntity).map(n => n.creationDate.toShortDateString());
+    const query = table(NoteWithDateEntity).map(q(n => n.creationDate.toShortDateString()));
     const old = CultureInfo.defaultCulture();
     CultureInfo.setDefaultCulture(culture);
     try {

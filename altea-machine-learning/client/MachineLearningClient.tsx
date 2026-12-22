@@ -90,11 +90,11 @@ export namespace MachineLearningClient {
             .withView(() => import("./Templates/Predictor"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.name),
-                    token(a => a.algorithm),
-                    token(a => a.state),
-                    token(a => a.publication),
+                    token(q(a => a.id)),
+                    token(q(a => a.name)),
+                    token(q(a => a.algorithm)),
+                    token(q(a => a.state)),
+                    token(q(a => a.publication)),
                 ],
             }))
             // Without its two embedded rows the designer opens with nothing to bind its lines to.
@@ -129,24 +129,24 @@ export namespace MachineLearningClient {
             .withView(() => import("./Templates/PredictSimpleResult"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.target),
-                    token(a => a.type),
-                    token(a => a.originalCategory),
-                    token(a => a.predictedCategory),
-                    token(a => a.originalValue),
-                    token(a => a.predictedValue),
+                    token(q(a => a.target)),
+                    token(q(a => a.type)),
+                    token(q(a => a.originalCategory)),
+                    token(q(a => a.predictedCategory)),
+                    token(q(a => a.originalValue)),
+                    token(q(a => a.predictedValue)),
                 ],
             }));
 
         cb.configure(PredictorEpochProgressEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.epoch),
-                    token(a => a.trainingExamples),
-                    token(a => a.lossTraining),
-                    token(a => a.accuracyTraining),
-                    token(a => a.lossValidation),
-                    token(a => a.accuracyValidation),
+                    token(q(a => a.epoch)),
+                    token(q(a => a.trainingExamples)),
+                    token(q(a => a.lossTraining)),
+                    token(q(a => a.accuracyTraining)),
+                    token(q(a => a.lossValidation)),
+                    token(q(a => a.accuracyValidation)),
                 ],
             }));
 

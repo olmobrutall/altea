@@ -79,7 +79,7 @@ export default function AsyncEmailSenderPage(): React.JSX.Element {
             <br />
             <h2 className="h4">{EmailMessageEntity.nicePluralName()}</h2>
             <SearchControl findOptions={EmailMessageEntity.findOptions(token => ({
-                orderOptions: [{ token: token(e => e.creationDate), orderType: "Descending" }],
+                orderOptions: [{ token: token(q(e => e.creationDate)), orderType: "Descending" }],
                 pagination: { mode: "Firsts", elementsPerPage: 10 },
             }))} deps={[s.lastExecutionFinishedOn]} />
         </div>

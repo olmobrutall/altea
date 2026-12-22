@@ -27,12 +27,12 @@ export class MicrosoftGraphEmailServiceEntity extends EmailServiceEntity {
 
     @niceName("Azure Application (client) ID")
     @validate<MicrosoftGraphEmailServiceEntity>(s => !s.useActiveDirectoryConfiguration && s.azure_ApplicationID == null
-        ? ValidationMessage._0IsNotSet.niceToString(MicrosoftGraphEmailServiceEntity.nicePropertyName(a => a.azure_ApplicationID)) : null)
+        ? ValidationMessage._0IsNotSet.niceToString(MicrosoftGraphEmailServiceEntity.nicePropertyName(q(a => a.azure_ApplicationID))) : null)
     azure_ApplicationID: uuid | null;
 
     @niceName("Azure Directory (tenant) ID")
     @validate<MicrosoftGraphEmailServiceEntity>(s => !s.useActiveDirectoryConfiguration && s.azure_DirectoryID == null
-        ? ValidationMessage._0IsNotSet.niceToString(MicrosoftGraphEmailServiceEntity.nicePropertyName(a => a.azure_DirectoryID)) : null)
+        ? ValidationMessage._0IsNotSet.niceToString(MicrosoftGraphEmailServiceEntity.nicePropertyName(q(a => a.azure_DirectoryID))) : null)
     azure_DirectoryID: uuid | null;
 
     /** The ENCRYPTED secret at rest (see the header). The user types into `newAzure_ClientSecret`. */
@@ -41,7 +41,7 @@ export class MicrosoftGraphEmailServiceEntity extends EmailServiceEntity {
     @stringLengthValidator({ max: 200 })
     @validate<MicrosoftGraphEmailServiceEntity>(s => !s.useActiveDirectoryConfiguration
         && !s.azure_ClientSecret && !s.newAzure_ClientSecret
-        ? ValidationMessage._0IsNotSet.niceToString(MicrosoftGraphEmailServiceEntity.nicePropertyName(a => a.azure_ClientSecret)) : null)
+        ? ValidationMessage._0IsNotSet.niceToString(MicrosoftGraphEmailServiceEntity.nicePropertyName(q(a => a.azure_ClientSecret))) : null)
     @stringLengthValidator({ max: 100 })
     azure_ClientSecret: string | null;
 

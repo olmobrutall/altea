@@ -59,70 +59,70 @@ export default function EmailTemplate(p: { ctx: TypeContext<EmailTemplateEntity>
 
     return (
         <div>
-            <AutoLine ctx={ctx3.subCtx(e => e.name)} />
-            <EntityCombo ctx={ctx3.subCtx(e => e.model)} />
-            <EntityLine ctx={ctx3.subCtx(e => e.query)} mandatory="warning" onChange={forceUpdate}
+            <AutoLine ctx={ctx3.subCtx(q(e => e.name))} />
+            <EntityCombo ctx={ctx3.subCtx(q(e => e.model))} />
+            <EntityLine ctx={ctx3.subCtx(q(e => e.query))} mandatory="warning" onChange={forceUpdate}
                 remove={ctx.value.from == undefined
                     && ctx.value.recipients.length === 0
                     && ctx.value.messages.length === 0} />
 
             <div className="mb-4">
                 <Tabs id={ctx.prefix + "tabs"}>
-                    <Tab eventKey="applicable" title={ctx.niceName(a => a.applicable)}>
-                        <EntityDetail ctx={ctx3.subCtx(e => e.applicable)} onChange={forceUpdate}
+                    <Tab eventKey="applicable" title={ctx.niceName(q(a => a.applicable))}>
+                        <EntityDetail ctx={ctx3.subCtx(q(e => e.applicable))} onChange={forceUpdate}
                             onCreate={() => Promise.resolve(TemplateApplicableEval.create({ scriptTS: "" }))}
                             helpText={EmailTemplateApplicableHelp}
                             getComponent={actx => <EvalLine ctx={actx}
                                 parameters={applicableParameters(ctx.value)} returnType="boolean" isAsync />} />
                     </Tab>
-                    <Tab eventKey="recipients" title={ctx.niceName(a => a.recipients)}>
-                        <EntityDetail ctx={ecXs.subCtx(e => e.from)} onChange={forceUpdate}
+                    <Tab eventKey="recipients" title={ctx.niceName(q(a => a.recipients))}>
+                        <EntityDetail ctx={ecXs.subCtx(q(e => e.from))} onChange={forceUpdate}
                             onCreate={() => Promise.resolve(EmailTemplateFromEmbedded.create({}))}
                             getComponent={fctx => <EmailTemplateFrom ctx={fctx} query={ctx.value.query} />} />
 
-                        <h3 className="text-muted h5">{ecXs.niceName(s => s.recipients)}</h3>
-                        <EntityRepeater ctx={ecXs.subCtx(s => s.recipients)} avoidFieldSet onChange={forceUpdate}
+                        <h3 className="text-muted h5">{ecXs.niceName(q(s => s.recipients))}</h3>
+                        <EntityRepeater ctx={ecXs.subCtx(q(s => s.recipients))} avoidFieldSet onChange={forceUpdate}
                             onCreate={() => Promise.resolve(EmailTemplateEntity_Recipient.create({}))}
                             getComponent={rctx => <EmailTemplateRecipient ctx={rctx} query={ctx.value.query} />} />
                     </Tab>
 
                     <Tab eventKey="attachments" title={
                         <span style={{ fontWeight: ctx.value.attachments.length > 0 ? "bold" : undefined }}>
-                            {ctx.niceName(a => a.attachments)}
+                            {ctx.niceName(q(a => a.attachments))}
                         </span>}>
                         {/* Each row holds the attachment RULE in its @valueField (altea has no MList of a
                             polymorphic reference — see data/EmailTemplate.ts), so the row renders its value. */}
-                        <EntityRepeater ctx={ecXs.subCtx(e => e.attachments)} avoidFieldSet onChange={forceUpdate}
-                            getComponent={actx => <EntityDetail ctx={actx.subCtx(a => a.attachment)} />} />
+                        <EntityRepeater ctx={ecXs.subCtx(q(e => e.attachments))} avoidFieldSet onChange={forceUpdate}
+                            getComponent={actx => <EntityDetail ctx={actx.subCtx(q(a => a.attachment))} />} />
                     </Tab>
 
                     {ctx.value.query != null &&
                         <Tab eventKey="query" title={
                             <span style={{ fontWeight: ctx.value.groupResults || ctx.value.filters.length > 0 || ctx.value.orders.length > 0 ? "bold" : undefined }}>
-                                {ctx.niceName(a => a.query)}
+                                {ctx.niceName(q(a => a.query))}
                             </span>}>
                             <div className="row">
                                 <div className="col-sm-4">
-                                    <CheckboxLine ctx={ctx3.subCtx(e => e.disableAuthorization)} inlineCheckbox />
+                                    <CheckboxLine ctx={ctx3.subCtx(q(e => e.disableAuthorization))} inlineCheckbox />
                                 </div>
                                 <div className="col-sm-4">
-                                    <CheckboxLine ctx={ctx3.subCtx(e => e.groupResults)} inlineCheckbox onChange={forceUpdate} />
+                                    <CheckboxLine ctx={ctx3.subCtx(q(e => e.groupResults))} inlineCheckbox onChange={forceUpdate} />
                                 </div>
                             </div>
 
-                            <FilterBuilderEmbedded ctx={ctx.subCtx(e => e.filters)} onChanged={forceUpdate}
+                            <FilterBuilderEmbedded ctx={ctx.subCtx(q(e => e.filters))} onChanged={forceUpdate}
                                 subTokenOptions={SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement | canAggregate}
                                 queryKey={ctx.value.query.key} />
 
-                            <EntityTable ctx={ctx.subCtx(e => e.orders)} onChange={forceUpdate} columns={[
+                            <EntityTable ctx={ctx.subCtx(q(e => e.orders))} onChange={forceUpdate} columns={c => [
                                 {
-                                    property: a => a.token,
+                                    property: q(a => a.token),
                                     template: octx => <QueryTokenEmbeddedBuilder
-                                        ctx={octx.subCtx(a => a.token, { formGroupStyle: "SrOnly" })}
+                                        ctx={octx.subCtx(q(a => a.token), { formGroupStyle: "SrOnly" })}
                                         queryKey={ctx.value.query!.key}
                                         subTokenOptions={SubTokensOptions.CanElement | canAggregate} />,
                                 },
-                                { property: a => a.orderType },
+                                { property: q(a => a.orderType) },
                             ]} />
                         </Tab>}
                 </Tabs>
@@ -130,17 +130,17 @@ export default function EmailTemplate(p: { ctx: TypeContext<EmailTemplateEntity>
 
             <div className="row mb-3">
                 <div className="col-sm-6">
-                    <AutoLine ctx={ctx3.subCtx(e => e.messageFormat, { labelColumns: 4 })} onChange={forceUpdate} />
+                    <AutoLine ctx={ctx3.subCtx(q(e => e.messageFormat), { labelColumns: 4 })} onChange={forceUpdate} />
                 </div>
                 <div className="col-sm-6">
-                    <CheckboxLine ctx={ctx3.subCtx(e => e.editableMessage)} inlineCheckbox />
+                    <CheckboxLine ctx={ctx3.subCtx(q(e => e.editableMessage))} inlineCheckbox />
                 </div>
             </div>
 
-            <EntityLine ctx={ctx.subCtx(e => e.masterTemplate, { labelColumns: 2 })} />
+            <EntityLine ctx={ctx.subCtx(q(e => e.masterTemplate), { labelColumns: 2 })} />
 
             <div className="sf-email-replacements-container">
-                <EntityTabRepeater ctx={ctx.subCtx(a => a.messages, { labelColumns: { sm: 2 } })} onChange={forceUpdate}
+                <EntityTabRepeater ctx={ctx.subCtx(q(a => a.messages), { labelColumns: { sm: 2 } })} onChange={forceUpdate}
                     onCreate={() => Promise.resolve(EmailTemplateEntity_Message.create({}))}
                     getComponent={ctxMsg =>
                         <EmailTemplateMessageComponent ctx={ctxMsg} queryKey={ctx.value.query?.key}
@@ -170,13 +170,13 @@ function EmailTemplateFrom(p: { ctx: TypeContext<EmailTemplateFromEmbedded>; que
                 </FormGroup>
             </div>
             <div className="col-sm-2">
-                <AutoLine ctx={sc.subCtx(a => a.addressSource)} onChange={() => {
+                <AutoLine ctx={sc.subCtx(q(a => a.addressSource))} onChange={() => {
                     sc.value.token = null; sc.value.emailAddress = null; sc.value.displayName = null; forceUpdate();
                 }} />
             </div>
             <div className="col-sm-8">
                 <AddressBody ctx={sc} query={p.query} onChange={forceUpdate} extraHardcoded={
-                    <AutoLine ctx={sc.subCtx(c => c.azureUserId)} onChange={forceUpdate} />} />
+                    <AutoLine ctx={sc.subCtx(q(c => c.azureUserId))} onChange={forceUpdate} />} />
             </div>
         </div>
     );
@@ -189,10 +189,10 @@ function EmailTemplateRecipient(p: { ctx: TypeContext<EmailTemplateEntity_Recipi
     return (
         <div className="row">
             <div className="col-sm-2">
-                <AutoLine ctx={sc.subCtx(a => a.kind)} />
+                <AutoLine ctx={sc.subCtx(q(a => a.kind))} />
             </div>
             <div className="col-sm-2">
-                <AutoLine ctx={sc.subCtx(a => a.addressSource)} onChange={() => {
+                <AutoLine ctx={sc.subCtx(q(a => a.addressSource))} onChange={() => {
                     sc.value.token = null; sc.value.emailAddress = null; sc.value.displayName = null; forceUpdate();
                 }} />
             </div>
@@ -219,27 +219,27 @@ function AddressBody(p: {
                 ? <p className="text-danger">{ValidationMessage._0IsNotSet.niceToString(nicePropertyNameOf("query"))}</p>
                 : <div>
                     <QueryTokenEmbeddedBuilder
-                        ctx={sc.subCtx(a => a.token)}
+                        ctx={sc.subCtx(q(a => a.token))}
                         queryKey={p.query.key}
                         subTokenOptions={SubTokensOptions.CanElement}
                         onTokenChanged={p.onChange} />
                     <div className="row">
                         <div className="col-sm-6">
-                            <AutoLine ctx={sc.subCtx(c => (c as EmailTemplateEntity_Recipient).whenNone)} />
+                            <AutoLine ctx={sc.subCtx(q(c => (c as EmailTemplateEntity_Recipient).whenNone))} />
                         </div>
                         <div className="col-sm-6">
-                            <AutoLine ctx={sc.subCtx(c => (c as EmailTemplateEntity_Recipient).whenMany)} />
+                            <AutoLine ctx={sc.subCtx(q(c => (c as EmailTemplateEntity_Recipient).whenMany))} />
                         </div>
                     </div>
                 </div>)}
 
             {sc.value.addressSource === EmailAddressSource.HardcodedAddress && <div className="row">
                 <div className="col-sm-6">
-                    <AutoLine ctx={sc.subCtx(c => c.emailAddress)} onChange={p.onChange} />
+                    <AutoLine ctx={sc.subCtx(q(c => c.emailAddress))} onChange={p.onChange} />
                     {p.extraHardcoded}
                 </div>
                 <div className="col-sm-6">
-                    <AutoLine ctx={sc.subCtx(c => c.displayName)} onChange={p.onChange} />
+                    <AutoLine ctx={sc.subCtx(q(c => c.displayName))} onChange={p.onChange} />
                 </div>
             </div>}
         </>
@@ -271,18 +271,18 @@ export function EmailTemplateMessageComponent(p: EmailTemplateMessageComponentPr
 
     return (
         <div className="sf-email-template-message">
-            <AutoLine ctx={ec.subCtx(e => e.cultureInfo)} label={EmailTemplateViewMessage.Language.niceToString()}
+            <AutoLine ctx={ec.subCtx(q(e => e.cultureInfo))} label={EmailTemplateViewMessage.Language.niceToString()}
                 onChange={p.invalidate} />
             <br />
             <div>
                 <TemplateControls queryKey={p.queryKey} forHtml={isHtml} />
-                <AutoLine ctx={ec.subCtx(e => e.subject)} formGroupStyle="SrOnly" placeholderLabels />
+                <AutoLine ctx={ec.subCtx(q(e => e.subject))} formGroupStyle="SrOnly" placeholderLabels />
                 {p.messageFormat === EmailMessageFormat.PlainText
-                    ? <TextAreaLine ctx={ec.subCtx(e => e.text)} formGroupStyle="SrOnly"
+                    ? <TextAreaLine ctx={ec.subCtx(q(e => e.text))} formGroupStyle="SrOnly"
                         valueHtmlAttributes={{ className: "sf-email-htmlbody" }} />
                     : p.messageFormat === EmailMessageFormat.HtmlSimple
-                        ? <HtmlEditorLine ctx={ec.subCtx(e => e.text, { formGroupStyle: "SrOnly" })} />
-                        : <HtmlMonaco ctx={ec.subCtx(e => e.text)}
+                        ? <HtmlEditorLine ctx={ec.subCtx(q(e => e.text), { formGroupStyle: "SrOnly" })} />
+                        : <HtmlMonaco ctx={ec.subCtx(q(e => e.text))}
                             onChange={() => { if (showPreview) forceUpdate(); }} />}
                 <br />
                 {p.messageFormat === EmailMessageFormat.HtmlComplex &&

@@ -219,19 +219,19 @@ export abstract class ADAuthorizer<TConfig extends BaseADConfigurationEmbedded> 
     /** The match half of `findOrCreateUser`, reusable on its own (the invite-a-user flow needs it). */
     async tryFindUser(externalId: string | null, userName: string, allowSimpleUserName: boolean): Promise<UserEntity | null> {
         if (externalId != null) {
-            const byExternalId = await table(UserEntity).filter(u => u.externalId == externalId).singleOrNull();
+            const byExternalId = await table(UserEntity).filter(q(u => u.externalId == externalId)).singleOrNull();
             if (byExternalId != null)
                 return byExternalId;
         }
 
-        const byUserName = await table(UserEntity).filter(u => u.userName == userName).singleOrNull();
+        const byUserName = await table(UserEntity).filter(q(u => u.userName == userName)).singleOrNull();
         if (byUserName != null)
             return byUserName;
 
         if (allowSimpleUserName && userName.includes("@")) {
             const simpleName = userName.substring(0, userName.indexOf("@"));
             return await table(UserEntity)
-                .filter(u => u.email == userName || u.userName == simpleName)
+                .filter(q(u => u.email == userName || u.userName == simpleName))
                 .firstOrNull();
         }
 

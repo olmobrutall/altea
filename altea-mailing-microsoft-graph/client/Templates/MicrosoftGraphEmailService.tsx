@@ -13,13 +13,13 @@ export default function MicrosoftGraphEmailService(p: { ctx: TypeContext<Microso
 
     return (
         <div>
-            <AutoLine ctx={sc.subCtx(ca => ca.useActiveDirectoryConfiguration)} onChange={forceUpdate} />
+            <AutoLine ctx={sc.subCtx(q(ca => ca.useActiveDirectoryConfiguration))} onChange={forceUpdate} />
             {!sc.value.useActiveDirectoryConfiguration &&
                 <div>
-                    <AutoLine ctx={sc.subCtx(ca => ca.azure_DirectoryID)} />
-                    <AutoLine ctx={sc.subCtx(ca => ca.azure_ApplicationID)} />
-                    <AutoLine ctx={sc.subCtx(ca => ca.azure_ClientSecret, { readOnly: true })} />
-                    <AutoLine ctx={sc.subCtx(ca => ca.newAzure_ClientSecret)} />
+                    <AutoLine ctx={sc.subCtx(q(ca => ca.azure_DirectoryID))} />
+                    <AutoLine ctx={sc.subCtx(q(ca => ca.azure_ApplicationID))} />
+                    <AutoLine ctx={sc.subCtx(q(ca => ca.azure_ClientSecret), { readOnly: true })} />
+                    <AutoLine ctx={sc.subCtx(q(ca => ca.newAzure_ClientSecret))} />
                 </div>}
         </div>
     );

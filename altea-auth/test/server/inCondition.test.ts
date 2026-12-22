@@ -31,14 +31,14 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             await seed();
 
             const confidential = table(SampleEntity)
-                .filter(s => s.name.startsWith("inc-") && s.inCondition(SampleTypeCondition.Confidential))
-                .map(s => s.name);
+                .filter(q(s => s.name.startsWith("inc-") && s.inCondition(SampleTypeCondition.Confidential)))
+                .map(q(s => s.name));
             assert.match(confidential.queryTextForDebug(), /confidential/i);
             assert.deepEqual(await confidential.toArray(), ["inc-secret"]);
 
             const highValue = table(SampleEntity)
-                .filter(s => s.name.startsWith("inc-") && s.inCondition(SampleTypeCondition.HighValue))
-                .map(s => s.name);
+                .filter(q(s => s.name.startsWith("inc-") && s.inCondition(SampleTypeCondition.HighValue)))
+                .map(q(s => s.name));
             assert.deepEqual(await highValue.toArray(), ["inc-secret"]);
         });
     });
@@ -48,10 +48,10 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             await seed();
 
             const titles = await table(SampleEntity)
-                .filter(s => s.name.startsWith("inc-"))
-                .flatMap(s => s.panels)
-                .filter(p => p.sample.entity.inCondition(SampleTypeCondition.Public))
-                .map(p => p.title)
+                .filter(q(s => s.name.startsWith("inc-")))
+                .flatMap(q(s => s.panels))
+                .filter(q(p => p.sample.entity.inCondition(SampleTypeCondition.Public)))
+                .map(q(p => p.title))
                 .toArray();
             assert.deepEqual(titles, ["inc-b"]);
         });

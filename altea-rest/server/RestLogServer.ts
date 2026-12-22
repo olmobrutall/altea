@@ -24,7 +24,7 @@ export namespace RestLogServer {
                     throw new Error("The 'url' query parameter is required.");
 
                 const id = RestLogEntity.parseId(req.params.id);
-                const oldRequest = await table(RestLogEntity).filter(l => l.id == id).single();
+                const oldRequest = await table(RestLogEntity).filter(q(l => l.id == id)).single();
 
                 if (!oldRequest.allowReplay)
                     throw new Error(RestLogMessage.ReplayNotAllowedForThisRestLog.niceToString());
@@ -32,7 +32,7 @@ export namespace RestLogServer {
                 // Replay AS the user who made the original call: their key, so their rules apply.
                 const userId = oldRequest.user?.id;
                 const credentials = userId == null ? []
-                    : await table(RestApiKeyEntity).filter(k => k.user.id == userId).toArray();
+                    : await table(RestApiKeyEntity).filter(q(k => k.user.id == userId)).toArray();
 
                 const result = await RestLogLogic.getRestDiffResult(
                     oldRequest.httpMethod ?? "GET",

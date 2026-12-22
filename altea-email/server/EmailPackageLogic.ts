@@ -2,7 +2,6 @@ import { table } from "@altea/altea/server/table";
 import { Lite } from "@altea/altea/data/lite";
 import { Entity } from "@altea/altea/data/entity";
 import type { IQuery } from "@altea/altea/data/iquery";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { MixinDeclarations } from "@altea/altea/data/mixinDeclarations";
 import { Graph } from "@altea/altea/server/graph";
@@ -30,7 +29,7 @@ import { EmailTemplateLogic } from "./EmailTemplateLogic";
 // Port of Signum.Mailing/Package/EmailPackageLogic.cs — the batch half of the module.
 //
 // altea divergences:
-//  - the three `[AutoExpressionField]` extension methods are `withQuoted` PROTOTYPE members assigned at the
+//  - the three `[AutoExpressionField]` extension methods are `q` PROTOTYPE members assigned at the
 //    bottom of this file, the idiom @altea/altea-printing's PrintPackageEntity.lines() uses: a registered
 //    expression needs a quoted member to point at, and the member is server-only because its body is a query.
 //  - `ProcessLogic.AssertStarted` / `Schema.Settings.AssertImplementedBy(ProcessEntity.Data)` have none
@@ -56,20 +55,20 @@ export namespace EmailPackageLogic {
 
         sb.include(EmailPackageEntity).withQuery();
 
-        QueryLogic.expressions.register(EmailPackageEntity, e => e.emailMessages!(),
+        QueryLogic.expressions.register(EmailPackageEntity, q(e => e.emailMessages!()),
             { niceName: () => EmailMessageEntity.nicePluralName() });
-        QueryLogic.expressions.register(EmailPackageEntity, e => e.remainingMessages!(),
+        QueryLogic.expressions.register(EmailPackageEntity, q(e => e.remainingMessages!()),
             EmailMessageMessage.RemainingMessages);
-        QueryLogic.expressions.register(EmailPackageEntity, e => e.exceptionMessages!(),
+        QueryLogic.expressions.register(EmailPackageEntity, q(e => e.exceptionMessages!()),
             EmailMessageMessage.ExceptionMessages);
 
         // Signum's `ExceptionLogic.DeleteLogs += ExceptionLogic_DeletePackages`: a package no process runs
         // and no message points at any more.
         ExceptionLogic.registerDeleteLogs(async (parameters, ctx) => {
             await ExceptionLogic.deleteChunksLog(EmailPackageEntity, table(EmailPackageEntity)
-                .filter(pack => !table(ProcessEntity).some(pr => pr.data != null && pr.data.is(pack)).$v
-                    && !table(EmailMessageEntity).some(m => m.mixin(EmailMessagePackageMixin).package != null
-                        && m.mixin(EmailMessagePackageMixin).package!.is(pack)).$v),
+                .filter(q(pack => !table(ProcessEntity).some(q(pr => pr.data != null && pr.data.is(pack))).$v
+                    && !table(EmailMessageEntity).some(q(m => m.mixin(EmailMessagePackageMixin).package != null
+                        && m.mixin(EmailMessagePackageMixin).package!.is(pack))).$v)),
                 parameters, ctx);
         });
 
@@ -84,7 +83,7 @@ export namespace EmailPackageLogic {
             const template = getLiteArg(getOperationArgs(pack), EmailTemplateEntity);
 
             const lines = await table(PackageLineEntity)
-                .filter(l => l.package.is(packLite) && l.finishTime == null)
+                .filter(q(l => l.package.is(packLite) && l.finishTime == null))
                 .toArray();
 
             await ep.forEach(lines, l => l.target.toString(), async line => {
@@ -107,12 +106,12 @@ export namespace EmailPackageLogic {
                 throw new Error("The SendEmails process has no EmailPackageEntity");
 
             const emails = await table(EmailMessageEntity)
-                .filter(e => e.mixin(EmailMessagePackageMixin).package!.is(packLite)
+                .filter(q(e => e.mixin(EmailMessagePackageMixin).package!.is(packLite)
                     && (e.state == EmailMessageState.RecruitedForSending
                         || e.state == EmailMessageState.Draft
-                        || e.state == EmailMessageState.ReadyToSend))
-                .orderBy(e => e.creationDate)
-                .map(e => e.toLite())
+                        || e.state == EmailMessageState.ReadyToSend)))
+                .orderBy(q(e => e.creationDate))
+                .map(q(e => e.toLite()))
                 .toArray();
 
             const config = await EmailLogic.configuration();
@@ -213,18 +212,18 @@ async function copyIntoPackage(m: EmailMessageEntity, pack: EmailPackageEntity):
 
 // The three `[AutoExpressionField]` extension methods — see the header. The state list is spelled out as
 // Signum spells it (an OR of equalities), which is what the provider lowers; an array `.includes` is not.
-EmailPackageEntity.prototype.emailMessages = withQuoted(function (this: EmailPackageEntity): IQuery<EmailMessageEntity> {
-    return table(EmailMessageEntity).filter(e => e.mixin(EmailMessagePackageMixin).package!.is(this));
+EmailPackageEntity.prototype.emailMessages = q(function (this: EmailPackageEntity): IQuery<EmailMessageEntity> {
+    return table(EmailMessageEntity).filter(q(e => e.mixin(EmailMessagePackageMixin).package!.is(this)));
 });
 
-EmailPackageEntity.prototype.remainingMessages = withQuoted(function (this: EmailPackageEntity): IQuery<EmailMessageEntity> {
-    return table(EmailMessageEntity).filter(e => e.mixin(EmailMessagePackageMixin).package!.is(this)
+EmailPackageEntity.prototype.remainingMessages = q(function (this: EmailPackageEntity): IQuery<EmailMessageEntity> {
+    return table(EmailMessageEntity).filter(q(e => e.mixin(EmailMessagePackageMixin).package!.is(this)
         && (e.state == EmailMessageState.RecruitedForSending
             || e.state == EmailMessageState.Draft
-            || e.state == EmailMessageState.ReadyToSend));
+            || e.state == EmailMessageState.ReadyToSend)));
 });
 
-EmailPackageEntity.prototype.exceptionMessages = withQuoted(function (this: EmailPackageEntity): IQuery<EmailMessageEntity> {
-    return table(EmailMessageEntity).filter(e => e.mixin(EmailMessagePackageMixin).package!.is(this)
-        && e.state == EmailMessageState.SentException);
+EmailPackageEntity.prototype.exceptionMessages = q(function (this: EmailPackageEntity): IQuery<EmailMessageEntity> {
+    return table(EmailMessageEntity).filter(q(e => e.mixin(EmailMessagePackageMixin).package!.is(this)
+        && e.state == EmailMessageState.SentException));
 });

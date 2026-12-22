@@ -177,7 +177,7 @@ export class AzureADRoleMappingEntity extends RoleMappingEntity {
 // Which user flows each Azure product takes (Signum's StateValidator table). The B2C sign-in row is "either
 // of the two", checked above.
 export const azureADStates = new StateValidator(AzureADConfigurationEmbedded,
-    c => c.type,            "tenantName", "signInSignUp_UserFlow", "signIn_UserFlow", "signUp_UserFlow", "editProfile_UserFlow", "resetPassword_UserFlow")
+    q(c => c.type),            "tenantName", "signInSignUp_UserFlow", "signIn_UserFlow", "signUp_UserFlow", "editProfile_UserFlow", "resetPassword_UserFlow")
     .add(AzureADType.AzureAD,    false,        false,                   false,             false,             false,                  false                   )
     .add(AzureADType.B2C,        true,         null,                    null,              null,              null,                   null                    )
     .add(AzureADType.ExternalID, true,         true,                    false,             false,             false,                  false                   );

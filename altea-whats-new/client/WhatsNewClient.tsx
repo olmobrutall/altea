@@ -33,21 +33,21 @@ export namespace WhatsNewClient {
             .withView(() => import("./Templates/WhatsNew"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(w => w.id),
-                    token(w => w.status),
-                    token(w => w.name),
-                    token(w => w.creationDate),
-                    token(w => w.related),
+                    token(q(w => w.id)),
+                    token(q(w => w.status)),
+                    token(q(w => w.name)),
+                    token(q(w => w.creationDate)),
+                    token(q(w => w.related)),
                 ],
             }));
 
         cb.configure(WhatsNewLogEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(l => l.id),
-                    token(l => l.readOn),
-                    token(l => l.user),
-                    token(l => l.whatsNew),
+                    token(q(l => l.id)),
+                    token(q(l => l.readOn)),
+                    token(q(l => l.user)),
+                    token(q(l => l.whatsNew)),
                 ],
             }));
 

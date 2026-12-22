@@ -169,7 +169,7 @@ export namespace PermissionAuthLogic {
     // The admin pack: every permission with the role's effective `allowed`
     // and its inherited `allowedBase`. The resource Lite carries the symbol key as its toStr.
     export async function getPermissionRulePack(roleId: PrimaryKey): Promise<PermissionRulePack> {
-        const role = await table(RoleEntity).filter(r => r.id == roleId).singleOrNull();
+        const role = await table(RoleEntity).filter(q(r => r.id == roleId)).singleOrNull();
         if (role == null)
             throw new Error(`Role '${roleId}' not found`);
         const roleKey = role.toLite().key();
@@ -189,11 +189,11 @@ export namespace PermissionAuthLogic {
     // Persist the pack: a value equal to its base is redundant (delete the
     // explicit rule); otherwise upsert a RulePermission with that boolean. Then invalidate the cache.
     export async function setPermissionRulePack(pack: PermissionRulePack): Promise<void> {
-        const role = await table(RoleEntity).filter(r => r.id == pack.role.id).singleOrNull();
+        const role = await table(RoleEntity).filter(q(r => r.id == pack.role.id)).singleOrNull();
         if (role == null)
             throw new Error(`Role '${pack.role.id}' not found`);
         const roleLite = role.toLite();
-        const current = await table(RulePermissionEntity).filter(rp => rp.role == roleLite).toArray();
+        const current = await table(RulePermissionEntity).filter(q(rp => rp.role == roleLite)).toArray();
         const currentByPermission = new Map(current.map(rp => [String(rp.resource.id), rp]));
 
         for (const r of pack.rules) {

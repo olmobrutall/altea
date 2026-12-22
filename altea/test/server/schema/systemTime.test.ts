@@ -27,11 +27,11 @@ describe.skipIf(!hasDb)("SystemTimeTest", () => {
     // Kind — period bounds materialise as tz-naive Temporal values — so that is not asserted.)
     test("SystemPeriodUTC", async () => {
         await SystemTime.override(new SystemTime.All(SystemTimeJoinModeKeys.FirstCompatible), async () => {
-            const mins = await table(FolderEntity).map(f => f.systemPeriod().min).toArray();
+            const mins = await table(FolderEntity).map(q(f => f.systemPeriod().min)).toArray();
             assert.ok(mins.length > 0);
             assert.ok(mins.every(m => m != null));
             // date arithmetic on the bound, evaluated in SQL (Signum's .Min.Value.AddDays(1).InSql())
-            const plus1 = await table(FolderEntity).map(f => f.systemPeriod().min!.add({ days: 1 })).toArray();
+            const plus1 = await table(FolderEntity).map(q(f => f.systemPeriod().min!.add({ days: 1 }))).toArray();
             assert.equal(plus1.length, mins.length);
             assert.ok(plus1.every(m => m != null));
         });
@@ -41,8 +41,8 @@ describe.skipIf(!hasDb)("SystemTimeTest", () => {
     // present query filtering on a parent finds nothing (Signum's TimePresent → Assert.Empty).
     test("TimePresent", async () => {
         const list = await table(FolderEntity)
-            .filter(f => f.parent != null)
-            .map(f => ({ name: f.name, parent: f.parent!.entity.name }))
+            .filter(q(f => f.parent != null))
+            .map(q(f => ({ name: f.name, parent: f.parent!.entity.name })))
             .toArray();
         assert.deepEqual(list, []);
     });
@@ -53,13 +53,13 @@ describe.skipIf(!hasDb)("SystemTimeTest", () => {
     test("TimeAll", async () => {
         const list = await SystemTime.override(new SystemTime.All(SystemTimeJoinModeKeys.AllCompatible), async () =>
             table(FolderEntity)
-                .filter(f => f.parent != null)
-                .map(f => ({
+                .filter(q(f => f.parent != null))
+                .map(q(f => ({
                     name: f.name,
                     period: f.systemPeriod(),
                     parentName: f.parent!.entity.name,
                     parentPeriod: f.parent!.entity.systemPeriod(),
-                }))
+                })))
                 .toArray());
 
         assert.ok(list.length > 0, "history holds versions that had a parent, though present is empty");
@@ -75,20 +75,20 @@ describe.skipIf(!hasDb)("SystemTimeTest", () => {
     // / around it. X2's bounds feed straight back into the modes.
     test("TimeBetween", async () => {
         const period = await SystemTime.override(new SystemTime.All(SystemTimeJoinModeKeys.AllCompatible), async () =>
-            table(FolderEntity).filter(f => f.name == "X2").map(f => f.systemPeriod()).single());
+            table(FolderEntity).filter(q(f => f.name == "X2")).map(q(f => f.systemPeriod())).single());
         assert.ok(period.min != null && period.max != null);
 
         const asOf = await SystemTime.override(new SystemTime.AsOf(period.min!), async () =>
-            table(FolderEntity).filter(f => f.name == "X2").map(f => f.systemPeriod()).toArray());
+            table(FolderEntity).filter(q(f => f.name == "X2")).map(q(f => f.systemPeriod())).toArray());
         assert.ok(Array.isArray(asOf));
 
         const end = period.max!.add({ seconds: 1 });
         const between = await SystemTime.override(new SystemTime.Between(period.max!, end, SystemTimeJoinModeKeys.AllCompatible), async () =>
-            table(FolderEntity).filter(f => f.name == "X2").map(f => f.systemPeriod()).toArray());
+            table(FolderEntity).filter(q(f => f.name == "X2")).map(q(f => f.systemPeriod())).toArray());
         assert.ok(Array.isArray(between));
 
         const contained = await SystemTime.override(new SystemTime.ContainedIn(period.max!, end, SystemTimeJoinModeKeys.AllCompatible), async () =>
-            table(FolderEntity).filter(f => f.name == "X2").map(f => f.systemPeriod()).toArray());
+            table(FolderEntity).filter(q(f => f.name == "X2")).map(q(f => f.systemPeriod())).toArray());
         assert.ok(Array.isArray(contained));
     });
 
@@ -97,7 +97,7 @@ describe.skipIf(!hasDb)("SystemTimeTest", () => {
     // period-contains predicate over the UNION on Postgres).
     test("TimeAsOf", async () => {
         const nowSnapshot = await SystemTime.override(new SystemTime.AsOf(Temporal.Now.instant()), async () =>
-            table(FolderEntity).map(f => f.name).toArray());
+            table(FolderEntity).map(q(f => f.name)).toArray());
         assert.deepEqual(nowSnapshot, []);
     });
 
@@ -106,7 +106,7 @@ describe.skipIf(!hasDb)("SystemTimeTest", () => {
     test("GetDatesInRange", async () => {
         const startDt = Temporal.PlainDateTime.from("2020-01-01T00:00:00");
         const endDt = startDt.add({ seconds: 2 });
-        const dates = await getDatesInRange(startDt, endDt, TimeSeriesUnitKeys.Second, 1).map(d => d.date).toArray();
+        const dates = await getDatesInRange(startDt, endDt, TimeSeriesUnitKeys.Second, 1).map(q(d => d.date)).toArray();
         assert.equal(dates.length, 3, "0s, 1s, 2s");
         assert.ok(dates.every(d => d != null));
     });
@@ -115,7 +115,7 @@ describe.skipIf(!hasDb)("SystemTimeTest", () => {
     // altea's min() aggregate is typed for scalars, not Temporal, so reduce client-side.
     async function earliestVersionStart(): Promise<Temporal.PlainDateTime> {
         const mins = await SystemTime.override(new SystemTime.All(SystemTimeJoinModeKeys.AllCompatible), async () =>
-            table(FolderEntity).map(f => f.systemPeriod().min).toArray());
+            table(FolderEntity).map(q(f => f.systemPeriod().min)).toArray());
         const present = mins.filter((m): m is Temporal.PlainDateTime => m != null);
         assert.ok(present.length > 0, "history has version starts");
         return present.reduce((a, b) => Temporal.PlainDateTime.compare(a, b) <= 0 ? a : b);
@@ -127,10 +127,10 @@ describe.skipIf(!hasDb)("SystemTimeTest", () => {
     test("TimeSeriesOneValue", async () => {
         const min = await earliestVersionStart();
         const series = await getDatesInRange(min, min.add({ seconds: 2 }), TimeSeriesUnitKeys.Millisecond, 50)
-            .map(dv => ({
+            .map(q(dv => ({
                 date: dv.date,
                 count: table(FolderEntity).overrideSystemTime(new SystemTime.AsOf(dv.date)).count(),
-            }))
+            })))
             .toArray();
         assert.ok(Array.isArray(series));
         assert.ok(series.every(r => r.date != null && typeof r.count === "number"));
@@ -141,9 +141,9 @@ describe.skipIf(!hasDb)("SystemTimeTest", () => {
     test("TimeSeriesManyValue", async () => {
         const min = await earliestVersionStart();
         const series = await getDatesInRange(min, min.add({ seconds: 2 }), TimeSeriesUnitKeys.Millisecond, 50)
-            .flatMap(dv => table(FolderEntity)
+            .flatMap(q(dv => table(FolderEntity)
                 .overrideSystemTime(new SystemTime.AsOf(dv.date))
-                .map(f => ({ date: dv.date, folder: f.name })))
+                .map(q(f => ({ date: dv.date, folder: f.name })))))
             .toArray();
         assert.ok(Array.isArray(series));
     });

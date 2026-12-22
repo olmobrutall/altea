@@ -128,6 +128,15 @@ export class CodeFile {
         this.currentContent = next;
     }
 
+    /**
+     * Replace a literal block of several lines. The block is written with `\n` and matched with the file's
+     * own line endings, so one upgrade serves a checkout with CRLF and one without.
+     */
+    replaceBlock(searchFor: string, replaceBy: string): void {
+        const own = (text: string): string => text.replace(/\r?\n/g, this.newline);
+        this.replace(own(searchFor), own(replaceBy));
+    }
+
     /** Replace with a function of the match, for the cases a literal replacement cannot express. */
     replaceWith(regex: RegExp, evaluator: (...args: string[]) => string): void {
         const next = this.currentContent.replace(regex, evaluator as never);

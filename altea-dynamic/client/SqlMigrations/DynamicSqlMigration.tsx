@@ -23,17 +23,17 @@ export default function DynamicSqlMigrationComponent(p: { ctx: TypeContext<Dynam
         <div>
             <div className="row">
                 <div className="col-sm-6">
-                    <AutoLine ctx={ctx4.subCtx(sm => sm.creationDate)} readOnly={true} />
-                    <AutoLine ctx={ctx4.subCtx(sm => sm.executionDate)} readOnly={true} />
+                    <AutoLine ctx={ctx4.subCtx(q(sm => sm.creationDate))} readOnly={true} />
+                    <AutoLine ctx={ctx4.subCtx(q(sm => sm.executionDate))} readOnly={true} />
                 </div>
 
                 <div className="col-sm-6">
-                    <EntityLine ctx={ctx4.subCtx(sm => sm.createdBy)} readOnly={true} />
-                    <EntityLine ctx={ctx4.subCtx(sm => sm.executedBy)} readOnly={true} />
+                    <EntityLine ctx={ctx4.subCtx(q(sm => sm.createdBy))} readOnly={true} />
+                    <EntityLine ctx={ctx4.subCtx(q(sm => sm.executedBy))} readOnly={true} />
                 </div>
             </div>
 
-            <AutoLine ctx={ctx.subCtx(sm => sm.comment)} readOnly={executed} />
+            <AutoLine ctx={ctx.subCtx(q(sm => sm.comment))} readOnly={executed} />
             <div className="code-container">
                 <SqlMonaco script={ctx.value.script ?? ""} onChange={handleScriptChange} isReadOnly={executed} />
             </div>

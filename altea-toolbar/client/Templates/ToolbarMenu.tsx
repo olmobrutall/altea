@@ -25,9 +25,9 @@ export default function ToolbarMenu(p: { ctx: TypeContext<ToolbarMenuEntity> }):
     const forceUpdate = useForceUpdate();
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(f => f.name)} />
-            <EntityLine ctx={ctx.subCtx(f => f.owner)} />
-            <EntityLine ctx={ctx.subCtx(f => f.entityType)} onChange={() => {
+            <AutoLine ctx={ctx.subCtx(q(f => f.name))} />
+            <EntityLine ctx={ctx.subCtx(q(f => f.owner))} />
+            <EntityLine ctx={ctx.subCtx(q(f => f.entityType))} onChange={() => {
                 forceUpdate();
             }} />
             {!ctx.value.isNew && <CollapsableCard header={UserAssetMessage.Advanced.niceToString()} size="xs">
@@ -36,11 +36,11 @@ export default function ToolbarMenu(p: { ctx: TypeContext<ToolbarMenuEntity> }):
                     <h2 className="mt-3 h5">{UserAssetMessage.UsedBy.niceToString()}</h2>
                     <div className="row">
                         <div className="col-sm-6">
-                            <SearchValueLine ctx={ctx4} findOptions={ToolbarMenuEntity.findOptions(token => ({ filterOptions: [token(a => a.elements).any().append(a => a.content).filter("EqualTo", ctx.value)] }))} />
-                            <SearchValueLine ctx={ctx4} findOptions={ToolbarEntity.findOptions(token => ({ filterOptions: [token(a => a.elements).any().append(a => a.content).filter("EqualTo", ctx.value)] }))} />
+                            <SearchValueLine ctx={ctx4} findOptions={ToolbarMenuEntity.findOptions(token => ({ filterOptions: [token(q(a => a.elements)).any().append(q(a => a.content)).filter("EqualTo", ctx.value)] }))} />
+                            <SearchValueLine ctx={ctx4} findOptions={ToolbarEntity.findOptions(token => ({ filterOptions: [token(q(a => a.elements)).any().append(q(a => a.content)).filter("EqualTo", ctx.value)] }))} />
                         </div>
                         <div className="col-sm-6">
-                            <SearchValueLine ctx={ctx4} findOptions={ToolbarSwitcherEntity.findOptions(token => ({ filterOptions: [token(a => a.options).any().append(a => a.toolbarMenu).filter("EqualTo", ctx.value)] }))} />
+                            <SearchValueLine ctx={ctx4} findOptions={ToolbarSwitcherEntity.findOptions(token => ({ filterOptions: [token(q(a => a.options)).any().append(q(a => a.toolbarMenu)).filter("EqualTo", ctx.value)] }))} />
                         </div>
                     </div>
                 </div>
@@ -55,44 +55,44 @@ export default function ToolbarMenu(p: { ctx: TypeContext<ToolbarMenuEntity> }):
                     className="mt-2"
                 >
                     <Tab eventKey="noEntitySelected" title={ToolbarMessage.No0Selected.niceToString(ctx.value.entityType.toString())} >
-                        <ToolbarElementTable ctx={ctx.subCtx(m => m.elements)}
+                        <ToolbarElementTable ctx={ctx.subCtx(q(m => m.elements))}
                             withEntity={false}
                             extraColumns={[
                                 {
-                                    property: (a: ToolbarMenuEntity_Element) => a.autoSelect,
+                                    property: q((a: ToolbarMenuEntity_Element) => a.autoSelect),
                                 },
                             ]}
                         />
                     </Tab>
                     <Tab eventKey="entitySelected" title={ToolbarMessage.If0Selected.niceToString(ctx.value.entityType.toString())} >
-                        <ToolbarElementTable ctx={ctx.subCtx(m => m.elements)}
+                        <ToolbarElementTable ctx={ctx.subCtx(q(m => m.elements))}
                             withEntity={true}
                             extraColumns={[
                                 {
-                                    property: (a: ToolbarMenuEntity_Element) => a.autoSelect,
+                                    property: q((a: ToolbarMenuEntity_Element) => a.autoSelect),
                                 },
                             ]}
                         />
                     </Tab>
 
                     <Tab eventKey="all" title={ToolbarMessage.ShowTogether.niceToString()}>
-                        <ToolbarElementTable ctx={ctx.subCtx(m => m.elements)}
+                        <ToolbarElementTable ctx={ctx.subCtx(q(m => m.elements))}
                             extraColumns={[
                                 {
-                                    property: (a: ToolbarMenuEntity_Element) => a.autoSelect,
+                                    property: q((a: ToolbarMenuEntity_Element) => a.autoSelect),
                                 },
                                 {
-                                    property: (a: ToolbarMenuEntity_Element) => a.withEntity,
+                                    property: q((a: ToolbarMenuEntity_Element) => a.withEntity),
                                 },
                             ]}
                         />
                     </Tab>
                 </Tabs>
                 :
-                <ToolbarElementTable ctx={ctx.subCtx(m => m.elements)}
+                <ToolbarElementTable ctx={ctx.subCtx(q(m => m.elements))}
                     extraColumns={[
                         {
-                            property: (a: ToolbarMenuEntity_Element) => a.autoSelect,
+                            property: q((a: ToolbarMenuEntity_Element) => a.autoSelect),
                         },
                     ]}
                 />

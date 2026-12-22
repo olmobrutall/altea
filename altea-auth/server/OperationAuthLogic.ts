@@ -403,7 +403,7 @@ export namespace OperationAuthLogic {
     // applicable to the type with the role's effective `allowed` + inherited `allowedBase` (each a full
     // WithConditionsModel), plus the type's registered `availableConditions`.
     export async function getOperationRulePack(typeName: string, roleId: PrimaryKey): Promise<OperationRulePack> {
-        const role = await table(RoleEntity).filter(r => r.id == roleId).singleOrNull();
+        const role = await table(RoleEntity).filter(q(r => r.id == roleId)).singleOrNull();
         if (role == null)
             throw new Error(`Role '${roleId}' not found`);
         const roleKey = role.toLite().key();
@@ -435,12 +435,12 @@ export namespace OperationAuthLogic {
     // a value equal to its base is redundant (delete the explicit rule); else upsert the fallback + owned
     // condition rows. Then invalidate.
     export async function setOperationRulePack(pack: OperationRulePack): Promise<void> {
-        const role = await table(RoleEntity).filter(r => r.id == pack.role.id).singleOrNull();
+        const role = await table(RoleEntity).filter(q(r => r.id == pack.role.id)).singleOrNull();
         if (role == null)
             throw new Error(`Role '${pack.role.id}' not found`);
         const roleLite = role.toLite();
         const symbolById = new Map((await SymbolLogic.cache(TypeConditionSymbol)).symbols().map(s => [String(s.id), s]));
-        const current = await table(RuleOperationEntity).filter(ro => ro.role == roleLite && ro.type == pack.type).toArray();
+        const current = await table(RuleOperationEntity).filter(q(ro => ro.role == roleLite && ro.type == pack.type)).toArray();
         const currentByOp = new Map(current.map(ro => [String(ro.operation.id), ro]));
 
         for (const r of pack.rules) {

@@ -109,7 +109,7 @@ export default function DynamicViewSelectorComponent(p: { ctx: TypeContext<Dynam
             return <div className="alert alert-warning">Type '{typeName}' is not registered on the client</div>;
 
         const exampleCtx = new TypeContext<Entity | null>(
-            undefined, undefined, PropertyRoute.root(ctor), Binding.create(exampleEntityRef, s => s.current));
+            undefined, undefined, PropertyRoute.root(ctor), Binding.create(exampleEntityRef, q(s => s.current)));
 
         return (
             <EntityLine ctx={exampleCtx as never} create={true} find={true} remove={true} view={true}
@@ -167,7 +167,7 @@ export default function DynamicViewSelectorComponent(p: { ctx: TypeContext<Dynam
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(a => a.entityType)} onChange={forceUpdate} onRemove={handleTypeRemove} />
+            <EntityLine ctx={ctx.subCtx(q(a => a.entityType))} onChange={forceUpdate} onRemove={handleTypeRemove} />
 
             {ctx.value.entityType &&
                 <div>

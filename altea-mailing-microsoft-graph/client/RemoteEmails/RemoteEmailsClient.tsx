@@ -118,17 +118,17 @@ export namespace RemoteEmailsClient {
             queryName: RemoteEmailMessageRowModel,
             allowCreate: false,
             // Matched against a column name EXACTLY (`resultTable.columns.indexOf`), so PascalCase.
-            markRowsColumn: RemoteEmailMessageRowModel.token(a => a.messageId).token,
+            markRowsColumn: RemoteEmailMessageRowModel.token(q(a => a.messageId)).token,
             // Pinned and ALWAYS active: the query cannot run without a user (see the row model's note).
             defaultFilters: [
-                { token: RemoteEmailMessageRowModel.token(a => a.user), value: AppContext.currentUser, pinned: { active: "Always" } },
+                { token: RemoteEmailMessageRowModel.token(q(a => a.user)), value: AppContext.currentUser, pinned: { active: "Always" } },
             ],
             // Read by the formatters / row actions, not shown.
             hiddenColumns: [
-                { token: RemoteEmailMessageRowModel.token(a => a.user) },
-                { token: RemoteEmailMessageRowModel.token(a => a.messageId) },
-                { token: RemoteEmailMessageRowModel.token(a => a.hasAttachments) },
-                { token: RemoteEmailMessageRowModel.token(a => a.isRead) },
+                { token: RemoteEmailMessageRowModel.token(q(a => a.user)) },
+                { token: RemoteEmailMessageRowModel.token(q(a => a.messageId)) },
+                { token: RemoteEmailMessageRowModel.token(q(a => a.hasAttachments)) },
+                { token: RemoteEmailMessageRowModel.token(q(a => a.isRead)) },
             ],
             onDoubleClick: (_e, row, _columns, sc) => void openMessage(row, sc!),
             entityFormatter: new Finder.EntityFormatter(ctx => (
@@ -146,11 +146,11 @@ export namespace RemoteEmailsClient {
             formatters: {
                 "Subject": new Finder.CellFormatter((val, cfc) => {
                     const read = <T,>(t: QueryTokenString<T>) => cfc.searchControl?.getRowValue(cfc.row, t);
-                    const hasAttachments = read(RemoteEmailMessageRowModel.token(a => a.hasAttachments))
+                    const hasAttachments = read(RemoteEmailMessageRowModel.token(q(a => a.hasAttachments)))
                         ? <FontAwesomeIcon icon="paperclip" className="me-1" /> : null;
-                    const isRead = read(RemoteEmailMessageRowModel.token(a => a.isRead)) as boolean;
-                    const user = read(RemoteEmailMessageRowModel.token(a => a.user)) as Lite<UserEntity>;
-                    const messageId = read(RemoteEmailMessageRowModel.token(a => a.messageId)) as string;
+                    const isRead = read(RemoteEmailMessageRowModel.token(q(a => a.isRead))) as boolean;
+                    const user = read(RemoteEmailMessageRowModel.token(q(a => a.user))) as Lite<UserEntity>;
+                    const messageId = read(RemoteEmailMessageRowModel.token(q(a => a.messageId))) as string;
 
                     const preview = <RemoteEmailPopover subject={val as string} isRead={isRead}
                         user={user} remoteEmailId={messageId} />;

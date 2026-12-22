@@ -102,7 +102,7 @@ export default function ChatbotModal(p: { onClose: () => void }): React.ReactEle
     async function handleOpenSession(): Promise<void> {
         const currentUser = AuthClient.currentUser();
         const session = await Finder.find(ChatSessionEntity.findOptions(token => ({
-            filterOptions: currentUser ? [token(a => a.user).filter("EqualTo", currentUser.toLite())] : [],
+            filterOptions: currentUser ? [token(q(a => a.user)).filter("EqualTo", currentUser.toLite())] : [],
         })));
         if (session == null)
             return;

@@ -8,7 +8,6 @@ import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { Transaction } from "@altea/altea/server/connection/transaction";
 import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { UserHolder } from "@altea/altea/server/userHolder";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { Temporal } from "@altea/altea/data/basics";
 import * as Database from "@altea/altea/server/Database";
@@ -33,7 +32,7 @@ import { AuthLogic } from "./AuthLogic";
 //  - `UserGraph.OnDeactivated` has no counterpart: altea's user state machine lives in AuthLogic, and
 //    Signum's own MakeDormant branch bypasses that event and calls `RemoveTickets` directly anyway. So
 //    both operations reach `removeTickets` through one slot AuthLogic owns — filled in `start`.
-//  - `[AutoExpressionField] UserTickets()` → a `withQuoted` prototype member plus the query-token
+//  - `[AutoExpressionField] UserTickets()` → a `q` prototype member plus the query-token
 //    registration, the shape altea-view-log uses; hence the module augmentation below.
 //
 // One Signum behaviour is MIRRORED rather than fixed, and is worth knowing: `updateTicket` leaves the
@@ -64,11 +63,11 @@ export namespace UserTicketLogic {
         // columns (see client/AuthClient's cb.configure for UserTicketEntity).
         sb.include(UserTicketEntity).withQuery();
 
-        UserEntity.prototype.userTickets = withQuoted(function (this: UserEntity): Query<UserTicketEntity> {
-            return table(UserTicketEntity).filter(ut => ut.user.is(this));
+        UserEntity.prototype.userTickets = q(function (this: UserEntity): Query<UserTicketEntity> {
+            return table(UserTicketEntity).filter(q(ut => ut.user.is(this)));
         });
 
-        QueryLogic.expressions.register(UserEntity, u => u.userTickets!(),
+        QueryLogic.expressions.register(UserEntity, q(u => u.userTickets!()),
             { niceName: () => UserTicketEntity.nicePluralName() });
 
         // Signum wires this two different ways — `UserGraph.OnDeactivated += …` for Deactivate, and a
@@ -96,13 +95,13 @@ export namespace UserTicketLogic {
             return;
 
         const stored = await ExecutionMode.global(async () =>
-            await table(UserEntity).filter(u => u.id == user.id).map(u => u.passwordHash).singleOrNull());
+            await table(UserEntity).filter(q(u => u.id == user.id)).map(q(u => u.passwordHash)).singleOrNull());
 
         if (sameHash(stored ?? null, user.passwordHash ?? null))
             return;
 
         await ExecutionMode.global(async () => {
-            await table(UserTicketEntity).filter(ut => ut.user.is(user)).executeDelete();
+            await table(UserTicketEntity).filter(q(ut => ut.user.is(user))).executeDelete();
         });
     }
 
@@ -154,7 +153,7 @@ export namespace UserTicketLogic {
             // access on `pair` inside the body would have no SQL translation.
             const secret = pair.ticket;
             const userTicket = await table(UserTicketEntity)
-                .filter(ut => ut.user.is(user) && ut.ticket == secret)
+                .filter(q(ut => ut.user.is(user) && ut.ticket == secret))
                 .singleOrNull();
 
             if (userTicket == null)
@@ -183,7 +182,7 @@ export namespace UserTicketLogic {
 
         const min = Clock.now.subtract(expirationInterval);
         const expired = await table(UserTicketEntity)
-            .filter(ut => ut.user.is(user) && Temporal.PlainDateTime.compare(ut.connectionDate, min) < 0)
+            .filter(q(ut => ut.user.is(user) && Temporal.PlainDateTime.compare(ut.connectionDate, min) < 0))
             .executeDelete();
 
         // Signum writes this as `.OrderByDescending(t => t.ConnectionDate).Skip(MaxTicketsPerUser)
@@ -191,10 +190,10 @@ export namespace UserTicketLogic {
         // builds a command from the query expression and has no such form, so the ids are selected first
         // and deleted by id: one extra round trip, over a set bounded by maxTicketsPerUser.
         const surplus = await table(UserTicketEntity)
-            .filter(ut => ut.user.is(user))
-            .orderByDescending(ut => ut.connectionDate)
+            .filter(q(ut => ut.user.is(user)))
+            .orderByDescending(q(ut => ut.connectionDate))
             .skip(maxTicketsPerUser)
-            .map(ut => ut.id)
+            .map(q(ut => ut.id))
             .toArray();
 
         if (surplus.length > 0)
@@ -213,7 +212,7 @@ export namespace UserTicketLogic {
             return null;
 
         return await ExecutionMode.global(async () =>
-            await table(UserTicketEntity).filter(ut => ut.user.is(user)).executeDelete());
+            await table(UserTicketEntity).filter(q(ut => ut.user.is(user))).executeDelete());
     }
 
     // A 200-char column, and a User-Agent can exceed it where the IP address Signum stores never would.

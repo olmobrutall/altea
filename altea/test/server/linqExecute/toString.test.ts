@@ -25,15 +25,15 @@ describe.skipIf(!hasDb)("ToStringTest", () => {
 
     // Assert.Equal(Query<ArtistEntity>().Select(a => a.Name).ToString(" | "), Query<ArtistEntity>().ToString(a => a.Name, " | "));
     test("ToStringMainQuery", async () => {
-        const a = await table(ArtistEntity).map(a => a.name).join(" | ");
-        const b = await table(ArtistEntity).map(a => a.name).join(" | ");
+        const a = await table(ArtistEntity).map(q(a => a.name)).join(" | ");
+        const b = await table(ArtistEntity).map(q(a => a.name)).join(" | ");
         assert.equal(a, b);
         assert.ok(a.includes(" | "));
     });
 
     // Assert.Equal(Query<ArtistEntity>().Select(a => a.Name).ToString(" | "), Query<ArtistEntity>().ToString(" | "));
     test("ToStringEntity", async () => {
-        const a = await table(ArtistEntity).map(a => a.name).join(" | ");
+        const a = await table(ArtistEntity).map(q(a => a.name)).join(" | ");
         const b = await table(ArtistEntity).join(" | ");
         assert.equal(a, b);
         assert.ok(a.length > 0);
@@ -43,12 +43,12 @@ describe.skipIf(!hasDb)("ToStringTest", () => {
     //   vs new { b.Name, MembersToString = b.Members.OrderBy(a => a.Name).Select(a => a.Name).ToList().ToString(" | ") }; Assert.True(SequenceEqual)
     test("ToStringSubCollection", async () => {
         const result1 = await table(BandEntity)
-            .orderBy(b => b.name)
-            .map(b => ({ name: b.name, membersToString: b.members.orderBy(a => a.member.name).map(a => a.member.name).join(" | ") }))
+            .orderBy(q(b => b.name))
+            .map(q(b => ({ name: b.name, membersToString: b.members.orderBy(a => a.member.name).map(a => a.member.name).join(" | ") })))
             .toArray();
         const result2 = await table(BandEntity)
-            .orderBy(b => b.name)
-            .map(b => ({ name: b.name, membersToString: b.members.orderBy(a => a.member.name).map(a => a.member.name).join(" | ") }))
+            .orderBy(q(b => b.name))
+            .map(q(b => ({ name: b.name, membersToString: b.members.orderBy(a => a.member.name).map(a => a.member.name).join(" | ") })))
             .toArray();
         assert.deepEqual(result1, result2);
         assert.ok(result1.length > 0);
@@ -59,12 +59,12 @@ describe.skipIf(!hasDb)("ToStringTest", () => {
     //   vs … .Select(a => a.Name).ToList().ToString(" | "); Assert.Equal(result1, result2)
     test("ToStringSubQuery", async () => {
         const result1 = await table(BandEntity)
-            .orderBy(b => b.name)
-            .map(b => ({ name: b.name, albumnsToString: table(AlbumEntity).filter(a => a.author.is(b)).orderBy(a => a.name).map(a => a.name).join(" | ") }))
+            .orderBy(q(b => b.name))
+            .map(q(b => ({ name: b.name, albumnsToString: table(AlbumEntity).filter(q(a => a.author.is(b))).orderBy(q(a => a.name)).map(q(a => a.name)).join(" | ") })))
             .toArray();
         const result2 = await table(BandEntity)
-            .orderBy(b => b.name)
-            .map(b => ({ name: b.name, albumnsToString: table(AlbumEntity).filter(a => a.author.is(b)).orderBy(a => a.name).map(a => a.name).join(" | ") }))
+            .orderBy(q(b => b.name))
+            .map(q(b => ({ name: b.name, albumnsToString: table(AlbumEntity).filter(q(a => a.author.is(b))).orderBy(q(a => a.name)).map(q(a => a.name)).join(" | ") })))
             .toArray();
         assert.deepEqual(result1, result2);
         assert.ok(result1.length > 0);
@@ -73,8 +73,8 @@ describe.skipIf(!hasDb)("ToStringTest", () => {
     // from b orderby b.Name select new { b.Name, AlbumnsToString = Query<AlbumEntity>().Where(a => a.Author == b).ToString(a => a.Author.Id.ToString(), " | ") }
     test("ToStringSubQueryIdIB", async () => {
         const result1 = await table(ArtistEntity)
-            .orderBy(b => b.name)
-            .map(b => ({ name: b.name, albumnsToString: table(AlbumEntity).filter(a => a.author.is(b)).map(a => (a.author.id as number).toString()).join(" | ") }))
+            .orderBy(q(b => b.name))
+            .map(q(b => ({ name: b.name, albumnsToString: table(AlbumEntity).filter(q(a => a.author.is(b))).map(q(a => (a.author.id as number).toString())).join(" | ") })))
             .toArray();
         assert.ok(result1.length > 0);
     });
@@ -82,8 +82,8 @@ describe.skipIf(!hasDb)("ToStringTest", () => {
     // from b orderby b.Name select new { b.Name, AlbumnsToString = Query<AlbumEntity>().Where(a => a.Author == b).OrderBy(a => a.Author.Id).ToString(a => a.Author.Id.ToString(), " | ") }
     test("ToStringSubQueryIdIBOrdering", async () => {
         const result1 = await table(ArtistEntity)
-            .orderBy(b => b.name)
-            .map(b => ({ name: b.name, albumnsToString: table(AlbumEntity).filter(a => a.author.is(b)).orderBy(a => (a.author.id as number)).map(a => (a.author.id as number).toString()).join(" | ") }))
+            .orderBy(q(b => b.name))
+            .map(q(b => ({ name: b.name, albumnsToString: table(AlbumEntity).filter(q(a => a.author.is(b))).orderBy(q(a => (a.author.id as number))).map(q(a => (a.author.id as number).toString())).join(" | ") })))
             .toArray();
         assert.ok(result1.length > 0);
     });
@@ -91,12 +91,12 @@ describe.skipIf(!hasDb)("ToStringTest", () => {
     // from b group b by b.Sex into g select new { g.Key, NamesInOrder = g.OrderBy(a => a.Name).ToString(" | "), NamesInRevereOrder = g.OrderByDescending(a => a.Name).ToString(" | ") }
     test("ToStringGroupByOrdering", async () => {
         const result1 = await table(ArtistEntity)
-            .groupBy(b => b.sex)
-            .map(g => ({
+            .groupBy(q(b => b.sex))
+            .map(q(g => ({
                 key: g.key,
                 namesInOrder: g.elements.orderBy(a => a.name).map(a => a.name).join(" | "),
                 namesInRevereOrder: g.elements.orderByDescending(a => a.name).map(a => a.name).join(" | "),
-            }))
+            })))
             .toArray();
         assert.ok(result1.length > 0);
         // Ascending and descending joins are permutations of each other per group
@@ -116,16 +116,16 @@ describe.skipIf(!hasDb)("ToStringTest", () => {
     // the in-memory step lives in the outer map). Same result, but genuinely client-side.
     test("ToStringNumbers", async () => {
         const result1 = await table(BandEntity)
-            .orderBy(b => b.name)
-            .map(b => ({ name: b.name, albumnsToString: table(AlbumEntity).filter(a => a.author.is(b)).orderBy(a => a.name).map(a => (a.id as number).toString()).join(" | ") }))
+            .orderBy(q(b => b.name))
+            .map(q(b => ({ name: b.name, albumnsToString: table(AlbumEntity).filter(q(a => a.author.is(b))).orderBy(q(a => a.name)).map(q(a => (a.id as number).toString())).join(" | ") })))
             .toArray();
         const result2 = await table(BandEntity)
-            .orderBy(b => b.name)
-            .map(b => ({ name: b.name, albumnsToString: table(AlbumEntity).filter(a => a.author.is(b)).orderBy(a => a.name).map(a => a.id).join(" | ") }))
+            .orderBy(q(b => b.name))
+            .map(q(b => ({ name: b.name, albumnsToString: table(AlbumEntity).filter(q(a => a.author.is(b))).orderBy(q(a => a.name)).map(q(a => a.id)).join(" | ") })))
             .toArray();
         const bands = await table(BandEntity)
-            .orderBy(b => b.name)
-            .map(b => ({ name: b.name, albumIds: table(AlbumEntity).filter(a => a.author.is(b)).orderBy(a => a.name).map(a => a.id).toArray().$v }))
+            .orderBy(q(b => b.name))
+            .map(q(b => ({ name: b.name, albumIds: table(AlbumEntity).filter(q(a => a.author.is(b))).orderBy(q(a => a.name)).map(q(a => a.id)).toArray().$v })))
             .toArray();
         const result3 = bands.map(b => ({ name: b.name, albumnsToString: b.albumIds.join(" | ") }));
 

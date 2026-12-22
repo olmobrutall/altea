@@ -10,7 +10,6 @@ import { SemiSymbolLogic } from "@altea/altea/server/semiSymbolLogic";
 import { UserHolder } from "@altea/altea/server/userHolder";
 import { ExecutionMode } from "@altea/altea/server/executionMode";
 import { Transaction } from "@altea/altea/server/connection/transaction";
-import { withQuoted } from "@altea/altea/data/decorators";
 import type { IQuery } from "@altea/altea/data/iquery";
 import type { Query } from "@altea/altea/server/query";
 import { Entity, type Type } from "@altea/altea/data/entity";
@@ -91,7 +90,7 @@ export namespace AlertLogic {
             return;
 
         sb.include(AlertEntity)
-            .withStateMachine(a => a.state, registerAlertOperations)
+            .withStateMachine(q(a => a.state), registerAlertOperations)
             .withQuery();
 
         // LEGACY MODE: Signum's Title / Text are PROPERTIES of the alert (replaced in its logic, as altea
@@ -148,22 +147,22 @@ export namespace AlertLogic {
      */
     /** The five state faces of an alert, as tokens on AlertEntity itself. Keyed as Signum names them. */
     function registerStateExpressions(): void {
-        QueryLogic.expressions.register(AlertEntity, a => a.attended(),
+        QueryLogic.expressions.register(AlertEntity, q(a => a.attended()),
             AlertMessage.Alerts_Attended);
-        QueryLogic.expressions.register(AlertEntity, a => a.notAttended(),
+        QueryLogic.expressions.register(AlertEntity, q(a => a.notAttended()),
             AlertMessage.Alerts_NotAttended);
-        QueryLogic.expressions.register(AlertEntity, a => a.alerted(),
+        QueryLogic.expressions.register(AlertEntity, q(a => a.alerted()),
             AlertMessage.WarnedAlerts);
-        QueryLogic.expressions.register(AlertEntity, a => a.future(),
+        QueryLogic.expressions.register(AlertEntity, q(a => a.future()),
             AlertMessage.Alerts_Future);
-        QueryLogic.expressions.register(AlertEntity, a => a.currentState(),
+        QueryLogic.expressions.register(AlertEntity, q(a => a.currentState()),
             { niceName: () => Enum.niceTypeName(AlertCurrentState)! });
     }
 
     export function registerExpressions<T extends Entity>(type: Type<T>): void {
-        QueryLogic.expressions.register(type, (e: Entity) => e.alerts!(),
+        QueryLogic.expressions.register(type, q((e: Entity) => e.alerts!()),
             { niceName: () => AlertEntity.nicePluralName() });
-        QueryLogic.expressions.register(type, (e: Entity) => e.myActiveAlerts!(),
+        QueryLogic.expressions.register(type, q((e: Entity) => e.myActiveAlerts!()),
             AlertMessage.MyActiveAlerts);
     }
 
@@ -239,8 +238,8 @@ export namespace AlertLogic {
         const now = Clock.now;
         const by = UserHolder.currentUserLite() as Lite<UserEntity> | null;
         await ExecutionMode.global(() => table(AlertEntity)
-            .filter(a => a.target!.is(target) && a.alertType!.is(alertType) && a.state == AlertState.Saved)
-            .executeUpdate(a => ({ state: AlertState.Attended, attendedDate: now, attendedBy: by })));
+            .filter(q(a => a.target!.is(target) && a.alertType!.is(alertType) && a.state == AlertState.Saved))
+            .executeUpdate(q(a => ({ state: AlertState.Attended, attendedDate: now, attendedBy: by }))));
     }
 
     /** Signum's `AttendAllAlerts(this IQueryable<AlertEntity>)` — the same UPDATE over any set of alerts the
@@ -248,15 +247,15 @@ export namespace AlertLogic {
     export async function attendAllAlertsOf(alerts: IQuery<AlertEntity>): Promise<void> {
         const now = Clock.now;
         const by = UserHolder.currentUserLite() as Lite<UserEntity> | null;
-        await ExecutionMode.global(() => (alerts.filter(a => a.state == AlertState.Saved) as Query<AlertEntity>)
-            .executeUpdate(a => ({ state: AlertState.Attended, attendedDate: now, attendedBy: by })));
+        await ExecutionMode.global(() => (alerts.filter(q(a => a.state == AlertState.Saved)) as Query<AlertEntity>)
+            .executeUpdate(q(a => ({ state: AlertState.Attended, attendedDate: now, attendedBy: by }))));
     }
 
     /** Signum's `DeleteAllAlerts(target)` — both the alerts ABOUT it and the ones LINKING to it. */
     export async function deleteAllAlerts(target: Lite<Entity>): Promise<void> {
         await ExecutionMode.global(async () => {
-            await table(AlertEntity).filter(a => a.target!.is(target)).executeDelete();
-            await table(AlertEntity).filter(a => a.linkTarget!.is(target)).executeDelete();
+            await table(AlertEntity).filter(q(a => a.target!.is(target))).executeDelete();
+            await table(AlertEntity).filter(q(a => a.linkTarget!.is(target))).executeDelete();
         });
     }
 
@@ -269,12 +268,12 @@ export namespace AlertLogic {
         await ExecutionMode.global(async () => {
             if (recipient == null)
                 await table(AlertEntity)
-                    .filter(a => a.state == AlertState.Saved && a.target!.is(target) && a.alertType!.is(alertType))
+                    .filter(q(a => a.state == AlertState.Saved && a.target!.is(target) && a.alertType!.is(alertType)))
                     .executeDelete();
             else
                 await table(AlertEntity)
-                    .filter(a => a.state == AlertState.Saved && a.target!.is(target) && a.alertType!.is(alertType)
-                        && a.recipient!.is(recipient))
+                    .filter(q(a => a.state == AlertState.Saved && a.target!.is(target) && a.alertType!.is(alertType)
+                        && a.recipient!.is(recipient)))
                     .executeDelete();
         });
     }
@@ -284,13 +283,13 @@ export namespace AlertLogic {
     /** Signum's `RegisterCreatorTypeCondition` — "the alerts I raised". */
     export function registerCreatorTypeCondition(typeCondition: TypeConditionSymbol): void {
         TypeConditionLogic.registerCompile(typeCondition, AlertEntity,
-            a => a.createdBy!.is(UserHolder.currentUserLite()));
+            q(a => a.createdBy!.is(UserHolder.currentUserLite())));
     }
 
     /** Signum's `RegisterRecipientTypeCondition` — "the alerts addressed to me". */
     export function registerRecipientTypeCondition(typeCondition: TypeConditionSymbol): void {
         TypeConditionLogic.registerCompile(typeCondition, AlertEntity,
-            a => a.recipient!.is(UserHolder.currentUserLite()));
+            q(a => a.recipient!.is(UserHolder.currentUserLite())));
     }
 
     // ---- The operation graph ----------------------------------------------------------------------------
@@ -365,14 +364,14 @@ export namespace AlertLogic {
 export type { FluentInclude };
 // The bodies of the two expressions DECLARED in data/Alert (see there). Stamped ONCE on `Entity.prototype`,
 // because neither depends on the type — the per-type registration is what decides who offers them.
-Entity.prototype.alerts = withQuoted(function (this: Entity): IQuery<AlertEntity> {
-    return table(AlertEntity).filter(a => a.target!.is(this));
+Entity.prototype.alerts = q(function (this: Entity): IQuery<AlertEntity> {
+    return table(AlertEntity).filter(q(a => a.target!.is(this)));
 });
 
-Entity.prototype.myActiveAlerts = withQuoted(function (this: Entity): IQuery<AlertEntity> {
-    return table(AlertEntity).filter(a =>
+Entity.prototype.myActiveAlerts = q(function (this: Entity): IQuery<AlertEntity> {
+    return table(AlertEntity).filter(q(a =>
         a.target!.is(this)
         && a.recipient!.is(UserHolder.currentUserLite())
         && a.attendedDate == null
-        && Temporal.PlainDateTime.compare(a.alertDate!, Clock.now) <= 0);
+        && Temporal.PlainDateTime.compare(a.alertDate!, Clock.now) <= 0));
 });

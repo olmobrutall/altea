@@ -24,91 +24,91 @@ describe.skipIf(!hasDb)("OrderByTest", () => {
 
     // Database.Query<AlbumEntity>().Select(a => a.Name).OrderBy(n => n).ToList();
     test("OrderByString", async () => {
-        const songsAlbum = await table(AlbumEntity).map(a => a.name).orderBy(n => n).toArray();
+        const songsAlbum = await table(AlbumEntity).map(q(a => a.name)).orderBy(q(n => n)).toArray();
         assert.ok(Array.isArray(songsAlbum));
     });
 
     // Database.Query<AlbumEntity>().OrderByDescending(a => a.Year).ToList();
     test("OrderByIntDescending", async () => {
-        const songsAlbum = await table(AlbumEntity).orderByDescending(a => a.year).toArray();
+        const songsAlbum = await table(AlbumEntity).orderByDescending(q(a => a.year)).toArray();
         assert.ok(Array.isArray(songsAlbum));
     });
 
     // Database.Query<AlbumEntity>().OrderBy(a => a.Author.GetType()).ToList();
     test("OrderByGetType", async () => {
-        const songsAlbum = await table(AlbumEntity).orderBy(a => a.author.constructor).toArray();
+        const songsAlbum = await table(AlbumEntity).orderBy(q(a => a.author.constructor)).toArray();
         assert.ok(Array.isArray(songsAlbum));
     });
 
     // Database.Query<ArtistEntity>().OrderBy(a => a.Dead).FirstEx();
     test("OrderByFirst", async () => {
-        const songsAlbum = await table(ArtistEntity).orderBy(a => a.dead).first();
+        const songsAlbum = await table(ArtistEntity).orderBy(q(a => a.dead)).first();
         assert.ok(songsAlbum != null);
     });
 
     // Database.Query<ArtistEntity>().OrderBy(a => a.Dead).Reverse().Select(a => a.Name);
     test("OrderByReverse", async () => {
-        const artists = await table(ArtistEntity).orderBy(a => a.dead).reverse().map(a => a.name).toArray();
+        const artists = await table(ArtistEntity).orderBy(q(a => a.dead)).reverse().map(q(a => a.name)).toArray();
         assert.ok(artists.length > 0);
     });
 
     // var michael = Database.Query<ArtistEntity>().OrderBy(a => a.Dead).Last();
     test("OrderByLast", async () => {
-        const michael = await table(ArtistEntity).orderBy(a => a.dead).last();
+        const michael = await table(ArtistEntity).orderBy(q(a => a.dead)).last();
         assert.ok(michael.name.includes("Michael"));
     });
 
     // var michael = Database.Query<ArtistEntity>().OrderBy(a => a.Dead).Last(a => a.Name.Length > 1);
     test("OrderByLastPredicate", async () => {
-        const michael = await table(ArtistEntity).orderBy(a => a.dead).last(a => a.name.length > 1);
+        const michael = await table(ArtistEntity).orderBy(q(a => a.dead)).last(q(a => a.name.length > 1));
         assert.ok(michael.name.includes("Michael"));
     });
 
     // var michael = Database.Query<ArtistEntity>().OrderBy(a => a.Dead).LastOrDefault()!;
     test("OrderByLastOrDefault", async () => {
-        const michael = (await table(ArtistEntity).orderBy(a => a.dead).lastOrNull())!;
+        const michael = (await table(ArtistEntity).orderBy(q(a => a.dead)).lastOrNull())!;
         assert.ok(michael.name.includes("Michael"));
     });
 
     // var michael = Database.Query<ArtistEntity>().OrderBy(a => a.Dead).LastOrDefault(a => a.Name.Length > 1)!;
     test("OrderByLastOrDefaultPredicate", async () => {
-        const michael = (await table(ArtistEntity).orderBy(a => a.dead).lastOrNull(a => a.name.length > 1))!;
+        const michael = (await table(ArtistEntity).orderBy(q(a => a.dead)).lastOrNull(q(a => a.name.length > 1)))!;
         assert.ok(michael.name.includes("Michael"));
     });
 
     // Database.Query<ArtistEntity>().OrderByDescending(a => a.Dead).ThenBy(a => a.Name).Reverse().Last();
     test("OrderByThenByReverseLast", async () => {
-        const michael = await table(ArtistEntity).orderByDescending(a => a.dead).thenBy(a => a.name).reverse().last();
+        const michael = await table(ArtistEntity).orderByDescending(q(a => a.dead)).thenBy(q(a => a.name)).reverse().last();
         assert.ok(michael != null);
     });
 
     // Database.Query<ArtistEntity>().OrderByDescending(a => a.Dead).Take(2).Reverse().FirstEx(); //reverse ignored
     test("OrderByTakeReverse", async () => {
-        const michael = await table(ArtistEntity).orderByDescending(a => a.dead).top(2).reverse().first();
+        const michael = await table(ArtistEntity).orderByDescending(q(a => a.dead)).top(2).reverse().first();
         assert.ok(michael != null);
     });
 
     // Database.Query<ArtistEntity>().OrderByDescending(a => a.Dead).Take(2).OrderBy(a => a.Name).FirstEx();
     test("OrderByTakeOrderBy", async () => {
-        const michael = await table(ArtistEntity).orderByDescending(a => a.dead).top(2).orderBy(a => a.name).first();
+        const michael = await table(ArtistEntity).orderByDescending(q(a => a.dead)).top(2).orderBy(q(a => a.name)).first();
         assert.ok(michael != null);
     });
 
     // Database.Query<ArtistEntity>().OrderBy(a => a.Dead).Take(3);
     test("OrderByTop", async () => {
-        const songsAlbum = await table(ArtistEntity).orderBy(a => a.dead).top(3).toArray();
+        const songsAlbum = await table(ArtistEntity).orderBy(q(a => a.dead)).top(3).toArray();
         assert.ok(Array.isArray(songsAlbum));
     });
 
     // Database.Query<ArtistEntity>().OrderBy(a => a.Dead).Where(a => a.Id != 0).ToList();
     test("OrderByNotLast", async () => {
-        const songsAlbum = await table(ArtistEntity).orderBy(a => a.dead).filter(a => a.id != 0).toArray();
+        const songsAlbum = await table(ArtistEntity).orderBy(q(a => a.dead)).filter(q(a => a.id != 0)).toArray();
         assert.ok(songsAlbum.length > 0);
     });
 
     // Database.Query<ArtistEntity>().OrderBy(a => a.Dead).Distinct().ToList();
     test("OrderByDistinct", async () => {
-        const songsAlbum = await table(ArtistEntity).orderBy(a => a.dead).distinct().toArray();
+        const songsAlbum = await table(ArtistEntity).orderBy(q(a => a.dead)).distinct().toArray();
         assert.ok(Array.isArray(songsAlbum));
     });
 
@@ -117,9 +117,9 @@ describe.skipIf(!hasDb)("OrderByTest", () => {
     // altea has no result-selector groupBy overload; its groupings are { key, elements }, so
     // C#'s `GroupBy(key, (s, gr) => …)` is `groupBy(key).map(g => f(g.key, g.elements))`.
     test("OrderByGroupBy", async () => {
-        const songsAlbum = await table(ArtistEntity).orderBy(a => a.dead)
-            .groupBy(a => a.sex)
-            .map(g => ({ sex: g.key, count: g.elements.length }))
+        const songsAlbum = await table(ArtistEntity).orderBy(q(a => a.dead))
+            .groupBy(q(a => a.sex))
+            .map(q(g => ({ sex: g.key, count: g.elements.length })))
             .toArray();
         assert.ok(songsAlbum.length > 0);
     });
@@ -130,9 +130,9 @@ describe.skipIf(!hasDb)("OrderByTest", () => {
     // C#'s `GroupBy(key, (k, g) => …)` is `groupBy(key).map(g => f(g.key, g.elements))`.
     test("RemoveOrderByGroupBy", async () => {
         const list = await table(AlbumEntity)
-            .flatMap(a => a.songs.orderBy(a => a.index))
-            .groupBy(s => s.name)
-            .map(g => g.elements.sum(a => a.seconds ?? 0))
+            .flatMap(q(a => a.songs.orderBy(a => a.index)))
+            .groupBy(q(s => s.name))
+            .map(q(g => g.elements.sum(a => a.seconds ?? 0)))
             .toArray();
         assert.ok(Array.isArray(list));
     });
@@ -141,9 +141,9 @@ describe.skipIf(!hasDb)("OrderByTest", () => {
     //     .GroupBy(s => new object(), (a, songs) => songs.Sum(a => a.Seconds ?? 0)).ToList();
     test("RemoveOrderByGroupByTrivial", async () => {
         const list = await table(AlbumEntity)
-            .flatMap(a => a.songs.orderBy(a => a.index))
-            .groupBy(s => ({}))
-            .map(g => g.elements.sum(a => a.seconds ?? 0))
+            .flatMap(q(a => a.songs.orderBy(a => a.index)))
+            .groupBy(q(s => ({})))
+            .map(q(g => g.elements.sum(a => a.seconds ?? 0)))
             .toArray();
         assert.ok(Array.isArray(list));
     });
@@ -155,9 +155,9 @@ describe.skipIf(!hasDb)("OrderByTest", () => {
     test("ReduceInQueryEducatesToUseAggregate", async () => {
         await assert.rejects(
             async () => table(AlbumEntity)
-                .flatMap(a => a.songs)
-                .groupBy(s => s.name)
-                .map(g => g.elements.reduce((acc, a) => acc + (a.seconds ?? 0), 0))
+                .flatMap(q(a => a.songs))
+                .groupBy(q(s => s.name))
+                .map(q(g => g.elements.reduce((acc, a) => acc + (a.seconds ?? 0), 0)))
                 .toArray(),
             /sum, min, max, count, or average/);
     });
@@ -167,43 +167,43 @@ describe.skipIf(!hasDb)("OrderByTest", () => {
     //   assertion harness and just build+execute each query.
     test("OrderByIgnore", async () => {
         // Database.Query<AlbumEntity>().Where(a => a.Songs.OrderBy(s => s.Name).Count() > 1).Select(a => a.Id).ToList();
-        const a = await table(AlbumEntity).filter(a => a.songs.orderBy(s => s.name).length > 1).map(a => a.id).toArray();
+        const a = await table(AlbumEntity).filter(q(a => a.songs.orderBy(s => s.name).length > 1)).map(q(a => a.id)).toArray();
         assert.ok(Array.isArray(a));
 
         // Database.Query<AlbumEntity>().Where(a => a.Songs.OrderBy(s => s.Name).Sum(s => s.Name.Length) > 1).Select(a => a.Id).ToList();
-        const b = await table(AlbumEntity).filter(a => a.songs.orderBy(s => s.name).sum(s => s.name.length) > 1).map(a => a.id).toArray();
+        const b = await table(AlbumEntity).filter(q(a => a.songs.orderBy(s => s.name).sum(s => s.name.length) > 1)).map(q(a => a.id)).toArray();
         assert.ok(Array.isArray(b));
 
         // Database.Query<AlbumEntity>().Where(a => a.Songs.OrderBy(s => s.Name).Any(s => s.Name.StartsWith("a"))).Select(a => a.Id).ToList();
-        const c = await table(AlbumEntity).filter(a => a.songs.orderBy(s => s.name).some(s => s.name.startsWith("a"))).map(a => a.id).toArray();
+        const c = await table(AlbumEntity).filter(q(a => a.songs.orderBy(s => s.name).some(s => s.name.startsWith("a")))).map(q(a => a.id)).toArray();
         assert.ok(Array.isArray(c));
 
         // Database.Query<AlbumEntity>().Where(a => a.Songs.OrderBy(s => s.Name).All(s => s.Name.StartsWith("a"))).Select(a => a.Id).ToList();
-        const d = await table(AlbumEntity).filter(a => a.songs.orderBy(s => s.name).every(s => s.name.startsWith("a"))).map(a => a.id).toArray();
+        const d = await table(AlbumEntity).filter(q(a => a.songs.orderBy(s => s.name).every(s => s.name.startsWith("a")))).map(q(a => a.id)).toArray();
         assert.ok(Array.isArray(d));
 
         // Database.Query<AlbumEntity>().Where(a => a.Songs.OrderBy(s => s.Name).Contains(null!)).Select(a => a.Id).ToList();
-        const e = await table(AlbumEntity).filter(a => a.songs.orderBy(s => s.name).includes(null!)).map(a => a.id).toArray();
+        const e = await table(AlbumEntity).filter(q(a => a.songs.orderBy(s => s.name).includes(null!))).map(q(a => a.id)).toArray();
         assert.ok(Array.isArray(e));
 
         // Database.Query<AlbumEntity>().OrderBy(a => a.Name).Count();
-        const f = await table(AlbumEntity).orderBy(a => a.name).count();
+        const f = await table(AlbumEntity).orderBy(q(a => a.name)).count();
         assert.ok(typeof f === "number");
 
         // Database.Query<AlbumEntity>().OrderBy(a => a.Name).Sum(s => s.Name.Length);
-        const g = await table(AlbumEntity).orderBy(a => a.name).sum(s => s.name.length);
+        const g = await table(AlbumEntity).orderBy(q(a => a.name)).sum(q(s => s.name.length));
         assert.ok(g != null);
 
         // Database.Query<AlbumEntity>().OrderBy(a => a.Name).Any(s => s.Name.StartsWith("a"));
-        const h = await table(AlbumEntity).orderBy(a => a.name).some(s => s.name.startsWith("a"));
+        const h = await table(AlbumEntity).orderBy(q(a => a.name)).some(q(s => s.name.startsWith("a")));
         assert.ok(typeof h === "boolean");
 
         // Database.Query<AlbumEntity>().OrderBy(a => a.Name).All(s => s.Name.StartsWith("a"));
-        const i = await table(AlbumEntity).orderBy(a => a.name).every(s => s.name.startsWith("a"));
+        const i = await table(AlbumEntity).orderBy(q(a => a.name)).every(q(s => s.name.startsWith("a")));
         assert.ok(typeof i === "boolean");
 
         // Database.Query<AlbumEntity>().OrderBy(a => a.Name).Contains(null!);
-        const j = await table(AlbumEntity).orderBy(a => a.name).includes(null!);
+        const j = await table(AlbumEntity).orderBy(q(a => a.name)).includes(null!);
         assert.ok(typeof j === "boolean");
     });
 
@@ -214,10 +214,10 @@ describe.skipIf(!hasDb)("OrderByTest", () => {
 
     test("OrderByComplexExpressionPromotedToColumn", async () => {
         const query = table(ArtistEntity)
-            .filter(a => !a.dead)
-            .orderByDescending(a => a.friends.length)
-            .thenByDescending(a => a.albums!().count())
-            .map(a => ({ name: a.name, albums: a.albums!().count() }))
+            .filter(q(a => !a.dead))
+            .orderByDescending(q(a => a.friends.length))
+            .thenByDescending(q(a => a.albums!().count()))
+            .map(q(a => ({ name: a.name, albums: a.albums!().count() })))
             .top(20);
 
         const text = query.queryTextForDebug();
@@ -232,12 +232,12 @@ describe.skipIf(!hasDb)("OrderByTest", () => {
     // the outer-most one, and each level used to get its own copy of the sub-query.
     test("OrderByComplexExpressionPromotedToColumnPaginated", async () => {
         const query = table(ArtistEntity)
-            .filter(a => !a.dead)
-            .orderByDescending(a => a.friends.length)
-            .thenByDescending(a => a.albums!().count())
-            .map(a => ({ name: a.name, albums: a.albums!().count(), id: a.id }))
+            .filter(q(a => !a.dead))
+            .orderByDescending(q(a => a.friends.length))
+            .thenByDescending(q(a => a.albums!().count()))
+            .map(q(a => ({ name: a.name, albums: a.albums!().count(), id: a.id })))
             .top(20)
-            .map(a => ({ name: a.name, albums: a.albums }));
+            .map(q(a => ({ name: a.name, albums: a.albums })));
 
         const text = query.queryTextForDebug();
         assert.equal(countRepetitions(text, "COUNT(*)"), 2, text);
@@ -252,12 +252,12 @@ describe.skipIf(!hasDb)("OrderByTest", () => {
     // so there is still exactly one.
     test("OrderByComplexExpressionPromotedToColumnSkip", async () => {
         const query = table(ArtistEntity)
-            .filter(a => !a.dead)
-            .orderByDescending(a => a.friends.length)
-            .thenByDescending(a => a.albums!().count())
-            .map(a => ({ name: a.name, albums: a.albums!().count(), id: a.id }))
+            .filter(q(a => !a.dead))
+            .orderByDescending(q(a => a.friends.length))
+            .thenByDescending(q(a => a.albums!().count()))
+            .map(q(a => ({ name: a.name, albums: a.albums!().count(), id: a.id })))
             .skip(1).top(20)
-            .map(a => ({ name: a.name, albums: a.albums }));
+            .map(q(a => ({ name: a.name, albums: a.albums })));
 
         const text = query.queryTextForDebug();
         assert.equal(countRepetitions(text, "COUNT(*)"), 2, text);

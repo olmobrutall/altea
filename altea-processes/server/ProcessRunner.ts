@@ -108,10 +108,10 @@ export namespace ProcessRunner {
         const none = ProcessEntity.None;
 
         await ExecutionMode.global(() => Transaction.forceNew(async () => {
-            await setAsQueued(table(ProcessEntity).filter(p =>
+            await setAsQueued(table(ProcessEntity).filter(q(p =>
                 (p.machineName == machine && p.applicationName == application
                     && (p.state == ProcessState.Executing || p.state == ProcessState.Suspending || p.state == ProcessState.Suspended))
-                || (p.machineName == none && p.state == ProcessState.Suspended)));
+                || (p.machineName == none && p.state == ProcessState.Suspended))));
         }));
 
         periodicTimer = setInterval(() => wakeUp("timerPeriodic"), poolingPeriodMilliseconds);
@@ -196,22 +196,22 @@ export namespace ProcessRunner {
             const now = Clock.now;
             await Transaction.forceNew(async () => {
                 await setAsQueued(table(ProcessEntity)
-                    .filter(p => p.state == ProcessState.Planned && p.plannedDate! <= now));
+                    .filter(q(p => p.state == ProcessState.Planned && p.plannedDate! <= now)));
             });
 
             // 2. Arm the timer for the next planned date that is still in the future.
             const plannedDates = await table(ProcessEntity)
-                .filter(p => p.state == ProcessState.Planned
-                    && ((p.machineName == machine && p.applicationName == application) || (shared && p.machineName == none)))
-                .map(p => p.plannedDate)
+                .filter(q(p => p.state == ProcessState.Planned
+                    && ((p.machineName == machine && p.applicationName == application) || (shared && p.machineName == none))))
+                .map(q(p => p.plannedDate))
                 .toArray();
 
             setNextPlannedExecution(plannedDates.filter((d): d is Temporal.PlainDateTime => d != null));
 
             // 3. Anything asked to suspend: tell the in-flight run to stop cooperatively.
             const suspending = await table(ProcessEntity)
-                .filter(p => p.state == ProcessState.Suspending
-                    && p.machineName == machine && p.applicationName == application)
+                .filter(q(p => p.state == ProcessState.Suspending
+                    && p.machineName == machine && p.applicationName == application))
                 .toArray();
 
             for (const process of suspending) {
@@ -221,7 +221,7 @@ export namespace ProcessRunner {
                 else if (ep == null)
                     // Nothing is running it here (a restart lost it) — it is safe to re-queue.
                     await Transaction.forceNew(async () => {
-                        await setAsQueued(table(ProcessEntity).filter(p => p.id == process.id));
+                        await setAsQueued(table(ProcessEntity).filter(q(p => p.id == process.id)));
                     });
             }
 
@@ -231,8 +231,8 @@ export namespace ProcessRunner {
                 return;
 
             const queued = await table(ProcessEntity)
-                .filter(p => p.state == ProcessState.Queued
-                    && ((p.machineName == machine && p.applicationName == application) || (shared && p.machineName == none)))
+                .filter(q(p => p.state == ProcessState.Queued
+                    && ((p.machineName == machine && p.applicationName == application) || (shared && p.machineName == none))))
                 .toArray();
 
             // An algorithm that forbids parallel execution blocks its OWN kind, not the others.
@@ -343,7 +343,7 @@ export namespace ProcessRunner {
     async function setAsQueued(query: Query<ProcessEntity>): Promise<number> {
         const now = Clock.now;
         const mine = ProcessLogic.justMyProcesses;
-        return await query.executeUpdate(() => ({
+        return await query.executeUpdate(q(() => ({
             state: ProcessState.Queued,
             queuedDate: now,
             executionStart: null,
@@ -354,7 +354,7 @@ export namespace ProcessRunner {
             exceptionDate: null,
             machineName: mine ? machineName() : ProcessEntity.None,
             applicationName: mine ? applicationName() : ProcessEntity.None,
-        }));
+        })));
     }
 
     function compareNullableDates(a: Temporal.PlainDateTime | null, b: Temporal.PlainDateTime | null): number {
@@ -420,8 +420,8 @@ export class ExecutingProcess {
         // A set-based UPDATE: it must not go through the save pipeline (no ticks conflict with
         // the operation that may be suspending this very row) and must be visible to the panel immediately.
         await ExecutionMode.global(() => Transaction.forceNew(async () => {
-            await table(ProcessEntity).filter(p => p.id == this.currentProcess.id)
-                .executeUpdate(() => ({ progress, status: status ?? null }));
+            await table(ProcessEntity).filter(q(p => p.id == this.currentProcess.id))
+                .executeUpdate(q(() => ({ progress, status: status ?? null })));
         }));
     }
 
@@ -432,8 +432,8 @@ export class ExecutingProcess {
 
         this.currentProcess.status = status;
         await ExecutionMode.global(() => Transaction.forceNew(async () => {
-            await table(ProcessEntity).filter(p => p.id == this.currentProcess.id)
-                .executeUpdate(() => ({ status }));
+            await table(ProcessEntity).filter(q(p => p.id == this.currentProcess.id))
+                .executeUpdate(q(() => ({ status })));
         }));
     }
 
@@ -441,7 +441,7 @@ export class ExecutingProcess {
     async takeForThisMachine(): Promise<void> {
         await ExecutionMode.global(() => Transaction.forceNew(async () => {
             const alreadyExecuting = await table(ProcessEntity)
-                .filter(p => p.id == this.currentProcess.id && p.state == ProcessState.Executing)
+                .filter(q(p => p.id == this.currentProcess.id && p.state == ProcessState.Executing))
                 .toArray();
 
             if (alreadyExecuting.length > 0)

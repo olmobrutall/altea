@@ -9,7 +9,6 @@ import { ExceptionLogic } from "@altea/altea/server/exceptionLogic";
 import { UserHolder } from "@altea/altea/server/userHolder";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import type { QueryExecutedContext } from "@altea/altea/server/dynamicQuery/dynamicQueryContainer";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Clock } from "@altea/altea/data/utils/clock";
 import { Temporal } from "@altea/altea/data/basics";
 import { Entity, type Type } from "@altea/altea/data/entity";
@@ -58,7 +57,7 @@ export namespace ViewLogLogic {
         // (declaring type, member), and a `@quoted` method is not a PropertyRoute here, so it has no
         // translatable <Member> entry and the call silently humanised to "Duration milliseconds" in every
         // culture — Signum's own label is the property `Duration`.
-        QueryLogic.expressions.register(ViewLogEntity, e => e.durationMilliseconds(),
+        QueryLogic.expressions.register(ViewLogEntity, q(e => e.durationMilliseconds()),
             ViewLogMessage.Duration);
 
         for (const type of options?.registerExpressionsFor ?? [])
@@ -76,16 +75,16 @@ export namespace ViewLogLogic {
             const dateLimit = parameters.getDateLimitDelete(ViewLogEntity.toTypeEntity());
             if (dateLimit != null)
                 await ExceptionLogic.deleteChunksLog(ViewLogEntity, table(ViewLogEntity)
-                    .filter(v => Temporal.PlainDateTime.compare(v.startDate, dateLimit) < 0), parameters, ctx);
+                    .filter(q(v => Temporal.PlainDateTime.compare(v.startDate, dateLimit) < 0)), parameters, ctx);
         });
     }
 
     /** Per CONCRETE type: an extension token is keyed on a constructor, and the walk follows the
      *  concrete prototype chain. */
     export function registerExpressions<T extends Entity>(type: Type<T>): void {
-        QueryLogic.expressions.register(type, (e: Entity) => e.viewLogs!(),
+        QueryLogic.expressions.register(type, q((e: Entity) => e.viewLogs!()),
             { niceName: () => ViewLogEntity.nicePluralName() });
-        QueryLogic.expressions.register(type, (e: Entity) => e.lastViewLog!(),
+        QueryLogic.expressions.register(type, q((e: Entity) => e.lastViewLog!()),
             { niceName: () => ViewLogMessage.ViewLogMyLast.niceToString() });
     }
 
@@ -169,11 +168,11 @@ export namespace ViewLogLogic {
 
 // The bodies of the two expressions DECLARED in data/ViewLog (see there). Stamped ONCE on
 // `Entity.prototype`; the per-type registration decides which types offer them as tokens.
-Entity.prototype.viewLogs = withQuoted(function (this: Entity): IQuery<ViewLogEntity> {
-    return table(ViewLogEntity).filter(log => log.target.is(this));
+Entity.prototype.viewLogs = q(function (this: Entity): IQuery<ViewLogEntity> {
+    return table(ViewLogEntity).filter(q(log => log.target.is(this)));
 });
 
-Entity.prototype.lastViewLog = withQuoted(function (this: Entity): IQuery<ViewLogEntity> {
-    return table(ViewLogEntity).filter(log =>
-        log.target.is(this) && log.user.is(UserHolder.currentUserLite()));
+Entity.prototype.lastViewLog = q(function (this: Entity): IQuery<ViewLogEntity> {
+    return table(ViewLogEntity).filter(q(log =>
+        log.target.is(this) && log.user.is(UserHolder.currentUserLite())));
 });

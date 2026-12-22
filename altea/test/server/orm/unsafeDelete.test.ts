@@ -35,9 +35,9 @@ describe.skipIf(!hasDb)("UnsafeDeleteTest", () => {
 
     // int count = Database.Query<AlbumEntity>().Where(a => a.Year < 1990).UnsafeDelete();
     txTest("Delete", async () => {
-        const count = await table(AlbumEntity).filter(a => a.year < 1990).executeDelete();
+        const count = await table(AlbumEntity).filter(q(a => a.year < 1990)).executeDelete();
         assert.ok(count >= 0);
-        assert.equal(await table(AlbumEntity).count(a => a.year < 1990), 0);
+        assert.equal(await table(AlbumEntity).count(q(a => a.year < 1990)), 0);
     });
 
     // int count = Database.Query<AlbumEntity>().UnsafeDeleteChunks(2);
@@ -49,7 +49,7 @@ describe.skipIf(!hasDb)("UnsafeDeleteTest", () => {
 
     // int count = Database.Query<AlbumEntity>().Where(a => ((ArtistEntity)a.Author).Dead).UnsafeDelete();
     txTest("DeleteJoin", async () => {
-        const count = await table(AlbumEntity).filter(a => (a.author as ArtistEntity).dead).executeDelete();
+        const count = await table(AlbumEntity).filter(q(a => (a.author as ArtistEntity).dead)).executeDelete();
         assert.ok(count >= 0);
     });
 
@@ -79,9 +79,9 @@ describe.skipIf(!hasDb)("UnsafeDeleteTest", () => {
     // var list = Database.Query<AlbumEntity>().Where(a => ((ArtistEntity)a.Author).Dead).Select(a => a.ToLite()).ToList(); Database.DeleteList(list);
     // Divergence: not a bulk set-based op — retrieves the Lite list, then per-row entity deletes.
     txTest("DeleteManual", async () => {
-        const list = await table(AlbumEntity).filter(a => (a.author as ArtistEntity).dead).map(a => a.toLite()).toArray();
+        const list = await table(AlbumEntity).filter(q(a => (a.author as ArtistEntity).dead)).map(q(a => a.toLite())).toArray();
         await deleteList(list);
-        assert.equal(await table(AlbumEntity).count(a => (a.author as ArtistEntity).dead), 0);
+        assert.equal(await table(AlbumEntity).count(q(a => (a.author as ArtistEntity).dead)), 0);
     });
 
     // Administrator.CreateTemporaryTable<MyTempView>(); UnsafeInsertView(...); Database.View<MyTempView>().Where(a => a.MyId > 1).UnsafeDeleteView();
@@ -89,10 +89,10 @@ describe.skipIf(!hasDb)("UnsafeDeleteTest", () => {
     // the delete correlates by MyTempView2's @viewPrimaryKey (myId). Runs on one pinned connection.
     txTest("UnsafeDeleteMyView", async () => {
         await Administrator.createTemporaryTable(MyTempView2);
-        await table(ArtistEntity).executeInsert(MyTempView2, a => ({ myId: toInt(a.id as number), used: false }));
+        await table(ArtistEntity).executeInsert(MyTempView2, q(a => ({ myId: toInt(a.id as number), used: false })));
 
-        const count = await view(MyTempView2).filter(a => a.myId > 1).executeDelete();
+        const count = await view(MyTempView2).filter(q(a => a.myId > 1)).executeDelete();
         assert.ok(count >= 0);
-        assert.equal(await view(MyTempView2).count(a => a.myId > 1), 0);
+        assert.equal(await view(MyTempView2).count(q(a => a.myId > 1)), 0);
     });
 });

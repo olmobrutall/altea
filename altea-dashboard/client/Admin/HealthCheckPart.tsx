@@ -17,7 +17,7 @@ export default function HealthCheckPart(p: PartEditorProps<HealthCheckPartEntity
 
     return (
         <div>
-            <EntityTable ctx={ctx.subCtx(hc => hc.items)} avoidFieldSet="h6" createAsLink={c =>
+            <EntityTable ctx={ctx.subCtx(q(hc => hc.items))} avoidFieldSet="h6" createAsLink={c =>
                 <div>
                     <LinkButton title={c.props.ctx.titleLabels ? EntityControlMessage.Create.niceToString() : undefined}
                         className="sf-line-button sf-create"

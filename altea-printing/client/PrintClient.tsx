@@ -23,12 +23,12 @@ export namespace PrintClient {
             .withView(() => import("./Templates/PrintLine"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(l => l.creationDate),
-                    token(l => l.file),
-                    token(l => l.state),
-                    token(l => l.package),
-                    token(l => l.printedOn),
-                    token(l => l.referred),
+                    token(q(l => l.creationDate)),
+                    token(q(l => l.file)),
+                    token(q(l => l.state)),
+                    token(q(l => l.package)),
+                    token(q(l => l.printedOn)),
+                    token(q(l => l.referred)),
                 ],
             }))
             // A test line is saved once, then it is an ordinary queued line.
@@ -38,8 +38,8 @@ export namespace PrintClient {
             .withView(() => import("./Templates/PrintPackage"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(p => p.id),
-                    token(p => p.name),
+                    token(q(p => p.id)),
+                    token(q(p => p.name)),
                 ],
             }));
 

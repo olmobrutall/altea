@@ -59,7 +59,7 @@ const CONTAINS_DASH = (isPostgres: boolean): RegExp => isPostgres
 describe("CultureInfoEntity.isNeutral (Signum's IsNeutral)", () => {
     test("filters in SQL, as a negated CONTAINS over `name`", async () => {
         for (const isPostgres of bothProviders) {
-            const sql = await capture(isPostgres, () => table(CultureInfoEntity).filter(c => c.isNeutral()).toArray());
+            const sql = await capture(isPostgres, () => table(CultureInfoEntity).filter(q(c => c.isNeutral())).toArray());
             const where = providerName(isPostgres);
             assert.match(sql, /WHERE/i, where + "the predicate reaches SQL");
             assert.match(sql, CONTAINS_DASH(isPostgres), where + "includes('-') is a position function");
@@ -72,7 +72,7 @@ describe("CultureInfoEntity.isNeutral (Signum's IsNeutral)", () => {
     // booleans; SQL Server, having no boolean type, compares the CASE's bit against the 0 literal.
     test("filtering for NOT neutral reaches SQL too", async () => {
         for (const isPostgres of bothProviders) {
-            const sql = await capture(isPostgres, () => table(CultureInfoEntity).filter(c => c.isNeutral() === false).toArray());
+            const sql = await capture(isPostgres, () => table(CultureInfoEntity).filter(q(c => c.isNeutral() === false)).toArray());
             const where = providerName(isPostgres);
             assert.match(sql, /WHERE/i, where + "the predicate reaches SQL");
             assert.match(sql, CONTAINS_DASH(isPostgres), where);
@@ -84,7 +84,7 @@ describe("CultureInfoEntity.isNeutral (Signum's IsNeutral)", () => {
     // comparison as it stands; SQL Server has none, so the ConditionsRewriter wraps it in a CASE.
     test("orders in SQL — a bare boolean on postgres, a CASE on sqlserver", async () => {
         for (const isPostgres of bothProviders) {
-            const sql = await capture(isPostgres, () => table(CultureInfoEntity).orderBy(c => c.isNeutral()).toArray());
+            const sql = await capture(isPostgres, () => table(CultureInfoEntity).orderBy(q(c => c.isNeutral())).toArray());
             const where = providerName(isPostgres);
             assert.match(sql, /ORDER BY/i, where + "the expression reaches SQL");
             assert.match(sql, CONTAINS_DASH(isPostgres), where);

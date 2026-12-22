@@ -130,7 +130,7 @@ export namespace HelpExportImport {
                 };
             },
             find: async (key, culture) =>
-                await table(AppendixHelpEntity).filter(a => a.uniqueName == key && a.culture.is(culture)).firstOrNull() ?? undefined,
+                await table(AppendixHelpEntity).filter(q(a => a.uniqueName == key && a.culture.is(culture))).firstOrNull() ?? undefined,
             create: (key, culture) => AppendixHelpEntity.create({ uniqueName: key, culture, title: key }),
             read: async (entity, root) => {
                 const a = entity as AppendixHelpEntity;
@@ -155,7 +155,7 @@ export namespace HelpExportImport {
                 };
             },
             find: async (key, culture) =>
-                await table(NamespaceHelpEntity).filter(n => n.name == key && n.culture.is(culture)).firstOrNull() ?? undefined,
+                await table(NamespaceHelpEntity).filter(q(n => n.name == key && n.culture.is(culture))).firstOrNull() ?? undefined,
             create: (key, culture) => NamespaceHelpEntity.create({ name: key, culture }),
             read: async (entity, root) => {
                 const n = entity as NamespaceHelpEntity;
@@ -192,7 +192,7 @@ export namespace HelpExportImport {
             },
             find: async (key, culture) => {
                 return await table(TypeHelpEntity)
-                    .filter(t => t.type.cleanName == key && t.culture.is(culture)).firstOrNull() ?? undefined;
+                    .filter(q(t => t.type.cleanName == key && t.culture.is(culture))).firstOrNull() ?? undefined;
             },
             create: (key, culture) => {
                 const ctor = resolveHelpedType(key);
@@ -267,7 +267,7 @@ export namespace HelpExportImport {
                 };
             },
             find: async (key, culture) =>
-                await table(QueryHelpEntity).filter(q => q.query.key == key && q.culture.is(culture)).firstOrNull() ?? undefined,
+                await table(QueryHelpEntity).filter(q(q => q.query.key == key && q.culture.is(culture))).firstOrNull() ?? undefined,
             create: (key, culture) => {
                 const queryName = QueryLogic.tryGetQueryNameByKey(key);
                 if (queryName == undefined)
@@ -496,7 +496,7 @@ export namespace HelpExportImport {
             const id = image.fileName.substring(0, dot);
             const fileName = image.fileName.substring(dot + 1);
 
-            const exists = await table(HelpImageEntity).filter(i => String(i.id) == id).firstOrNull();
+            const exists = await table(HelpImageEntity).filter(q(i => String(i.id) == id)).firstOrNull();
             if (exists != null)
                 continue;
 

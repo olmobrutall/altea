@@ -15,14 +15,14 @@ export default function Note(p: { ctx: TypeContext<NoteEntity> }): React.JSX.Ele
         <div>
             {!ec.value.isNew &&
                 <div>
-                    <EntityLine ctx={ec.subCtx(n => n.createdBy)} readOnly={true} />
-                    <AutoLine ctx={ec.subCtx(n => n.creationDate)} readOnly={true} />
+                    <EntityLine ctx={ec.subCtx(q(n => n.createdBy))} readOnly={true} />
+                    <AutoLine ctx={ec.subCtx(q(n => n.creationDate))} readOnly={true} />
                 </div>}
-            <EntityLine ctx={ec.subCtx(n => n.target)} readOnly={true} />
+            <EntityLine ctx={ec.subCtx(q(n => n.target))} readOnly={true} />
             <hr />
-            <AutoLine ctx={ec.subCtx(n => n.title)} />
-            <EntityCombo ctx={ec.subCtx(n => n.noteType)} />
-            <TextAreaLine ctx={ec.subCtx(n => n.text)} valueHtmlAttributes={{ style: { height: "180px" } }} />
+            <AutoLine ctx={ec.subCtx(q(n => n.title))} />
+            <EntityCombo ctx={ec.subCtx(q(n => n.noteType))} />
+            <TextAreaLine ctx={ec.subCtx(q(n => n.text))} valueHtmlAttributes={{ style: { height: "180px" } }} />
         </div>
     );
 }

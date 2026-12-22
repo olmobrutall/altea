@@ -83,7 +83,7 @@ export namespace WorkflowServer {
             async (req, res) => {
                 const { caseId } = params<{ caseId: string }>(req);
                 const lite = liteOf(CaseEntity, caseId);
-                res.jsonTyped(await table(CaseTagEntity).filter(a => a.case.is(lite)).map(a => a.tagType).toArray());
+                res.jsonTyped(await table(CaseTagEntity).filter(q(a => a.case.is(lite))).map(q(a => a.tagType)).toArray());
             });
 
         ws.get("/api/workflow/caseFlowPack/:caseActivityId",
@@ -175,7 +175,7 @@ export namespace WorkflowServer {
                 const cleanNames = [...CaseActivityLogic.options.keys()];
                 const sub = (subString ?? "").toLowerCase();
                 const types = await table(TypeEntity)
-                    .filter(t => cleanNames.includes(t.cleanName))
+                    .filter(q(t => cleanNames.includes(t.cleanName)))
                     .toArray();
                 res.jsonTyped(types
                     .filter(t => t.cleanName.toLowerCase().includes(sub) || (t.toString() ?? "").toLowerCase().includes(sub))
@@ -259,8 +259,8 @@ export namespace WorkflowServer {
                 const lites = await req.jsonTyped() as Lite<CaseActivityEntity>[];
                 const ids = lites.map(a => a.id!);
                 const pairs = await table(CaseActivityEntity)
-                    .filter(ca => ids.includes(ca.id!))
-                    .map(ca => ({ caseActivity: ca.toLite(), mainEntity: ca.case.mainEntity.toLite() }))
+                    .filter(q(ca => ids.includes(ca.id!)))
+                    .map(q(ca => ({ caseActivity: ca.toLite(), mainEntity: ca.case.mainEntity.toLite() })))
                     .toArray();
                 res.jsonTyped(pairs as CaseActivityMainEntityPair[]);
             });
@@ -274,8 +274,8 @@ export namespace WorkflowServer {
                 const lites = await req.jsonTyped() as Lite<CaseActivityEntity>[];
                 const ids = lites.map(a => a.id!);
                 const nodes = await table(CaseActivityEntity)
-                    .filter(ca => ids.includes(ca.id!))
-                    .map(ca => ca.workflowActivity)
+                    .filter(q(ca => ids.includes(ca.id!)))
+                    .map(q(ca => ca.workflowActivity))
                     .distinct()
                     .toArray();
 

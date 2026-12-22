@@ -1,6 +1,11 @@
-import { test, describe } from "vitest";
+import { test, describe, beforeEach, afterEach } from "vitest";
 import assert from "node:assert/strict";
 import "@altea/altea/data/globals";
+import { Entity } from "@altea/altea/data/entity";
+import { reflect } from "@altea/altea/data/reflection";
+import { backReference, format, part, valueField } from "@altea/altea/data/decorators";
+import { setLegacyPropertyPaths } from "@altea/altea/data/propertyRoute";
+import type { Lite } from "@altea/altea/data/lite";
 import { TextTemplateParser } from "@altea/altea-templating/server/TextTemplateParser";
 import { TextTemplateParameters } from "@altea/altea-templating/server/TextTemplateParser.Nodes";
 import { TemplateSynchronizationContext } from "@altea/altea-templating/server/TemplateSync";
@@ -131,3 +136,100 @@ describe("TextTemplateTest", () => {
         assert.equal(render("@[m:tags]", model), "a, b");
     });
 });
+
+// LEGACY MODE: a Signum template spells entity members PascalCase, and its MList<T> yields the element
+// where altea has a `@part` row holding it in a `@valueField`.
+
+@part
+class TemplateProductEntity extends Entity {
+    name: string;
+
+    @format("N2")
+    price: number;
+}
+
+@part
+class TemplateOrderEntity_Product extends Entity {
+    @backReference
+    order: Lite<TemplateOrderEntity>;
+
+    rowOrder: number;
+
+    @valueField
+    product: TemplateProductEntity;
+}
+
+@reflect
+class TemplateOrderEntity extends Entity {
+    code: string;
+
+    @format("N2")
+    total: number;
+
+    products: TemplateOrderEntity_Product[] = [];
+}
+
+class OrderMailModel {
+    Order: TemplateOrderEntity | null = null;
+    FirstName: string | null = null;
+}
+
+function product(name: string, price: number, rowOrder: number): TemplateOrderEntity_Product {
+    return Object.assign(new TemplateOrderEntity_Product(), {
+        rowOrder,
+        product: Object.assign(new TemplateProductEntity(), { name, price }),
+    });
+}
+
+function order(): TemplateOrderEntity {
+    return Object.assign(new TemplateOrderEntity(), {
+        code: "A-1",
+        total: 3,
+        products: [product("Pen", 1.5, 0), product("Ink", 2, 1)],
+    });
+}
+
+function renderMail(template: string): string {
+    const block = TextTemplateParser.parse(template, undefined, OrderMailModel);
+    const p = new TextTemplateParameters(null, "en", undefined);
+    p.model = Object.assign(new OrderMailModel(), { Order: order(), FirstName: "Ann" });
+    return block.print(p);
+}
+
+function renderOrder(template: string): string {
+    const block = TextTemplateParser.parse(template, undefined, TemplateOrderEntity);
+    const p = new TextTemplateParameters(null, "en", undefined);
+    p.model = order();
+    return block.print(p);
+}
+
+for (const legacy of [true, false])
+    describe(`Signum member paths (${legacy ? "legacy" : "full"} mode)`, () => {
+        beforeEach(() => setLegacyPropertyPaths(legacy));
+        afterEach(() => setLegacyPropertyPaths(false));
+
+        test("a PascalCase entity member", () => {
+            assert.equal(renderMail("@[m:Order.Code]"), legacy ? "A-1" : "");
+        });
+
+        test("altea's own spelling and a model's PascalCase member", () => {
+            assert.equal(renderMail("@[m:FirstName] @[m:Order.code]"), "Ann A-1");
+        });
+
+        test("a step through the row's @valueField", () => {
+            assert.equal(renderMail("@foreach[m:Order.Products] as $p@[$p.Name];@endforeach"), legacy ? "Pen;Ink;" : "");
+        });
+
+        test("the row and its @valueField stay reachable", () => {
+            assert.equal(renderMail("@foreach[m:Order.products] as $p@[$p.rowOrder]=@[$p.product.name];@endforeach"), "0=Pen;1=Ink;");
+        });
+
+        test("a missing member is empty", () => {
+            assert.equal(renderMail("@[m:Order.DoesNotExist]"), "");
+        });
+
+        test("the declared format of a PascalCase member", () => {
+            assert.equal(renderOrder("@[m:Total]"), legacy ? "3.00" : "");
+            assert.equal(renderOrder("@[m:total]"), "3.00");
+        });
+    });

@@ -28,7 +28,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_ISOLATION_TEST_DB to run")("row isola
 
     test("an Isolated type returns ONLY the current isolation's rows", async () => {
         const mine = await IsolationLogic.unsafeOverride(acme, () =>
-            table(ProjectEntity).map(p => p.name).toArray());
+            table(ProjectEntity).map(q(p => p.name)).toArray());
 
         assert.deepEqual([...mine].sort(), [Fixture.acmeOnlyProject, Fixture.sharedProjectName].sort());
         assert.ok(!mine.includes(Fixture.globexOnlyProject));
@@ -36,25 +36,25 @@ describe.skipIf(hasDb ? false : "set ALTEA_ISOLATION_TEST_DB to run")("row isola
 
     test("…and the other isolation sees exactly its own", async () => {
         const theirs = await IsolationLogic.unsafeOverride(globex, () =>
-            table(ProjectEntity).map(p => p.name).toArray());
+            table(ProjectEntity).map(q(p => p.name)).toArray());
 
         assert.deepEqual([...theirs].sort(), [Fixture.globexOnlyProject, Fixture.sharedProjectName].sort());
     });
 
     test("GLOBAL mode (no isolation) sees every row", async () => {
-        const all = await table(ProjectEntity).map(p => p.name).toArray();
+        const all = await table(ProjectEntity).map(q(p => p.name)).toArray();
         assert.equal(all.length, 4);
     });
 
     test("ExecutionMode.global suppresses the filter even inside an isolation", async () => {
         const all = await IsolationLogic.unsafeOverride(acme, () =>
-            ExecutionMode.global(() => table(ProjectEntity).map(p => p.name).toArray()));
+            ExecutionMode.global(() => table(ProjectEntity).map(q(p => p.name)).toArray()));
         assert.equal(all.length, 4);
     });
 
     test("an Optional type returns the current isolation's rows PLUS the global ones", async () => {
         const mine = await IsolationLogic.unsafeOverride(acme, () =>
-            table(TagEntity).map(t => t.name).toArray());
+            table(TagEntity).map(q(t => t.name)).toArray());
 
         assert.deepEqual([...mine].sort(), [Fixture.acmeTag, Fixture.globalTag].sort());
     });
@@ -73,7 +73,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_ISOLATION_TEST_DB to run")("row isola
 
     test("IsolationEntity itself is filtered down to the current isolation", async () => {
         const visible = await IsolationLogic.unsafeOverride(acme, () =>
-            table(IsolationEntity).map(i => i.name).toArray());
+            table(IsolationEntity).map(q(i => i.name)).toArray());
         assert.deepEqual(visible, [Fixture.acme]);
 
         const all = await table(IsolationEntity).count();
@@ -89,13 +89,13 @@ describe.skipIf(hasDb ? false : "set ALTEA_ISOLATION_TEST_DB to run")("row isola
         });
 
         const reread = await ExecutionMode.global(() => table(ProjectEntity)
-            .filter(p => p.id == created.id).single()) as ProjectEntity;
+            .filter(q(p => p.id == created.id)).single()) as ProjectEntity;
         assert.equal((reread as unknown as { isolation: Lite<IsolationEntity> }).isolation.key(), acme.key());
     });
 
     test("saving a row that belongs to ANOTHER isolation throws", async () => {
         const theirs = await ExecutionMode.global(() => IsolationLogic.unsafeOverride(globex, () =>
-            table(ProjectEntity).filter(p => p.name == Fixture.globexOnlyProject).single())) as ProjectEntity;
+            table(ProjectEntity).filter(q(p => p.name == Fixture.globexOnlyProject)).single())) as ProjectEntity;
 
         await assert.rejects(
             () => IsolationLogic.unsafeOverride(acme, async () => {
@@ -116,7 +116,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_ISOLATION_TEST_DB to run")("row isola
 
         for (const iso of [acme, globex]) {
             const visible = await IsolationLogic.unsafeOverride(iso, () =>
-                table(TagEntity).filter(t => t.name == name).count());
+                table(TagEntity).filter(q(t => t.name == name)).count());
             assert.equal(visible, 1, `the global tag must be visible from ${iso.toString()}`);
         }
     });
@@ -127,7 +127,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_ISOLATION_TEST_DB to run")("row isola
         // Both tenants already hold a project named "Website" (the seed). That row pair only exists if the
         // index carries the isolation column — otherwise seeding would have failed.
         const count = await ExecutionMode.global(() =>
-            table(ProjectEntity).filter(p => p.name == Fixture.sharedProjectName).count());
+            table(ProjectEntity).filter(q(p => p.name == Fixture.sharedProjectName)).count());
         assert.equal(count, 2);
 
         // And WITHIN one isolation the index still bites.
@@ -140,13 +140,13 @@ describe.skipIf(hasDb ? false : "set ALTEA_ISOLATION_TEST_DB to run")("row isola
     test("a set-based executeInsert stamps the current isolation", async () => {
         const marker = `bulk-${Date.now()}`;
         const inserted = await IsolationLogic.unsafeOverride(acme, () =>
-            table(CatalogEntity).filter(c => c.name == "Spring")
-                .executeInsert(ProjectEntity, () => ({ name: marker })));
+            table(CatalogEntity).filter(q(c => c.name == "Spring"))
+                .executeInsert(ProjectEntity, q(() => ({ name: marker }))));
 
         assert.equal(inserted, 1);
 
         const row = await ExecutionMode.global(() =>
-            table(ProjectEntity).filter(p => p.name == marker).single()) as ProjectEntity;
+            table(ProjectEntity).filter(q(p => p.name == marker)).single()) as ProjectEntity;
         assert.equal((row as unknown as { isolation: Lite<IsolationEntity> }).isolation.key(), acme.key(),
             "PreUnsafeInsert must have rewritten the constructor — a set-based insert never reaches the save pipeline");
     });
@@ -155,9 +155,9 @@ describe.skipIf(hasDb ? false : "set ALTEA_ISOLATION_TEST_DB to run")("row isola
 
     test("getOnlyIsolation returns the shared isolation, and null when they disagree", async () => {
         const acmeProjects = await ExecutionMode.global(() => IsolationLogic.unsafeOverride(acme, () =>
-            table(ProjectEntity).map(p => p.toLite()).toArray())) as Lite<ProjectEntity>[];
+            table(ProjectEntity).map(q(p => p.toLite())).toArray())) as Lite<ProjectEntity>[];
         const globexProjects = await ExecutionMode.global(() => IsolationLogic.unsafeOverride(globex, () =>
-            table(ProjectEntity).map(p => p.toLite()).toArray())) as Lite<ProjectEntity>[];
+            table(ProjectEntity).map(q(p => p.toLite())).toArray())) as Lite<ProjectEntity>[];
 
         const same = await ExecutionMode.global(() => IsolationLogic.getOnlyIsolation(acmeProjects));
         assert.equal(same?.key(), acme.key());
@@ -168,7 +168,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_ISOLATION_TEST_DB to run")("row isola
     });
 
     test("a None type contributes no isolation to getOnlyIsolation", async () => {
-        const catalogs = await table(CatalogEntity).map(c => c.toLite()).toArray();
+        const catalogs = await table(CatalogEntity).map(q(c => c.toLite())).toArray();
         assert.equal(await IsolationLogic.getOnlyIsolation(catalogs), null);
     });
 
@@ -176,16 +176,16 @@ describe.skipIf(hasDb ? false : "set ALTEA_ISOLATION_TEST_DB to run")("row isola
 
     test("withIsolationOf adopts the row's own isolation — what a background runner does", async () => {
         const row = await ExecutionMode.global(() => IsolationLogic.unsafeOverride(globex, () =>
-            table(ProjectEntity).filter(p => p.name == Fixture.globexOnlyProject).single())) as ProjectEntity;
+            table(ProjectEntity).filter(q(p => p.name == Fixture.globexOnlyProject)).single())) as ProjectEntity;
 
         const seen = ExecutionMode.withIsolationOf(row, () => IsolationLogic.current());
         assert.equal(seen?.key(), globex.key());
     });
 
     test("withIsolationOf takes the FIRST candidate that has one", async () => {
-        const unIsolated = await table(CatalogEntity).filter(c => c.name == "Spring").single();
+        const unIsolated = await table(CatalogEntity).filter(q(c => c.name == "Spring")).single();
         const isolated = await ExecutionMode.global(() => IsolationLogic.unsafeOverride(acme, () =>
-            table(ProjectEntity).filter(p => p.name == Fixture.acmeOnlyProject).single())) as ProjectEntity;
+            table(ProjectEntity).filter(q(p => p.name == Fixture.acmeOnlyProject)).single())) as ProjectEntity;
 
         const seen = ExecutionMode.withIsolationOf([unIsolated, isolated], () => IsolationLogic.current());
         assert.equal(seen?.key(), acme.key());

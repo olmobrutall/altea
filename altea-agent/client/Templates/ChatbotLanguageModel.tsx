@@ -23,8 +23,8 @@ export default function ChatbotLanguageModel(p: { ctx: TypeContext<ChatbotLangua
         <div>
             <div className="row">
                 <div className="col-sm-6">
-                    <AutoLine ctx={ctx4.subCtx(n => n.isDefault)} />
-                    <EntityCombo ctx={ctx4.subCtx(n => n.provider)} onChange={() => {
+                    <AutoLine ctx={ctx4.subCtx(q(n => n.isDefault))} />
+                    <EntityCombo ctx={ctx4.subCtx(q(n => n.provider))} onChange={() => {
                         ctx.value.model = null!;
                         ctx.value.pricePerInputToken = null;
                         ctx.value.pricePerCachedInputToken = null;
@@ -32,18 +32,18 @@ export default function ChatbotLanguageModel(p: { ctx: TypeContext<ChatbotLangua
                         ctx.value.pricePerReasoningOutputToken = null;
                         forceUpdate();
                     }} />
-                    <EnumLine ctx={ctx4.subCtx(n => n.model)} readOnly={models == undefined} optionItems={models ?? []} />
+                    <EnumLine ctx={ctx4.subCtx(q(n => n.model))} readOnly={models == undefined} optionItems={models ?? []} />
 
-                    <AutoLine ctx={ctx4.subCtx(n => n.temperature)} />
-                    <AutoLine ctx={ctx4.subCtx(n => n.maxTokens)} />
+                    <AutoLine ctx={ctx4.subCtx(q(n => n.temperature))} />
+                    <AutoLine ctx={ctx4.subCtx(q(n => n.maxTokens))} />
                 </div>
                 <div className="col-sm-6">
                     <fieldset className="mt-0">
                         <legend className="fs-6 fw-semibold">Pricing</legend>
-                        <AutoLine ctx={ctx6.subCtx(n => n.pricePerInputToken)} />
-                        <AutoLine ctx={ctx6.subCtx(n => n.pricePerCachedInputToken)} />
-                        <AutoLine ctx={ctx6.subCtx(n => n.pricePerOutputToken)} />
-                        <AutoLine ctx={ctx6.subCtx(n => n.pricePerReasoningOutputToken)} />
+                        <AutoLine ctx={ctx6.subCtx(q(n => n.pricePerInputToken))} />
+                        <AutoLine ctx={ctx6.subCtx(q(n => n.pricePerCachedInputToken))} />
+                        <AutoLine ctx={ctx6.subCtx(q(n => n.pricePerOutputToken))} />
+                        <AutoLine ctx={ctx6.subCtx(q(n => n.pricePerReasoningOutputToken))} />
                     </fieldset>
                 </div>
             </div>

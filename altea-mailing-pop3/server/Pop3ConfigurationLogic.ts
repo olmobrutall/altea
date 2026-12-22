@@ -209,8 +209,8 @@ export namespace Pop3ConfigurationLogic {
             for (let i = 0; i < messageInfos.length; i += 50) {
                 const uids = messageInfos.slice(i, i + 50).map(m => m.uid);
                 const found = await table(EmailMessageEntity)
-                    .filter(m => uids.includes(m.mixin(EmailReceptionMixin).receptionInfo!.uniqueId))
-                    .map(m => m.mixin(EmailReceptionMixin).receptionInfo!.uniqueId)
+                    .filter(q(m => uids.includes(m.mixin(EmailReceptionMixin).receptionInfo!.uniqueId)))
+                    .map(q(m => m.mixin(EmailReceptionMixin).receptionInfo!.uniqueId))
                     .toArray();
 
                 found.forEach(uid => already.add(uid));
@@ -221,10 +221,10 @@ export namespace Pop3ConfigurationLogic {
 
         const configLite = config.toLite();
         const lastEmails = await table(EmailMessageEntity)
-            .filter(m => m.mixin(EmailReceptionMixin).receptionInfo!.reception.entity.emailReceptionConfiguration.id == configLite.id)
-            .orderByDescending(m => m.creationDate)
+            .filter(q(m => m.mixin(EmailReceptionMixin).receptionInfo!.reception.entity.emailReceptionConfiguration.id == configLite.id))
+            .orderByDescending(q(m => m.creationDate))
             .top(maxReceptionPerTime)
-            .map((m: EmailMessageEntity) => m.mixin(EmailReceptionMixin).receptionInfo!.uniqueId)
+            .map(q((m: EmailMessageEntity) => m.mixin(EmailReceptionMixin).receptionInfo!.uniqueId))
             .toArray();
 
         if (lastEmails.length === 0)
@@ -274,12 +274,12 @@ export namespace Pop3ConfigurationLogic {
 
                 const bodyHash = email.bodyHash;
                 const candidates = await table(EmailMessageEntity)
-                    .filter(a => a.bodyHash == bodyHash)
-                    .map(a => ({
+                    .filter(q(a => a.bodyHash == bodyHash))
+                    .map(q(a => ({
                         lite: a.toLite(),
                         date: a.mixin(EmailReceptionMixin).receptionInfo!.receivedDate,
                         uid: a.mixin(EmailReceptionMixin).receptionInfo!.uniqueId,
-                    }))
+                    })))
                     .toArray();
 
                 // Already received, and this account is not a recipient: the mailbox is being fed from
@@ -398,7 +398,7 @@ export namespace Pop3ConfigurationLogic {
         // flattened onto the owner at runtime but deliberately absent from its TYPE).
         const uid = mi.uid;
         const stored = await table(EmailMessageEntity)
-            .filter(m => m.mixin(EmailReceptionMixin).receptionInfo!.uniqueId == uid)
+            .filter(q(m => m.mixin(EmailReceptionMixin).receptionInfo!.uniqueId == uid))
             .singleOrNull();
 
         if (stored != null)

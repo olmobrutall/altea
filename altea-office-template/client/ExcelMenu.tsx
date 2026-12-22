@@ -89,7 +89,7 @@ export default function ExcelMenu(p: ExcelMenuProps): React.JSX.Element {
 
     async function handleAdminister(): Promise<void> {
         await Finder.explore(ExcelReportEntity.findOptions(token => ({
-            filterOptions: [token(a => a.query.key).filter("EqualTo", queryKey)],
+            filterOptions: [token(q(a => a.query.key)).filter("EqualTo", queryKey)],
         })));
         await reloadExcelReports();
     }

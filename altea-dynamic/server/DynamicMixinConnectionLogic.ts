@@ -33,7 +33,7 @@ export namespace DynamicMixinConnectionLogic {
             return;
 
         sb.include(DynamicMixinConnectionEntity)
-            .withUniqueIndex(e => [e.entityType, e.mixinName])
+            .withUniqueIndex(q(e => [e.entityType, e.mixinName]))
             .withSave(DynamicMixinConnectionOperation.Save)
             .withDelete(DynamicMixinConnectionOperation.Delete)
             .withQuery();

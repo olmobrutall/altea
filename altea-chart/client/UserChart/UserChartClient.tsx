@@ -63,7 +63,7 @@ export namespace UserChartClient {
             .withView(() => import("./UserChart"), { isCreable: "Never" })
             // Signum's UserChartLogic WithQuery projection.
             .withQuerySettings(token => ({
-                defaultColumns: [token(a => a.id), token(a => a.displayName), token(a => a.query), token(a => a.entityType), token(a => a.chartScript), token(a => a.owner)],
+                defaultColumns: [token(q(a => a.id)), token(q(a => a.displayName)), token(q(a => a.query)), token(q(a => a.entityType)), token(q(a => a.chartScript)), token(q(a => a.owner))],
             }));
 
         // Global quick-link: on any entity, offer the user charts scoped to that entity type — each opens the

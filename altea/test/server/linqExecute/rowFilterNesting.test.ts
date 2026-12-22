@@ -68,14 +68,14 @@ function recentAlbum(_a: AlbumEntity): boolean { throw new Error("query only"); 
 const recentAlbumSf = quotedFunction(recentAlbum);
 recentAlbumSf.__resultType = () => LiteralType.boolean;
 recentAlbumSf.__methodExpander = (_instance, args) => {
-    const lambda = Expression.fromQuotedLambda(asQuoted<AlbumEntity>(a => a.year > 1987), [args[0].type as RuntimeType]);
+    const lambda = Expression.fromQuotedLambda(asQuoted<AlbumEntity>(q(a => a.year > 1987)), [args[0].type as RuntimeType]);
     return replaceParameter(lambda.body, lambda.parameters[0], args[0]);
 };
 
 describe("row filters are not filtered again", () => {
 
     test("a filter reading its own type binds once, without recursing", () => {
-        install(AlbumEntity, filterOf(asQuoted<AlbumEntity>(a => table(AlbumEntity).some(b => b.label.is(a.label) && b.year > 1990).$v)));
+        install(AlbumEntity, filterOf(asQuoted<AlbumEntity>(q(a => table(AlbumEntity).some(q(b => b.label.is(a.label) && b.year > 1990)).$v))));
 
         const { sql, parameters } = format(table(AlbumEntity));
 
@@ -84,8 +84,8 @@ describe("row filters are not filtered again", () => {
     });
 
     test("a filter reading another filtered type sees it unfiltered", () => {
-        install(LabelEntity, filterOf(asQuoted<LabelEntity>(l => l.name == "hidden-label")));
-        install(AlbumEntity, filterOf(asQuoted<AlbumEntity>(a => table(LabelEntity).some(l => l.is(a.label)).$v)));
+        install(LabelEntity, filterOf(asQuoted<LabelEntity>(q(l => l.name == "hidden-label"))));
+        install(AlbumEntity, filterOf(asQuoted<AlbumEntity>(q(a => table(LabelEntity).some(q(l => l.is(a.label))).$v))));
 
         assert.ok(format(table(LabelEntity)).parameters.includes("hidden-label"), "a plain Label query is filtered");
 
@@ -95,9 +95,9 @@ describe("row filters are not filtered again", () => {
     });
 
     test("a query outside the filter is still filtered", () => {
-        install(LabelEntity, filterOf(asQuoted<LabelEntity>(l => l.name == "hidden-label")));
+        install(LabelEntity, filterOf(asQuoted<LabelEntity>(q(l => l.name == "hidden-label"))));
 
-        const { parameters } = format(table(AlbumEntity).filter(a => table(LabelEntity).some(l => l.is(a.label)).$v));
+        const { parameters } = format(table(AlbumEntity).filter(q(a => table(LabelEntity).some(q(l => l.is(a.label))).$v)));
 
         assert.ok(parameters.includes("hidden-label"));
     });
@@ -106,13 +106,13 @@ describe("row filters are not filtered again", () => {
 describe("row filters are simplified like a query", () => {
 
     test("a method expander in a filter expands", () => {
-        install(AlbumEntity, filterOf(asQuoted<AlbumEntity>(a => recentAlbum(a))));
+        install(AlbumEntity, filterOf(asQuoted<AlbumEntity>(q(a => recentAlbum(a)))));
 
         assert.ok(format(table(AlbumEntity)).parameters.includes(1987));
     });
 
     test("an expander nested inside a read the filter makes expands too", () => {
-        install(LabelEntity, filterOf(asQuoted<LabelEntity>(l => table(AlbumEntity).some(a => a.label.is(l) && recentAlbum(a)).$v)));
+        install(LabelEntity, filterOf(asQuoted<LabelEntity>(q(l => table(AlbumEntity).some(q(a => a.label.is(l) && recentAlbum(a))).$v))));
 
         assert.ok(format(table(LabelEntity)).parameters.includes(1987));
     });
@@ -134,7 +134,7 @@ describe("additional bindings are built per query", () => {
             valueLambda: (): LambdaExpression => {
                 calls++;
                 const name = current;
-                return Expression.fromQuotedLambda(asQuoted<AlbumEntity>(a => a.name == name), [table(AlbumEntity).elementType]);
+                return Expression.fromQuotedLambda(asQuoted<AlbumEntity>(q(a => a.name == name)), [table(AlbumEntity).elementType]);
             },
             set: () => { },
         };
@@ -142,7 +142,7 @@ describe("additional bindings are built per query", () => {
         withSpec(spec, () => {
             assert.ok(format(table(AlbumEntity)).parameters.includes("first"));
             current = "second";
-            const second = format(table(AlbumEntity).filter(a => table(AlbumEntity).some(b => b.label.is(a.label)).$v));
+            const second = format(table(AlbumEntity).filter(q(a => table(AlbumEntity).some(q(b => b.label.is(a.label))).$v)));
             assert.ok(second.parameters.includes("second"));
             assert.ok(!second.parameters.includes("first"));
         });
@@ -160,9 +160,9 @@ describe("additional bindings are built per query", () => {
     });
 
     test("a table read inside the value lambda is not row-filtered", () => {
-        install(LabelEntity, filterOf(asQuoted<LabelEntity>(l => l.name == "hidden-label")));
+        install(LabelEntity, filterOf(asQuoted<LabelEntity>(q(l => l.name == "hidden-label"))));
         const spec: AdditionalBindingSpec<AlbumEntity> = {
-            valueLambda: () => Expression.fromQuotedLambda(asQuoted<AlbumEntity>(a => table(LabelEntity).some(l => l.is(a.label)).$v), [table(AlbumEntity).elementType]),
+            valueLambda: () => Expression.fromQuotedLambda(asQuoted<AlbumEntity>(q(a => table(LabelEntity).some(q(l => l.is(a.label))).$v)), [table(AlbumEntity).elementType]),
             set: () => { },
         };
 

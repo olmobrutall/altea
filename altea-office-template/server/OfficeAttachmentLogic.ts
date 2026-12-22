@@ -54,7 +54,7 @@ export namespace OfficeAttachmentLogic {
         sb.include(OfficeAttachmentEntity).withQuery();
 
         // Widen the polymorphic attachment field so a template can hold one of these.
-        EmailTemplateEntity_Attachment.decorateField(e => e.attachment, implementedBy(() => [ImageAttachmentEntity, FileTokenAttachmentEntity, OfficeAttachmentEntity]));
+        EmailTemplateEntity_Attachment.decorateField(q(e => e.attachment), implementedBy(() => [ImageAttachmentEntity, FileTokenAttachmentEntity, OfficeAttachmentEntity]));
 
         // The fileName is a text template, so its tokens must join the message's single query.
         EmailTemplateLogic.registerFillAttachmentTokens<OfficeAttachmentEntity>(OfficeAttachmentEntity, (a, ctx) => {

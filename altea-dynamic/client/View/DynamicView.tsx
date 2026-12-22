@@ -156,8 +156,8 @@ export default class DynamicViewEntityComponent
 
         return (
             <div>
-                <AutoLine ctx={ctx.subCtx(dv => dv.viewName)} />
-                <EntityLine ctx={ctx.subCtx(dv => dv.entityType)} onChange={this.handleTypeChange} onRemove={this.handleTypeRemove} />
+                <AutoLine ctx={ctx.subCtx(q(dv => dv.viewName))} />
+                <EntityLine ctx={ctx.subCtx(q(dv => dv.entityType))} onChange={this.handleTypeChange} onRemove={this.handleTypeRemove} />
 
                 {this.state.rootNode && this.renderDesigner()}
             </div>
@@ -169,7 +169,7 @@ export default class DynamicViewEntityComponent
         const ctx = this.props.ctx;
 
         const exampleCtx = new TypeContext<Entity | null>(
-            undefined, { frame: ctx.frame }, root.route!, Binding.create(this.state, s => s.exampleEntity));
+            undefined, { frame: ctx.frame }, root.route!, Binding.create(this.state, q(s => s.exampleEntity)));
 
         return (
             <div className="design-main" style={{ marginTop: "10px" }}>

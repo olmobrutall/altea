@@ -152,11 +152,11 @@ export namespace AuthLogic {
 
         sb.include(UserEntity)
             // The deactivation sweep filters on it.
-            .withIndex(u => u.disabledOn)
-            .withStateMachine(u => u.state, registerUserOperations)
+            .withIndex(q(u => u.disabledOn))
+            .withStateMachine(q(u => u.state), registerUserOperations)
             .withQuery();
 
-        QueryLogic.expressions.register(UserEntity, u => u.emailOwnerData(), { niceName: () => EmailOwnerData.niceName() });
+        QueryLogic.expressions.register(UserEntity, q(u => u.emailOwnerData()), { niceName: () => EmailOwnerData.niceName() });
 
         // The role graph is a globalLazy invalidated by RoleEntity. Its factory runs in
         // ExecutionMode.global, so the RoleEntity read is UNGATED — no explicit withDisabled, and no
@@ -187,7 +187,7 @@ export namespace AuthLogic {
     // A SWAPPABLE slot. Exact-match on userName: usernames are case-SENSITIVE here, where Signum
     // lowercases both sides.
     export let retrieveUserByUsername: (username: string) => Promise<UserEntity | null> =
-        (username) => table(UserEntity).filter(u => u.userName == username).singleOrNull();
+        (username) => table(UserEntity).filter(q(u => u.userName == username)).singleOrNull();
 
     // Resolve, and reject a deactivated user outright.
     export async function retrieveUser(username: string): Promise<UserEntity | null> {
@@ -325,7 +325,7 @@ function registerUserOperations(sm: FluentStateMachine<UserEntity, UserState>): 
             // every column, so re-load the stored hash for an existing user to avoid nulling it out
             // New users get their hash set elsewhere (the seed, or the DoublePassword flow).
             if (!u.isNew && u.passwordHash == null) {
-                const stored = await table(UserEntity).filter(x => x.id == u.id).singleOrNull();
+                const stored = await table(UserEntity).filter(q(x => x.id == u.id)).singleOrNull();
                 if (stored != null)
                     u.passwordHash = stored.passwordHash;
             }
@@ -453,14 +453,14 @@ async function roleSaving(role: RoleEntity): Promise<void> {
                 .map(([r, gr]) => AuthAdminMessage.Role0InheritsFromTrivialMergeRole1.niceToString(r, gr.map(inh => inh.toString()).joinComma(CollectionMessage.And.niceToString())))
                 .join("\n"));
 
-        if (!role.isTrivialMerge && role.name !== await role.inDB(a => a.name))
+        if (!role.isTrivialMerge && role.name !== await role.inDB(q(a => a.name)))
             await renameTrivialMergeDependants(storedRoles, role.toLite() as Lite<RoleEntity>, role.name);
     }
     else {
         if (role.inheritsFrom.length > 0 && !role.isTrivialMerge) {
             const problems: Lite<RoleEntity>[] = [];
             for (const a of role.inheritsFrom)
-                if (a.inheritsFrom.entityOrNull?.isTrivialMerge ?? await a.inheritsFrom.inDB(r => r.isTrivialMerge))
+                if (a.inheritsFrom.entityOrNull?.isTrivialMerge ?? await a.inheritsFrom.inDB(q(r => r.isTrivialMerge)))
                     problems.push(a.inheritsFrom);
 
             if (problems.length > 0)
@@ -477,7 +477,7 @@ async function renameTrivialMergeDependants(storedRoles: RoleEntity[], role: Lit
             item.inheritsFrom.map(r => r.inheritsFrom.is(role) ? newName : r.inheritsFrom.toString()));
 
         const itemId = item.id;
-        await table(RoleEntity).filter(a => a.id == itemId).executeUpdate(() => ({ name: itemName }));
+        await table(RoleEntity).filter(q(a => a.id == itemId)).executeUpdate(q(() => ({ name: itemName })));
 
         await renameTrivialMergeDependants(storedRoles, item.toLite() as Lite<RoleEntity>, itemName);
     }
@@ -617,7 +617,7 @@ export namespace AuthLogic {
         return await withDisabled(() => ExecutionMode.global(async () => {
             // The graph reads COMMITTED state and resets only after the real commit, so a merge role created
             // earlier in THIS transaction is not in it yet: re-check in the current transaction before inserting.
-            const inTransaction = (await table(RoleEntity).filter(r => r.isTrivialMerge).toArray()).find(sameStructure);
+            const inTransaction = (await table(RoleEntity).filter(q(r => r.isTrivialMerge)).toArray()).find(sameStructure);
             if (inTransaction != null)
                 return inTransaction.toLite() as Lite<RoleEntity>;
 

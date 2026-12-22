@@ -34,7 +34,7 @@ export namespace TourXml {
         UserAssetsImporter.register<TourEntity>({
             elementName: "Tour",
             create: () => new TourEntity(),
-            load: async guid => (await table(TourEntity).filter(t => t.id == guid).toArray())[0],
+            load: async guid => (await table(TourEntity).filter(q(t => t.id == guid)).toArray())[0],
             save: async t => { await t.save(); },
             toXml,
             fromXml,

@@ -28,7 +28,7 @@ export default function ActivityWithRemarksComponent(p: { data: ActivityWithRema
         void AutoLineModal.show<string>({
             type: new TypeReference({ typeName: "String" }),
             customComponent: props => <TextAreaLine {...props} />,
-            title: CaseNotificationEntity.nicePropertyName(a => a.remarks),
+            title: CaseNotificationEntity.nicePropertyName(q(a => a.remarks)),
             message: CaseActivityMessage.PersonalRemarksForThisNotification.niceToString(),
             initialValue: remarks,
         }).then(newRemarks => {
@@ -45,7 +45,7 @@ export default function ActivityWithRemarksComponent(p: { data: ActivityWithRema
             {p.data.workflowActivity?.toString()}
             &nbsp;
             <LinkButton onClick={handleRemarksClick}
-                title={CaseNotificationEntity.nicePropertyName(a => a.remarks)}
+                title={CaseNotificationEntity.nicePropertyName(q(a => a.remarks))}
                 className={classes("case-icon", !remarks && "case-icon-ghost")}>
                 <FontAwesomeIcon icon={remarks ? "comment-dots" : ["far", "comment"]} />
             </LinkButton>

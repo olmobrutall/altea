@@ -22,7 +22,7 @@ export namespace AppGrantsClient {
             .withEntityOperation(AppOperation.Suspend, { hideOnCanExecute: true })
             .withEntityOperation(AppOperation.Reactivate, { hideOnCanExecute: true })
             .withQuerySettings(token => ({
-                defaultColumns: [token(a => a.id), token(a => a.name), token(a => a.clientId), token(a => a.state)],
+                defaultColumns: [token(q(a => a.id)), token(q(a => a.name)), token(q(a => a.clientId)), token(q(a => a.state))],
             }));
 
         cb.configure(GrantEntity)
@@ -30,7 +30,7 @@ export namespace AppGrantsClient {
             .withEntityOperation(GrantOperation.Revoke, { hideOnCanExecute: true, color: "danger" })
             .withEntityOperation(GrantOperation.Delete, { hideOnCanExecute: true })
             .withQuerySettings(token => ({
-                defaultColumns: [token(g => g.id), token(g => g.app), token(g => g.user), token(g => g.state), token(g => g.creationDate), token(g => g.lastLogin)],
+                defaultColumns: [token(q(g => g.id)), token(q(g => g.app)), token(q(g => g.user)), token(q(g => g.state)), token(q(g => g.creationDate)), token(q(g => g.lastLogin))],
             }));
     }
 

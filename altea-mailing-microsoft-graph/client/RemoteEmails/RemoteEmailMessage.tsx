@@ -34,7 +34,7 @@ export default function RemoteEmailMessage(p: { ctx: TypeContext<RemoteEmailMess
                 </div>
                 <div className="col-sm-4" />
                 <div className="col-sm-6">
-                    <EntityLine ctx={ctx.subCtx(f => f.user)} labelColumns={3}
+                    <EntityLine ctx={ctx.subCtx(q(f => f.user))} labelColumns={3}
                         helpText={ctx.value.webLink == null ? undefined
                             : <a href={ctx.value.webLink} target="_blank" rel="noreferrer">Outlook Web</a>} />
                 </div>
@@ -42,20 +42,20 @@ export default function RemoteEmailMessage(p: { ctx: TypeContext<RemoteEmailMess
 
             <div className="row mb-3">
                 <div className="col-sm-8">
-                    <EntityLine ctx={ctx.subCtx(f => f.from)} labelColumns={3} />
-                    <EntityStrip ctx={ctx.subCtx(f => f.toRecipients)} labelColumns={3} />
-                    <EntityStrip ctx={ctx.subCtx(f => f.ccRecipients)} labelColumns={3} hideIfNull />
-                    <EntityStrip ctx={ctx.subCtx(f => f.bccRecipients)} labelColumns={3} hideIfNull />
+                    <EntityLine ctx={ctx.subCtx(q(f => f.from))} labelColumns={3} />
+                    <EntityStrip ctx={ctx.subCtx(q(f => f.toRecipients))} labelColumns={3} />
+                    <EntityStrip ctx={ctx.subCtx(q(f => f.ccRecipients))} labelColumns={3} hideIfNull />
+                    <EntityStrip ctx={ctx.subCtx(q(f => f.bccRecipients))} labelColumns={3} hideIfNull />
                 </div>
                 <div className="col-sm-4">
-                    <AutoLine ctx={ctx.subCtx(f => f.sentDateTime)} labelColumns={6} />
-                    <AutoLine ctx={ctx.subCtx(f => f.receivedDateTime)} labelColumns={6} />
+                    <AutoLine ctx={ctx.subCtx(q(f => f.sentDateTime))} labelColumns={6} />
+                    <AutoLine ctx={ctx.subCtx(q(f => f.receivedDateTime))} labelColumns={6} />
                     <CategoriesLine ctx={ctx} />
                 </div>
             </div>
 
             {ctx.value.attachments.some(a => !a.isInline) &&
-                <EntityStrip ctx={ctx.subCtx(f => f.attachments)}
+                <EntityStrip ctx={ctx.subCtx(q(f => f.attachments))}
                     filterRows={(ctxs: TypeContext<RemoteAttachmentEmbedded>[]) => ctxs.filter(a => !a.value.isInline)}
                     onRenderItem={(item: RemoteAttachmentEmbedded) => (
                         <span>
@@ -71,7 +71,7 @@ export default function RemoteEmailMessage(p: { ctx: TypeContext<RemoteEmailMess
                     }}
                 />}
 
-            <AutoLine ctx={ctx.subCtx(f => f.subject)} />
+            <AutoLine ctx={ctx.subCtx(q(f => f.subject))} />
 
             {ctx.value.isBodyHtml
                 ? <RemoteEmailRenderer remoteEmail={ctx.value} />
@@ -86,7 +86,7 @@ function CategoriesLine(p: { ctx: TypeContext<RemoteEmailMessageModel> }): React
 
     return (
         <div className={ctx.formGroupClass}>
-            <label className="col-form-label col-sm-3">{ctx.niceName(a => a.categories)}</label>
+            <label className="col-form-label col-sm-3">{ctx.niceName(q(a => a.categories))}</label>
             <div className="col-sm-9">
                 <span className="form-control-plaintext">{ctx.value.categories.join(", ")}</span>
             </div>

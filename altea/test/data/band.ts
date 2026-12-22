@@ -66,4 +66,4 @@ export class BandLite extends LiteImp<BandEntity> {
     }
 }
 
-registerCustomLite(BandEntity, BandLite, b => new BandLite(b.id, b.toString(), b.members.length), false);
+registerCustomLite(BandEntity, BandLite, q(b => new BandLite(b.id, b.toString(), b.members.length)), false);

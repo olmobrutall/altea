@@ -375,7 +375,7 @@ export function PropertySetterComponent(p: PropertySetterComponentProps): React.
 
   function renderValue() {
 
-    const ctx = new TypeContext<any>(undefined, { formGroupStyle: "None", formSize: "xs" }, pr!, Binding.create(p.setter, a => a.value));
+    const ctx = new TypeContext<any>(undefined, { formGroupStyle: "None", formSize: "xs" }, pr!, Binding.create(p.setter, q(a => a.value)));
 
     return createSetterValueControl(ctx, handleValueChange);
   }

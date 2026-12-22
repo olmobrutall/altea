@@ -38,7 +38,7 @@ OperationLogic.logOperation = () => false;
 // SchemaBuilder for one — it builds the table from reflection and touches no database.
 // `withStateMachine(a => a.state, …)` is Signum's `Graph<AlbumEntity, AlbumState>.GetState`, stamped
 // onto every operation the block declares.
-new SchemaBuilder().include(AlbumEntity).withStateMachine(a => a.state, sm => {
+new SchemaBuilder().include(AlbumEntity).withStateMachine(q(a => a.state), sm => {
     sm.withConstruct(AlbumOperation.Create, {
         toStates: [AlbumState.New],
         construct: () => AlbumEntity.create({ state: AlbumState.New }),
@@ -202,7 +202,7 @@ describe("OperationLogic / fluent operations", () => {
 
         // A fresh standalone Graph.Execute with stricter fromStates, swapped in via replace.
         const replacement = new Graph.Execute<AlbumEntity, AlbumState>(AlbumEntity, AlbumOperation.Save, {
-            getState: a => a.state,
+            getState: q(a => a.state),
             fromStates: [AlbumState.Saved],
             toStates: [AlbumState.Saved],
             avoidImplicitSave: true,
@@ -232,7 +232,7 @@ describe("OperationLogic / fluent operations", () => {
         const original = OperationLogic.findOperation(AlbumOperation.OnlyWhenSaved);
         let ran = false;
         OperationLogic.register(new Graph.Execute<AlbumEntity, AlbumState>(AlbumEntity, AlbumOperation.OnlyWhenSaved, {
-            getState: a => a.state,
+            getState: q(a => a.state),
             fromStates: [AlbumState.Saved],
             toStates: [AlbumState.Saved],
             avoidImplicitSave: true,

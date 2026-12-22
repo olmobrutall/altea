@@ -45,7 +45,7 @@ function WorkflowActivityStatsModal(p: WorkflowActivityStatsModalProps): React.J
                     showGroupButton={true}
                     findOptions={CaseActivityEntity.findOptions(token => ({
                         filterOptions: [
-                            token(e => e.workflowActivity).filter("EqualTo", stats.workflowActivity),
+                            token(q(e => e.workflowActivity)).filter("EqualTo", stats.workflowActivity),
                             ...Finder.toFilterOptions(config.filters.filter(f => !Finder.isAggregate(f))),
                         ],
                         columnOptionsMode: "Add",

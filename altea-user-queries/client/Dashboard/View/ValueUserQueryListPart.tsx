@@ -23,7 +23,7 @@ export default function ValueUserQueryListPart(p: PanelPartContentProps<ValueUse
     return (
         <div>
             {
-                mlistItemContext(ctx.subCtx(a => a.userQueries))
+                mlistItemContext(ctx.subCtx(q(a => a.userQueries)))
                     .map((ectx, i) =>
                         <div key={i}>
                             <ValueUserQueryElement ctx={ectx} entity={p.entity} dashboardController={p.dashboardController}

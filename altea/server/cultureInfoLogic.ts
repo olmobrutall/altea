@@ -47,7 +47,7 @@ export namespace CultureInfoLogic {
 
         // Signum gets this token from the PROPERTY `IsNeutral`; altea's member is a @quoted method, so the
         // token is registered explicitly — otherwise a culture search cannot filter neutral cultures.
-        QueryLogic.expressions.register(CultureInfoEntity, c => c.isNeutral(), CultureInfoMessage.IsNeutral);
+        QueryLogic.expressions.register(CultureInfoEntity, q(c => c.isNeutral()), CultureInfoMessage.IsNeutral);
 
         cultures = sb.globalLazy(
             async () => new Map((await table(CultureInfoEntity).toArray()).map(c => [c.name, c])),

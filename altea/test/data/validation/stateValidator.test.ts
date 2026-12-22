@@ -28,7 +28,7 @@ enum AssignmentStatus {
 }
 
 const assignmentStates = new StateValidator(AssignmentSample,
-    a => a.status,                    "fromDate", "toDate")
+    q(a => a.status),                    "fromDate", "toDate")
     .add(AssignmentStatus.Interested, false,      false   )
     .add(AssignmentStatus.Assigned,   true,       null    )
     .add(AssignmentStatus.Rejected,   null,       null    )
@@ -86,10 +86,10 @@ describe("StateValidator", () => {
     });
 
     test("a row of the wrong length, or an unregistered state, is refused", () => {
-        assert.throws(() => new StateValidator(MisconfiguredSample, a => a.status, "fromDate", "toDate").add(AssignmentStatus.Assigned, true),
+        assert.throws(() => new StateValidator(MisconfiguredSample, q(a => a.status), "fromDate", "toDate").add(AssignmentStatus.Assigned, true),
             /has 1 values instead of 2/);
 
-        const partial = new StateValidator(MisconfiguredSample, a => a.status, "fromDate")
+        const partial = new StateValidator(MisconfiguredSample, q(a => a.status), "fromDate")
             .add(AssignmentStatus.Assigned, true);
         assert.throws(() => partial.validate(new MisconfiguredSample(), "fromDate"), /not registered/);
     });

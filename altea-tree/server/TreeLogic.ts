@@ -6,7 +6,6 @@ import { table } from "@altea/altea/server/table";
 import { Saver } from "@altea/altea/server/saver";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { ExecutionMode } from "@altea/altea/server/executionMode";
-import { withQuoted } from "@altea/altea/data/decorators";
 import { Entity, type Type } from "@altea/altea/data/entity";
 import type { Lite } from "@altea/altea/data/lite";
 import { toInt, type int } from "@altea/altea/data/basics";
@@ -25,9 +24,9 @@ import { TreeRoute } from "./TreeRoute";
 //  - **the route is a STRING** (see data/Tree.ts). Every `SqlHierarchyId` call becomes a `TreeRoute`
 //    call, and the four "find the neighbouring sibling" queries order IN MEMORY rather than by the
 //    route column — see `siblingsOf`.
-//  - **each expression is a `withQuoted` PROTOTYPE method plus a query TWIN**, the shape
+//  - **each expression is a `q` PROTOTYPE method plus a query TWIN**, the shape
 //    `OperationLogic.registerPreviousLog` established and the reason altea-workflow needed twins: a
-//    `withQuoted` member is QUERY-ONLY (the transformer stamps the tree beside the body and leaves the
+//    `q` member is QUERY-ONLY (the transformer stamps the tree beside the body and leaves the
 //    body's inner lambdas unstamped), so calling one in memory throws. The engine needs both — a filter on
 //    `descendants` must run in SQL, and `fixName` must walk the descendants in process.
 //  - **only FOUR of Signum's six expressions are registered.** `Level` becomes a stored COLUMN (see
@@ -62,7 +61,7 @@ export namespace TreeLogic {
         registerOperations(include, options?.copy);
 
         // Signum's `WithUniqueIndex(n => new { n.ParentRoute, n.Name })` — two siblings may not share a name.
-        include.withUniqueIndex(n => [n.parentRoute, n.name]);
+        include.withUniqueIndex(q(n => [n.parentRoute, n.name]));
 
         return include;
     }
@@ -71,7 +70,7 @@ export namespace TreeLogic {
 
     /**
      * Signum's `RegisterExpressions<T>` minus Level and TreeInfo (see the header). Each is a
-     * `withQuoted` method stamped on the CONCRETE type's
+     * `q` method stamped on the CONCRETE type's
      * prototype (so `table(type)` is a real constant in the tree the transformer captures) plus a
      * registration that turns it into a navigable token.
      */
@@ -80,56 +79,56 @@ export namespace TreeLogic {
         // every other module that registers an expression: the body captures `type`, so `table(type)` is the
         // constant the transformer needs in the tree — and the polymorphic `this` on the declaration is what
         // makes each one land as `IQuery<T>` rather than `IQuery<TreeEntity>`.
-        type.prototype.treeChildren = withQuoted(function (this: T) {
-            return table(type).filter(c => c.parentRoute == this.route);
+        type.prototype.treeChildren = q(function (this: T) {
+            return table(type).filter(q(c => c.parentRoute == this.route));
         });
 
-        type.prototype.treeParent = withQuoted(function (this: T) {
-            return table(type).singleOrNull(p => p.route == this.parentRoute);
+        type.prototype.treeParent = q(function (this: T) {
+            return table(type).singleOrNull(q(p => p.route == this.parentRoute));
         });
 
         // INCLUSIVE, as hierarchyid's IsDescendantOf is: a node is its own descendant / ascendant.
-        type.prototype.treeDescendants = withQuoted(function (this: T) {
-            return table(type).filter(d => d.route.startsWith(this.route));
+        type.prototype.treeDescendants = q(function (this: T) {
+            return table(type).filter(q(d => d.route.startsWith(this.route)));
         });
 
-        type.prototype.treeAscendants = withQuoted(function (this: T) {
-            return table(type).filter(a => this.route.startsWith(a.route));
+        type.prototype.treeAscendants = q(function (this: T) {
+            return table(type).filter(q(a => this.route.startsWith(a.route)));
         });
 
-        QueryLogic.expressions.register(type, (e: TreeEntity) => e.treeChildren!(),
+        QueryLogic.expressions.register(type, q((e: TreeEntity) => e.treeChildren!()),
             TreeMessage.Children);
-        QueryLogic.expressions.register(type, (e: TreeEntity) => e.treeParent!(),
+        QueryLogic.expressions.register(type, q((e: TreeEntity) => e.treeParent!()),
             TreeMessage.Parent);
-        QueryLogic.expressions.register(type, (e: TreeEntity) => e.treeDescendants!(),
+        QueryLogic.expressions.register(type, q((e: TreeEntity) => e.treeDescendants!()),
             TreeMessage.Descendants);
-        QueryLogic.expressions.register(type, (e: TreeEntity) => e.treeAscendants!(),
+        QueryLogic.expressions.register(type, q((e: TreeEntity) => e.treeAscendants!()),
             TreeMessage.Ascendants);
     }
 
     // ---- the query twins (the same four, callable in memory) --------------------------------------
-    // A `withQuoted` member cannot be invoked (see the header), so every engine path uses these.
+    // A `q` member cannot be invoked (see the header), so every engine path uses these.
 
     export function childrenQuery<T extends TreeEntity>(type: Type<T>, node: T) {
         const route = node.route;
-        return table(type).filter(c => c.parentRoute == route);
+        return table(type).filter(q(c => c.parentRoute == route));
     }
 
     export function descendantsQuery<T extends TreeEntity>(type: Type<T>, node: T) {
         const route = node.route;
-        return table(type).filter(d => d.route.startsWith(route));
+        return table(type).filter(q(d => d.route.startsWith(route)));
     }
 
     export function ascendantsQuery<T extends TreeEntity>(type: Type<T>, node: T) {
         const route = node.route;
-        return table(type).filter(a => route.startsWith(a.route));
+        return table(type).filter(q(a => route.startsWith(a.route)));
     }
 
     export async function parentOf<T extends TreeEntity>(type: Type<T>, node: T): Promise<T | null> {
         const parentRoute = node.parentRoute;
         if (parentRoute === TreeRoute.root)
             return null;
-        return await table(type).singleOrNull(p => p.route == parentRoute) as T | null;
+        return await table(type).singleOrNull(q(p => p.route == parentRoute)) as T | null;
     }
 
     /** Signum's `CalculateFullName` — "Root > Branch > Leaf". */
@@ -152,8 +151,8 @@ export namespace TreeLogic {
      */
     async function siblingRoutes<T extends TreeEntity>(type: Type<T>, parentRoute: string): Promise<string[]> {
         const routes = await ExecutionMode.global(() => table(type)
-            .filter(c => c.parentRoute == parentRoute)
-            .map(c => c.route)
+            .filter(q(c => c.parentRoute == parentRoute))
+            .map(q(c => c.route))
             .toArray());
 
         return routes.sort(TreeRoute.compare);
@@ -204,7 +203,7 @@ export namespace TreeLogic {
     /** Signum's `lite.InDB(a => a.Route)`. */
     async function routeOf<T extends TreeEntity>(type: Type<T>, lite: Lite<TreeEntity>): Promise<string> {
         const id = lite.id;
-        const route = await ExecutionMode.global(() => table(type).filter(a => a.id == id).map(a => a.route).firstOrNull());
+        const route = await ExecutionMode.global(() => table(type).filter(q(a => a.id == id)).map(q(a => a.route)).firstOrNull());
         if (route == null)
             throw new Error(`'${lite.toString()}' no longer exists`);
         return route;
@@ -320,7 +319,7 @@ export namespace TreeLogic {
     /** Signum's `RemoveDescendants` — deleting a node deletes its whole subtree. */
     export async function removeDescendants<T extends TreeEntity>(type: Type<T>, node: T): Promise<void> {
         const route = node.route;
-        await table(type).filter(d => d.route.startsWith(route)).executeDelete();
+        await table(type).filter(q(d => d.route.startsWith(route))).executeDelete();
     }
 
     // ---- the seven operations --------------------------------------------------------------------

@@ -37,18 +37,18 @@ export default function DynamicValidationComponent(p: { ctx: TypeContext<Dynamic
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(a => a.name)} />
-            <EntityLine ctx={ctx.subCtx(a => a.entityType)} onChange={forceUpdate} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.name))} />
+            <EntityLine ctx={ctx.subCtx(q(a => a.entityType))} onChange={forceUpdate} />
             {/*
               * Signum's same combo and the same `routes` restriction: only a MIXIN or a non-collection
               * EMBEDDED is a sub-entity a validation can be attached to — a value route is a field, which
               * is what the eval's `fi` argument already names.
               */}
-            <PropertyRouteCombo ctx={ctx.subCtx(a => a.subEntity)} type={ctx.value.entityType}
+            <PropertyRouteCombo ctx={ctx.subCtx(q(a => a.subEntity))} type={ctx.value.entityType}
                 routes={subEntityRoutes} onChange={forceUpdate} />
-            <CheckboxLine ctx={ctx.subCtx(a => a.isDisabled)} onChange={forceUpdate} />
+            <CheckboxLine ctx={ctx.subCtx(q(a => a.isDisabled))} onChange={forceUpdate} />
 
-            <EvalLine ctx={ctx.subCtx(a => a.eval)}
+            <EvalLine ctx={ctx.subCtx(q(a => a.eval))}
                 parameters={"e: " + entityTypeName + ", fi: FieldInfo"} returnType="string | null" isAsync />
         </div>
     );

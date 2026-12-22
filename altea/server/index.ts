@@ -188,7 +188,7 @@ getTypeSf.__methodExpander = (instance: Expression | undefined) => new PropertyE
 // level (executed) and — via the binder's inDB expander — inside quoted lambdas.
 const entityInDB = function (this: Entity, selector?: Quoted<(e: Entity) => unknown>): unknown {
     const self = this;
-    const query = table(self.constructor as any).filter(e => e.is(self));
+    const query = table(self.constructor as any).filter(q(e => e.is(self)));
     return selector == null ? query : query.map(selector as any).single();
 };
 // Quote metadata so `entity.inDB(a => …)` typed inside a quoted lambda resolves the
@@ -202,7 +202,7 @@ entityInDBSf.__methodExpander = expandInDB;
 
 const liteInDB = function (this: Lite<Entity>, selector?: Quoted<(e: Entity) => unknown>): unknown {
     const self = this;
-    const query = table(self.entityType as any).filter(e => e.is(self));
+    const query = table(self.entityType as any).filter(q(e => e.is(self)));
     return selector == null ? query : query.map(selector as any).single();
 };
 const entityTypeOf = (ot: RuntimeType): RuntimeType => ot instanceof LiteType ? ot.entityType : ot;

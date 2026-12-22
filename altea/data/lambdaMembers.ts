@@ -13,8 +13,8 @@ export function getLambdaMembers(lambda: Function): LambdaMember[] {
   const ex: ExLambda | undefined = (lambda as Quoted<Function>).__quoted?.();
   if (ex == null)
     throw new Error(
-      "getLambdaMembers: the lambda carries no `__quoted` expression tree. It must be an inline " +
-      "property lambda passed to a `Quoted<...>` parameter (there is no regex/toString fallback).");
+      "getLambdaMembers: the lambda carries no `__quoted` expression tree. It must be written in place " +
+      "inside q(...), as in q(a => a.name) (there is no regex/toString fallback).");
 
   // ExLambda = ["=>", params, body].
   return quotedMembers(ex[2]);

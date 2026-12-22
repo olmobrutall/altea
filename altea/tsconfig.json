@@ -1,5 +1,5 @@
 {
-  // Solution file — builds the three shipping layers + the TEST layer (`tspc -b`). Source stays organised
+  // Solution file — builds the three shipping layers + the TEST layer (`tsc -b`). Source stays organised
   // in data/ client/ server/ directories; layer membership is by directory OR filename suffix (both
   // accepted). The suites live in test/ (see tsconfig.test.json). One shared dist/.
   "files": [],

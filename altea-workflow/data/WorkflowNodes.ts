@@ -57,7 +57,7 @@ import type { CaseActivityEntity } from "./CaseActivity";
 
 // altea declares a COMPOSITE index on
 // the entity itself rather than on the include.
-@uniqueIndex<WorkflowPoolEntity>(p => [p.workflow, p.name])
+@uniqueIndex<WorkflowPoolEntity>(q(p => [p.workflow, p.name]))
 @entity("String", "Master")
 export class WorkflowPoolEntity extends Entity implements IWorkflowObjectEntity, IWithModel {
 
@@ -128,7 +128,7 @@ export class WorkflowLaneEntity_Actor extends Entity {
     }
 }
 
-@uniqueIndex<WorkflowLaneEntity>(l => [l.pool, l.name])
+@uniqueIndex<WorkflowLaneEntity>(q(l => [l.pool, l.name]))
 @entity("Main", "Master")
 export class WorkflowLaneEntity extends Entity implements IWorkflowObjectEntity, IWithModel {
 
@@ -153,14 +153,14 @@ export class WorkflowLaneEntity extends Entity implements IWorkflowObjectEntity,
 
     @validate<WorkflowLaneEntity>(l => !l.useActorEvalForStart || l.actorsEval != null ? null
         : ValidationMessage._0ShouldBe12.niceToString(
-            WorkflowLaneEntity.nicePropertyName(a => a.useActorEvalForStart),
+            WorkflowLaneEntity.nicePropertyName(q(a => a.useActorEvalForStart)),
             Enum.niceName(ComparisonType, "EqualTo"), false))
     useActorEvalForStart: boolean = false;
 
     @validate<WorkflowLaneEntity>(l =>
         !l.combineActorAndActorEvalWhenContinuing || (l.actorsEval != null && l.actors.length > 0) ? null
             : ValidationMessage._0ShouldBe12.niceToString(
-                WorkflowLaneEntity.nicePropertyName(a => a.combineActorAndActorEvalWhenContinuing),
+                WorkflowLaneEntity.nicePropertyName(q(a => a.combineActorAndActorEvalWhenContinuing)),
                 Enum.niceName(ComparisonType, "EqualTo"), false))
     combineActorAndActorEvalWhenContinuing: boolean = false;
 
@@ -259,14 +259,14 @@ export class WorkflowLaneModel extends ModelEntity {
 
     @validate<WorkflowLaneModel>(l => !l.useActorEvalForStart || l.actorsEval != null ? null
         : ValidationMessage._0ShouldBe12.niceToString(
-            WorkflowLaneModel.nicePropertyName(a => a.useActorEvalForStart),
+            WorkflowLaneModel.nicePropertyName(q(a => a.useActorEvalForStart)),
             Enum.niceName(ComparisonType, "EqualTo"), false))
     useActorEvalForStart: boolean = false;
 
     @validate<WorkflowLaneModel>(l =>
         !l.combineActorAndActorEvalWhenContinuing || (l.actorsEval != null && l.actors.length > 0) ? null
             : ValidationMessage._0ShouldBe12.niceToString(
-                WorkflowLaneModel.nicePropertyName(a => a.combineActorAndActorEvalWhenContinuing),
+                WorkflowLaneModel.nicePropertyName(q(a => a.combineActorAndActorEvalWhenContinuing)),
                 Enum.niceName(ComparisonType, "EqualTo"), false))
     combineActorAndActorEvalWhenContinuing: boolean = false;
 }
@@ -417,7 +417,7 @@ export class WorkflowActivityEntity_ViewNameProp extends Entity {
     }
 }
 
-@uniqueIndex<WorkflowActivityEntity>(a => [a.lane, a.name])
+@uniqueIndex<WorkflowActivityEntity>(q(a => [a.lane, a.name]))
 @entity("Main", "Master")
 export class WorkflowActivityEntity extends Entity implements IWorkflowNodeEntity, IWithModel {
 
@@ -437,12 +437,12 @@ export class WorkflowActivityEntity extends Entity implements IWorkflowNodeEntit
     requiresOpen: boolean = false;
 
     @validate<WorkflowActivityEntity>(a =>
-        isSetOnlyWhen(WorkflowActivityEntity.nicePropertyName(x => x.decisionOptions),
+        isSetOnlyWhen(WorkflowActivityEntity.nicePropertyName(q(x => x.decisionOptions)),
             a.decisionOptions.length > 0, a.type === WorkflowActivityType.Decision))
     decisionOptions: WorkflowActivityEntity_DecisionOption[];
 
     @validate<WorkflowActivityEntity>(a => a.customNextButton == null || a.type === WorkflowActivityType.Task ? null
-        : ValidationMessage._0IsSet.niceToString(WorkflowActivityEntity.nicePropertyName(x => x.customNextButton)))
+        : ValidationMessage._0IsSet.niceToString(WorkflowActivityEntity.nicePropertyName(q(x => x.customNextButton))))
     customNextButton: ButtonOptionEmbedded | null;
 
     /**
@@ -469,7 +469,7 @@ export class WorkflowActivityEntity extends Entity implements IWorkflowNodeEntit
 
     @validate<WorkflowActivityEntity>(a => a.viewNameProps.length === 0 || (a.viewName ?? "") !== "" ? null
         : ValidationMessage._0ShouldBeNull.niceToString(
-            WorkflowActivityEntity.nicePropertyName(x => x.viewNameProps)))
+            WorkflowActivityEntity.nicePropertyName(q(x => x.viewNameProps))))
     @noRepeatValidator<WorkflowActivityEntity_ViewNameProp>(a => a.prop.name)
     viewNameProps: WorkflowActivityEntity_ViewNameProp[];
 
@@ -568,12 +568,12 @@ export class WorkflowActivityModel extends ModelEntity {
     requiresOpen: boolean = false;
 
     @validate<WorkflowActivityModel>(a =>
-        isSetOnlyWhen(WorkflowActivityModel.nicePropertyName(x => x.decisionOptions),
+        isSetOnlyWhen(WorkflowActivityModel.nicePropertyName(q(x => x.decisionOptions)),
             a.decisionOptions.length > 0, a.type === WorkflowActivityType.Decision))
     decisionOptions: ButtonOptionEmbedded[];
 
     @validate<WorkflowActivityModel>(a => a.customNextButton == null || a.type === WorkflowActivityType.Task ? null
-        : ValidationMessage._0IsSet.niceToString(WorkflowActivityModel.nicePropertyName(x => x.customNextButton)))
+        : ValidationMessage._0IsSet.niceToString(WorkflowActivityModel.nicePropertyName(q(x => x.customNextButton))))
     customNextButton: ButtonOptionEmbedded | null;
 
     boundaryTimers: WorkflowEventModel[];
@@ -587,7 +587,7 @@ export class WorkflowActivityModel extends ModelEntity {
     viewName: string | null;
 
     @validate<WorkflowActivityModel>(a => a.viewNameProps.length === 0 || (a.viewName ?? "") !== "" ? null
-        : ValidationMessage._0ShouldBeNull.niceToString(WorkflowActivityModel.nicePropertyName(x => x.viewNameProps)))
+        : ValidationMessage._0ShouldBeNull.niceToString(WorkflowActivityModel.nicePropertyName(q(x => x.viewNameProps))))
     @noRepeatValidator<ViewNamePropEmbedded>(a => a.name)
     viewNameProps: ViewNamePropEmbedded[];
 
@@ -699,12 +699,12 @@ export class WorkflowTimerEmbedded extends EmbeddedEntity {
     @validate<WorkflowTimerEmbedded>(t =>
         t.duration == null && t.condition == null
             ? ValidationMessage._0IsMandatoryWhen1IsNotSet.niceToString(
-                WorkflowTimerEmbedded.nicePropertyName(a => a.duration),
-                WorkflowTimerEmbedded.nicePropertyName(a => a.condition))
+                WorkflowTimerEmbedded.nicePropertyName(q(a => a.duration)),
+                WorkflowTimerEmbedded.nicePropertyName(q(a => a.condition)))
             : t.duration != null && t.condition != null
                 ? ValidationMessage._0ShouldBeNullWhen1IsSet.niceToString(
-                    WorkflowTimerEmbedded.nicePropertyName(a => a.condition),
-                    WorkflowTimerEmbedded.nicePropertyName(a => a.duration))
+                    WorkflowTimerEmbedded.nicePropertyName(q(a => a.condition)),
+                    WorkflowTimerEmbedded.nicePropertyName(q(a => a.duration)))
                 : null)
     duration: TimeSpanEmbedded | null;
 
@@ -931,7 +931,7 @@ export class WorkflowConnectionEntity extends Entity implements IWorkflowObjectE
     name: string | null;
 
     @validate<WorkflowConnectionEntity>(c =>
-        isSetOnlyWhen(WorkflowConnectionEntity.nicePropertyName(x => x.decisionOptionName),
+        isSetOnlyWhen(WorkflowConnectionEntity.nicePropertyName(q(x => x.decisionOptionName)),
             c.decisionOptionName != null, c.type === ConnectionType.Decision))
     @stringLengthValidator({ min: 3, max: 100 })
     decisionOptionName: string | null;
@@ -1005,7 +1005,7 @@ export class WorkflowConnectionModel extends ModelEntity {
 
     @validate<WorkflowConnectionModel>(c => c.decisionOptionName != null || c.type !== ConnectionType.Decision ? null
         : ValidationMessage._0IsNotSet.niceToString(
-            WorkflowConnectionModel.nicePropertyName(x => x.decisionOptionName)))
+            WorkflowConnectionModel.nicePropertyName(q(x => x.decisionOptionName))))
     @stringLengthValidator({ min: 3, max: 100 })
     decisionOptionName: string | null;
 
@@ -1037,12 +1037,12 @@ function isSetOnlyWhen(niceName: string, isSet: boolean, condition: boolean): st
 }
 
 function scriptValidation(isSet: boolean, type: WorkflowActivityType): string | null {
-    const niceName = WorkflowActivityEntity.nicePropertyName(a => a.script);
+    const niceName = WorkflowActivityEntity.nicePropertyName(q(a => a.script));
     return isSetOnlyWhen(niceName, isSet, type === WorkflowActivityType.Script);
 }
 
 function subWorkflowValidation(isSet: boolean, type: WorkflowActivityType): string | null {
-    const niceName = WorkflowActivityEntity.nicePropertyName(a => a.subWorkflow);
+    const niceName = WorkflowActivityEntity.nicePropertyName(q(a => a.subWorkflow));
     return isSetOnlyWhen(niceName, isSet, type === WorkflowActivityType.CallWorkflow || type === WorkflowActivityType.DecompositionWorkflow);
 }
 

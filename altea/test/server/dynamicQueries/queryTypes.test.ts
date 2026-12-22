@@ -55,8 +55,8 @@ class RecentAlbumModel extends ModelEntity {
 }
 
 const RECENT = RecentAlbumModel;
-QueryLogic.queries.register(RECENT, () => new AutoDynamicQueryCore(() => table(AlbumEntity).filter(a => a.year > 1990)
-    .map(a => RecentAlbumModel.create({ entity: a, name: a.name, year: a.year }))));
+QueryLogic.queries.register(RECENT, () => new AutoDynamicQueryCore(() => table(AlbumEntity).filter(q(a => a.year > 1990))
+    .map(q(a => RecentAlbumModel.create({ entity: a, name: a.name, year: a.year })))));
 
 describe("Type 2 — manual auto query (filtered)", () => {
     test("the shape/root type is the registered name — the query is not built to find it", () => {
@@ -88,7 +88,7 @@ class AlbumInfoRowModel extends ModelEntity {
 
 const MODELQ = AlbumInfoRowModel;
 QueryLogic.queries.register(MODELQ, () => new AutoDynamicQueryCore(
-    () => table(AlbumEntity).map(a => AlbumInfoRowModel.create({ entity: a, name: a.name, year: a.year })),
+    () => table(AlbumEntity).map(q(a => AlbumInfoRowModel.create({ entity: a, name: a.name, year: a.year }))),
 ));
 
 describe("Type 2 — manual auto query (projected ModelEntity)", () => {

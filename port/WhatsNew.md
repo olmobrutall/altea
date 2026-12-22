@@ -53,7 +53,7 @@ WhatsNewLog — and one there would mean "you may not see your own read marks".
   picture belongs to a news item whose visibility is exactly what this module computes, so serving it to
   anyone would hand out the one part of an unpublished item that has no other gate. The same call
   @altea/altea-mailing-microsoft-graph's attachment download made.
-- **the two `[AutoExpressionField]` extension methods become `withQuoted` PROTOTYPE members** (the idiom
+- **the two `[AutoExpressionField]` extension methods become `q` PROTOTYPE members** (the idiom
   @altea/altea-view-log uses), server-only because both bodies are queries. `isRead`'s declared return type
   is a PROMISE because `some` is a query terminal, exactly as @altea/altea-workflow's
   `currentUserHasNotification` declares it; as a query TOKEN it is a plain boolean column.

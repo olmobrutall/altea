@@ -11,16 +11,16 @@ export default function ValueUserQueryListPart(p: PartEditorProps<ValueUserQuery
 
     return (
         <div>
-            <EntityTable ctx={ctx.subCtx(vp => vp.userQueries)} columns={[
+            <EntityTable ctx={ctx.subCtx(q(vp => vp.userQueries))} columns={c => [
                 {
-                    property: e => e.userQuery,
+                    property: q(e => e.userQuery),
                     headerHtmlAttributes: { style: { width: "35%" } },
                 },
                 {
-                    property: e => e.label,
+                    property: q(e => e.label),
                 },
                 {
-                    property: e => e.href,
+                    property: q(e => e.href),
                 },
             ]} />
         </div>

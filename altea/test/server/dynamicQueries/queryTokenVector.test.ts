@@ -28,7 +28,7 @@ const O = SubTokensOptionsAll;
 
 @entity("Main", "Master")
 // Metrics deliberately NOT the default on either dialect, so the expression is shown to read them.
-@vectorIndex<VecProbeEntity>(a => a.indexed, { postgres: { metric: "L2" }, sqlServer: { metric: "Euclidean" } })
+@vectorIndex<VecProbeEntity>(q(a => a.indexed), { postgres: { metric: "L2" }, sqlServer: { metric: "Euclidean" } })
 class VecProbeEntity extends Entity {
     @column({ pgDbType: "vector", sqlDbType: "vector", size: 3, nullable: true })
     indexed: Vector | null;
@@ -38,7 +38,7 @@ class VecProbeEntity extends Entity {
 }
 
 @entity("Main", "Master")
-@vectorIndex<BitVecProbeEntity>(a => a.bits, { postgres: { metric: "Hamming" } })
+@vectorIndex<BitVecProbeEntity>(q(a => a.bits), { postgres: { metric: "Hamming" } })
 class BitVecProbeEntity extends Entity {
     @column({ pgDbType: "vector", sqlDbType: "vector", size: 3, nullable: true })
     bits: Vector | null;

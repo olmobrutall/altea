@@ -121,14 +121,14 @@ export abstract class RuleEntity extends Entity {
     role: Lite<RoleEntity>;
 }
 
-@uniqueIndex((e: RulePermissionEntity) => [e.resource, e.role])
+@uniqueIndex(q((e: RulePermissionEntity) => [e.resource, e.role]))
 @entity("System", "Master")
 export class RulePermissionEntity extends RuleEntity {
     resource: Lite<PermissionSymbol>;
     allowed: boolean = false;
 }
 
-@uniqueIndex((e: RuleQueryEntity) => [e.resource, e.role])
+@uniqueIndex(q((e: RuleQueryEntity) => [e.resource, e.role]))
 @entity("System", "Master")
 export class RuleQueryEntity extends RuleEntity {
     resource: Lite<QueryEntity>;
@@ -138,7 +138,7 @@ export class RuleQueryEntity extends RuleEntity {
 // `fallback` is the type-level allowance; `conditionRules` are the per-row overrides — each a SET of
 // TypeConditionSymbols (AND-ed) mapped to a TypeAllowed, evaluated LAST-MATCH-WINS. An owned `@part`
 // collection back-referencing the RuleType, which is what a virtual MList is there.
-@uniqueIndex((e: RuleTypeEntity) => [e.resource, e.role])
+@uniqueIndex(q((e: RuleTypeEntity) => [e.resource, e.role]))
 @entity("System", "Master")
 export class RuleTypeEntity extends RuleEntity {
     resource: Lite<TypeEntity>;
@@ -276,7 +276,7 @@ export class PermissionRulePack extends ModelEntity {
 // button hidden; Allow → everywhere), now WITH row-level type conditions: `fallback` + ordered
 // `conditionRules` (each an AND-ed set of TypeConditionSymbols → an OperationAllowed), evaluated
 // last-match-wins against the operated entity — exactly like RuleTypeEntity.
-@uniqueIndex((e: RuleOperationEntity) => [e.operation, e.type, e.role])
+@uniqueIndex(q((e: RuleOperationEntity) => [e.operation, e.type, e.role]))
 @entity("System", "Master")
 export class RuleOperationEntity extends RuleEntity {
     @legacyColumnName("Resource_OperationID")
@@ -400,7 +400,7 @@ export class QueryRulePack extends ModelEntity {
 // `path` string, which is a wire shape and not a table.) PropertyAllowed: None (hidden) < Read (read-only)
 // < Write. WITH row-level type conditions (`fallback` + ordered `conditionRules`), evaluated
 // last-match-wins against the ROOT entity being serialized — the conditions are the root type's.
-@uniqueIndex((e: RulePropertyEntity) => [e.resource, e.role])
+@uniqueIndex(q((e: RulePropertyEntity) => [e.resource, e.role]))
 @entity("System", "Master")
 export class RulePropertyEntity extends RuleEntity {
     resource: PropertyRouteEntity;

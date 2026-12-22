@@ -56,8 +56,8 @@ export namespace PredictorServer {
                 const id = PredictorEntity.parseId(req.params.id);
                 const rows = await ExecutionMode.global(async () =>
                     await table(PredictorEpochProgressEntity)
-                        .filter(e => e.predictor.id == id)
-                        .orderBy(e => e.epoch)
+                        .filter(q(e => e.predictor.id == id))
+                        .orderBy(q(e => e.epoch))
                         .toArray());
 
                 res.jsonTyped(rows.map((e): EpochProgressRow => [
@@ -76,7 +76,7 @@ export namespace PredictorServer {
                 const queryKey = req.params.queryKey;
                 const predictors = await ExecutionMode.global(async () =>
                     await table(PredictorEntity)
-                        .filter(p => p.state == PredictorState.Trained && p.mainQuery.query.key == queryKey)
+                        .filter(q(p => p.state == PredictorState.Trained && p.mainQuery.query.key == queryKey))
                         .toArray());
 
                 const publications = predictors

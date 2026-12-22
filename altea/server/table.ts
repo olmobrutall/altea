@@ -255,7 +255,7 @@ Retriever.retrieveListImpl = async (ctor: Type<Entity>, ids: PrimaryKey[], retri
 // It runs on its OWN retriever (the caller's is mid-completion, and these rows are not what the caller
 // asked for) and with the caller's rights, so the row-level filter applies as usual.
 Retriever.liteListImpl = async (ctor: Type<Entity>, ids: PrimaryKey[]): Promise<Lite<Entity>[]> => {
-    return await table(ctor).filter(e => ids.includes(e.id)).map(e => e.toLite()).toArray();
+    return await table(ctor).filter(q(e => ids.includes(e.id))).map(q(e => e.toLite())).toArray();
 };
 
 // Materialise the `ctor` rows whose id is in `ids` from a CACHE CONTROLLER instead of the database —

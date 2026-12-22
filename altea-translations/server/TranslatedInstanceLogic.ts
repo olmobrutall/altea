@@ -156,11 +156,11 @@ export namespace TranslatedInstanceLogic {
     export function translatedTextExpression(routeId: PrimaryKey, culture: string): Quoted<(instance: Entity) => string | null> {
         const dash = culture.indexOf("-");
         const neutralCulture = dash > 0 ? culture.slice(0, dash) : culture;
-        return instance => table(TranslatedInstanceEntity)
-            .filter(ti => ti.instance.is(instance) && ti.propertyRoute.id == routeId && ti.rowId == null
-                && (ti.culture.name == culture || ti.culture.name == neutralCulture))
-            .orderByDescending(ti => ti.culture.name.length)
-            .firstOrNull().$v?.translatedText ?? null;
+        return q(instance => table(TranslatedInstanceEntity)
+            .filter(q(ti => ti.instance.is(instance) && ti.propertyRoute.id == routeId && ti.rowId == null
+                && (ti.culture.name == culture || ti.culture.name == neutralCulture)))
+            .orderByDescending(q(ti => ti.culture.name.length))
+            .firstOrNull().$v?.translatedText ?? null);
     }
 
     /**
@@ -560,7 +560,7 @@ export namespace TranslatedInstanceLogic {
         const typeLite = typeEntityOf(type, await TypeLogic.caches());
         const liveKeys = new Set((await masterValues(type)).map(v => instanceKey(v.lite, v.route)));
 
-        const stale = (await table(TranslatedInstanceEntity).filter(a => a.propertyRoute.rootType.is(typeLite)).toArray())
+        const stale = (await table(TranslatedInstanceEntity).filter(q(a => a.propertyRoute.rootType.is(typeLite))).toArray())
             .filter(ti => !validRoutes.includes(ti.propertyRoute.path)
                 || !liveKeys.has(instanceKey(ti.instance, ti.propertyRoute.path)));
 

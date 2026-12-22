@@ -131,7 +131,7 @@ export class SmtpEmailServiceEntity extends EmailServiceEntity {
 }
 
 export const smtpStates = new StateValidator(SmtpEmailServiceEntity,
-    s => s.deliveryMethod,                          "network", "pickupDirectoryLocation")
+    q(s => s.deliveryMethod),                          "network", "pickupDirectoryLocation")
     .add(SmtpDeliveryMethod.Network,                  true,      null                     )
     .add(SmtpDeliveryMethod.SpecifiedPickupDirectory, null,      true                     )
     .add(SmtpDeliveryMethod.PickupDirectoryFromIis,   null,      null                     );

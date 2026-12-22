@@ -24,7 +24,7 @@ export default function Agent(p: { ctx: TypeContext<AgentSymbol> }): React.JSX.E
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(a => a.skillCustomization, { labelColumns: { sm: 4 } })}
+            <EntityLine ctx={ctx.subCtx(q(a => a.skillCustomization), { labelColumns: { sm: 4 } })}
                 onChange={forceUpdate}
                 create={true} viewOnCreate={false}
                 onCreate={() => Operations.API.constructFromLite(ctx.value.toLite(), SkillCustomizationOperation.CreateFromAgent)

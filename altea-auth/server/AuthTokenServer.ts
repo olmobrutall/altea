@@ -312,7 +312,7 @@ export namespace AuthTokenServer {
 
     /** The token's user, re-read: still in the database, active, with the same name and password. */
     export async function retrieveTokenUser(oldToken: TokenPayload): Promise<UserEntity> {
-        const user = await table(UserEntity).filter(u => u.id == oldToken.u).singleOrNull();
+        const user = await table(UserEntity).filter(q(u => u.id == oldToken.u)).singleOrNull();
         if (user == null)
             throw new AuthenticationException(LoginAuthMessage.TheUserIsNotLongerInTheDatabase.niceToString());
         if (user.state !== UserState.Active)

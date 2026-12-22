@@ -127,7 +127,7 @@ export default function DynamicViewOverrideComponent(p: DynamicViewOverrideCompo
             return <div className="alert alert-warning">Type '{cleanName}' is not registered on the client</div>;
 
         const exampleCtx = new TypeContext<Entity | null>(
-            undefined, undefined, PropertyRoute.root(ctor), Binding.create(exampleEntityRef, s => s.current));
+            undefined, undefined, PropertyRoute.root(ctor), Binding.create(exampleEntityRef, q(s => s.current)));
 
         return (
             <div className="code-container">
@@ -189,9 +189,9 @@ export default function DynamicViewOverrideComponent(p: DynamicViewOverrideCompo
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(a => a.entityType)} onChange={forceUpdate} onRemove={handleTypeRemove} />
+            <EntityLine ctx={ctx.subCtx(q(a => a.entityType))} onChange={forceUpdate} onRemove={handleTypeRemove} />
             {ctx.value.entityType && viewNames &&
-                <FormGroup ctx={ctx.subCtx(d => d.viewName)} label={ctx.niceName(d => d.viewName)}>
+                <FormGroup ctx={ctx.subCtx(q(d => d.viewName))} label={ctx.niceName(q(d => d.viewName))}>
                     {inputId => <select id={inputId} value={ctx.value.viewName ?? ""} className="form-select"
                         onChange={handleViewNameChange}>
                         <option value="">{" - "}</option>

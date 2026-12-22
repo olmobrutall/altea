@@ -59,7 +59,7 @@ type Hook = (options: QueryFilterOptions) => QueryFilterResult<CountryEntity> | 
 const installed: Hook[] = [];
 function install(hook: Hook): void { events.queryFilter.push(hook as never); installed.push(hook); }
 
-const notWakanda: Quoted<(c: CountryEntity) => boolean> = c => c.name != "Wakanda";
+const notWakanda: Quoted<(c: CountryEntity) => boolean> = q(c => c.name != "Wakanda");
 const sqlOf = (o: QueryFilterOptions) => Expression.fromQuotedLambda(notWakanda as never, [o.elementType]);
 
 let cache: FakeCountryCache;

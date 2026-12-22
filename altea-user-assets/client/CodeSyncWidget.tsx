@@ -13,8 +13,8 @@ export interface CodeSyncWidgetProps {
 
 export function CodeSyncWidget(p: CodeSyncWidgetProps): React.JSX.Element {
     const forceUpdate = useForceUpdate();
-    const mctx = p.ctx.subCtx(e => e.mixin(CodeSyncMixin));
-    const folderCtx = mctx.subCtx(m => m.syncFolder);
+    const mctx = p.ctx.subCtx(q(e => e.mixin(CodeSyncMixin)));
+    const folderCtx = mctx.subCtx(q(m => m.syncFolder));
     const m = mctx.value;
     const owner = (p.ctx.value as { owner?: Lite<Entity> | null }).owner;
 

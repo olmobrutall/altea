@@ -256,10 +256,10 @@ function AlertDropdownImp(props: { keepRingingFor: number }): React.JSX.Element 
                                     <Link onClick={() => setIsOpen(false)}
                                         to={Finder.findOptionsPath(AlertEntity.findOptions(token => ({
                                             filterOptions: [
-                                                token(a => a.recipient).filter("EqualTo", AuthClient.currentUser()),
+                                                token(q(a => a.recipient)).filter("EqualTo", AuthClient.currentUser()),
                                             ],
                                             orderOptions: [
-                                                token(a => a.alertDate).order("Descending"),
+                                                token(q(a => a.alertDate)).order("Descending"),
                                             ],
                                         })))}>
                                         {AlertMessage.AllMyAlerts.niceToString()}

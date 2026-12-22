@@ -11,11 +11,11 @@ import { EmailMessagePackageMixin, type EmailPackageEntity } from "../../data/Em
 export default function EmailPackage(p: { ctx: TypeContext<EmailPackageEntity> }): React.JSX.Element {
     return (
         <div>
-            <AutoLine ctx={p.ctx.subCtx(a => a.name)} readOnly={true} />
+            <AutoLine ctx={p.ctx.subCtx(q(a => a.name))} readOnly={true} />
             <fieldset>
                 <legend>{EmailMessageEntity.nicePluralName()}</legend>
                 <SearchControl findOptions={EmailMessageEntity.findOptions(token => ({
-                    filterOptions: [{ token: token(a => a.mixin(EmailMessagePackageMixin).package), value: p.ctx.value }],
+                    filterOptions: [{ token: token(q(a => a.mixin(EmailMessagePackageMixin).package)), value: p.ctx.value }],
                 }))} />
             </fieldset>
         </div>

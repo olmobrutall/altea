@@ -53,7 +53,7 @@ export namespace ChatbotLogic {
 
     /** Signum's `Messages(session)` expression, as a query helper. */
     export function messagesOf(session: Lite<ChatSessionEntity>): Promise<ChatMessageEntity[]> {
-        return tableQuery(ChatMessageEntity).filter(a => a.chatSession.is(session)).toArray();
+        return tableQuery(ChatMessageEntity).filter(q(a => a.chatSession.is(session))).toArray();
     }
 
     export function start(sb: SchemaBuilder, config: () => StablePromise<ChatbotConfigurationEmbedded>): void {
@@ -70,14 +70,14 @@ export namespace ChatbotLogic {
         sb.schema.entityEvents(ChatSessionEntity).preUnsafeDelete.push(async query => {
             // Filtered by ID, not by a lite: `Array.includes(value)` is what altea's binder lowers to an
             // `IN (…)`, whereas a `some` with a lambda over a captured array has no SQL translation.
-            const ids = await query.map(a => a.id).toArray();
+            const ids = await query.map(q(a => a.id)).toArray();
             if (ids.length === 0)
                 return;
-            await tableQuery(ChatMessageEntity).filter(m => ids.includes(m.chatSession.id)).executeDelete();
+            await tableQuery(ChatMessageEntity).filter(q(m => ids.includes(m.chatSession.id))).executeDelete();
         });
 
         sb.include(ChatMessageEntity)
-            .withIndex(a => [a.chatSession, a.creationDate])
+            .withIndex(q(a => [a.chatSession, a.creationDate]))
             .withOperations(registerChatMessageOperations)
             .withQuery();
 
@@ -94,11 +94,11 @@ export namespace ChatbotLogic {
     /** Signum's RegisterUserTypeCondition — a role sees only its own sessions. */
     export function registerUserTypeCondition(userEntities: TypeConditionSymbol): void {
         TypeConditionLogic.registerCompile(userEntities, ChatSessionEntity,
-            cm => cm.user.is(UserHolder.currentUserLite() as Lite<UserEntity> | null));
+            q(cm => cm.user.is(UserHolder.currentUserLite() as Lite<UserEntity> | null)));
         // Signum nests the condition (`cm.ChatSession.Entity.InCondition(userEntities)`); altea has no
         // `inCondition` on an entity, so the same predicate is written out one level deeper.
         TypeConditionLogic.registerCompile(userEntities, ChatMessageEntity,
-            cm => cm.chatSession.entity!.user.is(UserHolder.currentUserLite() as Lite<UserEntity> | null));
+            q(cm => cm.chatSession.entity!.user.is(UserHolder.currentUserLite() as Lite<UserEntity> | null)));
     }
 
     /** Signum's `Price(message)` expression, in memory (see the header note on why it is not a query token). */
@@ -299,14 +299,14 @@ export namespace ChatbotLogic {
         if (!needsTitle(history.sessionTitle))
             return;
 
-        const stored = await tableQuery(ChatSessionEntity).filter(a => a.id == history.session.id).map(a => a.title).singleOrNull();
+        const stored = await tableQuery(ChatSessionEntity).filter(q(a => a.id == history.session.id)).map(q(a => a.title)).singleOrNull();
         history.sessionTitle = stored ?? null;
         if (!needsTitle(history.sessionTitle))
             return;
 
         const title = await sumarizeTitle(history, signal);
         if (title !== "" && title.toLowerCase() !== "pending") {
-            await tableQuery(ChatSessionEntity).filter(a => a.id == history.session.id).executeUpdate(() => ({ title }));
+            await tableQuery(ChatSessionEntity).filter(q(a => a.id == history.session.id)).executeUpdate(q(() => ({ title })));
             history.sessionTitle = title;
             await output.onTitleUpdated(title);
         }
@@ -314,7 +314,7 @@ export namespace ChatbotLogic {
 
     /** Signum's `NullableAdd`-based UnsafeUpdate over the five session totals. */
     async function addToSessionTotals(session: Lite<ChatSessionEntity>, answer: ChatMessageEntity): Promise<void> {
-        const current = await tableQuery(ChatSessionEntity).filter(a => a.id == session.id).singleOrNull();
+        const current = await tableQuery(ChatSessionEntity).filter(q(a => a.id == session.id)).singleOrNull();
         if (current == null)
             return;
 
@@ -327,13 +327,13 @@ export namespace ChatbotLogic {
         const totalReasoningOutputTokens = add(current.totalReasoningOutputTokens, answer.reasoningOutputTokens);
         const totalToolCalls = ((current.totalToolCalls ?? 0) + answer.toolCalls.length) as int;
 
-        await tableQuery(ChatSessionEntity).filter(a => a.id == session.id).executeUpdate(() => ({
+        await tableQuery(ChatSessionEntity).filter(q(a => a.id == session.id)).executeUpdate(q(() => ({
             totalInputTokens,
             totalCachedInputTokens,
             totalOutputTokens,
             totalReasoningOutputTokens,
             totalToolCalls,
-        }));
+        })));
     }
 
     /** Signum's ExecuteToolAsync — run the tool, persist the result (or the failure) as a Tool message. */
@@ -541,8 +541,8 @@ function registerChatMessageOperations(op: FluentOperations<ChatMessageEntity>):
         delete: async e => {
             const session = e.chatSession;
             const last = await tableQuery(ChatMessageEntity)
-                .filter(a => a.chatSession.is(session))
-                .orderByDescending(a => a.creationDate)
+                .filter(q(a => a.chatSession.is(session)))
+                .orderByDescending(q(a => a.creationDate))
                 .firstOrNull();
             if (last != null && last.id !== e.id)
                 throw new Error(ChatbotMessage.MessageMustBeTheLastToDelete.niceToString());

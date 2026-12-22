@@ -36,10 +36,10 @@ describe.skipIf(!hasDb)("JoinGroupTest", () => {
     test("Join", async () => {
         const songsAlbum = await table(AlbumEntity)
             .innerJoin(
-                table(AlbumEntity).flatMap(a => a.songs),
-                a => a.name,
-                b => b.name,
-                (a, b) => ({ name: a.name, label: a.label.name }))
+                table(AlbumEntity).flatMap(q(a => a.songs)),
+                q(a => a.name),
+                q(b => b.name),
+                q((a, b) => ({ name: a.name, label: a.label.name })))
             .toArray();
         assert.ok(Array.isArray(songsAlbum));
     });
@@ -49,9 +49,9 @@ describe.skipIf(!hasDb)("JoinGroupTest", () => {
         const songsAlbum = await table(ArtistEntity)
             .innerJoin(
                 table(AlbumEntity),
-                a => a,
-                b => b!.author,
-                (a, b) => ({ artist: a!.name, album: b!.name }))
+                q(a => a),
+                q(b => b!.author),
+                q((a, b) => ({ artist: a!.name, album: b!.name })))
             .toArray();
         assert.ok(Array.isArray(songsAlbum));
     });
@@ -61,14 +61,14 @@ describe.skipIf(!hasDb)("JoinGroupTest", () => {
         const albums = await table(AlbumEntity)
             .innerJoin(
                 table(AlbumEntity),
-                a1 => a1.label,
-                a2 => a2.label,
-                (a1, a2) => ({ name1: a1.name, name2: a2.name }))
+                q(a1 => a1.label),
+                q(a2 => a2.label),
+                q((a1, a2) => ({ name1: a1.name, name2: a2.name })))
             .innerJoin(
                 table(AlbumEntity),
-                p => p.name2,
-                a3 => a3.label.name,
-                (p, a3) => ({ name1: p.name1, name2: p.name2, name3: a3.name }))
+                q(p => p.name2),
+                q(a3 => a3.label.name),
+                q((p, a3) => ({ name1: p.name1, name2: p.name2, name3: a3.name })))
             .toArray();
         assert.ok(Array.isArray(albums));
     });
@@ -78,9 +78,9 @@ describe.skipIf(!hasDb)("JoinGroupTest", () => {
         const labels = await table(AlbumEntity)
             .innerJoin(
                 table(AlbumEntity),
-                a => a.year,
-                a => a.year,
-                (a1, a2) => a1.label.name + " " + a2.label.name)
+                q(a => a.year),
+                q(a => a.year),
+                q((a1, a2) => a1.label.name + " " + a2.label.name))
             .toArray();
         assert.ok(Array.isArray(labels));
     });
@@ -91,9 +91,9 @@ describe.skipIf(!hasDb)("JoinGroupTest", () => {
         const songsAlbum = await table(ArtistEntity)
             .rightJoin(
                 table(AlbumEntity),
-                a => a,
-                b => b.author,
-                (a, b) => ({ artist: a!.name, album: b!.name }))
+                q(a => a),
+                q(b => b.author),
+                q((a, b) => ({ artist: a!.name, album: b!.name })))
             .toArray();
         assert.ok(Array.isArray(songsAlbum));
     });
@@ -103,9 +103,9 @@ describe.skipIf(!hasDb)("JoinGroupTest", () => {
         const songsAlbum = await table(ArtistEntity)
             .rightJoin(
                 table(AlbumEntity),
-                a => a,
-                b => b.author,
-                (a, b) => ({ artist: a!.name, album: b!.name, hasArtist: a != null }))
+                q(a => a),
+                q(b => b.author),
+                q((a, b) => ({ artist: a!.name, album: b!.name, hasArtist: a != null })))
             .toArray();
         assert.ok(Array.isArray(songsAlbum));
     });
@@ -115,9 +115,9 @@ describe.skipIf(!hasDb)("JoinGroupTest", () => {
         const songsAlbum = await table(ArtistEntity)
             .leftJoin(
                 table(AlbumEntity),
-                a => a,
-                b => b.author,
-                (a, b) => ({ artist: a!.name, album: b!.name }))
+                q(a => a),
+                q(b => b.author),
+                q((a, b) => ({ artist: a!.name, album: b!.name })))
             .toArray();
         assert.ok(Array.isArray(songsAlbum));
     });
@@ -127,21 +127,21 @@ describe.skipIf(!hasDb)("JoinGroupTest", () => {
         const songsAlbum = await table(ArtistEntity)
             .leftJoin(
                 table(AlbumEntity),
-                a => a,
-                b => b.author,
-                (a, b) => ({ artist: a!.name, album: b!.name, hasArtist: b != null }))
+                q(a => a),
+                q(b => b.author),
+                q((a, b) => ({ artist: a!.name, album: b!.name, hasArtist: b != null })))
             .toArray();
         assert.ok(Array.isArray(songsAlbum));
     });
 
     // from b in Query<AlbumEntity>().Where(b => b.Year == 1993).DefaultIfEmpty() join a in Query<ArtistEntity>().DefaultIfEmpty() on b.Author equals a select new { Artist = a?.Name, Album = b?.Name }
     test("FullOuterJoinWithFilter", async () => {
-        const list = await table(AlbumEntity).filter(b => b.year == 1993)
+        const list = await table(AlbumEntity).filter(q(b => b.year == 1993))
             .fullJoin(
                 table(ArtistEntity),
-                b => b!.author,
-                a => a,
-                (b, a) => ({ artist: a == null ? null : a.name, album: b == null ? null : b.name }))
+                q(b => b!.author),
+                q(a => a),
+                q((b, a) => ({ artist: a == null ? null : a.name, album: b == null ? null : b.name })))
             .toArray();
         assert.ok(Array.isArray(list));
     });
@@ -151,9 +151,9 @@ describe.skipIf(!hasDb)("JoinGroupTest", () => {
         const songsAlbum = await table(ArtistEntity)
             .fullJoin(
                 table(AlbumEntity),
-                a => a,
-                b => b!.author,
-                (a, b) => ({ artist: a!.name, album: b!.name }))
+                q(a => a),
+                q(b => b!.author),
+                q((a, b) => ({ artist: a!.name, album: b!.name })))
             .toArray();
         assert.ok(Array.isArray(songsAlbum));
     });
@@ -163,9 +163,9 @@ describe.skipIf(!hasDb)("JoinGroupTest", () => {
         const songsAlbum = await table(ArtistEntity)
             .fullJoin(
                 table(AlbumEntity),
-                a => a,
-                b => b!.author,
-                (a, b) => ({ artist: a!.name, album: b!.name, hasArtist: a != null, hasAlbum: b != null }))
+                q(a => a),
+                q(b => b!.author),
+                q((a, b) => ({ artist: a!.name, album: b!.name, hasArtist: a != null, hasAlbum: b != null })))
             .toArray();
         assert.ok(Array.isArray(songsAlbum));
     });
@@ -181,17 +181,17 @@ describe.skipIf(!hasDb)("JoinGroupTest", () => {
     // connection — a SQL Server temp table is connection-scoped.
     txTest("LeftOuterMyView", async () => {
         await Administrator.createTemporaryTable(MyTempView);
-        await table(ArtistEntity).filter(a => a.name.startsWith("M"))
-            .executeInsert(MyTempView, a => ({ artist: a.toLite() }));
+        await table(ArtistEntity).filter(q(a => a.name.startsWith("M")))
+            .executeInsert(MyTempView, q(a => ({ artist: a.toLite() })));
 
         const artists = await view(MyTempView)
             .leftJoin(
                 table(ArtistEntity),
-                b => b.artist,
-                a => a.toLite(),
-                (b, a) => a!.toLite())
+                q(b => b.artist),
+                q(a => a.toLite()),
+                q((b, a) => a!.toLite()))
             .toArray();
         assert.ok(artists.every(a => a.toString().startsWith("M")));
-        assert.equal(await view(MyTempView).count(), await table(ArtistEntity).filter(a => a.name.startsWith("M")).count());
+        assert.equal(await view(MyTempView).count(), await table(ArtistEntity).filter(q(a => a.name.startsWith("M"))).count());
     });
 });

@@ -73,14 +73,14 @@ export default function CaseComponent(p: CaseComponentProps): React.JSX.Element 
             <br />
             <div className="row">
                 <div className="col-sm-6">
-                    <EntityLine ctx={ctx.subCtx(a => a.workflow)} view={!Navigator.isReadOnly(WorkflowEntity)} />
-                    <EntityLine ctx={ctx.subCtx(a => a.parentCase)} />
-                    <AutoLine ctx={ctx.subCtx(a => a.startDate)} />
+                    <EntityLine ctx={ctx.subCtx(q(a => a.workflow))} view={!Navigator.isReadOnly(WorkflowEntity)} />
+                    <EntityLine ctx={ctx.subCtx(q(a => a.parentCase))} />
+                    <AutoLine ctx={ctx.subCtx(q(a => a.startDate))} />
                 </div>
                 <div className="col-sm-6">
-                    <EntityLine ctx={ctx.subCtx(a => a.mainEntity)} view={false} />
-                    <AutoLine ctx={ctx.subCtx(a => a.description)} />
-                    <AutoLine ctx={ctx.subCtx(a => a.finishDate)} />
+                    <EntityLine ctx={ctx.subCtx(q(a => a.mainEntity))} view={false} />
+                    <AutoLine ctx={ctx.subCtx(q(a => a.description))} />
+                    <AutoLine ctx={ctx.subCtx(q(a => a.finishDate))} />
                 </div>
             </div>
 
@@ -103,8 +103,8 @@ export default function CaseComponent(p: CaseComponentProps): React.JSX.Element 
                             view={false}
                             findOptions={CaseActivityEntity.findOptions(token => ({
                                 filterOptions: [
-                                    token(e => e.case).filter("EqualTo", ctx.value),
-                                    token(e => e.doneDate).filter("EqualTo", null, {
+                                    token(q(e => e.case)).filter("EqualTo", ctx.value),
+                                    token(q(e => e.doneDate)).filter("EqualTo", null, {
                                         pinned: {
                                             active: "Checkbox_Unchecked",
                                             label: WorkflowActivityMessage.InprogressCaseActivities.niceToString(),
@@ -114,15 +114,15 @@ export default function CaseComponent(p: CaseComponentProps): React.JSX.Element 
                                 ],
                                 columnOptionsMode: "ReplaceAll",
                                 columnOptions: [
-                                    token(e => e.id),
-                                    token(e => e.workflowActivity),
-                                    token(e => e.startDate),
-                                    token(e => e.doneDate),
-                                    token(e => e.doneBy),
-                                    token(a => a.previous),
+                                    token(q(e => e.id)),
+                                    token(q(e => e.workflowActivity)),
+                                    token(q(e => e.startDate)),
+                                    token(q(e => e.doneDate)),
+                                    token(q(e => e.doneBy)),
+                                    token(q(a => a.previous)),
                                 ],
                                 orderOptions: [
-                                    token(e => e.startDate).order("Ascending"),
+                                    token(q(e => e.startDate)).order("Ascending"),
                                 ],
                             }))}
                             extraButtons={(sc: SearchControlLoaded) => [

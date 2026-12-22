@@ -157,11 +157,11 @@ columns by the LINQ provider. Signum's per-field `[LiteModel(…, ForEntityType 
 `@quoted toString(): string { … }`.
 
 Signum's `As.ReplaceExpression((UserEntity u) => u.ToString(), u => …)` — an application replacing a
-framework type's expression — is assigning a new `withQuoted` function to the prototype, on BOTH tiers
+framework type's expression — is assigning a new `q` function to the prototype, on BOTH tiers
 (so in `entityOverrides.data.ts`), before the schema is built:
 
 ```ts
-UserEntity.prototype.toString = withQuoted(function (this: UserEntity): string {
+UserEntity.prototype.toString = q(function (this: UserEntity): string {
     return this.mixin(UserContactMixin).firstName + " " + this.mixin(UserContactMixin).lastName;
 });
 ```
@@ -276,7 +276,7 @@ There is **no `.any()`, `.all()`, `.take()`, `.where()`, `.select()` or `.toList
 @quoted totalPrice(): Decimal { return this.details.sum(d => d.subTotalPrice()); }
 ```
 
-The `quote-transformer` (a ts-patch transformer) stamps the body as an expression TREE at build time.
+The `quote-transformer` stamps the body as an expression TREE when the file is loaded.
 **A nav off a NULLABLE reference uses `singleOrNull` / `firstOrNull`** (OUTER APPLY), never
 `single` / `first`.
 
@@ -303,7 +303,7 @@ DECLARED in `data/`, IMPLEMENTED in `server/` — because `table(T)` is a server
 export interface ProductEntity { lines(): IQuery<OrderLineEntity>; }
 
 // ProductLogic.server.ts
-ProductEntity.prototype.lines = withQuoted(function (this: ProductEntity): Query<OrderLineEntity> {
+ProductEntity.prototype.lines = q(function (this: ProductEntity): Query<OrderLineEntity> {
     return table(OrderLineEntity).filter(ol => ol.product.id == this.id);
 });
 ```
@@ -319,7 +319,7 @@ key is the parameter's `toString()`, as in Signum, so `Entity.[Tag].[Urgent]` be
 `getKeys` is synchronous: read a cache warmed at start-up. The client lists the children through
 `/api/query/indexerTokens`.
 
-A `withQuoted` prototype member is **query-only**: calling it in memory throws, so a module that needs an
+A `q` prototype member is **query-only**: calling it in memory throws, so a module that needs an
 in-memory path registers a plain twin function beside it.
 
 ### Manual queries

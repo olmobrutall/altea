@@ -128,7 +128,7 @@ export namespace AzureADLogic {
     function registerDeactivateUsersTask(): void {
         SimpleTaskLogic.register(AzureADTask.DeactivateUsers, async ctx => {
             const config = await requireConfig();
-            const users = await table(UserEntity).filter(u => u.externalId != null).toArray();
+            const users = await table(UserEntity).filter(q(u => u.externalId != null)).toArray();
 
             const chunks: UserEntity[][] = [];
             for (let i = 0; i < users.length; i += 10)
@@ -209,8 +209,8 @@ export namespace AzureADLogic {
                     // CONST into the query, and a property read off a captured object is not one.
                     const userId = userLite.id;
                     const externalId = (await table(UserEntity)
-                        .filter(u => u.id == userId)
-                        .map(u => u.externalId)
+                        .filter(q(u => u.id == userId))
+                        .map(q(u => u.externalId))
                         .firstOrNull()) as string | null;
 
                     if (externalId == null)

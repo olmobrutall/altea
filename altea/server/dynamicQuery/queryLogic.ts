@@ -245,7 +245,7 @@ async function synchronizeQueries(replacements: Replacements): Promise<SqlPreCom
         should,
         currentByKey,
         (_k, s) => insertSqlSyncGenerated(table, s),
-        (_k, c) => deleteSqlSync(table, c, q => q.key == c.key),
+        (_k, c) => deleteSqlSync(table, c, q(q => q.key == c.key)),
         (_k, s, c) => {
             const originalKey = c.key;
             // Matched (possibly through a RENAME): write the registered key onto the RETRIEVED row, which
@@ -253,7 +253,7 @@ async function synchronizeQueries(replacements: Replacements): Promise<SqlPreCom
             // element's content) points at it. updateSqlSync returns undefined unless the key drifted, so an
             // unchanged query contributes nothing and a RENAMED one gets its key column written.
             copyRowFields(c, s);
-            return updateSqlSync(table, c, q => q.key == originalKey);
+            return updateSqlSync(table, c, q(q => q.key == originalKey));
         },
     );
 }

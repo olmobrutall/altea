@@ -57,7 +57,7 @@ export namespace SessionLogLogic {
 
         // The session's length, so the search page can order by it. Signum gets this from the
         // `[AutoExpressionField]` member itself; altea registers the token explicitly.
-        QueryLogic.expressions.register(SessionLogEntity, e => e.durationSeconds(),
+        QueryLogic.expressions.register(SessionLogEntity, q(e => e.durationSeconds()),
             SessionLogMessage.Duration);
 
         // Signum's `ExceptionLogic.DeleteLogs += ExceptionLogic_DeleteLogs`. One pass only: a session log
@@ -66,7 +66,7 @@ export namespace SessionLogLogic {
             const dateLimit = parameters.getDateLimitDelete(SessionLogEntity.toTypeEntity());
             if (dateLimit != null)
                 await ExceptionLogic.deleteChunksLog(SessionLogEntity, table(SessionLogEntity)
-                    .filter(s => Temporal.PlainDateTime.compare(s.sessionStart, dateLimit) < 0), parameters, ctx);
+                    .filter(q(s => Temporal.PlainDateTime.compare(s.sessionStart, dateLimit) < 0)), parameters, ctx);
         });
     }
 
@@ -121,10 +121,10 @@ export namespace SessionLogLogic {
             // row. Within one second the higher id IS the later row, so this makes "the latest row" mean
             // what it says.
             const latest = await table(SessionLogEntity)
-                .filter(sl => sl.user.is(user))
-                .orderByDescending(sl => sl.sessionStart)
-                .thenByDescending(sl => sl.id)
-                .map(sl => ({ id: sl.id, sessionEnd: sl.sessionEnd }))
+                .filter(q(sl => sl.user.is(user)))
+                .orderByDescending(q(sl => sl.sessionStart))
+                .thenByDescending(q(sl => sl.id))
+                .map(q(sl => ({ id: sl.id, sessionEnd: sl.sessionEnd })))
                 .firstOrNull();
 
             if (latest == null || latest.sessionEnd != null)
@@ -132,8 +132,8 @@ export namespace SessionLogLogic {
 
             const id = latest.id;
             await table(SessionLogEntity)
-                .filter(sl => sl.id == id)
-                .executeUpdate(sl => ({ sessionEnd: end, sessionTimeOut: timeOut != null }));
+                .filter(q(sl => sl.id == id))
+                .executeUpdate(q(sl => ({ sessionEnd: end, sessionTimeOut: timeOut != null })));
         });
     }
 

@@ -23,8 +23,8 @@ export async function getDatabaseDescription(): Promise<Map<string, DiffTable>> 
     const dbCollation = await getDatabaseCollation();
 
     const tables = await view(SysSchemas)
-        .flatMap(s => s.tables().map(t => ({ s, t })))
-        .map(st => DiffTable.create({
+        .flatMap(q(s => s.tables().map(q(t => ({ s, t })))))
+        .map(q(st => DiffTable.create({
             schemaName: st.s.name,
             tableName: st.t.name,
 
@@ -32,21 +32,21 @@ export async function getDatabaseDescription(): Promise<Map<string, DiffTable>> 
             // period column names come from sys.periods joined back to sys.columns by column_id;
             // scalar firstOrNull yields null (not a sentinel) when the table has no period.
             temporalType: st.t.temporal_type,
-            periodStartColumn: st.t.periods().map(p => st.t.columns().single(c => c.column_id == p.start_column_id).$v.name).firstOrNull().$v,
-            periodEndColumn: st.t.periods().map(p => st.t.columns().single(c => c.column_id == p.end_column_id).$v.name).firstOrNull().$v,
+            periodStartColumn: st.t.periods().map(q(p => st.t.columns().single(q(c => c.column_id == p.start_column_id)).$v.name)).firstOrNull().$v,
+            periodEndColumn: st.t.periods().map(q(p => st.t.columns().single(q(c => c.column_id == p.end_column_id)).$v.name)).firstOrNull().$v,
             // The history table + its schema, navigated off the same nullable temporalTable() — the
             // two navs unify to one sys.tables OUTER APPLY, and SysTables.schema() is singleOrNull so
             // its OUTER APPLY preserves non-versioned tables (a null temporalTable → null schema).
             temporalTableName: st.t.temporalTable().$v!.name,
             temporalTableSchema: st.t.temporalTable().$v!.schema().$v!.name,
 
-            primaryKeyName: st.t.keyConstraints().filter(k => k.type == "PK").map(k => k.name).firstOrNull().$v,
+            primaryKeyName: st.t.keyConstraints().filter(q(k => k.type == "PK")).map(q(k => k.name)).firstOrNull().$v,
 
             columns: st.t.columns()
-                .leftJoin(view(SysTypes), c => c.user_type_id, ut => ut.user_type_id, (c, ut) => ({ c, ut }))
-                .leftJoin(view(SysTypes), x => x.c.system_type_id, sty => sty.user_type_id, (x, sty) => ({ c: x.c, ut: x.ut, sty }))
-                .leftJoin(view(SysDefaultConstraints), x => x.c.default_object_id, dc => dc.object_id, (x, dc) => ({ c: x.c, ut: x.ut, sty: x.sty, dc }))
-                .map(x => DiffColumn.create({
+                .leftJoin(view(SysTypes), q(c => c.user_type_id), q(ut => ut.user_type_id), q((c, ut) => ({ c, ut })))
+                .leftJoin(view(SysTypes), q(x => x.c.system_type_id), q(sty => sty.user_type_id), q((x, sty) => ({ c: x.c, ut: x.ut, sty })))
+                .leftJoin(view(SysDefaultConstraints), q(x => x.c.default_object_id), q(dc => dc.object_id), q((x, dc) => ({ c: x.c, ut: x.ut, sty: x.sty, dc })))
+                .map(q(x => DiffColumn.create({
                     name: x.c.name,
                     // Signum's ToSqlDbType: userType.name ?? sysType.name, numeric folds to decimal.
                     typeName: x.sty == null ? "udt" : (x.ut != null ? (x.ut.name == "numeric" ? "decimal" : x.ut.name) : x.sty.name),
@@ -59,12 +59,12 @@ export async function getDatabaseDescription(): Promise<Map<string, DiffTable>> 
                     collation: x.c.collation_name != dbCollation ? x.c.collation_name : null,
                     defaultName: x.dc == null ? null : x.dc.name,
                     defaultDefinition: x.dc == null ? null : x.dc.definition,
-                }))
+                })))
                 .toArray().$v,
 
             multiForeignKeys: st.t.foreignKeys()
-                .innerJoin(view(SysTables), fk => fk.referenced_object_id, rt => rt.object_id, (fk, rt) => ({ fk, rt }))
-                .map(fr => DiffForeignKey.create({
+                .innerJoin(view(SysTables), q(fk => fk.referenced_object_id), q(rt => rt.object_id), q((fk, rt) => ({ fk, rt })))
+                .map(q(fr => DiffForeignKey.create({
                     schemaName: fr.fk.schema().$v.name,
                     conname: fr.fk.name,
                     isDisabled: fr.fk.is_disabled,
@@ -72,12 +72,12 @@ export async function getDatabaseDescription(): Promise<Map<string, DiffTable>> 
                     targetSchema: fr.rt.schema().$v!.name,
                     targetName: fr.rt.name,
                     columns: fr.fk.foreignKeyColumns()
-                        .map(fkc => DiffForeignKeyColumn.create({
-                            parent: st.t.columns().single(c => c.column_id == fkc.parent_column_id).$v.name,
-                            referenced: fr.rt.columns().single(c => c.column_id == fkc.referenced_column_id).$v.name,
-                        }))
+                        .map(q(fkc => DiffForeignKeyColumn.create({
+                            parent: st.t.columns().single(q(c => c.column_id == fkc.parent_column_id)).$v.name,
+                            referenced: fr.rt.columns().single(q(c => c.column_id == fkc.referenced_column_id)).$v.name,
+                        })))
                         .toArray().$v,
-                }))
+                })))
                 .toArray().$v,
 
             // The table's indexes: each index with its (key + included) columns resolved to
@@ -85,24 +85,24 @@ export async function getDatabaseDescription(): Promise<Map<string, DiffTable>> 
             // SimpleIndices). is_primary_key rows are read too (the synchronizer filters them);
             // the heap row (index_id 0, NULL name — Signum's DiffIndexType.Heap) is skipped.
             indices: st.t.indices()
-                .filter(i => i.name != null)
-                .map(i => DiffIndex.create({
+                .filter(q(i => i.name != null))
+                .map(q(i => DiffIndex.create({
                     indexName: i.name,
                     isUnique: i.is_unique,
                     isPrimary: i.is_primary_key,
                     filterDefinition: i.filter_definition,
                     columns: i.indexColumns()
-                        .innerJoin(st.t.columns(), ic => ic.column_id, c => c.column_id, (ic, c) => ({ ic, c }))
-                        .map(x => DiffIndexColumn.create({
+                        .innerJoin(st.t.columns(), q(ic => ic.column_id), q(c => c.column_id), q((ic, c) => ({ ic, c })))
+                        .map(q(x => DiffIndexColumn.create({
                             index: x.ic.index_column_id,
                             columnName: x.c.name,
                             isDescending: x.ic.is_descending_key,
                             included: x.ic.is_included_column,
-                        }))
+                        })))
                         .toArray().$v,
-                }))
+                })))
                 .toArray().$v,
-        }))
+        })))
         .toArray();
 
     // SQL Server reports NChar/NVarChar length in bytes — halve to characters (Signum's
@@ -115,14 +115,14 @@ export async function getDatabaseDescription(): Promise<Map<string, DiffTable>> 
     // and covered columns (Signum's full-text section of SysTablesSchema). The model's
     // FullTextTableIndex maps to the same FULL_TEXT_INDEX name, so the diff aligns them.
     const fullTextIndexes = await view(SysFullTextIndexes)
-        .map(fti => ({
+        .map(q(fti => ({
             schemaName: fti.table().$v.schema().$v!.name,
             tableName: fti.table().$v.name,
             catalogName: fti.catalog().$v.name,
             columns: fti.indexColumns()
-                .map(ic => fti.table().$v.columns().single(c => c.column_id == ic.column_id).$v.name)
+                .map(q(ic => fti.table().$v.columns().single(q(c => c.column_id == ic.column_id)).$v.name))
                 .toArray().$v,
-        }))
+        })))
         .toArray();
 
     for (const ft of fullTextIndexes) {

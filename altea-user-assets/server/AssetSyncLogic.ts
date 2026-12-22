@@ -111,7 +111,7 @@ export namespace AssetSyncLogic {
             events.preUnsafeDelete.push(async query => {
                 if (!options!.writeFiles || syncing().getValue() === true)
                     return;
-                const ids = await query.map(e => e.id).toArray();
+                const ids = await query.map(q(e => e.id)).toArray();
                 const remove = (): void => { for (const id of ids) files.remove(String(id)); };
                 // A delete outside a transaction commits on its own, right after this.
                 if (Transaction.hasTransaction())
@@ -335,7 +335,7 @@ export namespace AssetSyncLogic {
 
         for (const { type } of [...syncedTypes].reverse()) {
             const rows = await table(type)
-                .filter(e => e.mixin(CodeSyncMixin).syncFolder != null)
+                .filter(q(e => e.mixin(CodeSyncMixin).syncFolder != null))
                 .toArray();
 
             for (const row of rows) {
@@ -371,7 +371,7 @@ export namespace AssetSyncLogic {
 
         for (const { type, config } of syncedTypes) {
             const rows = await table(type)
-                .filter(e => e.mixin(CodeSyncMixin).syncFolder!.is(folder))
+                .filter(q(e => e.mixin(CodeSyncMixin).syncFolder!.is(folder)))
                 .toArray();
             for (const row of rows) {
                 // The name the deployed file already has, so unzipping over the folder replaces it.
@@ -395,7 +395,7 @@ export namespace AssetSyncLogic {
             async (req, res) => {
                 if (!(await PermissionLogic.isAuthorized(UserAssetPermission.UserAssetsToXML)))
                     throw new UnauthorizedAccessException(`Not authorized for '${UserAssetPermission.UserAssetsToXML.key}'`);
-                const folder = await table(SyncFolderEntity).filter(f => f.id == SyncFolderEntity.parseId(req.params.folderId)).single();
+                const folder = await table(SyncFolderEntity).filter(q(f => f.id == SyncFolderEntity.parseId(req.params.folderId))).single();
                 const zip = await zipFolder(folder.toLite());
                 res.setHeader("Content-Disposition", attachmentDisposition(zip.name));
                 res.type("application/zip").send(Buffer.from(zip.bytes));

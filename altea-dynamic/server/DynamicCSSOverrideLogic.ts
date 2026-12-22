@@ -34,7 +34,7 @@ export namespace DynamicCSSOverrideLogic {
 
         // Signum filters `!a.Mixin<DisabledMixin>().IsDisabled` here; altea's flag is a plain field.
         cachedLazy = sb.globalLazy(
-            () => table(DynamicCSSOverrideEntity).filter(a => !a.isDisabled).toArray(),
+            () => table(DynamicCSSOverrideEntity).filter(q(a => !a.isDisabled)).toArray(),
             { invalidateWith: [DynamicCSSOverrideEntity] });
 
         if (sb.webBuilder)

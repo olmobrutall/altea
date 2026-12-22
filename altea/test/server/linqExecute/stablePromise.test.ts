@@ -105,7 +105,7 @@ describe("stable promises — the mechanism", () => {
         await lazy.value();
 
         await assert.rejects(
-            async () => withPromisesLoaded(() => sqlOf(table(AlbumEntity).filter(a => ids().$v.includes(a.id)))),
+            async () => withPromisesLoaded(() => sqlOf(table(AlbumEntity).filter(q(a => ids().$v.includes(a.id))))),
             (e: Error) => /needs the cache's `runtimeType`/.test(e.message));
     });
 
@@ -223,7 +223,7 @@ describe("stable promises — in a query", () => {
         const { lazy, settle, loads } = coldCache([1, 2, 3]);
         const ids = () => lazy.value();
 
-        const query = table(AlbumEntity).filter(a => ids().$v.includes(a.id));
+        const query = table(AlbumEntity).filter(q(a => ids().$v.includes(a.id)));
         assert.equal(lazy.isValueCreated, false, "building must not wait for the cache");
         assert.equal(loads(), 1, "though it does start the load");
 
@@ -233,7 +233,7 @@ describe("stable promises — in a query", () => {
 
         assert.equal(binds, 2, "one attempt that found it cold, one that folded it");
         const captured: PrimaryKey[] = [1, 2, 3];
-        assert.equal(sql, sqlOf(table(AlbumEntity).filter(a => captured.includes(a.id))));
+        assert.equal(sql, sqlOf(table(AlbumEntity).filter(q(a => captured.includes(a.id)))));
     });
 
     // Warm is the same path — the binder still folds, it just never has to ask for a load.
@@ -244,11 +244,11 @@ describe("stable promises — in a query", () => {
         await lazy.value();
 
         let binds = 0;
-        const sql = await withPromisesLoaded(() => { binds++; return sqlOf(table(AlbumEntity).filter(a => ids().$v.includes(a.id))); });
+        const sql = await withPromisesLoaded(() => { binds++; return sqlOf(table(AlbumEntity).filter(q(a => ids().$v.includes(a.id)))); });
 
         assert.equal(binds, 1);
         const captured: PrimaryKey[] = [1, 2, 3];
-        assert.equal(sql, sqlOf(table(AlbumEntity).filter(a => captured.includes(a.id))));
+        assert.equal(sql, sqlOf(table(AlbumEntity).filter(q(a => captured.includes(a.id)))));
     });
 
     // What the DECLARED type buys: an EMPTY cache still reads as an array. Typing it from the value would
@@ -259,10 +259,10 @@ describe("stable promises — in a query", () => {
         const ids = () => lazy.value();
         settle();
 
-        const sql = await withPromisesLoaded(() => sqlOf(table(AlbumEntity).filter(a => ids().$v.includes(a.id))));
+        const sql = await withPromisesLoaded(() => sqlOf(table(AlbumEntity).filter(q(a => ids().$v.includes(a.id)))));
 
         const captured: PrimaryKey[] = [];
-        assert.equal(sql, sqlOf(table(AlbumEntity).filter(a => captured.includes(a.id))));
+        assert.equal(sql, sqlOf(table(AlbumEntity).filter(q(a => captured.includes(a.id)))));
     });
 
     // The case the mechanism exists for: a ROW FILTER — the shape a type condition registers — whose
@@ -272,7 +272,7 @@ describe("stable promises — in a query", () => {
     test("a cache read by a row filter is loaded mid-bind", async () => {
         const { lazy, settle } = coldCache([1, 2]);
         const ids = () => lazy.value();
-        const predicate = asQuoted<AlbumEntity>(a => ids().$v.includes(a.id));
+        const predicate = asQuoted<AlbumEntity>(q(a => ids().$v.includes(a.id)));
 
         const hooks = sb.schema.entityEvents(AlbumEntity).queryFilter;
         hooks.push(({ elementType }) => Expression.fromQuotedLambda(predicate as never, [elementType]));
@@ -291,7 +291,7 @@ describe("stable promises — in a query", () => {
     test("bindOptimizeSecured loads the cache without an explicit region", async () => {
         const { lazy, settle } = coldCache([1, 2, 3]);
         const ids = () => lazy.value();
-        const query = table(AlbumEntity).filter(a => ids().$v.includes(a.id));
+        const query = table(AlbumEntity).filter(q(a => ids().$v.includes(a.id)));
         settle();
 
         const proj = await Connector.withConnector(fake, () => bindOptimizeSecured(query.expression, sb.schema, false));
@@ -307,7 +307,7 @@ describe("stable promises — in a query", () => {
         const perCall = async (): Promise<PrimaryKey[]> => [1, 2, 3];
 
         await assert.rejects(
-            async () => withPromisesLoaded(() => sqlOf(table(AlbumEntity).filter(a => perCall().$v.includes(a.id)))),
+            async () => withPromisesLoaded(() => sqlOf(table(AlbumEntity).filter(q(a => perCall().$v.includes(a.id))))),
             (e: Error) => /can only unwrap a STABLE promise/.test(e.message));
     });
 
@@ -315,8 +315,8 @@ describe("stable promises — in a query", () => {
     // the identity, which is what lets a `@quoted` twin of an ASYNC method keep the method's signature.
     // Reading `$v` off the non-promise it folds to would silently yield `undefined`.
     test("Promise.resolve(x).$v is the identity", () => {
-        const wrapped = sqlOf(table(AlbumEntity).filter(a => Promise.resolve(a.year).$v < 1995));
+        const wrapped = sqlOf(table(AlbumEntity).filter(q(a => Promise.resolve(a.year).$v < 1995)));
 
-        assert.equal(wrapped, sqlOf(table(AlbumEntity).filter(a => a.year < 1995)));
+        assert.equal(wrapped, sqlOf(table(AlbumEntity).filter(q(a => a.year < 1995))));
     });
 });

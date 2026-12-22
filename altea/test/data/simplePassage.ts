@@ -8,7 +8,7 @@ import { NoteWithDateEntity } from "./note";
 
 @entity("String", "Master")
 // Vector index over the 768-dim embedding (Signum's MusicLogic.WithVectorIndex(a => a.Embedding)).
-@vectorIndex<SimplePassageEntity>(a => a.embedding)
+@vectorIndex<SimplePassageEntity>(q(a => a.embedding))
 export class SimplePassageEntity extends Entity {
     note: Lite<NoteWithDateEntity>;
     isTitle: boolean;

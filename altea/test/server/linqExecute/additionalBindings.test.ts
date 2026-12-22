@@ -27,13 +27,13 @@ describe.skipIf(!hasDb)("Additional bindings", () => {
     test("on the root table, navigating two references", async () => {
         const seen = new Map<unknown, unknown>();
         const spec: AdditionalBindingSpec<AlbumEntity> = {
-            valueLambda: () => Expression.fromQuotedLambda((a: AlbumEntity) => a.label.country.name, [new ClassType(AlbumEntity)]),
+            valueLambda: () => Expression.fromQuotedLambda(q((a: AlbumEntity) => a.label.country.name), [new ClassType(AlbumEntity)]),
             set: (album, value) => seen.set(album.id, value),
         };
 
         await withBinding(AlbumEntity, spec, () => table(AlbumEntity).toArray());
 
-        const expected = await table(AlbumEntity).map(a => ({ id: a.id, country: a.label.country.name })).toArray();
+        const expected = await table(AlbumEntity).map(q(a => ({ id: a.id, country: a.label.country.name }))).toArray();
         assert.ok(expected.length > 0);
         for (const e of expected)
             assert.equal(seen.get(e.id), e.country);
@@ -42,13 +42,13 @@ describe.skipIf(!hasDb)("Additional bindings", () => {
     test("on an entity completed through a reference", async () => {
         const seen = new Map<unknown, unknown>();
         const spec: AdditionalBindingSpec<LabelEntity> = {
-            valueLambda: () => Expression.fromQuotedLambda((l: LabelEntity) => l.country.name, [new ClassType(LabelEntity)]),
+            valueLambda: () => Expression.fromQuotedLambda(q((l: LabelEntity) => l.country.name), [new ClassType(LabelEntity)]),
             set: (label, value) => seen.set(label.id, value),
         };
 
         await withBinding(LabelEntity, spec, () => table(AlbumEntity).toArray());
 
-        const expected = await table(AlbumEntity).map(a => ({ id: a.label.id, country: a.label.country.name })).toArray();
+        const expected = await table(AlbumEntity).map(q(a => ({ id: a.label.id, country: a.label.country.name }))).toArray();
         assert.ok(expected.length > 0);
         for (const e of expected)
             assert.equal(seen.get(e.id), e.country);

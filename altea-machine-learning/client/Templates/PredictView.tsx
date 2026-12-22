@@ -97,7 +97,7 @@ export function PredictView(p: PredictViewProps): React.JSX.Element {
                 {inputs.map((col, i) => <PredictLine key={`in${i}`} sctx={sctx}
                     token={tokens.get(col.token)} usage="Input"
                     hasOriginal={predict.hasOriginal} hasChanged={hasChanged}
-                    binding={Binding.create(col, c => c.value)} onChange={handleChange} />)}
+                    binding={Binding.create(col, q(c => c.value))} onChange={handleChange} />)}
             </div>
 
             {predict.subQueries.map((table, i) =>
@@ -108,11 +108,11 @@ export function PredictView(p: PredictViewProps): React.JSX.Element {
                 {outputs.map((col, i) => <PredictLine key={`out${i}`} sctx={sctx}
                     token={tokens.get(col.token)} usage="Output"
                     hasOriginal={predict.hasOriginal} hasChanged={hasChanged}
-                    binding={Binding.create(col, c => c.value)} onChange={handleChange} />)}
+                    binding={Binding.create(col, q(c => c.value))} onChange={handleChange} />)}
             </div>
 
             {p.isClassification &&
-                <AlternativesCheckBox binding={Binding.create(predict, a => a.alternativesCount)}
+                <AlternativesCheckBox binding={Binding.create(predict, q(a => a.alternativesCount))}
                     onChange={handleChange} />}
         </div>
     );
@@ -217,9 +217,9 @@ export function PredictLine(p: PredictLineProps): React.JSX.Element {
         const value = p.binding.getValue();
         if (p.hasOriginal && isPredictOutputTuple(value)) {
             const octx = new TypeContext<unknown>(p.sctx, { readOnly: true }, token.type,
-                Binding.create(value, a => a.original));
+                Binding.create(value, q(a => a.original)));
             const pctx = new TypeContext<unknown>(p.sctx, { readOnly: true }, token.type,
-                Binding.create(value, a => a.predicted));
+                Binding.create(value, q(a => a.predicted)));
 
             return (
                 <div>

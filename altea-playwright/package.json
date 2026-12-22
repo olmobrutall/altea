@@ -10,8 +10,8 @@
     }
   },
   "scripts": {
-    "build": "tspc -b",
-    "test": "tspc -b && playwright test"
+    "build": "tsc -b",
+    "test": "tsc -b && playwright test"
   },
   "keywords": [],
   "author": "Olmo del Corral",

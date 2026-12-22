@@ -21,50 +21,50 @@ describe.skipIf(!hasDb || !isPostgres)("FullTextSearchTest_Postgres", () => {
 
     test("ToTsQuery", async () => {
         const res = await table(NoteWithDateEntity)
-            .filter(n => n.getTsVectorColumn().matches("american & band".toTsQuery()))
-            .map(n => n.id)
+            .filter(q(n => n.getTsVectorColumn().matches("american & band".toTsQuery())))
+            .map(q(n => n.id))
             .toArray();
         assert.equal(res.length, 1);
     });
 
     test("ToTsQuery_Plain", async () => {
         const res = await table(NoteWithDateEntity)
-            .filter(n => n.getTsVectorColumn().matches("american band".toTsQuery_Plain()))
-            .map(n => n.id)
+            .filter(q(n => n.getTsVectorColumn().matches("american band".toTsQuery_Plain())))
+            .map(q(n => n.id))
             .toArray();
         assert.equal(res.length, 1);
     });
 
     test("ToTsQuery_Phrase", async () => {
         const res = await table(NoteWithDateEntity)
-            .filter(n => n.getTsVectorColumn().matches("american alternative".toTsQuery_Phrase()))
-            .map(n => n.id)
+            .filter(q(n => n.getTsVectorColumn().matches("american alternative".toTsQuery_Phrase())))
+            .map(q(n => n.id))
             .toArray();
         assert.equal(res.length, 1);
 
         const wrongOrder = await table(NoteWithDateEntity)
-            .filter(n => n.getTsVectorColumn().matches("alternative american".toTsQuery_Phrase())) // wrong order
-            .map(n => n.id)
+            .filter(q(n => n.getTsVectorColumn().matches("alternative american".toTsQuery_Phrase()))) // wrong order
+            .map(q(n => n.id))
             .toArray();
         assert.equal(wrongOrder.length, 0);
 
         const farAway = await table(NoteWithDateEntity)
-            .filter(n => n.getTsVectorColumn().matches("american band".toTsQuery_Phrase())) // not adjacent
-            .map(n => n.id)
+            .filter(q(n => n.getTsVectorColumn().matches("american band".toTsQuery_Phrase()))) // not adjacent
+            .map(q(n => n.id))
             .toArray();
         assert.equal(farAway.length, 0);
     });
 
     test("ToTsQuery_WebSearch", async () => {
         const res = await table(NoteWithDateEntity)
-            .filter(n => n.getTsVectorColumn().matches("\"american alternative\"".toTsQuery_WebSearch()))
-            .map(n => n.id)
+            .filter(q(n => n.getTsVectorColumn().matches("\"american alternative\"".toTsQuery_WebSearch())))
+            .map(q(n => n.id))
             .toArray();
         assert.equal(res.length, 1);
 
         const excludeBand = await table(NoteWithDateEntity)
-            .filter(n => n.getTsVectorColumn().matches("\"american alternative\" -band".toTsQuery_WebSearch()))
-            .map(n => n.id)
+            .filter(q(n => n.getTsVectorColumn().matches("\"american alternative\" -band".toTsQuery_WebSearch())))
+            .map(q(n => n.id))
             .toArray();
         assert.equal(excludeBand.length, 0);
     });
@@ -73,9 +73,9 @@ describe.skipIf(!hasDb || !isPostgres)("FullTextSearchTest_Postgres", () => {
     // exercises ts_rank and rank-ordered projection end to end.
     test("ToTsQuery_Rank", async () => {
         const res = await table(NoteWithDateEntity)
-            .filter(n => n.getTsVectorColumn().matches("american & alternative".toTsQuery()))
-            .orderByDescending(n => n.getTsVectorColumn().rank("american & alternative".toTsQuery()))
-            .map(n => ({ id: n.id, rank: n.getTsVectorColumn().rank("american & alternative".toTsQuery()) }))
+            .filter(q(n => n.getTsVectorColumn().matches("american & alternative".toTsQuery())))
+            .orderByDescending(q(n => n.getTsVectorColumn().rank("american & alternative".toTsQuery())))
+            .map(q(n => ({ id: n.id, rank: n.getTsVectorColumn().rank("american & alternative".toTsQuery()) })))
             .toArray();
         assert.ok(Array.isArray(res));
     });

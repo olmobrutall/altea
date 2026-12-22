@@ -54,33 +54,33 @@ export namespace ProcessClient {
             .withView(() => import("./Templates/Process"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(p => p.id),
-                    token(p => p.algorithm),
-                    token(p => p.data),
-                    token(p => p.state),
-                    token(p => p.machineName),
-                    token(p => p.creationDate),
-                    token(p => p.executionStart),
-                    token(p => p.executionEnd),
-                    token(p => p.progress),
+                    token(q(p => p.id)),
+                    token(q(p => p.algorithm)),
+                    token(q(p => p.data)),
+                    token(q(p => p.state)),
+                    token(q(p => p.machineName)),
+                    token(q(p => p.creationDate)),
+                    token(q(p => p.executionStart)),
+                    token(q(p => p.executionEnd)),
+                    token(q(p => p.progress)),
                 ],
             }));
 
         cb.configure(ProcessAlgorithmSymbol)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.key),
+                    token(q(a => a.id)),
+                    token(q(a => a.key)),
                 ],
             }));
 
         cb.configure(ProcessExceptionLineEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(l => l.id),
-                    token(l => l.process),
-                    token(l => l.line),
-                    token(l => l.exception),
+                    token(q(l => l.id)),
+                    token(q(l => l.process)),
+                    token(q(l => l.line)),
+                    token(q(l => l.exception)),
                 ],
             }));
 
@@ -98,26 +98,26 @@ export namespace ProcessClient {
         cb.configure(PackageEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(p => p.id),
-                    token(p => p.name),
+                    token(q(p => p.id)),
+                    token(q(p => p.name)),
                 ],
             }));
         cb.configure(PackageOperationEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(p => p.id),
-                    token(p => p.operation),
-                    token(p => p.name),
+                    token(q(p => p.id)),
+                    token(q(p => p.operation)),
+                    token(q(p => p.name)),
                 ],
             }));
         cb.configure(PackageLineEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(l => l.id),
-                    token(l => l.package),
-                    token(l => l.target),
-                    token(l => l.result),
-                    token(l => l.finishTime),
+                    token(q(l => l.id)),
+                    token(q(l => l.package)),
+                    token(q(l => l.target)),
+                    token(q(l => l.result)),
+                    token(q(l => l.finishTime)),
                 ],
             }));
     }

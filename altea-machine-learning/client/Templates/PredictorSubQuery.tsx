@@ -169,22 +169,22 @@ export default function PredictorSubQuery(p: PredictorSubQueryProps): React.JSX.
     return (
         <div>
             {/* The name is the TAB's title in the designer, so a rename must repaint the parent. */}
-            <TextBoxLine ctx={ctx.subCtx(f => f.name)}
+            <TextBoxLine ctx={ctx.subCtx(q(f => f.name))}
                 valueHtmlAttributes={{ onBlur: () => parentCtx.frame?.entityComponent?.forceUpdate() }} />
-            <EntityLine ctx={ctx.subCtx(f => f.query)} remove={ctx.value.isNew} onChange={handleQueryChange} />
+            <EntityLine ctx={ctx.subCtx(q(f => f.query))} remove={ctx.value.isNew} onChange={handleQueryChange} />
             {queryKey && <div>
-                <FilterBuilderEmbedded ctx={ctxxs.subCtx(a => a.filters)} queryKey={queryKey}
+                <FilterBuilderEmbedded ctx={ctxxs.subCtx(q(a => a.filters))} queryKey={queryKey}
                     subTokenOptions={SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement | SubTokensOptions.CanAggregate} />
-                <EntityTable ctx={ctxxs.subCtx(e => e.columns)} columns={[
+                <EntityTable ctx={ctxxs.subCtx(q(e => e.columns))} columns={c => [
                     {
-                        property: a => a.usage,
+                        property: q(a => a.usage),
                         template: colCtx =>
-                            <AutoLine ctx={colCtx.subCtx(a => a.usage)} onChange={() => handleChangeUsage(colCtx)} />,
+                            <AutoLine ctx={colCtx.subCtx(q(a => a.usage))} onChange={() => handleChangeUsage(colCtx)} />,
                     },
                     {
-                        property: a => a.token,
+                        property: q(a => a.token),
                         template: (colCtx, row) => <QueryTokenEmbeddedBuilder
-                            ctx={colCtx.subCtx(a => a.token, { formGroupStyle: "SrOnly" })}
+                            ctx={colCtx.subCtx(q(a => a.token), { formGroupStyle: "SrOnly" })}
                             queryKey={queryKey}
                             subTokenOptions={SubTokensOptions.CanElement | SubTokensOptions.CanAggregate}
                             onTokenChanged={() => { handleChangeUsage(colCtx); row.forceUpdate(); }}
@@ -192,14 +192,14 @@ export default function PredictorSubQuery(p: PredictorSubQueryProps): React.JSX.
                         headerHtmlAttributes: { style: { width: "50%" } },
                     },
                     {
-                        property: a => a.encoding,
+                        property: q(a => a.encoding),
                         template: colCtx => isInputOutput(colCtx.value.usage)
-                            ? <AutoLine ctx={colCtx.subCtx(a => a.encoding)} /> : undefined,
+                            ? <AutoLine ctx={colCtx.subCtx(q(a => a.encoding))} /> : undefined,
                     },
                     {
-                        property: a => a.nullHandling,
+                        property: q(a => a.nullHandling),
                         template: colCtx => isInputOutput(colCtx.value.usage)
-                            ? <AutoLine ctx={colCtx.subCtx(a => a.nullHandling)} /> : undefined,
+                            ? <AutoLine ctx={colCtx.subCtx(q(a => a.nullHandling))} /> : undefined,
                     },
                 ]} />
 

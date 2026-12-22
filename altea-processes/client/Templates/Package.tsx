@@ -9,12 +9,12 @@ export default function Package(p: { ctx: TypeContext<PackageEntity> }): React.J
     const e = p.ctx;
     const lines: FindOptions = {
         queryName: PackageLineLastProcessRowModel,
-        filterOptions: [{ token: PackageLineLastProcessRowModel.token(l => l.package), operation: "EqualTo", value: e.value }],
+        filterOptions: [{ token: PackageLineLastProcessRowModel.token(q(l => l.package)), operation: "EqualTo", value: e.value }],
     };
 
     return (
         <div>
-            <AutoLine ctx={e.subCtx(f => f.name)} />
+            <AutoLine ctx={e.subCtx(q(f => f.name))} />
             <SearchControl title={PackageLineEntity.nicePluralName()} showTitle="display-6" findOptions={lines} />
         </div>
     );

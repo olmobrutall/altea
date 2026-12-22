@@ -98,15 +98,15 @@ export namespace HelpLogic {
         PropertyRouteLogic.start(sb);
 
         sb.include(TypeHelpEntity)
-            .withUniqueIndex(e => [e.type, e.culture])
+            .withUniqueIndex(q(e => [e.type, e.culture]))
             .withSave(TypeHelpOperation.Save, { execute: async t => { await InlineImagesLogic.synchronizeInlineImages(t); } })
             .withDelete(TypeHelpOperation.Delete)
             .withQuery();
 
         // Signum's `WithUniqueIndexMList(e => e.Properties, mle => new { mle.Parent, mle.Element.Property })`
         // — on the child TABLE here, because a `@part` collection IS a table.
-        sb.include(TypeHelpEntity_Property).withUniqueIndex(e => [e.typeHelp, e.property]);
-        sb.include(TypeHelpEntity_Operation).withUniqueIndex(e => [e.typeHelp, e.operation]);
+        sb.include(TypeHelpEntity_Property).withUniqueIndex(q(e => [e.typeHelp, e.property]));
+        sb.include(TypeHelpEntity_Operation).withUniqueIndex(q(e => [e.typeHelp, e.operation]));
 
         // Signum's `EntityEvents<PropertyRouteEntity>().PreDeleteSqlSync`: a route the sync is removing takes
         // the help rows that point at it with it, or its DELETE fails on their foreign key. Signum expresses
@@ -122,24 +122,24 @@ export namespace HelpLogic {
         });
 
         sb.include(NamespaceHelpEntity)
-            .withUniqueIndex(e => [e.name, e.culture])
+            .withUniqueIndex(q(e => [e.name, e.culture]))
             .withSave(NamespaceHelpOperation.Save, { execute: async n => { await InlineImagesLogic.synchronizeInlineImages(n); } })
             .withDelete(NamespaceHelpOperation.Delete)
             .withQuery();
 
         sb.include(AppendixHelpEntity)
-            .withUniqueIndex(e => [e.uniqueName, e.culture])
+            .withUniqueIndex(q(e => [e.uniqueName, e.culture]))
             .withSave(AppendixHelpOperation.Save, { execute: async a => { await InlineImagesLogic.synchronizeInlineImages(a); } })
             .withDelete(AppendixHelpOperation.Delete)
             .withQuery();
 
         sb.include(QueryHelpEntity)
-            .withUniqueIndex(e => [e.query, e.culture])
+            .withUniqueIndex(q(e => [e.query, e.culture]))
             .withSave(QueryHelpOperation.Save, { execute: async q => { await InlineImagesLogic.synchronizeInlineImages(q); } })
             .withDelete(QueryHelpOperation.Delete)
             .withQuery();
 
-        sb.include(QueryHelpEntity_Column).withUniqueIndex(e => [e.queryHelp, e.columnName]);
+        sb.include(QueryHelpEntity_Column).withUniqueIndex(q(e => [e.queryHelp, e.columnName]));
 
         sb.include(HelpImageEntity)
             .withQuery();
@@ -170,13 +170,13 @@ export namespace HelpLogic {
 
     function registerImageCascade<T extends IHelpEntity>(type: Type<T>): void {
         Schema.current.entityEvents(type).preUnsafeDelete.push(async query => {
-            const ids = await query.map(e => e.id).toArray();
+            const ids = await query.map(q(e => e.id)).toArray();
             if (ids.length === 0)
                 return;
             // ALTEA: `Lite.entityType` is a CONSTRUCTOR, not a clean-name string (see CLAUDE.md on the
             // no-compat-accessors rule), so the polymorphic target is narrowed by the ctor itself.
             await table(HelpImageEntity)
-                .filter(i => ids.includes(i.target.id) && i.target.entityType == type)
+                .filter(q(i => ids.includes(i.target.id) && i.target.entityType == type))
                 .executeDelete();
         });
     }
@@ -315,7 +315,7 @@ export namespace HelpLogic {
         return await cached(namespacesLazy, culture, async () => {
             const byNamespace = allTypes().groupToObject(t => namespaceOf(t));
 
-            const rows = await table(NamespaceHelpEntity).filter(n => n.culture.is(culture)).toArray();
+            const rows = await table(NamespaceHelpEntity).filter(q(n => n.culture.is(culture))).toArray();
             const rowsByName = rows.groupToObject(r => r.name);
 
             const result = new Map<string, NamespaceHelp>();
@@ -375,7 +375,7 @@ export namespace HelpLogic {
     export async function cachedAppendicesHelp(): Promise<Map<string, AppendixHelpEntity>> {
         const culture = await getCulture();
         return await cached(appendicesLazy, culture, async () => {
-            const rows = await table(AppendixHelpEntity).filter(a => a.culture.is(culture)).toArray();
+            const rows = await table(AppendixHelpEntity).filter(q(a => a.culture.is(culture))).toArray();
             const result = new Map<string, AppendixHelpEntity>();
             for (const row of rows)
                 if (isApplicableAppendix(row))
@@ -424,7 +424,7 @@ export namespace HelpLogic {
     export async function cachedEntityHelp(): Promise<Map<string, TypeHelp>> {
         const culture = await getCulture();
         return await cached(typesLazy, culture, async () => {
-            const rows = await table(TypeHelpEntity).filter(t => t.culture.is(culture)).toArray();
+            const rows = await table(TypeHelpEntity).filter(q(t => t.culture.is(culture))).toArray();
             const rowsByType = rows.groupToObject(r => r.type.cleanName);
 
             const queries = await cachedQueriesHelpFor(culture);
@@ -545,7 +545,7 @@ export namespace HelpLogic {
 
     async function cachedQueriesHelpFor(culture: CultureInfoEntity): Promise<Map<string, QueryHelp>> {
         return await cached(queriesLazy, culture, async () => {
-            const rows = await table(QueryHelpEntity).filter(q => q.culture.is(culture)).toArray();
+            const rows = await table(QueryHelpEntity).filter(q(q => q.culture.is(culture))).toArray();
             const rowsByKey = rows.groupToObject(r => r.query.key);
 
             const result = new Map<string, QueryHelp>();

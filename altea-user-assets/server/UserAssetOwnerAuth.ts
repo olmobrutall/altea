@@ -38,7 +38,7 @@ export namespace UserAssetOwnerAuth {
      */
     export function registerUserTypeCondition<T extends IOwnedAssetEntity>(typeCondition: TypeConditionSymbol, ctor: Type<T>): void {
         TypeConditionLogic.registerCompile<T>(typeCondition, ctor,
-            e => e.owner != null && e.owner.is(UserHolder.currentUserLite()));
+            q(e => e.owner != null && e.owner.is(UserHolder.currentUserLite())));
     }
 
     /**
@@ -52,7 +52,7 @@ export namespace UserAssetOwnerAuth {
      */
     export function registerRoleTypeCondition<T extends IOwnedAssetEntity>(typeCondition: TypeConditionSymbol, ctor: Type<T>): void {
         TypeConditionLogic.register<T>(typeCondition, ctor,
-            e => e.owner == null || currentRoleOwners().includes(e.owner),
+            q(e => e.owner == null || currentRoleOwners().includes(e.owner)),
             e => e.owner == null || AuthLogic.currentRoles().some(r => r.is(e.owner)));
     }
 
