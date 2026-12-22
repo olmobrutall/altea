@@ -1,9 +1,8 @@
 import type * as ts from 'typescript';
-import type { TransformerExtras, PluginConfig } from 'ts-patch';
 import { QuoteError, getQuoteConverter } from './quoteConverter';
 
 // Minimal Node fs/path surface. This package has no @types/node (it had no Node
-// usage before) and runs under Node via ts-patch, so the bits we need are
+// usage before), so the bits we need are
 // declared locally to avoid a type-only dependency + lockfile churn.
 declare function require(id: string): any;
 declare const process: { env: { [name: string]: string | undefined } };
@@ -81,8 +80,15 @@ function resolveSourceLocation(fileName: string): SourceLocation | null {
   return { packageName: pkg.name, fileName: rel };
 }
 
-/** Changes string literal 'before' to 'after' */
-export default function transformerFactory(program: ts.Program, pluginConfig: PluginConfig | undefined, { ts, addDiagnostic }: TransformerExtras) {
+export interface QuoteTransformerHost {
+  /** The compiler the nodes come from: there must be exactly one, or `ts.is*` meets nodes of another copy. */
+  ts: typeof ts;
+  /** Receives what cannot be quoted (TS9876). */
+  addDiagnostic(diagnostic: ts.Diagnostic): void;
+}
+
+/** The rewrite as a TypeScript transformer. It reads syntax only: no program, no type checker. */
+export default function transformerFactory({ ts, addDiagnostic }: QuoteTransformerHost) {
 
   // A lambda is quoted when it is the argument of `q`: `q(a => a.name)`. Nothing else is: the rule is
   // syntax, so no type information is needed. `q` is a global that is never called, because the call is

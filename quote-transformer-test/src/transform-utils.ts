@@ -9,7 +9,7 @@ export function transformSource(source: string): string {
     return transformText(path.resolve(import.meta.dirname, "..", "__test__.ts"), source, { verify: true }).code;
 }
 
-export function transformWithDiagnostics(source: string, pluginConfig?: object): { output: string; diagnostics: TransformDiagnostic[] } {
+export function transformWithDiagnostics(source: string): { output: string; diagnostics: TransformDiagnostic[] } {
     // Anchored to THIS PACKAGE, never to process.cwd(): the transformer names the package by walking up
     // to the nearest package.json, so a virtual file placed in the caller's working directory resolves to
     // whatever package that happens to be — "quote-test" when run through `pnpm --filter`, nothing at all
@@ -41,15 +41,17 @@ export function transformWithDiagnostics(source: string, pluginConfig?: object):
     }, customHost);
 
     const diagnostics: TransformDiagnostic[] = [];
-    const transformer = transformerFactory(program, pluginConfig as any, {
+    const transformer = transformerFactory({
         ts,
-        addDiagnostic: (d: ts.Diagnostic) => diagnostics.push({
-            code: d.code,
-            category: d.category,
-            message: ts.flattenDiagnosticMessageText(d.messageText, "\n"),
-            text: source.substr(d.start ?? 0, d.length ?? 0),
-        }),
-    } as any);
+        addDiagnostic: (d: ts.Diagnostic) => {
+            diagnostics.push({
+                code: d.code,
+                category: d.category,
+                message: ts.flattenDiagnosticMessageText(d.messageText, "\n"),
+                text: source.substr(d.start ?? 0, d.length ?? 0),
+            });
+        },
+    });
 
     const result = ts.transform(sourceFile, [transformer]);
     return { output: ts.createPrinter().printFile(result.transformed[0]), diagnostics };

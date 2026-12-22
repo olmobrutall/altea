@@ -26,10 +26,7 @@ function transformFile(filePath: string): string {
     if (!sourceFile)
         throw new Error(`Source file not found: ${filePath}`);
 
-    const transformer = transformerFactory(program, undefined, {
-        ts,
-        addDiagnostic: () => 0,
-    } as any);
+    const transformer = transformerFactory({ ts, addDiagnostic: () => 0 });
 
     const result = ts.transform(sourceFile, [transformer]);
     return ts.createPrinter().printFile(result.transformed[0]);

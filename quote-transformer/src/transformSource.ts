@@ -37,12 +37,6 @@ export interface TransformSourceResult {
 
 interface Edit { start: number; end: number; text: string }
 
-const noProgram = {
-  getTypeChecker(): never {
-    throw new Error("quote-transformer: transformSource has no type checker, so strict mode and the type trigger are not available");
-  },
-} as unknown as ts.Program;
-
 function scriptKindOf(fileName: string): ts.ScriptKind {
   return /\.tsx$/i.test(fileName) ? ts.ScriptKind.TSX :
     /\.jsx$/i.test(fileName) ? ts.ScriptKind.JSX :
@@ -72,7 +66,7 @@ export function transformSource(fileName: string, text: string, options?: Transf
     return errors.length;
   };
 
-  const transformer = transformerFactory(noProgram, undefined, { ts, addDiagnostic } as never);
+  const transformer = transformerFactory({ ts, addDiagnostic });
   const result = ts.transform(sourceFile, [transformer]);
   const transformed = result.transformed[0];
 

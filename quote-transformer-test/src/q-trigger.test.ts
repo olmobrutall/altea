@@ -78,11 +78,10 @@ filter(q((a: { age: number }) => any(q((b: { age: number }) => b.age > a.age))))
         assert.match(body, /db\.q\("select 1"\)/);
     });
 
-    test("no type information is asked for", () => {
+    test("a file that was only parsed is enough: there is no program", () => {
         const fileName = path.resolve(import.meta.dirname, "..", "__test__.ts");
         const file = ts.createSourceFile(fileName, HEADER + `filter(q((a: { age: number }) => a.age > 18));`, ts.ScriptTarget.ESNext, true);
-        const program = { getTypeChecker() { throw new Error("the checker was asked for"); }, getCompilerOptions: () => ({}) } as unknown as ts.Program;
-        const transformer = transformerFactory(program, undefined, { ts, addDiagnostic: () => 0 } as any);
+        const transformer = transformerFactory({ ts, addDiagnostic: () => 0 });
         const printed = ts.createPrinter().printFile(ts.transform(file, [transformer]).transformed[0]);
         assert.match(printed, /__quoted/);
     });

@@ -40,11 +40,6 @@ exports.transformSource = transformSource;
 exports.emitSource = emitSource;
 const ts = __importStar(require("typescript"));
 const transformerFactory_1 = __importDefault(require("./transformerFactory"));
-const noProgram = {
-    getTypeChecker() {
-        throw new Error("quote-transformer: transformSource has no type checker, so strict mode and the type trigger are not available");
-    },
-};
 function scriptKindOf(fileName) {
     return /\.tsx$/i.test(fileName) ? ts.ScriptKind.TSX :
         /\.jsx$/i.test(fileName) ? ts.ScriptKind.JSX :
@@ -71,7 +66,7 @@ function transformSource(fileName, text, options) {
         });
         return errors.length;
     };
-    const transformer = (0, transformerFactory_1.default)(noProgram, undefined, { ts, addDiagnostic });
+    const transformer = (0, transformerFactory_1.default)({ ts, addDiagnostic });
     const result = ts.transform(sourceFile, [transformer]);
     const transformed = result.transformed[0];
     try {

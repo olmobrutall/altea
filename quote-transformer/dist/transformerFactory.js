@@ -58,8 +58,8 @@ function resolveSourceLocation(fileName) {
     const rel = path.relative(pkg.dir, abs).split(path.sep).join('/');
     return { packageName: pkg.name, fileName: rel };
 }
-/** Changes string literal 'before' to 'after' */
-function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
+/** The rewrite as a TypeScript transformer. It reads syntax only: no program, no type checker. */
+function transformerFactory({ ts, addDiagnostic }) {
     // A lambda is quoted when it is the argument of `q`: `q(a => a.name)`. Nothing else is: the rule is
     // syntax, so no type information is needed. `q` is a global that is never called, because the call is
     // replaced here by the lambda carrying its expression tree.

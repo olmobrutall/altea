@@ -9,12 +9,6 @@ import type { ClientConfiguration, DeclarationFile } from "../data/EvalDtos";
 import { EvalModuleRegistry, type ResolvedImports } from "./EvalModuleRegistry";
 
 /**
- * The third argument ts-patch passes a transformer. Taken from the transformer's own signature rather
- * than imported, so altea-eval needs no direct dependency on ts-patch.
- */
-type TransformerExtras = Parameters<typeof quoteTransformer>[2];
-
-/**
  * The transformer ships as CommonJS, and Node's ESM interop makes a CJS module's `default` the whole
  * `module.exports` rather than its `default` property - so the import above lands on the NAMESPACE, not
  * the function, and calling it throws `quoteTransformer is not a function`. A bundler resolves the same
@@ -726,14 +720,13 @@ export namespace EvalCompiler {
         const source = program!.getSourceFile(virtualFile)!;
         const transformerDiagnostics: ts.Diagnostic[] = [];
 
-        // ts-patch hands a transformer the whole TransformerExtras; this one destructures just these two.
-        const extras = { ts, addDiagnostic: (d: ts.Diagnostic) => transformerDiagnostics.push(d) };
+        const host = { ts, addDiagnostic: (d: ts.Diagnostic) => { transformerDiagnostics.push(d); } };
 
         let output: string | undefined;
         const result = program!.emit(source,
             (fileName, text) => { if (fileName.endsWith(".js")) output = text; },
             undefined, false,
-            { before: [quoteTransformer(program!, undefined, extras as unknown as TransformerExtras)] });
+            { before: [quoteTransformer(host)] });
 
         const errors = formatDiagnostics(
             [...transformerDiagnostics, ...result.diagnostics]

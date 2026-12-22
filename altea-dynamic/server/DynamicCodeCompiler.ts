@@ -21,7 +21,7 @@ import type { CompileError, DynamicClientModule } from "../data/DynamicPanel";
 //      `__fileInfo`, rewrites `init()` / `registerEnum()` with their names, and turns a `@quoted` lambda
 //      into the expression TREE the LINQ provider needs. Generated code that skipped it would compile and
 //      then be invisible to reflection and unquotable in a query. Its factory takes a `ts.Program` and
-//      returns an ordinary `ts.TransformerFactory`, so it composes here exactly as it does under `tspc`;
+//      returns an ordinary `ts.TransformerFactory`, so it composes here exactly as it does under `tsc`;
 //   3. LOAD each emitted module so its top-level `registerType(...)` calls run, which is what puts the type
 //      in the reflection registries.
 //
@@ -36,11 +36,11 @@ import type { CompileError, DynamicClientModule } from "../data/DynamicPanel";
 //    what makes it share the SAME module instances as the rest of the server — Node keys its ESM cache by
 //    resolved URL, so the generated module's `@altea/altea/data/reflection` IS the one the process already
 //    holds. A second copy would register the new type into registries nobody reads.
-//  - the emit is ESM, exactly as the real build (`tspc`) emits it, and that is not a free choice: the
+//  - the emit is ESM, exactly as the real build (`tsc`) emits it, and that is not a free choice: the
 //    transformer SYNTHESISES import statements (for `field`, `registerType`, each Symbol class an
 //    `init()` names), and TypeScript's CommonJS module transform ELIDES a synthesised import it cannot
 //    tie back to a checker symbol — the generated module then loads and dies on `field is not defined`.
-//    Emitting ESM leaves those imports verbatim, which is why it works under tspc and must work the same
+//    Emitting ESM leaves those imports verbatim, which is why it works under tsc and must work the same
 //    way here.
 //  - a compile failure is DATA, not an exception: the caller stores it on the row and the panel shows it,
 //    exactly as Signum surfaces its Roslyn diagnostics.
@@ -312,7 +312,7 @@ export namespace DynamicCodeCompiler {
             let result: ts.EmitResult;
             try {
                 result = program.emit(source, (fileName, text) => { emitted.set(toTsPath(fileName), text); },
-                    undefined, false, transformers(program));
+                    undefined, false, transformers());
             } catch (e) {
                 // The quote-transformer THROWS on a misuse it detects (two registration decorators…).
                 errors.push({ fileName: relative(rootName), line: 0, sourceLine: "", message: e instanceof Error ? e.message : String(e) });
@@ -425,25 +425,21 @@ export namespace DynamicCodeCompiler {
     }
 
     /**
-     * The quote-transformer, as `tspc` applies it.
-     *
-     * Its factory is `(program, pluginConfig, { ts, addDiagnostic })` — ts-patch's shape — so the two extras
-     * are supplied here: the compiler instance (there must be exactly ONE, or the transformer's `ts.is*`
-     * checks meet nodes from a different copy) and a diagnostic sink. Diagnostics the transformer raises are
-     * surfaced through the emit result, so they reach the author like any other error.
+     * The quote-transformer. Its factory takes the compiler instance (there must be exactly ONE, or the
+     * transformer's `ts.is*` checks meet nodes from a different copy) and a diagnostic sink. Diagnostics
+     * the transformer raises are surfaced through the emit result, so they reach the author like any other
+     * error.
      */
-    function transformers(program: ts.Program): ts.CustomTransformers {
+    function transformers(): ts.CustomTransformers {
         // Required at call time, not at module load: the transformer is a devDependency of the workspace
         // and an app that never generates code should not need it resolvable.
         const factory = requireTransformerFactory();
-        return { before: [factory(program, undefined, { ts, addDiagnostic: () => { /* surfaced by emit */ } })] };
+        return { before: [factory({ ts, addDiagnostic: () => { /* surfaced by emit */ } })] };
     }
 
     /** Overridable so a host with a different build of the transformer can supply it. */
     export let requireTransformerFactory: () => (
-        program: ts.Program,
-        pluginConfig: unknown,
-        extras: { ts: typeof ts; addDiagnostic: (d: ts.Diagnostic) => void },
+        host: { ts: typeof ts; addDiagnostic: (d: ts.Diagnostic) => void },
     ) => ts.TransformerFactory<ts.SourceFile> = () => {
         // `createRequire`, not `require`: the workspace is ESM ("type": "module"), so a bare require is
         // undefined at runtime. Resolved from the CODE-GEN directory, i.e. through the app's own
