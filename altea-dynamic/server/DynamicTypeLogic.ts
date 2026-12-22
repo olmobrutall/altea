@@ -1,6 +1,6 @@
 import "@altea/altea/server/dynamicQuery/fluentIncludeQuery"; // FluentInclude.withQuery
 import "@altea/altea/server/fluentOperations"; // FluentInclude.withOperations
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import type { SchemaBuilder } from "@altea/altea/server/schema";
 import { table } from "@altea/altea/server/table";
 import { Administrator } from "@altea/altea/server/Administrator";

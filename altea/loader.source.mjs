@@ -96,7 +96,7 @@ function cacheSetup() {
     const transformer = path.dirname(require.resolve("quote-transformer/transformSource"));
     const stamp = ["transformSource.js", "transformerFactory.js", "quoteConverter.js"]
         .map(name => statSync(path.join(transformer, name)).mtimeMs)
-        .concat(require("typescript/package.json").version, statSync(fileURLToPath(import.meta.url)).mtimeMs)
+        .concat(require("@typescript/typescript6/package.json").version, statSync(fileURLToPath(import.meta.url)).mtimeMs)
         .join("|");
 
     const modules = path.join(process.cwd(), "node_modules");

@@ -1,7 +1,7 @@
 // Monaco ships its TypeScript worker as an ES module with no typings; these are the parts
 // altea.worker.ts extends.
 declare module "monaco-editor/esm/vs/language/typescript/ts.worker" {
-    import type * as typescript from "typescript";
+    import type * as typescript from "@typescript/typescript6";
 
     export class TypeScriptWorker {
         constructor(ctx: unknown, createData: unknown);

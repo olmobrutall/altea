@@ -1,6 +1,6 @@
 import { describe, test } from "vitest";
 import * as assert from 'node:assert/strict';
-import * as ts from 'typescript';
+import * as ts from '@typescript/typescript6';
 import * as fs from 'fs';
 import * as path from 'path';
 import transformerFactory from 'quote-transformer';

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import type { CompileError, DynamicClientModule } from "../data/DynamicPanel";
 
 // Port of Signum.Dynamic's `DynamicLogic.CompileDynamicCode` — the half that turns GENERATED SOURCE into

@@ -1,7 +1,7 @@
 # `q(…)`: quoting lambdas without type information
 
 Status: done on branch `ts7-q` for altea and one application, except the points under *Open*. ts-patch
-(`tspc`) is gone: the build is plain `tsc -b` and emits declarations only.
+(`tspc`) is gone: the build is plain `tsc -b` on TypeScript 7 and emits declarations only.
 It replaces the `$`-prefix design of branch `ts7`, which is kept for reference and not merged.
 
 ## The rule
@@ -82,7 +82,15 @@ reports the rest, because a missing `q` no longer compiles.
 Nothing runs compiled JavaScript. `tsc -b` is the type check and emits only the declarations the packages
 reference each other through (`emitDeclarationOnly` in `presets/base.json`); the transformer is not a
 compiler plugin any more, and the `ts-patch` dependency is removed. A forced build of the whole workspace
-takes about four minutes instead of fifteen to twenty.
+took about four minutes on TypeScript 6 instead of fifteen to twenty.
+
+**TypeScript 7.** `typescript` is 7.1.2 and is only the compiler: `tsc -b --force` over the application and
+everything it references takes about 20 seconds. Its package no longer has the JavaScript API of
+TypeScript 6, so the code that parses and emits with that API imports `@typescript/typescript6`
+(Microsoft's package of the 6.0 API): the quote-transformer, `transformSource` / `emitSource`, the runtime
+compilers (`EvalCompiler`, `DynamicCodeCompiler`, `DynamicTypeLogic`) and the Monaco worker's types. All of
+them resolve the same copy. Nothing had to change in the sources for the new compiler; the transformer's
+own tsconfig moved from `node10` to `node16` resolution, which TypeScript 7 no longer has.
 
 - `quote-transformer/transformSource`: `transformSource` (the rewrite as text to text, lines preserved,
   with a source map) and `emitSource` (TypeScript's per-file emit). The emit is TypeScript's and not the
@@ -118,6 +126,6 @@ With every package's `dist` deleted and rebuilt by `tsc -b` (1824 declaration fi
 - **Stored scripts.** Query source kept as data (eval, workflow, dynamic) is compiled at runtime against
   the same types, so a script that passes a bare lambda to a quoted parameter stops compiling until it is
   rewritten. Nothing migrates that data yet.
-- Not done: type checking with TypeScript 7 (nothing in the build depends on TypeScript 6 any more; the
-  TypeScript 6 package stays as the library `transformSource`, `emitSource` and the runtime compilers
-  parse and emit with), and the runtime compilers on `transpileModule`.
+- **Two compilers in a server.** The runtime compilers type-check stored scripts with the TypeScript 6
+  API, against declarations TypeScript 7 wrote. That works today; porting them and the transformer's
+  parser to the TypeScript 7 API is what would let `@typescript/typescript6` go.

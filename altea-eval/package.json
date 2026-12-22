@@ -29,7 +29,7 @@
     "@altea/altea": "workspace:*",
     "@altea/altea-auth": "workspace:*",
     "quote-transformer": "workspace:*",
-    "typescript": "*",
+    "@typescript/typescript6": "6.0.2",
     "@altea/altea-monaco": "workspace:*"
   }
 }

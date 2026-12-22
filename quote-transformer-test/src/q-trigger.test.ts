@@ -1,7 +1,7 @@
 import { describe, test } from "vitest";
 import * as assert from 'node:assert/strict';
 import * as path from 'path';
-import * as ts from 'typescript';
+import * as ts from '@typescript/typescript6';
 import transformerFactory from 'quote-transformer';
 import { transformWithDiagnostics, normalize } from './transform-utils';
 

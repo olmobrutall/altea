@@ -1,6 +1,6 @@
 import path from "node:path";
 import fs from "node:fs";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import quoteTransformerModule from "quote-transformer";
 import { HeavyProfiler } from "@altea/altea/server/profiler/heavyProfiler";
 import { EvalEmbedded, EvalMessage, type CompilationResult, type IEvalCompiler } from "../data/Eval";

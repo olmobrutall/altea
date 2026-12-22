@@ -1,4 +1,4 @@
-import type * as ts from 'typescript';
+import type * as ts from '@typescript/typescript6';
 import { QuoteError, getQuoteConverter } from './quoteConverter';
 
 // Minimal Node fs/path surface. This package has no @types/node (it had no Node

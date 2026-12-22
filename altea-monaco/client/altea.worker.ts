@@ -1,5 +1,5 @@
 import { initialize, TypeScriptWorker, ts as services } from "monaco-editor/esm/vs/language/typescript/ts.worker";
-import type * as T from "typescript";
+import type * as T from "@typescript/typescript6";
 import type { ClassInfo, DecoratorInfo, MemberInfo, NamespaceInfo, NamespaceMemberInfo, Span, SyntaxContext, TypeShape } from "./syntaxContext";
 
 // Monaco's TypeScript worker, extended. `customWorkerPath` would be the documented way, but it loads the

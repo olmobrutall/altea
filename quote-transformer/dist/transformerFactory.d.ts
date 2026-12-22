@@ -1,4 +1,4 @@
-import type * as ts from 'typescript';
+import type * as ts from '@typescript/typescript6';
 export interface QuoteTransformerHost {
     /** The compiler the nodes come from: there must be exactly one, or `ts.is*` meets nodes of another copy. */
     ts: typeof ts;

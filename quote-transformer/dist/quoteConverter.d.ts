@@ -1,4 +1,4 @@
-import type * as ts2 from 'typescript';
+import type * as ts2 from '@typescript/typescript6';
 export declare class QuoteError {
     node: ts2.Node;
     message: string;

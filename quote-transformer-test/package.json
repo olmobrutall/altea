@@ -9,7 +9,7 @@
   "dependencies": {
     "@types/node": "25.9.1",
     "quote-transformer": "workspace:*",
-    "typescript": "^6.0.3"
+    "@typescript/typescript6": "6.0.2"
   },
   "devDependencies": {
     "@altea/altea": "workspace:*"

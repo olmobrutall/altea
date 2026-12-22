@@ -1,4 +1,4 @@
-import * as ts from 'typescript';
+import * as ts from '@typescript/typescript6';
 import * as path from 'path';
 import transformerFactory from 'quote-transformer';
 import { transformSource as transformText } from 'quote-transformer/transformSource';

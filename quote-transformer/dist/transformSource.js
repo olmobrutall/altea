@@ -38,7 +38,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.transformSource = transformSource;
 exports.emitSource = emitSource;
-const ts = __importStar(require("typescript"));
+const ts = __importStar(require("@typescript/typescript6"));
 const transformerFactory_1 = __importDefault(require("./transformerFactory"));
 function scriptKindOf(fileName) {
     return /\.tsx$/i.test(fileName) ? ts.ScriptKind.TSX :
