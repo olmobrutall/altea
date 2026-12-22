@@ -73,9 +73,12 @@ export default function ChartRequestPage(): React.JSX.Element {
   if (cr == null)
     return <div className="m-3">Loading chart…</div>;
 
+  // Signum: the settings open only for an empty request; anything with a column to draw starts collapsed.
+  const isEmpty = cr.columns.every(c => c.token == null);
+
   return (
     <div className="m-3">
-      <ChartRequestView chartRequest={cr} userChart={userChart} searchOnLoad onChange={handleChange} />
+      <ChartRequestView chartRequest={cr} userChart={userChart} showChartSettings={isEmpty} searchOnLoad onChange={handleChange} />
     </div>
   );
 }
