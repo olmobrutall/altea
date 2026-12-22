@@ -10,11 +10,18 @@ import type { UpgradeContext } from "../UpgradeContext.ts";
 // missed does not compile ("… is not assignable to … { __quoted … }"): wrap it in `q(…)`.
 //
 // DELIBERATELY ROUGH — text only, no parser. It wraps a lambda written in place as an argument of
-//   - a method that only exists on altea types (`subCtx`, `token`, `executeUpdate`, `withUniqueIndex`…), anywhere;
+//   - a method that only exists on altea types (`subCtx`, `token`, `executeUpdate`, `withUniqueIndex`…), anywhere,
+//     also with type arguments (`@uniqueIndex<X>(a => …)`), and only the arguments that are quoted
+//     (`insertAfterLine(a => a.name, ctx => […])`: the first);
+//   - `expressions.register(…)`, `TypeConditionLogic.register(…)` and `new StateValidator(…)`;
 //   - a query operator that arrays also have (`filter`, `map`, `some`…), only in a chain that starts at
 //     `table(…)`, `view(…)` or a name that says query;
-//   - the key `property:`.
-// What it cannot see: a chain continued from a variable, a lambda with a block body (not quotable: the
+//   - a query operator in a chain that ends in something only a query has (`….map(a => a.id).toArray()`),
+//     or, inside a lambda already wrapped, in a chain that starts at a method (`o => o.details().some(d => …)`);
+//   - the keys `property:` and `canExecuteExpression:`.
+// A `q` too many is harmless — a quoted function is still the function — so the rules lean that way.
+// What it cannot see: a chain continued from a variable and not ended in the same statement, a lambda with
+// a block body (not quotable: the
 // transformer says so), and query source kept as DATA — a stored eval / workflow / dynamic script.
 //
 // `withQuoted` is gone: `q` also takes a function with one `return` (a member written in terms of `this`)
@@ -40,7 +47,27 @@ const ANYWHERE = ["subCtx", "token", "nicePropertyName", "niceName", "memberInfo
     "uniqueIndex", "vectorIndex", "fullTextIndex", "registerCustomLite", "registerCompile", "registerWithParameter",
     "fieldRoute", "ignoreFieldRoute", "propertyRoute", "tryPropertyRoute", "addLambda", "expandLite", "expandEntity",
     "orderByDescending", "thenBy", "thenByDescending", "unionBy", "exceptBy", "intersectBy", "asQuoted", "memberPath",
-    "updateSqlSync", "deleteSqlSync", "insertAfterLine"];
+    "updateSqlSync", "deleteSqlSync", "insertAfterLine", "insertBeforeLine", "removeLine", "replaceLine", "replaceAttributes",
+    "append", "tokenSequence", "tryAddLambda", "tryMemberInfo", "accessedFields", "accessedRoutes", "tryRoute", "countByState",
+    "columnNiceName", "columnRoute", "columnFieldInfo", "codeTab", "addExpressionSettings", "isExpressionVisible",
+    "withExpressionWithParameter", "addUniqueIndex", "getIndexWhere", "stdDev", "stdDevP",
+    // the test proxies of altea-playwright
+    "lineLocator", "waitVisible", "waitPresent", "waitNotVisible", "waitNotPresent", "subContainer", "autoLine", "enumLine",
+    "textBox", "textArea", "htmlEditor", "multiFile", "entityLine", "entityCombo", "entityDetail", "entityStrip",
+    "entityRepeater", "entityTabRepeater", "entityTable", "entityCheckboxList"];
+
+// Of these calls only the argument at this position is quoted; the others are functions that just run.
+const QUOTED_ARGUMENT: Record<string, number> = {
+    insertAfterLine: 0, insertBeforeLine: 0, removeLine: 0, replaceLine: 0, replaceAttributes: 0,
+    registerWithParameter: 2, registerCompile: 2,
+};
+
+// `register` and a constructor say nothing on their own, so they are matched with what they are called on.
+const QUALIFIED_CALLS: [RegExp, number][] = [
+    [/\bexpressions\s*\.\s*register\(/g, 1],
+    [/\bTypeConditionLogic\s*\.\s*register\(/g, 2],
+    [/\bnew\s+StateValidator\s*(?:<[^<>()]*>)?\(/g, 1],
+];
 
 const TERMINALS = ["toArray", "count", "some", "every", "includes", "min", "max", "sum", "avg", "minBy", "maxBy",
     "first", "firstOrNull", "last", "lastOrNull", "single", "singleOrNull", "executeDelete", "executeDeleteChunks",
@@ -52,9 +79,13 @@ const IN_A_QUERY = new Set([...TERMINALS, "filter", "map", "flatMap", "orderBy",
     "orderAlsoByKeys", "ofType", "cast", "expandLite", "expandEntity", "groupBy", "join", "innerJoin", "leftJoin",
     "rightJoin", "fullJoin"]);
 
-const ANYWHERE_CALL = new RegExp(String.raw`(?<![\w$])(?:${ANYWHERE.join("|")})\(`, "g");
-const PROPERTY_KEY = /(?<![\w$.])property\s*:\s*/g;
+const TYPE_ARGUMENTS = String.raw`(?:<(?:[^<>()]|<[^<>()]*>)*>)?`;
+const ANYWHERE_CALL = new RegExp(String.raw`(?<![\w$])(${ANYWHERE.join("|")})${TYPE_ARGUMENTS}\(`, "g");
+const PROPERTY_KEY = /(?<![\w$.])(?:property|canExecuteExpression)\s*:\s*/g;
 const ROOT = /\b(?:table|view|query|\w+Query)\b/g;
+const QUERY_ONLY = new Set(["toArray", "executeDelete", "executeDeleteChunks", "executeUpdate", "executeUpdatePart", "executeInsert"]);
+const OPERATOR_CALL = new RegExp(String.raw`\.\s*(?:${[...IN_A_QUERY].join("|")})\(`, "g");
+const METHOD_RESULT = /(?<![\w$.])[A-Za-z_$][\w$]*\s*\.\s*[A-Za-z_$][\w$]*\(\)/g;
 const NEXT_CALL = /^\s*!?\s*\??\.\s*([A-Za-z_]\w*)\(/;
 const LAMBDA_HEAD = /^\s*(?:async\s+)?(?:[A-Za-z_$][\w$]*|\((?:[^()]|\([^()]*\))*\))\s*=>\s*(?!\{)/;
 
@@ -81,13 +112,14 @@ export default class Upgrade_20261222_QuoteWithQ extends UpgradeBase {
 export function wrapQuotedLambdas(text: string): string {
     const wraps = new Map<number, number>();
 
-    const wrapArguments = (open: number): number => {
+    const wrapArguments = (open: number, only?: number): number => {
         const close = closing(text, open);
         if (close == -1)
             return -1;
-        for (let start = open + 1; start < close;) {
+        for (let start = open + 1, index = 0; start < close; index++) {
             const end = argumentEnd(text, start, close);
-            wrapLambda(start, end);
+            if (only == undefined || only == index)
+                wrapLambda(start, end);
             start = end + 1;
         }
         return close + 1;
@@ -100,29 +132,55 @@ export function wrapQuotedLambdas(text: string): string {
     };
 
     for (const call of text.matchAll(ANYWHERE_CALL))
-        wrapArguments(call.index + call[0].length - 1);
+        wrapArguments(call.index + call[0].length - 1, QUOTED_ARGUMENT[call[1]]);
+
+    for (const [pattern, only] of QUALIFIED_CALLS)
+        for (const call of text.matchAll(pattern))
+            wrapArguments(call.index + call[0].length - 1, only);
 
     for (const key of text.matchAll(PROPERTY_KEY)) {
         const start = key.index + key[0].length;
         wrapLambda(start, argumentEnd(text, start, text.length));
     }
 
-    for (const root of text.matchAll(ROOT)) {
-        let position = root.index + root[0].length;
-        if (text[position] === "(")
-            position = closing(text, position) + 1;
-
+    /** The opening brackets of the query operators chained from `position`, and whether one is query-only. */
+    const chain = (position: number): { opens: number[], queryOnly: boolean } => {
+        const opens: number[] = [];
+        let queryOnly = false;
         while (position > 0) {
             const call = NEXT_CALL.exec(text.slice(position, position + 200));
             if (call == null || !IN_A_QUERY.has(call[1]))
                 break;
-            position = wrapArguments(position + call[0].length - 1);
+            queryOnly ||= QUERY_ONLY.has(call[1]);
+            opens.push(position + call[0].length - 1);
+            position = closing(text, opens.at(-1)!) + 1;
         }
+        return { opens, queryOnly };
+    };
+
+    for (const root of text.matchAll(ROOT)) {
+        const position = root.index + root[0].length;
+        chain(text[position] === "(" ? closing(text, position) + 1 : position).opens.forEach(open => wrapArguments(open));
     }
 
+    for (const operator of text.matchAll(OPERATOR_CALL)) {
+        const found = chain(operator.index);
+        if (found.queryOnly)
+            found.opens.forEach(open => wrapArguments(open));
+    }
+
+    const wrapped = [...wraps];
+    for (const method of text.matchAll(METHOD_RESULT))
+        if (wrapped.some(([start, end]) => start < method.index && method.index < end))
+            chain(method.index + method[0].length).opens.forEach(open => wrapArguments(open));
+
+    // One wrap can be inside another, so each is two insertions at positions of the ORIGINAL text.
+    const insertions = [...wraps].flatMap(([start, end]) => [{ at: start, text: "q(" }, { at: end, text: ")" }])
+        .sort((a, b) => b.at - a.at);
+
     let result = text;
-    for (const [start, end] of [...wraps].sort((a, b) => b[0] - a[0]))
-        result = result.slice(0, start) + "q(" + result.slice(start, end) + ")" + result.slice(end);
+    for (const insertion of insertions)
+        result = result.slice(0, insertion.at) + insertion.text + result.slice(insertion.at);
     return result;
 }
 
