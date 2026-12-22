@@ -84,15 +84,35 @@ reference each other through (`emitDeclarationOnly` in `presets/base.json`); the
 compiler plugin any more, and the `ts-patch` dependency is removed. A forced build of the whole workspace
 took about four minutes on TypeScript 6 instead of fifteen to twenty.
 
-**TypeScript 7.** `typescript` is 7.1.2 and is only the compiler: `tsc -b --force` over the application and
-everything it references takes about 20 seconds. Its package no longer has the JavaScript API of
-TypeScript 6, so the code that parses and emits with that API imports `@typescript/typescript6`
-(Microsoft's package of the 6.0 API): the quote-transformer, `transformSource` / `emitSource`, the runtime
-compilers (`EvalCompiler`, `DynamicCodeCompiler`, `DynamicTypeLogic`) and the Monaco worker's types. All of
-them resolve the same copy. Nothing had to change in the sources for the new compiler; the transformer's
-own tsconfig moved from `node10` to `node16` resolution, which TypeScript 7 no longer has.
+**TypeScript 7 only.** `typescript` is 7.1.2, a native compiler driven through its API
+(`typescript/sync`, `typescript/ast`): one compiler process per process that needs one, started on first
+use. Everything is on it:
 
-- `quote-transformer/transformSource`: `transformSource` (the rewrite as text to text, lines preserved,
+- the type check, `tsc -b`: about 20 seconds, forced, for the application and all it references;
+- the quote-transformer, which parses with it and writes TEXT EDITS (below);
+- the emit of each file, `transpileModule`;
+- the runtime compilers, `EvalCompiler` and `DynamicCodeCompiler`, which build programs over files that
+  exist only in memory (the compiler reads them through filesystem callbacks), then rewrite and transpile.
+
+The TypeScript 6 package is gone from everything that runs. `@typescript/typescript6` remains as a
+development dependency of `altea-monaco`, for TYPES only: the editor's worker runs the TypeScript that
+Monaco bundles, and that one has the old API.
+
+**The transformer writes text.** `rewrite.ts` walks the parsed tree once, read-only, and returns
+insertions and replacements: `q(` becomes `Object.assign(`, the closing parenthesis becomes
+`, { __quoted: () => <tree> })`, `@field(…)` is written in front of a member, and so on. The quote tree is
+serialised directly. So there is no tree-to-tree transform, no printer and no diffing: what is not
+rewritten is byte for byte as written, a replacement keeps the line breaks of what it removes, and the
+only added line is the registrations at the end of the file. A file with none of the trigger words is
+not parsed at all.
+
+Against the previous transformer (TypeScript 6 trees, printed), over the 1843 source files of the
+workspace: 1691 give the same JavaScript; the other 152 differ in how TypeScript 7 emits (the order of
+the names imported from `react/jsx-runtime`, `import X from` for `import X, {} from`, its own class alias
+`X_1` in a few more places) and in comments, which a rewritten node now keeps. No line drift. Rewrite
+plus emit took 10.9 s where it took 21.4 s.
+
+- `quote-transformer` (an ES module): `transformSource` (the rewrite as text to text, lines preserved,
   with a source map) and `emitSource` (TypeScript's per-file emit). The emit is TypeScript's and not the
   bundler's because esbuild renames a class that refers to itself and leaves a decorated one anonymous,
   and altea reads class names at runtime.
@@ -105,15 +125,20 @@ own tsconfig moved from `node10` to `node16` resolution, which TypeScript 7 no l
 - `import.meta.url` is replaced by the URL that file would have, because packages find their resources by
   counting folders from `dist` (`dist/server/x.js` → `../../server/Icons`). This is a leftover: the paths
   could count from the source instead, but the deployed server bundle relies on today's depth.
-- The transformer is `transformerFactory({ ts, addDiagnostic })`, a plain TypeScript transformer factory.
-  The runtime compilers (`EvalCompiler`, `DynamicCodeCompiler`) call it the same way.
+- The runtime compilers call `transformSource` with their own compiler process, so a server runs one
+  per compiler and not one more for the rewrite. `EvalModuleRegistry` loads a workspace module from its
+  source, found through the package's `exports` like everywhere else.
 
 ## Verified
 
 With every package's `dist` deleted and rebuilt by `tsc -b` (1824 declaration files, no JavaScript):
 
 - `tsc -b` over every package: no errors.
-- Transformer tests: 78 passed, nine of them for the rule above.
+- Transformer tests: 77 passed, nine of them for the rule above.
+- Stored scripts: the application's 12 eval tests pass (type errors on the author's line, the import
+  allow-list, a lambda in a script lowered to SQL, validation on save, declarations for the editor).
+- Generated code: checked by hand with a scratch module — type errors, an unquotable lambda, implicit
+  imports, compile and load of an entity with its fields and a quoted lambda. It has no tests of its own.
 - altea core suite: 1716 passed, 20 skipped.
 - The other packages: 506 passed and the 3 machine-learning failures that were there before.
 - Client, server and terminal bundles build, with the same counts of quoted lambdas and field descriptors
@@ -126,6 +151,13 @@ With every package's `dist` deleted and rebuilt by `tsc -b` (1824 declaration fi
 - **Stored scripts.** Query source kept as data (eval, workflow, dynamic) is compiled at runtime against
   the same types, so a script that passes a bare lambda to a quoted parameter stops compiling until it is
   rewritten. Nothing migrates that data yet.
-- **Two compilers in a server.** The runtime compilers type-check stored scripts with the TypeScript 6
-  API, against declarations TypeScript 7 wrote. That works today; porting them and the transformer's
-  parser to the TypeScript 7 API is what would let `@typescript/typescript6` go.
+- **The bundled server and code compiled at runtime.** A stored script or a generated module imports
+  application and framework modules by path at runtime. Unbundled, the loader answers with the source and
+  the module is the one already loaded. In the single-file server bundle there is no loader and no
+  compiled JavaScript beside it any more, so such an import has nothing to load. Whether this worked from
+  the bundle before is not known; it has not been run.
+- **The native compiler in production.** The runtime compilers start TypeScript's native binary inside
+  the server, so the image needs the platform package of `typescript` at runtime. It is a dependency of
+  the packages that use it; the Docker build has not been run.
+- **A wrong option type crashes the compiler process** (a string where an enum number is expected), which
+  ends that API instance. The typed API prevents it; a host that builds options from data should validate.

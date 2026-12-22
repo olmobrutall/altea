@@ -33,6 +33,10 @@
     },
     "./loader.mjs": "./loader.mjs",
     "./register.source.mjs": "./register.source.mjs",
+    "./sourcePaths.mjs": {
+      "types": "./sourcePaths.d.mts",
+      "default": "./sourcePaths.mjs"
+    },
     "./vite.source.mjs": "./vite.source.mjs",
     "./vitest.shared.mjs": {
       "types": "./vitest.shared.d.mts",

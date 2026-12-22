@@ -282,7 +282,9 @@ Person.prototype.isMillenial = withQuoted(function (this: Person) {
     if (this.dateOfBirth == null)
         return false;
     return this.dateOfBirth.getFullYear() >= 1981;
-}, () => ((_this: ExParam) => ["=>", [_this], [">=", ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []], ["c", 1981]]])(["p", "_this"]));`
+}, () => ((_this: ExParam) => ["=>", [_this], [">=", ["()", [".", [".", _this, "dateOfBirth"], "getFullYear"], []], ["c", 1981]]])(["p", "_this"])
+
+);`
         );
     });
 

@@ -1,34 +1,33 @@
 import path from "node:path";
 import fs from "node:fs";
-import ts from "@typescript/typescript6";
-import quoteTransformerModule from "quote-transformer";
+import * as ast from "typescript/ast";
+import { serverFS } from "typescript/fs";
+import {
+    API, DiagnosticCategory, ModuleKind, ModuleResolutionKind, ScriptTarget,
+    type ModuleResolver, type Program, type RawCompilerOptions,
+} from "typescript/sync";
+import { transformSource } from "quote-transformer";
 import { HeavyProfiler } from "@altea/altea/server/profiler/heavyProfiler";
 import { EvalEmbedded, EvalMessage, type CompilationResult, type IEvalCompiler } from "../data/Eval";
 import { EvalImports, type ModuleImport } from "../data/EvalImports";
 import type { ClientConfiguration, DeclarationFile } from "../data/EvalDtos";
 import { EvalModuleRegistry, type ResolvedImports } from "./EvalModuleRegistry";
 
-/**
- * The transformer ships as CommonJS, and Node's ESM interop makes a CJS module's `default` the whole
- * `module.exports` rather than its `default` property - so the import above lands on the NAMESPACE, not
- * the function, and calling it throws `quoteTransformer is not a function`. A bundler resolves the same
- * import to the function directly, hence the fallback.
- */
-const quoteTransformer = (quoteTransformerModule as unknown as
-    { default?: typeof quoteTransformerModule }).default ?? quoteTransformerModule;
-
 // Compiling a stored script is FOUR passes:
 //
-//   1. TYPE-CHECK the generated module with `ts.createProgram` over the app's own compilerOptions, so an
+//   1. TYPE-CHECK the generated module with a TypeScript program over the app's own compilerOptions, so an
 //      author gets real diagnostics ("Property 'foo' does not exist on type 'OrderEntity'") against the
 //      real `.d.ts` of every package the configuration allows.
 //   2. RESOLVE the names that pass could not find against the LAZY half of the configuration, write the
 //      imports for them, and check again. This is what makes most scripts import-free.
-//   3. EMIT through that same program, with the quote transformer as a `before` transformer. The
-//      transformer is type-driven, so it needs the checker: this is what makes a query written in a
-//      stored script (`table(X).filter(x => ...)`) lower to SQL like one written in a source file.
-//   4. Lower the emitted ESM to CommonJS (`ts.transpileModule`, a purely syntactic step), load the
-//      modules it requires, and run it with `new Function(exports, require, module, ...)`.
+//   3. REWRITE the text with the quote transformer: this is what makes a query written in a stored
+//      script (`table(X).filter(q(x => ...))`) lower to SQL like one written in a source file.
+//   4. TRANSPILE the result to CommonJS (a purely syntactic step), load the modules it requires, and run
+//      it with `new Function(exports, require, module, ...)`.
+//
+// TypeScript is the native compiler, driven through its API: one process per server, started by the
+// first compilation. The generated file never exists on disk; the compiler asks for it through the
+// filesystem callbacks below.
 //
 // The configuration (data/EvalImports) is BOTH SIDES of the same list: what a generated import may name,
 // and what `require` will answer with. Every specifier a script writes is checked BY NAME (see
@@ -52,13 +51,18 @@ export interface EvalCompilerOptions {
      */
     baseDirectory: string;
     /** Overrides merged over the defaults below (which mirror altea's tsconfig.base). */
-    compilerOptions?: ts.CompilerOptions;
+    compilerOptions?: RawCompilerOptions;
 }
 
 export namespace EvalCompiler {
 
     let options: EvalCompilerOptions | undefined;
-    let program: ts.Program | undefined;
+    let typescript: API | undefined;
+    let program: Program | undefined;
+    let moduleResolver: { resolver: ModuleResolver; entries: number } | undefined;
+
+    /** The location of one diagnostic in the generated module, whoever raised it. */
+    interface EvalDiagnostic { code: number; start: number; length: number; message: string; source?: string }
 
     /** The app's own package name, read once — see {@link EvalModuleRegistry.ResolveContext}. */
     let appPackageName: string | undefined;
@@ -88,28 +92,73 @@ export namespace EvalCompiler {
      * script reads like the rest of the codebase. `skipLibCheck` keeps the check to the ONE file that
      * matters; `types: []` keeps `@types/node` out unless the app asks for it.
      */
-    function defaultCompilerOptions(): ts.CompilerOptions {
+    function defaultCompilerOptions(): RawCompilerOptions {
         return {
-            target: ts.ScriptTarget.ES2022,
+            target: ScriptTarget.ES2022,
             lib: ["lib.es2022.d.ts", "lib.esnext.disposable.d.ts"],
-            module: ts.ModuleKind.ESNext,
-            moduleResolution: ts.ModuleResolutionKind.Bundler,
+            module: ModuleKind.ESNext,
+            moduleResolution: ModuleResolutionKind.Bundler,
             strict: true,
             strictPropertyInitialization: false,
             experimentalDecorators: true,
             esModuleInterop: true,
             skipLibCheck: true,
-            // NOT `noEmit`: the script is emitted BY THE PROGRAM so the quote transformer can run with a
-            // type checker (see `emit`). Declarations and source maps are dead weight here.
-            noEmit: false,
-            declaration: false,
-            sourceMap: false,
-            inlineSourceMap: false,
+            // The program only checks: the JavaScript comes from the rewritten text (see `emit`).
+            noEmit: true,
             types: [],
         };
     }
 
+    /** The compiler process, started on first use. It reads the generated files out of `virtualFiles`. */
+    function compilerApi(): API {
+        return typescript ??= new API({
+            cwd: options!.baseDirectory,
+            fs: {
+                readFile: fileName => virtualFiles.get(fileName) ?? serverFS.useOS,
+                fileExists: fileName => virtualFiles.has(fileName) ? true : serverFS.useOS,
+                directoryExists: serverFS.useOS,
+                getAccessibleEntries: serverFS.useOS,
+                realpath: serverFS.useOS,
+                stat: serverFS.useOS,
+                writeFile: serverFS.noop,
+                removeFile: serverFS.noop,
+            },
+        });
+    }
+
+    function settings(): RawCompilerOptions {
+        return { ...defaultCompilerOptions(), ...options!.compilerOptions };
+    }
+
+    /**
+     * A registered `typesPath` wins over normal resolution: it is how an APP points at its own modules,
+     * which TypeScript cannot find on its own (an app is not installed as a package).
+     */
+    function resolver(): ModuleResolver {
+        if (moduleResolver != null && moduleResolver.entries === typesBySpecifier.size)
+            return moduleResolver.resolver;
+
+        moduleResolver?.resolver.dispose();
+        moduleResolver = {
+            entries: typesBySpecifier.size,
+            resolver: compilerApi().createModuleResolver(settings(), {
+                moduleResolutions: {
+                    fallback: "resolve",
+                    entries: [...typesBySpecifier].map(([moduleName, resolvedFileName]) =>
+                        ({ moduleName, result: { resolvedFileName: toTsPath(resolvedFileName) } })),
+                },
+            }),
+        };
+        return moduleResolver.resolver;
+    }
+
+    function createProgram(rootFile: string): Program {
+        return compilerApi().createProgram([rootFile], settings(), { moduleResolver: resolver() });
+    }
+
     export function configure(opts: EvalCompilerOptions): void {
+        typescript?.close();
+        typescript = undefined;
         options = opts;
         // FORWARD slashes: TypeScript normalises every path it handles, so a Windows `path.join` result
         // would never match the file name the program hands back to `getSourceFile`.
@@ -163,8 +212,10 @@ export namespace EvalCompiler {
     export function invalidate(): void {
         virtualFiles.clear();
         typesBySpecifier.clear();
-        sourceFileCache.clear();
+        program?.dispose();
         program = undefined;
+        moduleResolver?.resolver.dispose();
+        moduleResolver = undefined;
         generation++;
     }
 
@@ -237,11 +288,11 @@ export namespace EvalCompiler {
             if (errors != null)
                 return { compilationErrors: errors };
 
-            const emitted = emit(text, lines);
-            if (typeof emitted !== "string")
-                return { compilationErrors: emitted.errors };
+            const rewritten = rewrite(text, lines);
+            if (typeof rewritten !== "string")
+                return { compilationErrors: rewritten.errors };
 
-            return { algorithm: await evaluate<F>(emitted, resolved) };
+            return { algorithm: await evaluate<F>(rewritten, resolved) };
         }
         catch (e) {
             return { compilationErrors: e instanceof Error ? e.message : String(e) };
@@ -284,18 +335,13 @@ export namespace EvalCompiler {
 
     // ---- 1. Type-check -----------------------------------------------------------------------------------
 
-    interface Checked { source: ts.SourceFile; text: string; diagnostics: readonly ts.Diagnostic[] }
+    interface Checked { text: string; diagnostics: readonly EvalDiagnostic[] }
 
     function check(text: string, resolved: ResolvedImports): Checked {
         virtualFiles.set(virtualFile, text);
 
-        const settings = { ...defaultCompilerOptions(), ...options!.compilerOptions };
-        program = ts.createProgram({
-            rootNames: [virtualFile],
-            options: settings,
-            host: createHost(settings),
-            oldProgram: program,
-        });
+        program?.dispose();
+        program = createProgram(virtualFile);
 
         const source = program.getSourceFile(virtualFile);
         if (source == null)
@@ -304,16 +350,18 @@ export namespace EvalCompiler {
         const disallowed = disallowedImports(source, resolved);
         const named = new Set(disallowed.map(d => d.source));
 
+        const compiler: EvalDiagnostic[] = [...program.getSyntacticDiagnostics(virtualFile), ...program.getSemanticDiagnostics(virtualFile)]
+            .filter(d => d.category === DiagnosticCategory.Error)
+            .map(d => ({ code: d.code, start: d.pos, length: d.end - d.pos, message: d.text }));
+
         const diagnostics = [
             ...disallowed,
-            ...program.getSyntacticDiagnostics(source),
-            ...program.getSemanticDiagnostics(source),
-        ].filter(d => d.category === ts.DiagnosticCategory.Error
             // "Cannot find module 'X'" about a module we have already refused by name is the same
             // complaint twice; the one that says WHY survives.
-            && !(d.code === 2307 && named.has(moduleNameOf(d))));
+            ...compiler.filter(d => !(d.code === 2307 && named.has(moduleNameOf(d)))),
+        ];
 
-        return { source, text, diagnostics };
+        return { text, diagnostics };
     }
 
     /**
@@ -328,33 +376,32 @@ export namespace EvalCompiler {
      * Type-only imports count. They load nothing, but the configuration decides what is VISIBLE as much as
      * what is callable.
      */
-    function disallowedImports(source: ts.SourceFile, resolved: ResolvedImports): ts.Diagnostic[] {
+    function disallowedImports(source: ast.SourceFile, resolved: ResolvedImports): EvalDiagnostic[] {
         const allowed = [...resolved.bySpecifier.keys()].sort().join(", ");
-        const out: ts.Diagnostic[] = [];
+        const out: EvalDiagnostic[] = [];
 
-        const report = (literal: ts.StringLiteralLike): void => {
+        const report = (literal: ast.Node): void => {
+            if (!ast.isStringLiteral(literal) && !ast.isNoSubstitutionTemplateLiteral(literal))
+                return;
             if (resolved.bySpecifier.has(literal.text))
                 return;
+            const start = literal.getStart(source);
             out.push({
-                category: ts.DiagnosticCategory.Error,
                 code: NOT_ALLOWED,
-                file: source,
-                start: literal.getStart(source),
-                length: literal.getWidth(source),
-                messageText: EvalMessage.TheModule0IsNotAllowed1.niceToString(literal.text, allowed),
+                start,
+                length: literal.end - start,
+                message: EvalMessage.TheModule0IsNotAllowed1.niceToString(literal.text, allowed),
                 source: literal.text,
             });
         };
 
-        const visit = (node: ts.Node): void => {
-            if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
-                && node.moduleSpecifier != null && ts.isStringLiteralLike(node.moduleSpecifier))
+        const visit = (node: ast.Node): void => {
+            if ((ast.isImportDeclaration(node) || ast.isExportDeclaration(node)) && node.moduleSpecifier != null)
                 report(node.moduleSpecifier);
-            else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
-                && node.arguments.length > 0 && ts.isStringLiteralLike(node.arguments[0]))
+            else if (ast.isCallExpression(node) && node.expression.kind === ast.SyntaxKind.ImportKeyword && node.arguments.length > 0)
                 report(node.arguments[0]);
 
-            ts.forEachChild(node, visit);
+            node.forEachChild(visit);
         };
         visit(source);
 
@@ -383,7 +430,7 @@ export namespace EvalCompiler {
         // identifier, so the name is read off the source rather than scraped out of the message.
         const names = new Set<string>();
         for (const d of checked.diagnostics)
-            if ((d.code === 2304 || d.code === 2552) && d.start != null && d.length != null)
+            if (d.code === 2304 || d.code === 2552)
                 names.add(checked.text.substr(d.start, d.length));
 
         const grouped = new Map<string, string[]>();
@@ -404,16 +451,16 @@ export namespace EvalCompiler {
     // ---- Diagnostics -------------------------------------------------------------------------------------
 
     /** The specifier a "cannot find module" diagnostic is about, out of its own message. */
-    function moduleNameOf(d: ts.Diagnostic): string | undefined {
-        return /'([^']+)'/.exec(ts.flattenDiagnosticMessageText(d.messageText, " "))?.[1];
+    function moduleNameOf(d: EvalDiagnostic): string | undefined {
+        return /'([^']+)'/.exec(d.message)?.[1];
     }
 
     /**
      * Diagnostics as the AUTHOR sees them: the line number is the one in the editor rather than the one in
      * the generated module, and the offending source line is quoted underneath. Shared by the type-check
-     * pass and by the emit pass, whose quote-transformer errors arrive through `addDiagnostic`.
+     * pass and by the rewrite pass.
      */
-    function formatDiagnostics(diagnostics: readonly ts.Diagnostic[], code: string,
+    function formatDiagnostics(diagnostics: readonly EvalDiagnostic[], code: string,
         lines: ScriptLines): string | null {
 
         if (diagnostics.length === 0)
@@ -421,9 +468,8 @@ export namespace EvalCompiler {
 
         const text = code.split("\n");
         const formatted = diagnostics.map(d => {
-            const generatedLine = d.file == null || d.start == null ? 0
-                : d.file.getLineAndCharacterOfPosition(d.start).line;
-            const message = ts.flattenDiagnosticMessageText(d.messageText, "\n");
+            const generatedLine = code.slice(0, d.start).split("\n").length - 1;
+            const message = d.message;
             const scriptLine = authorLine(generatedLine, lines);
             const quoted = "\n" + (text[generatedLine] ?? "");
 
@@ -453,62 +499,6 @@ export namespace EvalCompiler {
         return lines.hoistedAt[index] ?? null;
     }
 
-    // ---- The compiler host -------------------------------------------------------------------------------
-
-    const sourceFileCache = new Map<string, ts.SourceFile>();
-
-    function createHost(settings: ts.CompilerOptions): ts.CompilerHost {
-        const base = ts.createCompilerHost(settings, true);
-
-        return {
-            ...base,
-            getSourceFile: (fileName, languageVersion, onError, shouldCreate) => {
-                const virtual = virtualFiles.get(fileName);
-                if (virtual != null)
-                    return ts.createSourceFile(fileName, virtual, languageVersion, true);
-
-                // Cache the real source files across compiles: the FIRST check pays for the whole `.d.ts`
-                // graph the configuration pulls in; every later one only re-parses the generated file.
-                const hit = sourceFileCache.get(fileName);
-                if (hit != null)
-                    return hit;
-
-                const file = base.getSourceFile(fileName, languageVersion, onError, shouldCreate);
-                if (file != null)
-                    sourceFileCache.set(fileName, file);
-                return file;
-            },
-            fileExists: fileName => virtualFiles.has(fileName) || base.fileExists(fileName),
-            readFile: fileName => virtualFiles.get(fileName) ?? base.readFile(fileName),
-            getCurrentDirectory: () => toTsPath(options!.baseDirectory),
-            writeFile: () => { /* captured per emit */ },
-            resolveModuleNameLiterals: (literals, containingFile, redirected, compilerOptions) =>
-                literals.map(literal =>
-                    resolveOne(literal.text, containingFile, compilerOptions, base, redirected)),
-        };
-    }
-
-    function resolveOne(specifier: string, containingFile: string, compilerOptions: ts.CompilerOptions,
-        host: ts.CompilerHost, redirected: ts.ResolvedProjectReference | undefined,
-    ): ts.ResolvedModuleWithFailedLookupLocations {
-
-        // A registered `typesPath` wins: it is how an APP points at its own modules, which TypeScript
-        // cannot find on its own (an app is not installed as a package).
-        const typesPath = typesBySpecifier.get(specifier);
-        if (typesPath != null) {
-            return {
-                resolvedModule: {
-                    resolvedFileName: typesPath,
-                    extension: typesPath.endsWith(".d.ts") ? ts.Extension.Dts : ts.Extension.Ts,
-                    isExternalLibraryImport: false,
-                },
-            };
-        }
-
-
-        return ts.resolveModuleName(specifier, containingFile, compilerOptions, host, undefined, redirected);
-    }
-
     // ---- Module discovery --------------------------------------------------------------------------------
 
     /**
@@ -531,23 +521,27 @@ export namespace EvalCompiler {
                 .map((m, i) => `import * as __m${i} from "${m.specifier}";`)
                 .join("\n") + "\nexport { };\n");
 
-            const settings = { ...defaultCompilerOptions(), ...options!.compilerOptions };
-            const host = createHost(settings);
-            const discovery = ts.createProgram({ rootNames: [discoveryFile], options: settings, host });
-            const checker = discovery.getTypeChecker();
+            const discovery = createProgram(discoveryFile);
+            try {
+                const checker = discovery.getProject().checker;
+                const containing = toTsPath(options!.baseDirectory);
 
-            const result = new Map<string, readonly string[]>();
-            for (const m of modules) {
-                const file = resolveOne(m.specifier, discoveryFile, settings, host, undefined)
-                    .resolvedModule?.resolvedFileName;
-                const source = file == null ? undefined : discovery.getSourceFile(file);
-                const symbol = source == null ? undefined : checker.getSymbolAtLocation(source);
+                const result = new Map<string, readonly string[]>();
+                for (const m of modules) {
+                    const file = typesBySpecifier.get(m.specifier)
+                        ?? resolver().resolveModuleName(m.specifier, containing).resolvedModule?.resolvedFileName;
+                    const source = file == null ? undefined : discovery.getSourceFile(toTsPath(file));
+                    const symbol = source == null ? undefined : checker.getSymbolAtLocation(source);
 
-                result.set(m.specifier, symbol == null ? []
-                    : checker.getExportsOfModule(symbol).map(s => s.getName()));
+                    result.set(m.specifier, symbol == null ? []
+                        : checker.getExportsOfModule(symbol).map(s => s.name));
+                }
+
+                return result;
             }
-
-            return result;
+            finally {
+                discovery.dispose();
+            }
         }
         finally {
             virtualFiles.delete(discoveryFile);
@@ -603,26 +597,25 @@ export namespace EvalCompiler {
                 .map((s, i) => `import * as __m${i} from "${s}";`)
                 .join("\n") + "\nexport { };\n");
 
-            const settings = { ...defaultCompilerOptions(), ...options.compilerOptions };
-            const program = ts.createProgram({
-                rootNames: [discoveryFile],
-                options: settings,
-                host: createHost(settings),
-            });
+            const closure = createProgram(discoveryFile);
+            try {
+                const files: DeclarationFile[] = [];
+                for (const fileName of closure.getSourceFileNames()) {
+                    if (!fileName.endsWith(".d.ts") || isDefaultLibrary(fileName))
+                        continue;       // the editor ships TypeScript's own libs
 
-            const files: DeclarationFile[] = [];
-            for (const source of program.getSourceFiles()) {
-                if (!source.fileName.endsWith(".d.ts") || program.isSourceFileDefaultLibrary(source))
-                    continue;       // the editor ships TypeScript's own libs
+                    const path = clientPath(fileName);
+                    if (path == null || have.has(path) || isAmbientPlumbing(path))
+                        continue;
 
-                const path = clientPath(source.fileName);
-                if (path == null || have.has(path) || isAmbientPlumbing(path))
-                    continue;
+                    files.push({ path, content: fs.readFileSync(fileName, "utf8") });
+                }
 
-                files.push({ path, content: source.text });
+                return files;
             }
-
-            return files;
+            finally {
+                closure.dispose();
+            }
         }
         finally {
             virtualFiles.delete(discoveryFile);
@@ -659,6 +652,11 @@ export namespace EvalCompiler {
 
     /** The directory the editor pretends the script lives in. Relative specifiers resolve from here. */
     export const CLIENT_ROOT = "file:///eval";
+
+    /** One of the compiler's own `lib.*.d.ts`, which sit in its package and nowhere else. */
+    function isDefaultLibrary(fileName: string): boolean {
+        return /\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?(?:typescript|@typescript\/[^/]+)\/(?:lib\/|.*\/)?lib\.[^/]*\.d\.ts$/.test(toTsPath(fileName));
+    }
 
     /**
      * Declarations the editor is not sent.
@@ -702,63 +700,38 @@ export namespace EvalCompiler {
         return found;
     }
 
-    // ---- 3. Emit through the program, with the quote transformer -----------------------------------------
+    // ---- 3. Rewrite ----------------------------------------------------------------------------------------
 
     /**
-     * The script is emitted BY THE PROGRAM, with the quote transformer, so the `q(…)` lambdas of a stored
-     * script carry their expression trees and can lower to SQL. The transformer no longer needs the type
-     * checker (it quotes what is written inside `q(…)`), so `ts.transpileModule` with the same transformer
-     * would do; the program is used because the check pass has already built it.
-     *
-     * The output is ESM (the program's `module` setting); lowering it to CommonJS is a separate, purely
-     * syntactic step in {@link evaluate}.
-     *
-     * A transformer error (an expression a quoted lambda cannot express) arrives through `addDiagnostic`
-     * and is reported exactly like a type error, at the line the AUTHOR sees.
+     * The quote rewrite, as text: the `q(…)` lambdas of a stored script get their expression trees, so a
+     * query written in one can lower to SQL. An expression a quoted lambda cannot express is reported
+     * exactly like a type error, at the line the AUTHOR sees.
      */
-    function emit(code: string, lines: ScriptLines): string | { errors: string } {
-        const source = program!.getSourceFile(virtualFile)!;
-        const transformerDiagnostics: ts.Diagnostic[] = [];
+    function rewrite(code: string, lines: ScriptLines): string | { errors: string } {
+        const rewritten = transformSource(virtualFile, code, compilerApi());
 
-        const host = { ts, addDiagnostic: (d: ts.Diagnostic) => { transformerDiagnostics.push(d); } };
-
-        let output: string | undefined;
-        const result = program!.emit(source,
-            (fileName, text) => { if (fileName.endsWith(".js")) output = text; },
-            undefined, false,
-            { before: [quoteTransformer(host)] });
-
-        const errors = formatDiagnostics(
-            [...transformerDiagnostics, ...result.diagnostics]
-                .filter(d => d.category === ts.DiagnosticCategory.Error),
-            code, lines);
-
-        if (errors != null)
-            return { errors };
-
-        if (output == null)
-            return { errors: "The eval produced no JavaScript output" };
-
-        return output;
+        const errors = formatDiagnostics(rewritten.errors, code, lines);
+        return errors != null ? { errors } : rewritten.code;
     }
 
     // ---- 4. Run ------------------------------------------------------------------------------------------
 
-    async function evaluate<F>(esm: string, resolved: ResolvedImports): Promise<F> {
-        // ESM to CommonJS, so `require` can answer from the configuration. Purely syntactic (no
-        // resolution, no checker), which is what `transpileModule` is genuinely good for.
-        const js = ts.transpileModule(esm, {
+    async function evaluate<F>(typeScript: string, resolved: ResolvedImports): Promise<F> {
+        // TypeScript to CommonJS, so `require` can answer from the configuration. Purely syntactic (no
+        // resolution, no checker), and it drops an import that is only used as a type.
+        const js = compilerApi().transpileModule(typeScript, {
             compilerOptions: {
-                target: ts.ScriptTarget.ES2022,
-                module: ts.ModuleKind.CommonJS,
+                target: ScriptTarget.ES2022,
+                module: ModuleKind.CommonJS,
                 esModuleInterop: true,
+                experimentalDecorators: true,
             },
             fileName: virtualFile,
         }).outputText;
 
         // Load exactly what the emitted module asks for, and no more. An import used only in type position
-        // was elided by the emit, so a script that merely NAMES an entity costs nothing at run time — which
-        // is the whole of "lazy": the module graph a configuration describes is never loaded wholesale.
+        // was dropped by the transpile, so a script that merely NAMES an entity costs nothing at run time —
+        // which is the whole of "lazy": the module graph a configuration describes is never loaded wholesale.
         const values = new Map<string, unknown>();
         for (const specifier of requiredSpecifiers(js)) {
             const m = resolved.bySpecifier.get(specifier);

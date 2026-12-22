@@ -1,8 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
-import ts from "@typescript/typescript6";
+import * as ast from "typescript/ast";
+import { serverFS } from "typescript/fs";
+import {
+    API, DiagnosticCategory, ModuleKind, ModuleResolutionKind, ScriptTarget, SymbolFlags,
+    type Diagnostic, type Program, type RawCompilerOptions,
+} from "typescript/sync";
+import { transformSource } from "quote-transformer";
 import type { CompileError, DynamicClientModule } from "../data/DynamicPanel";
 
 // Port of Signum.Dynamic's `DynamicLogic.CompileDynamicCode` — the half that turns GENERATED SOURCE into
@@ -15,13 +20,12 @@ import type { CompileError, DynamicClientModule } from "../data/DynamicPanel";
 //
 //   1. WRITE the generated `.ts` files into a CodeGen directory (readable, diffable, in source control if
 //      the app wants — Signum's whole reason for generating source rather than building types in memory);
-//   2. COMPILE them with `ts.createProgram` + `program.emit`, **with the quote-transformer applied as a
-//      custom transformer**. This is what makes generated code a first-class altea citizen: the
-//      transformer is what synthesises `@field({ typeName … })` from a type annotation, stamps
-//      `__fileInfo`, rewrites `init()` / `registerEnum()` with their names, and turns a `@quoted` lambda
-//      into the expression TREE the LINQ provider needs. Generated code that skipped it would compile and
-//      then be invisible to reflection and unquotable in a query. Its factory takes a `ts.Program` and
-//      returns an ordinary `ts.TransformerFactory`, so it composes here exactly as it does under `tsc`;
+//   2. COMPILE them: type-check with a TypeScript program, then **rewrite each module with the
+//      quote-transformer** and transpile it. The rewrite is what makes generated code a first-class altea
+//      citizen: it writes `@field({ typeName … })` from a type annotation, stamps `__fileInfo`, completes
+//      `init()` / `registerEnum()` with their names, and turns a `q(…)` lambda into the expression TREE the
+//      LINQ provider needs. Generated code that skipped it would compile and then be invisible to
+//      reflection and unquotable in a query. It is the same text rewrite every source file goes through;
 //   3. LOAD each emitted module so its top-level `registerType(...)` calls run, which is what puts the type
 //      in the reflection registries.
 //
@@ -36,12 +40,8 @@ import type { CompileError, DynamicClientModule } from "../data/DynamicPanel";
 //    what makes it share the SAME module instances as the rest of the server — Node keys its ESM cache by
 //    resolved URL, so the generated module's `@altea/altea/data/reflection` IS the one the process already
 //    holds. A second copy would register the new type into registries nobody reads.
-//  - the emit is ESM, exactly as the real build (`tsc`) emits it, and that is not a free choice: the
-//    transformer SYNTHESISES import statements (for `field`, `registerType`, each Symbol class an
-//    `init()` names), and TypeScript's CommonJS module transform ELIDES a synthesised import it cannot
-//    tie back to a checker symbol — the generated module then loads and dies on `field is not defined`.
-//    Emitting ESM leaves those imports verbatim, which is why it works under tsc and must work the same
-//    way here.
+//  - the emit is ESM, as the application's own modules are: a generated module is loaded with `import()`
+//    and shares module instances with the rest of the server only as an ES module.
 //  - a compile failure is DATA, not an exception: the caller stores it on the row and the panel shows it,
 //    exactly as Signum surfaces its Roslyn diagnostics.
 //  - generated code runs IN PROCESS with the server's rights, as Signum's Roslyn-compiled C# does. There is
@@ -83,7 +83,7 @@ export interface DynamicCodeCompilerOptions {
      */
     typesRoots?: { [packageName: string]: string };
     /** Merged over the defaults, which mirror altea's `presets/base.json`. */
-    compilerOptions?: ts.CompilerOptions;
+    compilerOptions?: RawCompilerOptions;
 }
 
 export type { CompileError };
@@ -118,12 +118,44 @@ export namespace DynamicCodeCompiler {
 
     let options: DynamicCodeCompilerOptions | undefined;
 
-    /** Cached across compiles: the FIRST one pays for the whole `.d.ts` graph (Roslyn's MetadataReferences). */
-    const sourceFileCache = new Map<string, ts.SourceFile>();
+    // TypeScript is the native compiler, driven through its API: one process, started by the first
+    // compilation. The generated modules are read out of `contents` through the filesystem callbacks, so
+    // `check` compiles without writing anything.
+    let typescript: API | undefined;
+    let contents = new Map<string, string>();
 
     export function configure(opts: DynamicCodeCompilerOptions): void {
+        typescript?.close();
+        typescript = undefined;
         options = opts;
     }
+
+    function compilerApi(): API {
+        const directory = toTsPath(options!.codeGenDirectory);
+        return typescript ??= new API({
+            cwd: options!.codeGenDirectory,
+            fs: {
+                readFile: fileName => contents.get(fileName) ?? serverFS.useOS,
+                fileExists: fileName => contents.has(fileName) ? true : serverFS.useOS,
+                // The code-gen directory exists for the compiler even before anything was written to it.
+                directoryExists: directoryName => directoryName === directory ? true : serverFS.useOS,
+                getAccessibleEntries: serverFS.useOS,
+                realpath: serverFS.useOS,
+                stat: serverFS.useOS,
+                writeFile: serverFS.noop,
+                removeFile: serverFS.noop,
+            },
+        });
+    }
+
+    /** A source file parsed on its own, for code that only reads its shape. Valid inside `read`. */
+    export function parse<T>(fileName: string, text: string, read: (source: ast.SourceFile) => T): T {
+        using lease = (typescript ?? parser()).createSourceFile(fileName, text);
+        return read(lease.sourceFile);
+    }
+
+    let parserApi: API | undefined;
+    const parser = (): API => options != null ? compilerApi() : parserApi ??= new API();
 
     export function isConfigured(): boolean {
         return options != null;
@@ -234,9 +266,9 @@ export namespace DynamicCodeCompiler {
             const fileName = relative(jsPath).replace(/.js$/, ".ts");
             if (!client.has(fileName))
                 continue;
-            const code = ts.transpileModule(text, {
+            const code = compilerApi().transpileModule(text, {
                 fileName: jsPath,
-                compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, allowJs: true },
+                compilerOptions: { module: ModuleKind.CommonJS, target: ScriptTarget.ES2022, allowJs: true },
             }).outputText;
             result.push({ fileName, code });
         }
@@ -254,7 +286,7 @@ export namespace DynamicCodeCompiler {
     }
 
     /**
-     * Type-check, then emit with the transformer — into memory, keyed by the `.js` path beside each source.
+     * Type-check, then rewrite and transpile each module — into memory, keyed by the `.js` path beside each source.
      * `sources` are the modules as compiled: with whatever imports the implicit pass wrote.
      */
     function compileInMemory(modules: GeneratedModule[], compileOptions: CompileOptions | undefined):
@@ -265,66 +297,74 @@ export namespace DynamicCodeCompiler {
             return { errors: [], emitted, sources: [] };
 
         const pathOf = (m: GeneratedModule): string => toTsPath(path.join(options!.codeGenDirectory, m.fileName));
-        let contents = new Map<string, string>(modules.map(m => [pathOf(m), m.content]));
+        contents = new Map<string, string>(modules.map(m => [pathOf(m), m.content]));
 
-        const settings: ts.CompilerOptions = {
+        const settings: RawCompilerOptions = {
             ...defaultCompilerOptions(),
             ...options!.compilerOptions,
-            // ESM, as the real build emits — see the header on why this is not interchangeable.
-            module: ts.ModuleKind.ESNext,
-            noEmit: false,
+            // ESM, as the application's own modules are — see the header on why this is not interchangeable.
+            module: ModuleKind.ESNext,
+            noEmit: true,
         };
 
+        const api = compilerApi();
         const rootNames = [...contents.keys()];
-        const build = (): ts.Program => ts.createProgram({ rootNames, options: settings, host: createHost(settings, contents) });
+        const build = (): Program => {
+            using resolver = api.createModuleResolver(settings, { moduleResolutions: { fallback: "resolve", entries: appModules() } });
+            return api.createProgram(rootNames, settings, { moduleResolver: resolver });
+        };
 
         let program = build();
-        if (compileOptions?.implicitImports != null) {
-            const added = addImplicitImports(program, rootNames, contents, compileOptions.implicitImports);
-            if (added != null) {
-                contents = added;
-                program = build();
-                const typed = markTypeOnlyImports(program, rootNames, contents);
-                if (typed != null) {
-                    contents = typed;
+        try {
+            if (compileOptions?.implicitImports != null) {
+                const added = addImplicitImports(program, rootNames, contents, compileOptions.implicitImports);
+                if (added != null) {
+                    contents = added;
+                    program.dispose();
                     program = build();
+                    const typed = markTypeOnlyImports(program, rootNames, contents);
+                    if (typed != null) {
+                        contents = typed;
+                        program.dispose();
+                        program = build();
+                    }
                 }
             }
-        }
 
-        const sources = modules.map(m => ({ fileName: m.fileName, content: contents.get(pathOf(m)) ?? m.content }));
+            const sources = modules.map(m => ({ fileName: m.fileName, content: contents.get(pathOf(m)) ?? m.content }));
 
-        const errors: CompileError[] = [];
-        for (const rootName of rootNames) {
-            const source = program.getSourceFile(rootName);
-            if (source == null) {
-                errors.push({ fileName: relative(rootName), line: 0, message: "Could not read the generated file", sourceLine: "" });
-                continue;
+            const errors: CompileError[] = [];
+            for (const rootName of rootNames)
+                errors.push(...diagnosticsOf(program, rootName));
+
+            if (errors.length > 0)
+                return { errors, emitted, sources };
+
+            for (const rootName of rootNames) {
+                const text = contents.get(rootName)!;
+                try {
+                    const rewritten = transformSource(rootName, text, api);
+                    if (rewritten.errors.length > 0) {
+                        errors.push(...rewritten.errors.map(e => ({
+                            fileName: relative(rootName), line: e.line, message: e.message, sourceLine: text.split("\n")[e.line - 1] ?? "",
+                        })));
+                        continue;
+                    }
+                    emitted.set(rootName.replace(/\.tsx?$/, ".js"), api.transpileModule(rewritten.code, {
+                        fileName: rootName,
+                        compilerOptions: { ...settings, noEmit: false },
+                    }).outputText);
+                } catch (e) {
+                    // The quote-transformer THROWS on a misuse it detects (two registration decorators…).
+                    errors.push({ fileName: relative(rootName), line: 0, sourceLine: "", message: e instanceof Error ? e.message : String(e) });
+                }
             }
-            errors.push(...diagnosticsOf(program, source));
-        }
 
-        if (errors.length > 0)
             return { errors, emitted, sources };
-
-        for (const rootName of rootNames) {
-            const source = program.getSourceFile(rootName)!;
-            let result: ts.EmitResult;
-            try {
-                result = program.emit(source, (fileName, text) => { emitted.set(toTsPath(fileName), text); },
-                    undefined, false, transformers());
-            } catch (e) {
-                // The quote-transformer THROWS on a misuse it detects (two registration decorators…).
-                errors.push({ fileName: relative(rootName), line: 0, sourceLine: "", message: e instanceof Error ? e.message : String(e) });
-                continue;
-            }
-
-            errors.push(...result.diagnostics
-                .filter(d => d.category === ts.DiagnosticCategory.Error)
-                .map(d => toCompileError(d, contents)));
         }
-
-        return { errors, emitted, sources };
+        finally {
+            program.dispose();
+        }
     }
 
     // ---- The implicit-import pass --------------------------------------------------------------------------
@@ -338,23 +378,23 @@ export namespace DynamicCodeCompiler {
     const unresolvedCodes = new Set([2304, 2552, 2503]);
 
     /** The contents with the missing imports prepended, or null when nothing was missing. */
-    function addImplicitImports(program: ts.Program, rootNames: readonly string[], contents: Map<string, string>,
+    function addImplicitImports(program: Program, rootNames: readonly string[], contents: Map<string, string>,
         resolve: (name: string, fileName: string) => string | undefined): Map<string, string> | null {
 
         const next = new Map(contents);
         let changed = false;
 
         for (const rootName of rootNames) {
-            const source = program.getSourceFile(rootName);
-            if (source == null)
+            const text = contents.get(rootName);
+            if (text == null)
                 continue;
 
             const fileName = relative(rootName);
             const bySpecifier = new Map<string, Set<string>>();
-            for (const d of program.getSemanticDiagnostics(source)) {
-                if (!unresolvedCodes.has(d.code) || d.start == null || d.length == null)
+            for (const d of program.getSemanticDiagnostics(rootName)) {
+                if (!unresolvedCodes.has(d.code))
                     continue;
-                const name = source.text.substr(d.start, d.length);
+                const name = text.slice(d.pos, d.end);
                 const specifier = resolve(name, fileName);
                 if (specifier == null)
                     continue;
@@ -370,7 +410,7 @@ export namespace DynamicCodeCompiler {
             const lines = [...bySpecifier]
                 .sort(([a], [b]) => a.localeCompare(b))
                 .map(([specifier, names]) => `import { ${[...names].sort().join(", ")} } from "${specifier}";`);
-            next.set(rootName, lines.join("\n") + "\n" + source.text);
+            next.set(rootName, lines.join("\n") + "\n" + text);
             changed = true;
         }
 
@@ -382,8 +422,8 @@ export namespace DynamicCodeCompiler {
      * Not cosmetic: under the ESM emit such an import survives into the JavaScript, and the module then fails
      * to LOAD on an export that does not exist. Returns null when every import is a value.
      */
-    function markTypeOnlyImports(program: ts.Program, rootNames: readonly string[], contents: Map<string, string>): Map<string, string> | null {
-        const checker = program.getTypeChecker();
+    function markTypeOnlyImports(program: Program, rootNames: readonly string[], contents: Map<string, string>): Map<string, string> | null {
+        const checker = program.getProject().checker;
         const next = new Map(contents);
         let changed = false;
 
@@ -396,10 +436,10 @@ export namespace DynamicCodeCompiler {
             // Right to left, so an edit does not move the positions of the ones still to make.
             const edits: number[] = [];
             for (const statement of source.statements) {
-                if (!ts.isImportDeclaration(statement))
+                if (!ast.isImportDeclaration(statement))
                     break;          // the added imports come first
                 const bindings = statement.importClause?.namedBindings;
-                if (bindings == null || !ts.isNamedImports(bindings))
+                if (bindings == null || !ast.isNamedImports(bindings))
                     continue;
                 for (const element of bindings.elements) {
                     if (element.isTypeOnly)
@@ -407,8 +447,8 @@ export namespace DynamicCodeCompiler {
                     const symbol = checker.getSymbolAtLocation(element.name);
                     if (symbol == null)
                         continue;
-                    const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-                    if ((target.flags & ts.SymbolFlags.Value) === 0)
+                    const target = symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+                    if ((target.flags & SymbolFlags.Value) === 0)
                         edits.push(element.getStart(source));
                 }
             }
@@ -424,40 +464,14 @@ export namespace DynamicCodeCompiler {
         return changed ? next : null;
     }
 
-    /**
-     * The quote-transformer. Its factory takes the compiler instance (there must be exactly ONE, or the
-     * transformer's `ts.is*` checks meet nodes from a different copy) and a diagnostic sink. Diagnostics
-     * the transformer raises are surfaced through the emit result, so they reach the author like any other
-     * error.
-     */
-    function transformers(): ts.CustomTransformers {
-        // Required at call time, not at module load: the transformer is a devDependency of the workspace
-        // and an app that never generates code should not need it resolvable.
-        const factory = requireTransformerFactory();
-        return { before: [factory({ ts, addDiagnostic: () => { /* surfaced by emit */ } })] };
-    }
-
-    /** Overridable so a host with a different build of the transformer can supply it. */
-    export let requireTransformerFactory: () => (
-        host: { ts: typeof ts; addDiagnostic: (d: ts.Diagnostic) => void },
-    ) => ts.TransformerFactory<ts.SourceFile> = () => {
-        // `createRequire`, not `require`: the workspace is ESM ("type": "module"), so a bare require is
-        // undefined at runtime. Resolved from the CODE-GEN directory, i.e. through the app's own
-        // node_modules — the same place the generated code's imports resolve from.
-        const from = createRequire(path.join(options!.codeGenDirectory, "__resolve__.cjs"));
-        const mod = from("quote-transformer") as { default?: unknown } | unknown;
-        const fn = (mod as { default?: unknown }).default ?? mod;
-        return fn as never;
-    };
-
-    function defaultCompilerOptions(): ts.CompilerOptions {
+    function defaultCompilerOptions(): RawCompilerOptions {
         // altea's `presets/base.json`, minus the project-reference machinery — the same list
         // @altea/altea-eval uses, for the same reason: generated code must be checked under the rules the
         // hand-written code is checked under.
         return {
-            target: ts.ScriptTarget.ES2022,
+            target: ScriptTarget.ES2022,
             lib: ["lib.es2022.d.ts", "lib.esnext.disposable.d.ts"],
-            moduleResolution: ts.ModuleResolutionKind.Bundler,
+            moduleResolution: ModuleResolutionKind.Bundler,
             strict: true,
             strictPropertyInitialization: false,
             experimentalDecorators: true,
@@ -467,57 +481,25 @@ export namespace DynamicCodeCompiler {
         };
     }
 
-    function createHost(settings: ts.CompilerOptions, contents: Map<string, string>): ts.CompilerHost {
-        const base = ts.createCompilerHost(settings, true);
+    /**
+     * Where the app's OWN modules named by the generated code are. TypeScript cannot find them (an app is
+     * not a package), so the app says where: a per-package ROOT is tried first, since that is what an app
+     * configures, and an exact path wins if one was given for the specifier. Everything else resolves the
+     * normal way.
+     */
+    function appModules(): { moduleName: string; result: { resolvedFileName: string } }[] {
+        const specifiers = new Set<string>();
+        for (const text of contents.values())
+            for (const match of text.matchAll(/\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g))
+                specifiers.add(match[1]);
 
-        const host: ts.CompilerHost = {
-            ...base,
-            getSourceFile: (fileName, languageVersion, onError, shouldCreate) => {
-                const own = contents.get(toTsPath(fileName));
-                if (own != null)
-                    return ts.createSourceFile(fileName, own, languageVersion, true);
-
-                const hit = sourceFileCache.get(fileName);
-                if (hit != null)
-                    return hit;
-
-                const file = base.getSourceFile(fileName, languageVersion, onError, shouldCreate);
-                if (file != null)
-                    sourceFileCache.set(fileName, file);
-                return file;
-            },
-            fileExists: fileName => contents.has(toTsPath(fileName)) || base.fileExists(fileName),
-            readFile: fileName => contents.get(toTsPath(fileName)) ?? base.readFile(fileName),
-            getCurrentDirectory: () => toTsPath(options!.codeGenDirectory),
-            // Emit is captured by the writeFile passed to program.emit, never by the host.
-            writeFile: () => { /* see compileAndLoad */ },
-            // THIS host, not `base`: a sibling generated module (`./Pizza`) exists only in `contents`
-            // when `check` compiles without writing.
-            resolveModuleNameLiterals: (literals, containingFile, redirected, compilerOptions) =>
-                literals.map(l => resolveOne(l.text, containingFile, compilerOptions, host, redirected)),
-        };
-        return host;
-    }
-
-    function resolveOne(specifier: string, containingFile: string, compilerOptions: ts.CompilerOptions,
-        host: ts.CompilerHost, redirected: ts.ResolvedProjectReference | undefined,
-    ): ts.ResolvedModuleWithFailedLookupLocations {
-
-        // An app's own module: TypeScript cannot find it (an app is not a package), so the app says where.
-        // A per-package ROOT is tried first, since that is what an app configures; an exact path wins if
-        // one was given for this specifier.
-        const declared = options!.typesPaths?.[specifier] ?? resolveInRoots(specifier);
-        if (declared != null) {
-            return {
-                resolvedModule: {
-                    resolvedFileName: toTsPath(declared),
-                    extension: declared.endsWith(".d.ts") ? ts.Extension.Dts : ts.Extension.Ts,
-                    isExternalLibraryImport: false,
-                },
-            };
+        const entries: { moduleName: string; result: { resolvedFileName: string } }[] = [];
+        for (const moduleName of specifiers) {
+            const declared = options!.typesPaths?.[moduleName] ?? resolveInRoots(moduleName);
+            if (declared != null)
+                entries.push({ moduleName, result: { resolvedFileName: toTsPath(declared) } });
         }
-
-        return ts.resolveModuleName(specifier, containingFile, compilerOptions, host, undefined, redirected);
+        return entries;
     }
 
     /** `eastwind/app/shippers/Shipper.data` → `<root of "eastwind">/app/shippers/Shipper.data.ts`, if it exists. */
@@ -541,24 +523,22 @@ export namespace DynamicCodeCompiler {
         return undefined;
     }
 
-    function diagnosticsOf(program: ts.Program, source: ts.SourceFile): CompileError[] {
+    function diagnosticsOf(program: Program, rootName: string): CompileError[] {
         return [
-            ...program.getSyntacticDiagnostics(source),
-            ...program.getSemanticDiagnostics(source),
+            ...program.getSyntacticDiagnostics(rootName),
+            ...program.getSemanticDiagnostics(rootName),
         ]
-            .filter(d => d.category === ts.DiagnosticCategory.Error)
-            .map(d => toCompileError(d, undefined));
+            .filter(d => d.category === DiagnosticCategory.Error)
+            .map(toCompileError);
     }
 
-    function toCompileError(d: ts.Diagnostic, contents: Map<string, string> | undefined): CompileError {
-        const fileName = d.file == null ? "" : relative(d.file.fileName);
-        const line = d.file == null || d.start == null ? 0
-            : d.file.getLineAndCharacterOfPosition(d.start).line;
-        const text = d.file?.text ?? (contents == null ? undefined : contents.get(toTsPath(d.file?.fileName ?? "")));
+    function toCompileError(d: Diagnostic): CompileError {
+        const text = d.fileName == null ? undefined : contents.get(d.fileName);
+        const line = text == null ? d.startPosition?.line ?? 0 : text.slice(0, d.pos).split("\n").length - 1;
         return {
-            fileName,
+            fileName: d.fileName == null ? "" : relative(d.fileName),
             line: line + 1,
-            message: ts.flattenDiagnosticMessageText(d.messageText, "\n"),
+            message: d.text,
             sourceLine: text?.split("\n")[line] ?? "",
         };
     }

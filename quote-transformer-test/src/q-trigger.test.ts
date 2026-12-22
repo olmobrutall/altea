@@ -1,8 +1,5 @@
 import { describe, test } from "vitest";
 import * as assert from 'node:assert/strict';
-import * as path from 'path';
-import * as ts from '@typescript/typescript6';
-import transformerFactory from 'quote-transformer';
 import { transformWithDiagnostics, normalize } from './transform-utils';
 
 const HEADER = `import { Quoted, ExParam } from "quote-transformer/quoted";
@@ -19,14 +16,14 @@ describe("q(...) is the only thing that quotes", () => {
     test("q(lambda) becomes the lambda carrying its tree", () => {
         const { body, diagnostics } = run(`filter(q((a: { age: number }) => a.age > 18));`);
         assert.deepEqual(diagnostics, []);
-        assert.match(body, /^filter\(Object\.assign\(\(a: \{ age: number; \}\) => a\.age > 18, \{ __quoted: \(\) => /);
+        assert.match(body, /^filter\(Object\.assign\(\(a: \{ age: number \}\) => a\.age > 18, \{ __quoted: \(\) => /);
         assert.doesNotMatch(body, /\bq\(/);
     });
 
     test("a lambda without q is left alone, whatever it is passed to", () => {
         const { body, diagnostics } = run(`filter((a: { age: number }) => a.age > 18);`);
         assert.deepEqual(diagnostics, []);
-        assert.equal(body, `filter((a: { age: number; }) => a.age > 18);`);
+        assert.equal(body, `filter((a: { age: number }) => a.age > 18);`);
     });
 
     test("a q inside a quoted lambda is part of the outer tree", () => {
@@ -78,11 +75,4 @@ filter(q((a: { age: number }) => any(q((b: { age: number }) => b.age > a.age))))
         assert.match(body, /db\.q\("select 1"\)/);
     });
 
-    test("a file that was only parsed is enough: there is no program", () => {
-        const fileName = path.resolve(import.meta.dirname, "..", "__test__.ts");
-        const file = ts.createSourceFile(fileName, HEADER + `filter(q((a: { age: number }) => a.age > 18));`, ts.ScriptTarget.ESNext, true);
-        const transformer = transformerFactory({ ts, addDiagnostic: () => 0 });
-        const printed = ts.createPrinter().printFile(ts.transform(file, [transformer]).transformed[0]);
-        assert.match(printed, /__quoted/);
-    });
 });

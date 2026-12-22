@@ -29,8 +29,7 @@ describe("transformSource", () => {
     });
 
     test("only the rewritten node changes; everything else is byte-identical", () => {
-        const result = transformSource(fileName, SOURCE, { verify: true });
-        assert.equal(result.reprinted, false);
+        const result = transformSource(fileName, SOURCE);
 
         const before = SOURCE.split("\n"), after = result.code.split("\n");
         assert.equal(after.length, before.length, "the rewrite adds no lines");
@@ -56,8 +55,7 @@ describe("transformSource", () => {
 
     test("statements the rewrite adds do not move the lines after them", () => {
         const text = `import { entity } from "./reflection";\n\n@entity()\nclass Order {\n    name!: string;\n}\n`;
-        const result = transformSource(fileName, text, { verify: true });
-        assert.equal(result.reprinted, false);
+        const result = transformSource(fileName, text);
         const after = result.code.split("\n");
         assert.match(after[2], /@entity\(\)$/);
         assert.equal(after[3], "class Order {");
@@ -67,8 +65,7 @@ describe("transformSource", () => {
 
     test("the example file gives the same tokens as the compiler plugin", () => {
         const source = path.resolve(import.meta.dirname, '../examples/codeExamples.source.ts');
-        const result = transformSource(source, fs.readFileSync(source, 'utf8'), { verify: true });
-        assert.equal(result.reprinted, false);
+        const result = transformSource(source, fs.readFileSync(source, 'utf8'));
     });
 });
 

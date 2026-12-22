@@ -1,6 +1,6 @@
 import "@altea/altea/server/dynamicQuery/fluentIncludeQuery"; // FluentInclude.withQuery
 import "@altea/altea/server/fluentOperations"; // FluentInclude.withOperations
-import ts from "@typescript/typescript6";
+import * as ast from "typescript/ast";
 import type { SchemaBuilder } from "@altea/altea/server/schema";
 import { table } from "@altea/altea/server/table";
 import { Administrator } from "@altea/altea/server/Administrator";
@@ -87,8 +87,11 @@ export namespace DynamicTypeLogic {
      * may sit beside it in any number. Any other base type declares no real entity at all.
      */
     function dataModuleError(e: DynamicTypeEntity): string | null {
-        const source = ts.createSourceFile("data.ts", e.dataCode, ts.ScriptTarget.Latest, true);
-        const classes = source.statements.filter(ts.isClassDeclaration);
+        return DynamicCodeCompiler.parse("data.ts", e.dataCode, source => dataModuleErrorOf(e, source));
+    }
+
+    function dataModuleErrorOf(e: DynamicTypeEntity, source: ast.SourceFile): string | null {
+        const classes = source.statements.filter(ast.isClassDeclaration);
 
         const expected = typeNameWithSuffix(e.typeName, e.baseType);
         const main = classes.find(c => c.name?.text === expected);
@@ -113,31 +116,39 @@ export namespace DynamicTypeLogic {
             return e.baseType === DynamicBaseType.Entity ? DynamicTypeMessage.AnEntityNeedsAServerModule.niceToString() : null;
 
         const name = logicName(e.typeName);
-        const source = ts.createSourceFile("server.ts", e.serverCode!, ts.ScriptTarget.Latest, true);
-        const ns = source.statements.find((s): s is ts.ModuleDeclaration =>
-            ts.isModuleDeclaration(s) && s.name.getText(source) === name && isExported(s));
-        const hasStart = ns?.body != null && ts.isModuleBlock(ns.body) && ns.body.statements.some(s =>
-            ts.isFunctionDeclaration(s) && s.name?.text === "start" && isExported(s));
+        const hasStart = DynamicCodeCompiler.parse("server.ts", e.serverCode!, source => {
+            const ns = source.statements.find((s): s is ast.ModuleDeclaration =>
+                ast.isModuleDeclaration(s) && nameOf(s.name) === name && isExported(s));
+            return ns?.body != null && ast.isModuleBlock(ns.body) && ns.body.statements.some(s =>
+                ast.isFunctionDeclaration(s) && s.name?.text === "start" && isExported(s));
+        });
 
         return hasStart ? null : DynamicTypeMessage.TheServerModuleMustExport0.niceToString(name);
     }
 
-    function isExported(node: ts.Node): boolean {
-        return ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some(m => m.kind === ts.SyntaxKind.ExportKeyword);
+    function isExported(node: ast.Node): boolean {
+        const modifiers = (node as { modifiers?: readonly ast.Node[] }).modifiers ?? [];
+        return modifiers.some(m => m.kind === ast.SyntaxKind.ExportKeyword);
+    }
+
+    function nameOf(name: ast.Node): string | undefined {
+        return ast.isIdentifier(name) || ast.isStringLiteral(name) ? name.text : undefined;
     }
 
     /** `@entity(…)` whose kind is not a part, and no `@part`. */
-    function isRealEntity(c: ts.ClassDeclaration): boolean {
+    function isRealEntity(c: ast.ClassDeclaration): boolean {
         let isEntity = false;
-        for (const d of ts.getDecorators(c) ?? []) {
-            const call = ts.isCallExpression(d.expression) ? d.expression : undefined;
+        for (const d of c.modifiers ?? []) {
+            if (!ast.isDecorator(d))
+                continue;
+            const call = ast.isCallExpression(d.expression) ? d.expression : undefined;
             const callee = call?.expression ?? d.expression;
-            const name = ts.isIdentifier(callee) ? callee.text : undefined;
+            const name = ast.isIdentifier(callee) ? callee.text : undefined;
             if (name === "part")
                 return false;
             if (name === "entity") {
                 const kind = call?.arguments[0];
-                if (kind != null && ts.isStringLiteral(kind) && (kind.text === "Part" || kind.text === "SharedPart"))
+                if (kind != null && ast.isStringLiteral(kind) && (kind.text === "Part" || kind.text === "SharedPart"))
                     return false;
                 isEntity = true;
             }
@@ -145,7 +156,7 @@ export namespace DynamicTypeLogic {
         return isEntity;
     }
 
-    function names(classes: readonly ts.ClassDeclaration[]): string {
+    function names(classes: readonly ast.ClassDeclaration[]): string {
         return classes.map(c => c.name?.text ?? "?").join(", ");
     }
 
@@ -264,22 +275,23 @@ export namespace DynamicTypeLogic {
 
     /** The names a module exports at its top level. */
     export function exportedNames(code: string): string[] {
-        const source = ts.createSourceFile("module.ts", code, ts.ScriptTarget.Latest, true);
-        const result: string[] = [];
-        for (const s of source.statements) {
-            if (!isExported(s))
-                continue;
-            if ((ts.isClassDeclaration(s) || ts.isEnumDeclaration(s) || ts.isFunctionDeclaration(s) || ts.isInterfaceDeclaration(s)
-                || ts.isTypeAliasDeclaration(s)) && s.name != null)
-                result.push(s.name.text);
-            else if (ts.isModuleDeclaration(s))
-                result.push(s.name.getText(source));
-            else if (ts.isVariableStatement(s))
-                for (const d of s.declarationList.declarations)
-                    if (ts.isIdentifier(d.name))
-                        result.push(d.name.text);
-        }
-        return result;
+        return DynamicCodeCompiler.parse("module.ts", code, source => {
+            const result: string[] = [];
+            for (const s of source.statements) {
+                if (!isExported(s))
+                    continue;
+                if ((ast.isClassDeclaration(s) || ast.isEnumDeclaration(s) || ast.isFunctionDeclaration(s) || ast.isInterfaceDeclaration(s)
+                    || ast.isTypeAliasDeclaration(s)) && s.name != null)
+                    result.push(s.name.text);
+                else if (ast.isModuleDeclaration(s))
+                    result.push(nameOf(s.name) ?? "");
+                else if (ast.isVariableStatement(s))
+                    for (const d of s.declarationList.declarations)
+                        if (ast.isIdentifier(d.name))
+                            result.push(d.name.text);
+            }
+            return result;
+        });
     }
 }
 

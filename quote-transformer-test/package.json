@@ -8,8 +8,7 @@
   },
   "dependencies": {
     "@types/node": "25.9.1",
-    "quote-transformer": "workspace:*",
-    "@typescript/typescript6": "6.0.2"
+    "quote-transformer": "workspace:*"
   },
   "devDependencies": {
     "@altea/altea": "workspace:*"

@@ -34,6 +34,7 @@
     "@altea/altea-files": "workspace:*",
     "@altea/altea-eval": "workspace:*",
     "@altea/altea-isolation": "workspace:*",
-    "@altea/altea-monaco": "workspace:*"
+    "@altea/altea-monaco": "workspace:*",
+    "typescript": "^7.1.2"
   }
 }

@@ -1,5 +1,5 @@
-import * as ts from '@typescript/typescript6';
-import transformerFactory from './transformerFactory';
+import { API, JsxEmit, ModuleKind, ScriptKind, ScriptTarget } from "typescript/sync";
+import { rewrite, type Edit } from "./rewrite.js";
 
 export interface TransformError {
   code: number;
@@ -10,11 +10,6 @@ export interface TransformError {
   column: number;
   start: number;
   length: number;
-}
-
-export interface TransformSourceOptions {
-  /** Re-parse the result and compare it with the transformed tree; a mismatch falls back to printing the whole file. */
-  verify?: boolean;
 }
 
 export interface SourceMapV3 {
@@ -31,247 +26,70 @@ export interface TransformSourceResult {
   /** null when nothing changed. */
   map: SourceMapV3 | null;
   errors: TransformError[];
-  /** True when the edits could not be applied as text and the whole file was printed instead. */
-  reprinted: boolean;
 }
 
-interface Edit { start: number; end: number; text: string }
+// ---- The compiler -----------------------------------------------------------------------------------------
 
-function scriptKindOf(fileName: string): ts.ScriptKind {
-  return /\.tsx$/i.test(fileName) ? ts.ScriptKind.TSX :
-    /\.jsx$/i.test(fileName) ? ts.ScriptKind.JSX :
-      /\.[cm]?js$/i.test(fileName) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
+// TypeScript runs as a native process, one per process that transforms, started on first use. It ends with
+// the process; closeCompiler() ends it earlier. A caller that already runs one hands it in instead.
+let api: API | undefined;
+
+function compiler(own: API | undefined): API {
+  return own ?? (api ??= new API());
 }
+
+export function closeCompiler(): void {
+  api?.close();
+  api = undefined;
+}
+
+function scriptKindOf(fileName: string): ScriptKind {
+  return /\.tsx$/i.test(fileName) ? ScriptKind.TSX :
+    /\.jsx$/i.test(fileName) ? ScriptKind.JSX :
+      /\.[cm]?js$/i.test(fileName) ? ScriptKind.JS : ScriptKind.TS;
+}
+
+// What a file must contain for the rewrite to have anything to do. Most files of an application's
+// dependencies do not, and are not parsed at all.
+const TRIGGER = /\bq\s*\(|@(?:reflect|entity|part|field|quoted)\b|\b(?:msg|init|withQuoted|registerEnum|registerObject|setDefaultCulture|setDefaultDatabaseSchema)\s*\(/;
 
 /**
  * The quote rewrite as text to text: TypeScript in, TypeScript out, one file at a time and with no type
- * information. It runs the same tree transformer the compiler plugin runs, then writes back only the nodes
- * that changed.
+ * information. Only what is rewritten changes, and no line moves.
  */
-export function transformSource(fileName: string, text: string, options?: TransformSourceOptions): TransformSourceResult {
-  const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.ESNext, /*setParentNodes*/ true, scriptKindOf(fileName));
+export function transformSource(fileName: string, text: string, typescript?: API): TransformSourceResult {
+  if (!TRIGGER.test(text))
+    return { code: text, map: null, errors: [] };
 
-  const errors: TransformError[] = [];
-  const addDiagnostic = (d: ts.Diagnostic): number => {
-    const start = d.start ?? 0;
-    const position = sourceFile.getLineAndCharacterOfPosition(start);
-    errors.push({
-      code: d.code,
-      message: ts.flattenDiagnosticMessageText(d.messageText, "\n"),
-      line: position.line + 1,
-      column: position.character + 1,
-      start,
-      length: d.length ?? 0,
-    });
-    return errors.length;
-  };
-
-  const transformer = transformerFactory({ ts, addDiagnostic });
-  const result = ts.transform(sourceFile, [transformer]);
-  const transformed = result.transformed[0];
-
+  const lease = compiler(typescript).createSourceFile(fileName, text, { scriptKind: scriptKindOf(fileName) });
   try {
-    if (transformed === sourceFile)
-      return { code: text, map: null, errors, reprinted: false };
+    const { edits, errors } = rewrite(lease.sourceFile, fileName);
 
-    const edits = collectEdits(sourceFile, transformed);
-    let code = edits == null ? null : applyEdits(text, edits);
+    const lineStarts = lineStartsOf(text);
+    const located = errors.map((error): TransformError => {
+      const line = lineOf(lineStarts, error.start);
+      return { ...error, line: line + 1, column: error.start - lineStarts[line] + 1 };
+    });
 
-    if (code != null && options?.verify === true && !sameTokens(code, fileName, transformed, sourceFile))
-      code = null;
+    if (edits.length == 0)
+      return { code: text, map: null, errors: located };
 
-    if (code == null)
-      return { code: ts.createPrinter().printFile(transformed), map: null, errors, reprinted: true };
-
-    return { code, map: lineMap(fileName, text, edits!), errors, reprinted: false };
+    return { code: applyEdits(text, edits), map: lineMap(fileName, text, edits), errors: located };
   } finally {
-    result.dispose();
+    lease.dispose();
   }
-}
-
-// ---- Tree to edits ----------------------------------------------------------------------------------------
-
-type Slot = ts.Node | ts.NodeArray<ts.Node>;
-
-function slotsOf(node: ts.Node): Slot[] {
-  const slots: Slot[] = [];
-  ts.forEachChild(node, child => { slots.push(child); }, children => { slots.push(children); });
-  return slots;
-}
-
-function isNodeArray(slot: Slot): slot is ts.NodeArray<ts.Node> {
-  return Array.isArray(slot);
-}
-
-// A node whose difference from its original can sit in a property that is not a child (`isTypeOnly`), so
-// comparing children would call it unchanged.
-function isAlwaysReplaced(node: ts.Node): boolean {
-  return ts.isImportDeclaration(node) || ts.isImportClause(node) || ts.isImportSpecifier(node)
-    || ts.isExportDeclaration(node) || ts.isExportSpecifier(node) || ts.isNamedImports(node);
-}
-
-function holdsStatements(node: ts.Node): boolean {
-  return ts.isSourceFile(node) || ts.isBlock(node) || ts.isModuleBlock(node);
-}
-
-function collectEdits(sourceFile: ts.SourceFile, transformed: ts.SourceFile): Edit[] | null {
-  const originals = new Set<ts.Node>();
-  (function mark(node: ts.Node): void {
-    originals.add(node);
-    ts.forEachChild(node, mark);
-  })(sourceFile);
-
-  const text = sourceFile.text;
-  const edits: Edit[] = [];
-  const raw = (node: ts.Node): string => text.slice(node.getStart(sourceFile), node.end);
-
-  const printer = ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind.LineFeed }, {
-    substituteNode: (_hint, node) => {
-      if (!originals.has(node) || ts.isSourceFile(node))
-        return node;
-      placeholders.push(raw(node));
-      return ts.factory.createIdentifier(`__quote_raw_${placeholders.length - 1}__`);
-    },
-  });
-  let placeholders: string[] = [];
-
-  // A new node as text: untouched descendants are copied from the source, the rest is printed on one line
-  // so that the edit adds no lines of its own.
-  function print(node: ts.Node): string {
-    if (originals.has(node))
-      return raw(node);
-    placeholders = [];
-    let printed = printer.printNode(ts.EmitHint.Unspecified, node, sourceFile);
-    if (!printed.includes("`"))
-      printed = printed.replace(/\s*\n\s*/g, " ");
-    const slices = placeholders;
-    return printed.replace(/__quote_raw_(\d+)__/g, (_, index: string) => slices[Number(index)]);
-  }
-
-  function replace(original: ts.Node, now: ts.Node): void {
-    edits.push({ start: original.getStart(sourceFile), end: original.end, text: print(now) });
-  }
-
-  function originalOf(node: ts.Node): ts.Node | undefined {
-    if (originals.has(node))
-      return node;
-    const original = ts.getOriginalNode(node);
-    return original !== node && originals.has(original) ? original : undefined;
-  }
-
-  // False when the list cannot be edited in place; the caller then replaces the node that owns it.
-  function diffStatements(owner: ts.Node, before: ts.NodeArray<ts.Node>, after: ts.NodeArray<ts.Node>): boolean {
-    const mark = edits.length;
-    let next = 0;
-    let pending: ts.Node[] = [];
-
-    const flush = (position: number, atEnd: boolean): void => {
-      if (pending.length == 0)
-        return;
-      const printed = pending.map(print).join(" ");
-      edits.push({ start: position, end: position, text: atEnd ? "\n" + printed : printed + " " });
-      pending = [];
-    };
-
-    for (const statement of after) {
-      const original = originalOf(statement);
-      const index = original == null ? -1 : before.indexOf(original, next);
-      if (index == -1) {
-        pending.push(statement);
-        continue;
-      }
-      if (index != next) {
-        edits.length = mark;
-        return false;
-      }
-      flush(original!.getStart(sourceFile), false);
-      diff(original!, statement);
-      next = index + 1;
-    }
-
-    if (next != before.length) {
-      edits.length = mark;
-      return false;
-    }
-
-    if (pending.length > 0) {
-      if (before.length == 0 && !ts.isSourceFile(owner)) {
-        edits.length = mark;
-        return false;
-      }
-      flush(before.length == 0 ? text.length : before[before.length - 1].end, true);
-    }
-    return true;
-  }
-
-  function diffChildren(original: ts.Node, now: ts.Node): boolean {
-    const before = slotsOf(original);
-    const after = slotsOf(now);
-    if (before.length != after.length)
-      return false;
-
-    const statements = holdsStatements(original);
-    for (let i = 0; i < before.length; i++) {
-      const b = before[i], a = after[i];
-      if (isNodeArray(b) != isNodeArray(a))
-        return false;
-      if (!statements && isNodeArray(b) && isNodeArray(a) && b.length != a.length)
-        return false;
-    }
-
-    const mark = edits.length;
-    for (let i = 0; i < before.length; i++) {
-      const b = before[i], a = after[i];
-      if (!isNodeArray(b))
-        diff(b, a as ts.Node);
-      else if (!statements)
-        b.forEach((node, index) => diff(node, (a as ts.NodeArray<ts.Node>)[index]));
-      else if (!diffStatements(original, b, a as ts.NodeArray<ts.Node>)) {
-        edits.length = mark;
-        return false;
-      }
-    }
-    return true;
-  }
-
-  function diff(original: ts.Node, now: ts.Node): void {
-    if (now === original)
-      return;
-    if (now.kind == original.kind && !isAlwaysReplaced(original) && ts.getOriginalNode(now) === original && diffChildren(original, now))
-      return;
-    replace(original, now);
-  }
-
-  if (!diffChildren(sourceFile, transformed))
-    return null;
-
-  edits.sort((a, b) => a.start - b.start || a.end - b.end);
-  for (let i = 1; i < edits.length; i++)
-    if (edits[i].start < edits[i - 1].end)
-      return null;
-  return edits;
 }
 
 function applyEdits(text: string, edits: Edit[]): string {
   let code = "";
   let position = 0;
   for (const edit of edits) {
+    if (edit.start < position)
+      throw new Error(`quote-transformer: overlapping rewrites at offset ${edit.start}`);
     code += text.slice(position, edit.start) + edit.text;
     position = edit.end;
   }
   return code + text.slice(position);
-}
-
-// ---- Verification -----------------------------------------------------------------------------------------
-
-function tokensOf(file: ts.SourceFile): string {
-  return ts.createPrinter({ removeComments: true }).printFile(file).replace(/[\s;,()]/g, "");
-}
-
-function sameTokens(code: string, fileName: string, transformed: ts.SourceFile, sourceFile: ts.SourceFile): boolean {
-  const reparsed = ts.createSourceFile(fileName, code, ts.ScriptTarget.ESNext, false, scriptKindOf(fileName));
-  const expected = ts.createSourceFile(fileName, ts.createPrinter().printFile(transformed), ts.ScriptTarget.ESNext, false, scriptKindOf(sourceFile.fileName));
-  return tokensOf(reparsed) === tokensOf(expected);
 }
 
 // ---- Source map -------------------------------------------------------------------------------------------
@@ -358,27 +176,29 @@ function lineMap(fileName: string, text: string, edits: Edit[]): SourceMapV3 {
   return { version: 3, file: fileName, sources: [fileName], names: [], mappings };
 }
 
+// ---- Emit -------------------------------------------------------------------------------------------------
+
 export interface EmitSourceResult {
   code: string;
   map: SourceMapV3;
 }
 
-const EMIT_OPTIONS: ts.CompilerOptions = {
-  target: ts.ScriptTarget.ES2022,
-  module: ts.ModuleKind.ESNext,
+const EMIT_OPTIONS = {
+  target: ScriptTarget.ES2022,
+  module: ModuleKind.ESNext,
   verbatimModuleSyntax: true,
   experimentalDecorators: true,
-  jsx: ts.JsxEmit.ReactJSX,
+  jsx: JsxEmit.ReactJSX,
   sourceMap: true,
 };
 
 /**
-* The JavaScript of one file, as the compiler emits it. A bundler's own TypeScript transform is not a
-* substitute: it renames a class that refers to itself (`const _X = class _X`) and leaves a decorated one
-* anonymous, and class names are read at runtime.
-*/
-export function emitSource(fileName: string, text: string): EmitSourceResult {
-  const output = ts.transpileModule(text, { fileName, compilerOptions: EMIT_OPTIONS });
+ * The JavaScript of one file, as the compiler emits it. A bundler's own TypeScript transform is not a
+ * substitute: it renames a class that refers to itself (`const _X = class _X`) and leaves a decorated one
+ * anonymous, and class names are read at runtime.
+ */
+export function emitSource(fileName: string, text: string, typescript?: API): EmitSourceResult {
+  const output = compiler(typescript).transpileModule(text, { fileName, compilerOptions: EMIT_OPTIONS });
   const map = JSON.parse(output.sourceMapText!) as SourceMapV3;
   map.sources = [fileName];
   delete (map as { sourceRoot?: string }).sourceRoot;

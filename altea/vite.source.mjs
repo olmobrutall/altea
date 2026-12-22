@@ -12,7 +12,7 @@
 // with the source that stands behind the file its package exports name. A module is therefore always
 // reached under its source path, whichever way it was imported, and has one identity.
 import * as path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { emitSource, transformSource } from "quote-transformer/transformSource";
 import { isSource, sourcePaths } from "./sourcePaths.mjs";
 
@@ -107,6 +107,8 @@ function splitQuery(id) {
 
 /** Where a relative or root-relative specifier, or an entry, points when nothing is there for Vite to resolve. */
 function unresolvedPath(source, importer, root) {
+    if (source.startsWith("file:"))
+        return fileURLToPath(source);
     if (importer == null && root != null && !path.isAbsolute(source) && !source.startsWith("/"))
         return path.resolve(root, source);
     if (source.startsWith("./") || source.startsWith("../"))

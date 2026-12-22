@@ -24,5 +24,8 @@
     "@altea/altea": "workspace:*",
     "monaco-editor": "^0.54.0",
     "quote-transformer": "workspace:*"
+  },
+  "devDependencies": {
+    "@typescript/typescript6": "6.0.2"
   }
 }
