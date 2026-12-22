@@ -71,22 +71,30 @@ export default function ProfilePhoto(p: { user: UserEntity; size: number }): Rea
 export function SmallProfilePhoto(p: {
     user: Lite<UserEntity>; size?: number; className?: string; fallback?: React.ReactNode; decorative?: boolean;
 }): React.JSX.Element {
-    const [imageError, setImageError] = React.useState(false);
+    // The url that loaded / failed, not a boolean: comparing against the current url resets both by itself when the
+    // user changes, with no frame showing the previous user's state.
+    const [loadedUrl, setLoadedUrl] = React.useState<string | null>(null);
+    const [errorUrl, setErrorUrl] = React.useState<string | null>(null);
     const size = p.size ?? 22;
     const url = useCachedUrl(p.user, size);
     const name = p.user.toString();
 
-    React.useEffect(() => { setImageError(false); }, [url]);
+    const hasImage = url != null && errorUrl !== url;
+    const loaded = hasImage && loadedUrl === url;
 
     // A <span>, not a <div>: this sits beside the user's name inside the inline <span> that renderLite
     // returns, and a div is not allowed there. The class makes it an inline-flex box, so it keeps the
     // layout it had both as a flex item and inline next to text.
+    // Fixed box and fixed image size: the space is reserved before the url resolves and while the image downloads, so the
+    // neighbours do not move when the initials are swapped for the photo.
     return (
-        <span className={classes("small-user-profile-photo", p.className)} aria-hidden={p.decorative ? true : undefined}>
-            {url && !imageError
-                ? <img src={url} style={{ maxWidth: `${size}px`, maxHeight: `${size}px` }}
-                    alt={name} title={name} onError={() => setImageError(true)} />
-                : p.fallback ?? <UserCircle user={p.user} />}
+        <span className={classes("small-user-profile-photo", p.className)} style={{ width: `${size}px`, height: `${size}px` }}
+            aria-hidden={p.decorative ? true : undefined}>
+            {/* The initials stay until the photo has really loaded; meanwhile the image downloads hidden. */}
+            {!loaded && (p.fallback ?? <UserCircle user={p.user} />)}
+            {hasImage && <img key={url} src={url} width={size} height={size} alt={name} title={name}
+                style={loaded ? undefined : { display: "none" }}
+                onLoad={() => setLoadedUrl(url)} onError={() => setErrorUrl(url)} />}
         </span>
     );
 }

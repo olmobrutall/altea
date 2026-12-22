@@ -270,7 +270,7 @@ export abstract class SkillCode {
 }
 
 /** Reads an instruction file from `SkillCode.skillsDirectory`, falling back to the source tree. */
-function readInstructionFile(fileName: string): string {
+export function readInstructionFile(fileName: string): string {
     const primary = join(SkillCode.skillsDirectory, fileName);
     try {
         return readFileSync(primary, "utf8");
@@ -312,7 +312,15 @@ export const Schema = {
     array(items: JsonSchema, description?: string): JsonSchema {
         return { type: "array", items, ...(description != undefined ? { description } : {}) };
     },
-    /** A free-form JSON value (Signum's `JsonObject` / `object` parameters). */
+    /** Any JSON value: text, number, boolean, object or a list of them (Signum's `object`). One `type` per schema, as some hosts require. */
+    value(description?: string): JsonSchema {
+        const single = (): JsonSchema[] => ["string", "number", "boolean", "object"].map(type => ({ type }));
+        return {
+            ...(description != undefined ? { description } : {}),
+            anyOf: [...single(), { type: "array", items: { anyOf: [...single(), { type: "null" }] } }],
+        };
+    },
+    /** A free-form JSON OBJECT (Signum's `JsonObject` parameters). For any value, see `value`. */
     any(description?: string): JsonSchema {
         return { type: "object", additionalProperties: true, ...(description != undefined ? { description } : {}) };
     },
@@ -330,7 +338,7 @@ export function describeParameters(schema: JsonSchema): { name: string; type: st
     const required = new Set(schema.required ?? []);
     return Object.entries(schema.properties ?? {}).map(([name, prop]) => ({
         name,
-        type: Array.isArray(prop.type) ? prop.type.join(" | ") : (prop.type ?? "any"),
+        type: Array.isArray(prop.type) ? prop.type.join(" | ") : (prop.type ?? "any"), // `Schema.value` has no single type
         isRequired: required.has(name),
         description: prop.description ?? null,
     }));

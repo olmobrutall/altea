@@ -105,6 +105,14 @@ export namespace AgentMcpServer {
             });
         });
 
+        // Any other resource has no metadata. Without this an application whose fallback serves the SPA answers its page with
+        // 200, and a host configured with a wrong address goes on to log in for a resource that does not exist.
+        ws.app.get("/.well-known/oauth-protected-resource{/*other}", (req, res, next) => {
+            if (ProtectedResources.get(req.path.slice("/.well-known/oauth-protected-resource".length)) != undefined)
+                return next();
+            res.status(404).end();
+        });
+
         const handler = createMcpHandler(async () => buildServer(await AgentLogic.getEffectiveSkillCode(agent)), {
             legacy: "stateless",
             onerror: e => console.error("MCP:", e),

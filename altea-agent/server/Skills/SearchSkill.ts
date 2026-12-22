@@ -78,14 +78,14 @@ export class SearchSkill extends SkillCode {
             readOnly: true,
             description: "Gets the columns (root tokens) of a query, and which of them are its default columns",
             returnType: "QueryTokensResult",
-            parameters: S.args({ queryKey: S.string() }),
+            parameters: S.args({ queryName: S.string() }),
             invoke: async args => {
-                const queryName = resolveQueryName(String(args["queryKey"]));
+                const queryName = resolveQueryName(String(args["queryName"]));
                 const root = QueryLogic.getRootToken(queryName);
                 const defaults = new Set(reflectionDefaultColumns(root).map(t => t.fullKey()));
 
                 return {
-                    queryKey: getKey(queryName),
+                    queryName: getKey(queryName),
                     niceName: getNiceName(queryName),
                     tokens: root.subTokens(SubTokensOptionsAll).map(t => describeToken(t, defaults)),
                 };
@@ -98,11 +98,11 @@ export class SearchSkill extends SkillCode {
             description: "Returns the sub-tokens of a query token",
             returnType: "QueryTokenInfo[]",
             parameters: S.args({
-                queryKey: S.string(),
+                queryName: S.string(),
                 token: S.string("The full dotted token key; empty for the query root"),
             }),
             invoke: async args => {
-                const queryName = resolveQueryName(String(args["queryKey"]));
+                const queryName = resolveQueryName(String(args["queryName"]));
                 const parent = QueryLogic.getToken(queryName, String(args["token"] ?? ""), SubTokensOptionsAll);
                 return parent.subTokens(SubTokensOptionsAll).map(t => describeToken(t));
             },
@@ -225,8 +225,8 @@ export function findOptionsSchema(): ReturnType<typeof S.object> {
         description: "A filter condition (token + operation + value) or a group (groupOperation + filters)",
         properties: {
             token: S.string(),
-            operation: S.string("EqualTo, DistinctTo, GreaterThan, GreaterThanOrEqual, LessThan, LessThanOrEqual, Contains, StartsWith, EndsWith, Like, NotContains, NotStartsWith, NotEndsWith, NotLike, IsIn, IsNotIn"),
-            value: S.any(),
+            operation: S.string("EqualTo, DistinctTo, GreaterThan, GreaterThanOrEqual, LessThan, LessThanOrEqual, Contains, StartsWith, EndsWith, Like, NotContains, NotStartsWith, NotEndsWith, NotLike, IsIn, IsNotIn, Between, BetweenNoEnd"),
+            value: S.value("The value to compare with, of the type of the token: text, number, boolean, date as ISO 8601 text, enum value as text, or an entity as its lite key (\"Product;42\"). A list for IsIn / IsNotIn; [from, to] for Between / BetweenNoEnd, with null for an open end. Leave it out to compare with null."),
             groupOperation: S.string("And or Or"),
             // Recursion by description: a JSON Schema `$ref` is not portable across the three providers.
             filters: S.array(S.any(), "Nested filters, same shape as this object"),

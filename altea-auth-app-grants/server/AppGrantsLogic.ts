@@ -403,7 +403,9 @@ function registerAppOperations(sm: FluentStateMachine<AppEntity, AppState>): voi
 function registerGrantOperations(sm: FluentStateMachine<GrantEntity, GrantState>): void {
     sm.withConstructFrom(AppEntity, AppOperation.CreateGrant, {
         toStates: [GrantState.Active],
-        canConstruct: a => a.state !== AppState.Active ? AppGrantsMessage.TheApp0IsSuspended.niceToString(a.toString()) : null,
+        canConstruct: a =>
+            a.state === AppState.PendingApproval ? AppGrantsMessage.TheApp0IsWaitingForAnAdministratorToApproveIt.niceToString(a.toString()) :
+                a.state !== AppState.Active ? AppGrantsMessage.TheApp0IsSuspended.niceToString(a.toString()) : null,
         construct: a => GrantEntity.create({
             app: a.toLite(),
             user: UserEntity.current()!,

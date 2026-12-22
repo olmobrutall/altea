@@ -215,6 +215,15 @@ export function toGeminiSchema(schema: JsonSchema): Record<string, unknown> {
             continue;
         }
 
+        if (key === "anyOf" && Array.isArray(value)) {
+            // Gemini has no null type: a null branch is `nullable`, as in a type array above.
+            const branches = value as JsonSchema[];
+            out["anyOf"] = branches.filter(b => b.type !== "null").map(toGeminiSchema);
+            if (branches.some(b => b.type === "null"))
+                out["nullable"] = true;
+            continue;
+        }
+
         if (key === "items" && value != null && typeof value === "object") {
             out["items"] = toGeminiSchema(value as JsonSchema);
             continue;
