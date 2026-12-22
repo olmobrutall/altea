@@ -29,12 +29,12 @@ export default function DynamicExpressionComponent(p: { ctx: TypeContext<Dynamic
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(a => a.name)} onChange={forceUpdate} />
-            <AutoLine ctx={ctx.subCtx(a => a.fromType)} onChange={forceUpdate} />
-            <AutoLine ctx={ctx.subCtx(a => a.returnType)} onChange={forceUpdate} />
-            <AutoLine ctx={ctx.subCtx(a => a.format)} />
-            <AutoLine ctx={ctx.subCtx(a => a.unit)} />
-            <EnumLine ctx={ctx.subCtx(a => a.translation)} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.name))} onChange={forceUpdate} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.fromType))} onChange={forceUpdate} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.returnType))} onChange={forceUpdate} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.format))} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.unit))} />
+            <EnumLine ctx={ctx.subCtx(q(a => a.translation))} />
 
             <div className="mt-3">
                 <pre className="mb-1"><small>{signature}</small></pre>

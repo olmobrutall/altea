@@ -558,7 +558,7 @@ export function getErrorTitle(dn: DesignerNode<BaseNode>): React.JSX.Element {
 export function renderDesigner(dn: DesignerNode<BaseNode>): React.JSX.Element {
     return (
         <div>
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, a => a.visible)} type="boolean" defaultValue={true} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(a => a.visible))} type="boolean" defaultValue={true} />
             {registeredNodes[dn.node.kind]!.renderDesigner(dn)}
         </div>
     );
@@ -969,45 +969,45 @@ export function designEntityBase(
 
     return (
         <div>
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.ref)} type={null} defaultValue={true} />
-            <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-            <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.styleOptions)} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.label)} type="string" defaultValue={niceName ?? ""} />
-            <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.labelHtmlAttributes)} />
-            <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.formGroupHtmlAttributes)} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.ref))} type={null} defaultValue={true} />
+            <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+            <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.styleOptions))} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.label))} type="string" defaultValue={niceName ?? ""} />
+            <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.labelHtmlAttributes))} />
+            <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.formGroupHtmlAttributes))} />
             {options.isEntityLine &&
-                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => (n as EntityLineNode).itemHtmlAttributes)} />}
-            <ViewNameComponent dn={dn} binding={Binding.create(dn.node, n => n.viewName)} typeName={route ? typeName : undefined} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.readOnly)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.mandatory)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.createOnFind)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.create)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onCreate)} type={null} defaultValue={null}
+                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => (n as EntityLineNode).itemHtmlAttributes))} />}
+            <ViewNameComponent dn={dn} binding={Binding.create(dn.node, q(n => n.viewName))} typeName={route ? typeName : undefined} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.readOnly))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.mandatory))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.createOnFind))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.create))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onCreate))} type={null} defaultValue={null}
                 exampleExpression={`() => Promise.resolve(modules.Constructor.construct('${typeName}'))`} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.remove)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onRemove)} type={null} defaultValue={null}
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.remove))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onRemove))} type={null} defaultValue={null}
                 exampleExpression="() => Promise.resolve(true)" />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.find)} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.find))} type="boolean" defaultValue={null} />
             {!options.findMany &&
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onFind)} type={null} defaultValue={null}
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onFind))} type={null} defaultValue={null}
                     exampleExpression={`e => modules.Finder.find('${typeName}')`} />}
             {options.findMany &&
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, (n: EntityBaseNode) => (n as EntityListBaseNode).onFindMany)} type={null} defaultValue={null}
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q((n: EntityBaseNode) => (n as EntityListBaseNode).onFindMany))} type={null} defaultValue={null}
                     exampleExpression={`e => modules.Finder.findMany('${typeName}')`} />}
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.view)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onView)} type={null} defaultValue={null}
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.view))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onView))} type={null} defaultValue={null}
                 exampleExpression="e => modules.Navigator.view(e)" />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.viewOnCreate)} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.viewOnCreate))} type="boolean" defaultValue={null} />
             {options.showMove &&
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, (n: EntityBaseNode) => (n as EntityListBaseNode).move)} type="boolean" defaultValue={null} />}
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q((n: EntityBaseNode) => (n as EntityListBaseNode).move))} type="boolean" defaultValue={null} />}
             {options.showAutoComplete &&
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => (n as EntityLineNode).autoComplete)} type="boolean" defaultValue={null}
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => (n as EntityLineNode).autoComplete))} type="boolean" defaultValue={null}
                     exampleExpression="new modules.AutoCompleteConfig.LiteAutocompleteConfig((signal, subStr) => [/* your API call here */], /*requiresInitialLoad:*/ false, /*showType:*/ false)" />}
-            <FindOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.findOptions)} avoidSuggestion={true} />
+            <FindOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.findOptions))} avoidSuggestion={true} />
             {options.filterRows &&
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => (n as EntityListBaseNode).filterRows)} type={null} defaultValue={null}
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => (n as EntityListBaseNode).filterRows))} type={null} defaultValue={null}
                     exampleExpression="ctxs => ctxs.filter(ctx => ctx.value.code != null)" />}
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onChange)} type={null} defaultValue={null}
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onChange))} type={null} defaultValue={null}
                 exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n() => locals.forceUpdate()"} />
         </div>
     );

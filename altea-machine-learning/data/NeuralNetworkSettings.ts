@@ -161,8 +161,8 @@ export class NeuralNetworkSettingsEntity extends Entity implements IPredictorAlg
     @validate<NeuralNetworkSettingsEntity>(s =>
         s.saveProgressEvery > 0 && (s.saveValidationProgressEvery as number) % (s.saveProgressEvery as number) !== 0
             ? PredictorMessage._0ShouldBeDivisibleBy12.niceToString(
-                NeuralNetworkSettingsEntity.nicePropertyName(a => a.saveValidationProgressEvery),
-                NeuralNetworkSettingsEntity.nicePropertyName(a => a.saveProgressEvery),
+                NeuralNetworkSettingsEntity.nicePropertyName(q(a => a.saveValidationProgressEvery)),
+                NeuralNetworkSettingsEntity.nicePropertyName(q(a => a.saveProgressEvery)),
                 String(s.saveProgressEvery))
             : null)
     @numberIsValidator(ComparisonType.GreaterThan, 0)
@@ -197,7 +197,7 @@ function validateEvalFunction(s: NeuralNetworkSettingsEntity, f: NeuralNetworkEv
     if (isClassificationFunction(f) !== isClassificationType(s.predictionType))
         return PredictorMessage._0IsNotCompatibleWith12.niceToString(
             NeuralNetworkEvalFunction[f],
-            NeuralNetworkSettingsEntity.nicePropertyName(a => a.predictionType),
+            NeuralNetworkSettingsEntity.nicePropertyName(q(a => a.predictionType)),
             PredictionType[s.predictionType]);
 
     return null;
@@ -234,7 +234,7 @@ export function validateOutputActivation(
         return null;
 
     return PredictorMessage._0CanNotBe1Because2Use3.niceToString(
-        NeuralNetworkSettingsEntity.nicePropertyName(a => a.outputActivation),
+        NeuralNetworkSettingsEntity.nicePropertyName(q(a => a.outputActivation)),
         NeuralNetworkActivation[settings.outputActivation],
         offenders.join(", "),
         zScoreEncodingKey);

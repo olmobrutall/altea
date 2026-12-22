@@ -51,7 +51,7 @@ export namespace SMSProcessLogic {
                 throw new Error("The SMS Send process has no SMSSendPackageEntity");
 
             const messages = await table(SMSMessageEntity)
-                .filter(m => m.sendPackage!.is(pack) && m.state == SMSMessageState.Created)
+                .filter(q(m => m.sendPackage!.is(pack) && m.state == SMSMessageState.Created))
                 .toArray();
 
             await ep.forEach(messages, m => m.destinationNumber,
@@ -67,7 +67,7 @@ export namespace SMSProcessLogic {
                 throw new Error("The SMS UpdateStatus process has no SMSUpdatePackageEntity");
 
             const messages = await table(SMSMessageEntity)
-                .filter(m => m.updatePackage!.is(pack) && m.state == SMSMessageState.Sent && m.updatePackageProcessed == false)
+                .filter(q(m => m.updatePackage!.is(pack) && m.state == SMSMessageState.Sent && m.updatePackageProcessed == false))
                 .toArray();
 
             await ep.forEach(messages, m => m.destinationNumber,
@@ -196,7 +196,7 @@ export namespace SMSProcessLogic {
 
     /** What the scheduled task runs. */
     export async function updateAllSentSMS(): Promise<ProcessEntity | null> {
-        if (!await table(SMSMessageEntity).filter(m => m.state == SMSMessageState.Sent).some())
+        if (!await table(SMSMessageEntity).filter(q(m => m.state == SMSMessageState.Sent)).some())
             return null;
 
         const pack = SMSUpdatePackageEntity.create({ name: packageName(SMSUpdatePackageEntity) });
@@ -206,8 +206,8 @@ export namespace SMSProcessLogic {
         // A set-based UPDATE: the sent set can be large and none of it needs
         // the save pipeline.
         await table(SMSMessageEntity)
-            .filter(m => m.state == SMSMessageState.Sent)
-            .executeUpdate(() => ({ updatePackage: packLite, updatePackageProcessed: false }));
+            .filter(q(m => m.state == SMSMessageState.Sent))
+            .executeUpdate(q(() => ({ updatePackage: packLite, updatePackageProcessed: false })));
 
         const process = await ProcessLogic.create(SMSMessageProcess.UpdateStatus, packLite);
         return await Operations.execute(process, ProcessOperation.Execute);

@@ -115,7 +115,7 @@ export namespace PredictorLogic {
             FileTypeLogic.register(PredictorFileType.PredictorFile, options.predictorFile);
 
         sb.include(PredictorEntity)
-            .withStateMachine(p => p.state, registerPredictorOperations)
+            .withStateMachine(q(p => p.state), registerPredictorOperations)
             .withQuery();
 
         // A sub-query is a @part row of the predictor, so generateField already includes its TABLE —
@@ -135,7 +135,7 @@ export namespace PredictorLogic {
         sb.include(PredictorCodificationEntity)
             // One
             // codification per (predictor, vector position, input-or-output).
-            .withUniqueIndex(pc => [pc.predictor, pc.index, pc.usage])
+            .withUniqueIndex(q(pc => [pc.predictor, pc.index, pc.usage]))
             .withQuery();
         sb.include(PredictorEpochProgressEntity).withQuery();
         sb.include(PredictSimpleResultEntity).withQuery();
@@ -302,8 +302,8 @@ export namespace PredictorLogic {
             await ExecutionMode.global(async () => {
                 await PredictorCodificationLogic.deleteCodifications(predictor);
                 const id = predictor.id;
-                await table(PredictorEpochProgressEntity).filter(e => e.predictor.id == id).executeDelete();
-                await table(PredictSimpleResultEntity).filter(e => e.predictor.id == id).executeDelete();
+                await table(PredictorEpochProgressEntity).filter(q(e => e.predictor.id == id)).executeDelete();
+                await table(PredictSimpleResultEntity).filter(q(e => e.predictor.id == id)).executeDelete();
             });
 
             await PredictorLogicQuery.retrieveData(ctx, algorithm);
@@ -431,8 +431,8 @@ export namespace PredictorLogic {
                 await PredictorCodificationLogic.deleteCodifications(p);
                 const id = p.id;
                 await ExecutionMode.global(async () => {
-                    await table(PredictorEpochProgressEntity).filter(e => e.predictor.id == id).executeDelete();
-                    await table(PredictSimpleResultEntity).filter(e => e.predictor.id == id).executeDelete();
+                    await table(PredictorEpochProgressEntity).filter(q(e => e.predictor.id == id)).executeDelete();
+                    await table(PredictSimpleResultEntity).filter(q(e => e.predictor.id == id)).executeDelete();
                 });
                 p.state = PredictorState.Draft;
                 p.resultTraining = null;
@@ -471,9 +471,9 @@ export namespace PredictorLogic {
         sm.parent.withConstructFrom(PredictorEntity, PredictorOperation.AfterPublishProcess, {
             canConstruct: p =>
                 p.state !== PredictorState.Trained
-                    ? ValidationMessage._0IsNotSet.niceToString(PredictorEntity.nicePropertyName(a => a.state))
+                    ? ValidationMessage._0IsNotSet.niceToString(PredictorEntity.nicePropertyName(q(a => a.state)))
                     : p.publication == null
-                        ? ValidationMessage._0IsNotSet.niceToString(PredictorEntity.nicePropertyName(a => a.publication))
+                        ? ValidationMessage._0IsNotSet.niceToString(PredictorEntity.nicePropertyName(q(a => a.publication)))
                         : publications.get(p.publication.key)?.onPublicate == null
                             ? PredictorMessage.NoPublicationsProcessRegisteredFor0.niceToString(p.publication.toString())
                             : null,
@@ -493,8 +493,8 @@ export namespace PredictorLogic {
 
                 const id = p.id;
                 await ExecutionMode.global(async () => {
-                    await table(PredictorEpochProgressEntity).filter(e => e.predictor.id == id).executeDelete();
-                    await table(PredictSimpleResultEntity).filter(e => e.predictor.id == id).executeDelete();
+                    await table(PredictorEpochProgressEntity).filter(q(e => e.predictor.id == id)).executeDelete();
+                    await table(PredictSimpleResultEntity).filter(q(e => e.predictor.id == id)).executeDelete();
                 });
 
                 await p.delete();
@@ -507,7 +507,7 @@ export namespace PredictorLogic {
         const id = published.id;
         await ExecutionMode.global(async () => {
             const others = await table(PredictorEntity)
-                .filter(p => p.publication!.key == key && p.id != id).toArray();
+                .filter(q(p => p.publication!.key == key && p.id != id)).toArray();
             for (const other of others) {
                 other.publication = null;
                 await Transaction.forceNew(async () => { await other.save(); });

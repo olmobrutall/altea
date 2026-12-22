@@ -38,6 +38,6 @@ export class AuthTokenConfigurationEmbedded extends EmbeddedEntity {
     @unit("hours")
     @numberIsValidator(ComparisonType.GreaterThan, 0)
     @validate<AuthTokenConfigurationEmbedded>((c, fi) => c.maxIdleTime == null || c.maxIdleTime * 60 > c.refreshTokenEvery ? null
-        : ValidationMessage._0ShouldBeGreaterThan1.niceToString(fi.niceToString(), AuthTokenConfigurationEmbedded.nicePropertyName(a => a.refreshTokenEvery)))
+        : ValidationMessage._0ShouldBeGreaterThan1.niceToString(fi.niceToString(), AuthTokenConfigurationEmbedded.nicePropertyName(q(a => a.refreshTokenEvery))))
     maxIdleTime: int | null;
 }

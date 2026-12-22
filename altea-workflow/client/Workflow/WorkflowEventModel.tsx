@@ -53,17 +53,17 @@ export default function WorkflowEventModelComponent(p: { ctx: TypeContext<Workfl
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(we => we.name)} />
-            <EnumLine ctx={ctx.subCtx(we => we.type)} readOnly={isTimer(ctx.value.type)}
+            <AutoLine ctx={ctx.subCtx(q(we => we.name))} />
+            <EnumLine ctx={ctx.subCtx(q(we => we.type))} readOnly={isTimer(ctx.value.type)}
                 optionItems={typeComboItems()} onChange={loadTask} />
             {ctx.value.type === WorkflowEventType.BoundaryForkTimer &&
-                <AutoLine ctx={ctx.subCtx(a => a.runRepeatedly)} />}
+                <AutoLine ctx={ctx.subCtx(q(a => a.runRepeatedly))} />}
             {ctx.value.type === WorkflowEventType.BoundaryInterruptingTimer &&
-                <AutoLine ctx={ctx.subCtx(a => a.decisionOptionName)} />}
+                <AutoLine ctx={ctx.subCtx(q(a => a.decisionOptionName))} />}
             {ctx.value.task != null &&
-                <WorkflowEventTaskPart ctx={ctx.subCtx(a => a.task!)} />}
+                <WorkflowEventTaskPart ctx={ctx.subCtx(q(a => a.task!))} />}
             {ctx.value.timer != null &&
-                <WorkflowTimerPart ctx={ctx.subCtx(a => a.timer!)} mainEntityType={ctx.value.mainEntityType} />}
+                <WorkflowTimerPart ctx={ctx.subCtx(q(a => a.timer!))} mainEntityType={ctx.value.mainEntityType} />}
         </div>
     );
 }
@@ -75,11 +75,11 @@ function WorkflowEventTaskPart(p: { ctx: TypeContext<WorkflowEventTaskModel> }):
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(te => te.suspended)} />
-            <EntityDetail ctx={ctx.subCtx(te => te.rule)} />
-            <AutoLine ctx={ctx.subCtx(te => te.triggeredOn)} onChange={() => forceUpdate()} />
-            {isConditional && <EventTaskConditionLine ctx={ctx.subCtx(t => t.condition)} />}
-            <EventTaskActionLine ctx={ctx.subCtx(t => t.action)} />
+            <AutoLine ctx={ctx.subCtx(q(te => te.suspended))} />
+            <EntityDetail ctx={ctx.subCtx(q(te => te.rule))} />
+            <AutoLine ctx={ctx.subCtx(q(te => te.triggeredOn))} onChange={() => forceUpdate()} />
+            {isConditional && <EventTaskConditionLine ctx={ctx.subCtx(q(t => t.condition))} />}
+            <EventTaskActionLine ctx={ctx.subCtx(q(t => t.action))} />
         </div>
     );
 }
@@ -89,12 +89,12 @@ function WorkflowTimerPart(p: { ctx: TypeContext<WorkflowTimerEmbedded>; mainEnt
 
     return (
         <div>
-            <EntityDetail ctx={ctx.subCtx(te => te.duration)} />
-            <EntityLine ctx={ctx.subCtx(te => te.condition)}
+            <EntityDetail ctx={ctx.subCtx(q(te => te.duration))} />
+            <EntityLine ctx={ctx.subCtx(q(te => te.condition))}
                 findOptions={WorkflowTimerConditionEntity.findOptions(token => ({
-                    filterOptions: [token(a => a.mainEntityType).filter("EqualTo", p.mainEntityType)],
+                    filterOptions: [token(q(a => a.mainEntityType)).filter("EqualTo", p.mainEntityType)],
                 }))} />
-            <AutoLine ctx={ctx.subCtx(te => te.avoidExecuteConditionByTimer)} />
+            <AutoLine ctx={ctx.subCtx(q(te => te.avoidExecuteConditionByTimer))} />
         </div>
     );
 }

@@ -12,7 +12,7 @@ export default function ToolbarMenuPart(p: { ctx: TypeContext<ToolbarMenuPartEnt
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(a => a.toolbarMenu)} />
+            <EntityLine ctx={ctx.subCtx(q(a => a.toolbarMenu))} />
         </div>
     );
 }

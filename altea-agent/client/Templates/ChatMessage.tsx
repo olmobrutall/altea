@@ -21,37 +21,37 @@ export default function ChatMessage(p: { ctx: TypeContext<ChatMessageEntity> }):
         <div>
             <div className="row">
                 <div className="col-sm-4">
-                    <EntityLine ctx={ctx4.subCtx(n => n.chatSession)} />
+                    <EntityLine ctx={ctx4.subCtx(q(n => n.chatSession))} />
                 </div>
                 <div className="col-sm-4">
-                    <AutoLine ctx={ctx4.subCtx(n => n.creationDate)} />
+                    <AutoLine ctx={ctx4.subCtx(q(n => n.creationDate))} />
                 </div>
                 <div className="col-sm-4">
-                    <AutoLine ctx={ctx4.subCtx(n => n.role)} />
+                    <AutoLine ctx={ctx4.subCtx(q(n => n.role))} />
                 </div>
             </div>
 
             <div className="row">
                 <div className="col-sm-4">
-                    <AutoLine ctx={ctx4.subCtx(n => n.languageModel)} />
+                    <AutoLine ctx={ctx4.subCtx(q(n => n.languageModel))} />
                 </div>
                 <div className="col-sm-4">
-                    <AutoLine ctx={ctx4.subCtx(n => n.duration)} />
+                    <AutoLine ctx={ctx4.subCtx(q(n => n.duration))} />
                 </div>
             </div>
 
             <div className="row">
                 <div className="col-sm-3">
-                    <NumberLine ctx={ctx4.subCtx(n => n.inputTokens)} />
+                    <NumberLine ctx={ctx4.subCtx(q(n => n.inputTokens))} />
                 </div>
                 <div className="col-sm-3">
-                    <NumberLine ctx={ctx4.subCtx(n => n.cachedInputTokens)} />
+                    <NumberLine ctx={ctx4.subCtx(q(n => n.cachedInputTokens))} />
                 </div>
                 <div className="col-sm-3">
-                    <NumberLine ctx={ctx4.subCtx(n => n.outputTokens)} />
+                    <NumberLine ctx={ctx4.subCtx(q(n => n.outputTokens))} />
                 </div>
                 <div className="col-sm-3">
-                    <NumberLine ctx={ctx4.subCtx(n => n.reasoningOutputTokens)} />
+                    <NumberLine ctx={ctx4.subCtx(q(n => n.reasoningOutputTokens))} />
                 </div>
             </div>
 
@@ -59,13 +59,13 @@ export default function ChatMessage(p: { ctx: TypeContext<ChatMessageEntity> }):
                 <>
                     <div className="row">
                         <div className="col-sm-3">
-                            <AutoLine ctx={ctx4.subCtx(n => n.toolCallID)} />
+                            <AutoLine ctx={ctx4.subCtx(q(n => n.toolCallID))} />
                         </div>
                         <div className="col-sm-3">
-                            <AutoLine ctx={ctx4.subCtx(n => n.toolID)} />
+                            <AutoLine ctx={ctx4.subCtx(q(n => n.toolID))} />
                         </div>
                         <div className="col-sm-6">
-                            <EntityLine ctx={ctx4.subCtx(n => n.exception)} />
+                            <EntityLine ctx={ctx4.subCtx(q(n => n.exception))} />
                         </div>
                     </div>
                     <MarkdownOrJson content={ctx4.value.content} />
@@ -73,30 +73,30 @@ export default function ChatMessage(p: { ctx: TypeContext<ChatMessageEntity> }):
             ) : (
                 <>
                     {ctx4.value.reasoningContent &&
-                        <FormGroup ctx={ctx4.subCtx(n => n.reasoningContent)}>
+                        <FormGroup ctx={ctx4.subCtx(q(n => n.reasoningContent))}>
                             {() => ChatbotClient.Options.renderMarkdown(ctx4.value.reasoningContent!)}
                         </FormGroup>}
 
-                    <FormGroup ctx={ctx4.subCtx(n => n.content)}>
+                    <FormGroup ctx={ctx4.subCtx(q(n => n.content))}>
                         {() => ctx4.value.content ? ChatbotClient.Options.renderMarkdown(ctx4.value.content) : undefined}
                     </FormGroup>
 
                     {ctx.value.role === ChatMessageRole.Assistant && ctx4.value.toolCalls.length > 0 &&
-                        <EntityTable ctx={ctx4.subCtx(n => n.toolCalls)} columns={[
-                            { property: a => a.callId },
-                            { property: a => a.toolId },
-                            { property: a => a.arguments, template: tctx => <MarkdownOrJson content={tctx.value.arguments} /> },
+                        <EntityTable ctx={ctx4.subCtx(q(n => n.toolCalls))} columns={c => [
+                            { property: q(a => a.callId) },
+                            { property: q(a => a.toolId) },
+                            { property: q(a => a.arguments), template: tctx => <MarkdownOrJson content={tctx.value.arguments} /> },
                         ]} />}
 
                     {ctx.value.role === ChatMessageRole.Assistant
                         && (ctx.value.userFeedback != null || ctx.value.userFeedbackMessage != null) && (
                             <div className="row mt-2">
                                 <div className="col-sm-3">
-                                    <AutoLine ctx={ctx4.subCtx(n => n.userFeedback)} />
+                                    <AutoLine ctx={ctx4.subCtx(q(n => n.userFeedback))} />
                                 </div>
                                 {ctx.value.userFeedback === UserFeedback.Negative && (
                                     <div className="col-sm-9">
-                                        <AutoLine ctx={ctx4.subCtx(n => n.userFeedbackMessage)} />
+                                        <AutoLine ctx={ctx4.subCtx(q(n => n.userFeedbackMessage))} />
                                     </div>
                                 )}
                             </div>

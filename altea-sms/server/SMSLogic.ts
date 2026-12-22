@@ -136,13 +136,13 @@ export namespace SMSLogic {
         TemplatingLogic.start(sb);
 
         sb.include(SMSMessageEntity)
-            .withStateMachine(m => m.state, registerSMSMessageOperations)
+            .withStateMachine(q(m => m.state), registerSMSMessageOperations)
             .withQuery();
 
         // At most ONE
         // active template per model, which is what `getDefaultTemplate`'s SingleEx relies on.
         sb.include(SMSTemplateEntity)
-            .withUniqueIndex(t => t.model, t => t.model != null && t.isActive == true)
+            .withUniqueIndex(q(t => t.model), q(t => t.model != null && t.isActive == true))
             .withConstruct(SMSTemplateOperation.Create, {
                 // Seed ONE message, for the configured default culture.
                 construct: () => SMSTemplateEntity.create({
@@ -197,10 +197,10 @@ export namespace SMSLogic {
         // contract instead of an opaque bag, which is what makes the write below checked.
         const proto = type.prototype as ISMSOwnerEntity;
         proto.SMSMessages = withQuoted(function (this: Entity): IQuery<SMSMessageEntity> {
-            return table(SMSMessageEntity).filter(m => m.referred!.is(this));
+            return table(SMSMessageEntity).filter(q(m => m.referred!.is(this)));
         });
 
-        QueryLogic.expressions.register(type, (e: ISMSOwnerEntity) => e.SMSMessages!(),
+        QueryLogic.expressions.register(type, q((e: ISMSOwnerEntity) => e.SMSMessages!()),
             { niceName: () => SMSMessageEntity.nicePluralName() });
     }
 
@@ -212,11 +212,11 @@ export namespace SMSLogic {
     // ---- the two package navigations ------------------------------------------------------------------
 
     export function messagesOfSendPackage(pack: SMSSendPackageEntity | Lite<SMSSendPackageEntity>): IQuery<SMSMessageEntity> {
-        return table(SMSMessageEntity).filter(m => m.sendPackage!.is(pack));
+        return table(SMSMessageEntity).filter(q(m => m.sendPackage!.is(pack)));
     }
 
     export function messagesOfUpdatePackage(pack: SMSUpdatePackageEntity | Lite<SMSUpdatePackageEntity>): IQuery<SMSMessageEntity> {
-        return table(SMSMessageEntity).filter(m => m.updatePackage!.is(pack));
+        return table(SMSMessageEntity).filter(q(m => m.updatePackage!.is(pack)));
     }
 
     // ---- templates ------------------------------------------------------------------------------------

@@ -22,8 +22,8 @@ describe.skipIf(!hasDb)("ExpandTest", () => {
     // Database.Query<CountryEntity>().Select(a => a.ToLite()).ExpandLite(a => a, ExpandLite.ModelNull).ToList();
     test("ExpandToStringNull", async () => {
         const list = await table(CountryEntity)
-            .map(a => a.toLite())
-            .expandLite(a => a, ExpandLite.ModelNull)
+            .map(q(a => a.toLite()))
+            .expandLite(q(a => a), ExpandLite.ModelNull)
             .toArray();
         assert.ok(list.length > 0);
         assert.ok(list.every(l => l.entityType === CountryEntity));
@@ -32,8 +32,8 @@ describe.skipIf(!hasDb)("ExpandTest", () => {
     // Database.Query<CountryEntity>().Select(a => a.ToLite()).ExpandLite(a => a, ExpandLite.ModelLazy).ToList();
     test("ExpandToStringLazy", async () => {
         const list = await table(CountryEntity)
-            .map(a => a.toLite())
-            .expandLite(a => a, ExpandLite.ModelLazy)
+            .map(q(a => a.toLite()))
+            .expandLite(q(a => a), ExpandLite.ModelLazy)
             .toArray();
         assert.ok(list.length > 0);
         assert.ok(list.every(l => l.entityType === CountryEntity));
@@ -42,8 +42,8 @@ describe.skipIf(!hasDb)("ExpandTest", () => {
     // Database.Query<CountryEntity>().Select(a => a.ToLite()).ExpandLite(a => a, ExpandLite.ModelEager).ToList();
     test("ExpandToStringEager", async () => {
         const list = await table(CountryEntity)
-            .map(a => a.toLite())
-            .expandLite(a => a, ExpandLite.ModelEager)
+            .map(q(a => a.toLite()))
+            .expandLite(q(a => a), ExpandLite.ModelEager)
             .toArray();
         assert.ok(list.length > 0);
         assert.ok(list.every(l => l.entityType === CountryEntity && l.toString() != null));
@@ -52,8 +52,8 @@ describe.skipIf(!hasDb)("ExpandTest", () => {
     // var list = Database.Query<CountryEntity>().Select(a => a.ToLite()).ExpandLite(a => a, ExpandLite.EntityEager).ToList();
     test("ExpandEntityEager", async () => {
         const list = await table(CountryEntity)
-            .map(a => a.toLite())
-            .expandLite(a => a, ExpandLite.EntityEager)
+            .map(q(a => a.toLite()))
+            .expandLite(q(a => a), ExpandLite.EntityEager)
             .toArray();
         assert.ok(list.length > 0);
         assert.ok(list.every(l => l.entityType === CountryEntity));
@@ -62,7 +62,7 @@ describe.skipIf(!hasDb)("ExpandTest", () => {
     // var list = Database.Query<CountryEntity>().ExpandEntity(a => a, ExpandEntity.LazyEntity).ToList();
     test("ExpandLazyEntity", async () => {
         const list = await table(CountryEntity)
-            .expandEntity(a => a, ExpandEntity.LazyEntity)
+            .expandEntity(q(a => a), ExpandEntity.LazyEntity)
             .toArray();
         assert.ok(list.length > 0);
         assert.ok(list.every(a => a instanceof CountryEntity));

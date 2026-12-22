@@ -213,21 +213,21 @@ export default function Predictor(
 
     const ctxxs = ctx.subCtx({ formSize: "xs" });
     const ctxxs4 = ctx.subCtx({ labelColumns: 4 });
-    const ctxmq = ctxxs.subCtx(a => a.mainQuery);
+    const ctxmq = ctxxs.subCtx(q(a => a.mainQuery));
     const canAggregate = p.mainQuery?.groupResults ? SubTokensOptions.CanAggregate : 0;
 
     return (
         <div>
             <div className="row">
                 <div className="col-sm-6">
-                    <AutoLine ctx={ctxxs4.subCtx(e => e.name)} readOnly={ctx.readOnly} />
-                    <AutoLine ctx={ctxxs4.subCtx(e => e.state, { readOnly: true })} />
-                    <EntityLine ctx={ctxxs4.subCtx(e => e.trainingException, { readOnly: true })} hideIfNull />
+                    <AutoLine ctx={ctxxs4.subCtx(q(e => e.name))} readOnly={ctx.readOnly} />
+                    <AutoLine ctx={ctxxs4.subCtx(q(e => e.state), { readOnly: true })} />
+                    <EntityLine ctx={ctxxs4.subCtx(q(e => e.trainingException), { readOnly: true })} hideIfNull />
                 </div>
                 <div className="col-sm-6">
-                    <EntityCombo ctx={ctxxs4.subCtx(f => f.algorithm)} onChange={handleAlgorithmChange} />
-                    <EntityCombo ctx={ctxxs4.subCtx(f => f.resultSaver)} />
-                    <EntityCombo ctx={ctxxs4.subCtx(f => f.publication)} readOnly />
+                    <EntityCombo ctx={ctxxs4.subCtx(q(f => f.algorithm))} onChange={handleAlgorithmChange} />
+                    <EntityCombo ctx={ctxxs4.subCtx(q(f => f.resultSaver))} />
+                    <EntityCombo ctx={ctxxs4.subCtx(q(f => f.publication))} readOnly />
                 </div>
             </div>
 
@@ -235,24 +235,24 @@ export default function Predictor(
                 <TrainingProgressComponent ctx={ctx} onStateChanged={handleTrainingFinished} />}
 
             <Tabs id={ctx.prefix + "_predictorTabs"} mountOnEnter unmountOnExit>
-                <Tab eventKey="query" title={ctxmq.niceName(a => a.query)}>
+                <Tab eventKey="query" title={ctxmq.niceName(q(a => a.query))}>
                     <div>
                         <fieldset>
                             <legend>{ctxmq.niceName()}</legend>
-                            <EntityLine ctx={ctxmq.subCtx(f => f.query)} remove={p.isNew} onChange={handleQueryChange} />
+                            <EntityLine ctx={ctxmq.subCtx(q(f => f.query))} remove={p.isNew} onChange={handleQueryChange} />
                             {queryKey && <div>
-                                <AutoLine ctx={ctxmq.subCtx(f => f.groupResults)} onChange={handleGroupChange} />
+                                <AutoLine ctx={ctxmq.subCtx(q(f => f.groupResults))} onChange={handleGroupChange} />
 
-                                <FilterBuilderEmbedded ctx={ctxxs.subCtx(a => a.filters)}
+                                <FilterBuilderEmbedded ctx={ctxxs.subCtx(q(a => a.filters))}
                                     queryKey={queryKey}
                                     subTokenOptions={SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement | canAggregate} />
 
-                                <EntityTable ctx={ctxxs.subCtx(e => e.columns)} columns={[
-                                    { property: a => a.usage },
+                                <EntityTable ctx={ctxxs.subCtx(q(e => e.columns))} columns={c => [
+                                    { property: q(a => a.usage) },
                                     {
-                                        property: a => a.token,
+                                        property: q(a => a.token),
                                         template: (cctx, row) => <QueryTokenEmbeddedBuilder
-                                            ctx={cctx.subCtx(a => a.token, { formGroupStyle: "SrOnly" })}
+                                            ctx={cctx.subCtx(q(a => a.token), { formGroupStyle: "SrOnly" })}
                                             queryKey={queryKey}
                                             subTokenOptions={SubTokensOptions.CanElement | canAggregate}
                                             onTokenChanged={() => {
@@ -261,8 +261,8 @@ export default function Predictor(
                                             }} />,
                                         headerHtmlAttributes: { style: { width: "40%" } },
                                     },
-                                    { property: a => a.encoding },
-                                    { property: a => a.nullHandling },
+                                    { property: q(a => a.encoding) },
+                                    { property: q(a => a.nullHandling) },
                                 ]} />
 
                                 <LinkButton title={undefined} onClick={e => void handlePreviewMainQuery(e)}>
@@ -271,7 +271,7 @@ export default function Predictor(
                             </div>}
                         </fieldset>
 
-                        {queryKey && <EntityTabRepeater ctx={ctxxs.subCtx(e => e.subQueries)}
+                        {queryKey && <EntityTabRepeater ctx={ctxxs.subCtx(q(e => e.subQueries))}
                             onCreate={handleCreateSubQuery}
                             getTitle={(mctx: TypeContext<PredictorSubQueryEntity>) =>
                                 mctx.value.name || PredictorSubQueryEntity.niceName()}
@@ -280,15 +280,15 @@ export default function Predictor(
                     </div>
                 </Tab>
 
-                <Tab eventKey="settings" title={ctxxs.niceName(a => a.settings)}>
-                    {p.algorithm && <EntityDetail ctx={ctxxs.subCtx(f => f.algorithmSettings) as unknown as TypeContext<BaseEntity | null>} remove={false} />}
-                    <EntityDetail ctx={ctxxs.subCtx(f => f.settings)} remove={false} />
+                <Tab eventKey="settings" title={ctxxs.niceName(q(a => a.settings))}>
+                    {p.algorithm && <EntityDetail ctx={ctxxs.subCtx(q(f => f.algorithmSettings)) as unknown as TypeContext<BaseEntity | null>} remove={false} />}
+                    <EntityDetail ctx={ctxxs.subCtx(q(f => f.settings))} remove={false} />
                 </Tab>
 
                 {p.state !== PredictorState.Draft &&
                     <Tab eventKey="codifications" title={PredictorMessage.Codifications.niceToString()}>
                         <SearchControl findOptions={PredictorCodificationEntity.findOptions(token => ({
-                            filterOptions: [token(e => e.predictor).filter("EqualTo", p.toLite(), { frozen: true })],
+                            filterOptions: [token(q(e => e.predictor)).filter("EqualTo", p.toLite(), { frozen: true })],
                         }))} />
                     </Tab>}
 
@@ -296,8 +296,8 @@ export default function Predictor(
                     <Tab eventKey="progress" title={PredictorMessage.Progress.niceToString()}>
                         {p.state === PredictorState.Trained && <EpochProgressComponent ctx={ctx} />}
                         <SearchControl findOptions={PredictorEpochProgressEntity.findOptions(token => ({
-                            filterOptions: [token(e => e.predictor).filter("EqualTo", p.toLite(), { frozen: true })],
-                            orderOptions: [token(e => e.epoch).order("Ascending")],
+                            filterOptions: [token(q(e => e.predictor)).filter("EqualTo", p.toLite(), { frozen: true })],
+                            orderOptions: [token(q(e => e.epoch)).order("Ascending")],
                         }))} />
                     </Tab>}
 
@@ -305,23 +305,23 @@ export default function Predictor(
                     <Tab eventKey="files" title={PredictorMessage.Results.niceToString()}>
                         <div className="row">
                             {p.resultTraining && p.resultValidation && <>
-                                <MetricsPanel ctx={ctx.subCtx(a => a.resultTraining!)} title={trainingTitle(ctx)} />
-                                <MetricsPanel ctx={ctx.subCtx(a => a.resultValidation!)} title={validationTitle(ctx)} />
+                                <MetricsPanel ctx={ctx.subCtx(q(a => a.resultTraining!))} title={trainingTitle(ctx)} />
+                                <MetricsPanel ctx={ctx.subCtx(q(a => a.resultValidation!))} title={validationTitle(ctx)} />
                             </>}
                             {p.classificationTraining && p.classificationValidation && <>
-                                <ClassificationMetricsPanel ctx={ctx.subCtx(a => a.classificationTraining!)} title={trainingTitle(ctx)} />
-                                <ClassificationMetricsPanel ctx={ctx.subCtx(a => a.classificationValidation!)} title={validationTitle(ctx)} />
+                                <ClassificationMetricsPanel ctx={ctx.subCtx(q(a => a.classificationTraining!))} title={trainingTitle(ctx)} />
+                                <ClassificationMetricsPanel ctx={ctx.subCtx(q(a => a.classificationValidation!))} title={validationTitle(ctx)} />
                             </>}
                             {p.regressionTraining && p.regressionValidation && <>
-                                <RegressionMetricsPanel ctx={ctx.subCtx(a => a.regressionTraining!)} title={trainingTitle(ctx)} />
-                                <RegressionMetricsPanel ctx={ctx.subCtx(a => a.regressionValidation!)} title={validationTitle(ctx)} />
+                                <RegressionMetricsPanel ctx={ctx.subCtx(q(a => a.regressionTraining!))} title={trainingTitle(ctx)} />
+                                <RegressionMetricsPanel ctx={ctx.subCtx(q(a => a.regressionValidation!))} title={validationTitle(ctx)} />
                             </>}
                         </div>
 
                         {p.resultSaver && MachineLearningClient.getResultRendered(ctx)}
 
-                        <EntityRepeater ctx={ctxxs.subCtx(f => f.files)} getComponent={ec =>
-                            <FileLine ctx={ec.subCtx(a => a.element, { formGroupStyle: "SrOnly" })}
+                        <EntityRepeater ctx={ctxxs.subCtx(q(f => f.files))} getComponent={ec =>
+                            <FileLine ctx={ec.subCtx(q(a => a.element), { formGroupStyle: "SrOnly" })}
                                 containerEntity={p} remove={false} fileType={PredictorFileType.PredictorFile} />} />
                     </Tab>}
             </Tabs>
@@ -330,11 +330,11 @@ export default function Predictor(
 }
 
 function trainingTitle(ctx: TypeContext<PredictorEntity>): string {
-    return ctx.niceName(a => a.resultTraining);
+    return ctx.niceName(q(a => a.resultTraining));
 }
 
 function validationTitle(ctx: TypeContext<PredictorEntity>): string {
-    return ctx.niceName(a => a.resultValidation);
+    return ctx.niceName(q(a => a.resultValidation));
 }
 
 // ---- the live training panel ---------------------------------------------------------------------------

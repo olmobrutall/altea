@@ -28,10 +28,10 @@ export function DynamicViewTabs(
                 <DynamicViewInspector selectedNode={rootNode.context.getSelectedNode()} />
             </Tab>
             <Tab eventKey="props" title="Props">
-                <EntityTable ctx={ctx.subCtx(a => a.props)} onChange={handleChange}
-                    columns={[
-                        { property: a => a.name, template: sctx => <AutoLine ctx={sctx.subCtx(a => a.name)} onChange={handleChange} /> },
-                        { property: a => a.type, template: sctx => <AutoLine ctx={sctx.subCtx(a => a.type)} onChange={handleChange} /> },
+                <EntityTable ctx={ctx.subCtx(q(a => a.props))} onChange={handleChange}
+                    columns={c => [
+                        { property: q(a => a.name), template: sctx => <AutoLine ctx={sctx.subCtx(q(a => a.name))} onChange={handleChange} /> },
+                        { property: q(a => a.type), template: sctx => <AutoLine ctx={sctx.subCtx(q(a => a.type))} onChange={handleChange} /> },
                     ]} />
             </Tab>
             <Tab eventKey="locals" title="Locals">

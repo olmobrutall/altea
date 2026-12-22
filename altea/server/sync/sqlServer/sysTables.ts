@@ -34,7 +34,7 @@ export class SysSchemas extends View {
     name!: string;
 
     @quoted
-    tables(): Query<SysTables> { return view(SysTables).filter(t => t.schema_id == this.schema_id); }
+    tables(): Query<SysTables> { return view(SysTables).filter(q(t => t.schema_id == this.schema_id)); }
 }
 
 @reflect
@@ -50,26 +50,26 @@ export class SysTables extends View {
     history_table_id!: int;
 
     @quoted
-    columns(): Query<SysColumns> { return view(SysColumns).filter(c => c.object_id == this.object_id); }
+    columns(): Query<SysColumns> { return view(SysColumns).filter(q(c => c.object_id == this.object_id)); }
 
     // The table's PERIOD FOR SYSTEM_TIME definition, if any (Signum's SysTables.Periods()).
     @quoted
-    periods(): Query<SysPeriods> { return view(SysPeriods).filter(p => p.object_id == this.object_id); }
+    periods(): Query<SysPeriods> { return view(SysPeriods).filter(q(p => p.object_id == this.object_id)); }
 
     // The history table a system-versioned table versions into (null if not versioned) — Signum's
     // TemporalTableName lookup by history_table_id. Nullable, so navigations off it read through
     // OUTER APPLYs.
     @quoted
-    temporalTable(): Promise<SysTables | null> { return view(SysTables).firstOrNull(ht => ht.object_id == this.history_table_id); }
+    temporalTable(): Promise<SysTables | null> { return view(SysTables).firstOrNull(q(ht => ht.object_id == this.history_table_id)); }
 
     @quoted
-    foreignKeys(): Query<SysForeignKeys> { return view(SysForeignKeys).filter(fk => fk.parent_object_id == this.object_id); }
+    foreignKeys(): Query<SysForeignKeys> { return view(SysForeignKeys).filter(q(fk => fk.parent_object_id == this.object_id)); }
 
     @quoted
-    keyConstraints(): Query<SysKeyConstraints> { return view(SysKeyConstraints).filter(fk => fk.parent_object_id == this.object_id); }
+    keyConstraints(): Query<SysKeyConstraints> { return view(SysKeyConstraints).filter(q(fk => fk.parent_object_id == this.object_id)); }
 
     @quoted
-    indices(): Query<SysIndexes> { return view(SysIndexes).filter(ix => ix.object_id == this.object_id); }
+    indices(): Query<SysIndexes> { return view(SysIndexes).filter(q(ix => ix.object_id == this.object_id)); }
 
     // singleOrNull (not single) so navigating `.schema()` off a NULLABLE SysTables reference — e.g.
     // `temporalTable().$v!.schema()` for a table with no history — reads through an OUTER APPLY and
@@ -77,7 +77,7 @@ export class SysTables extends View {
     // when the receiver's schema_id is null. (For a non-null receiver the schema always exists, so
     // singleOrNull returns it just the same.)
     @quoted
-    schema(): Promise<SysSchemas | null> { return view(SysSchemas).singleOrNull(a => a.schema_id == this.schema_id); }
+    schema(): Promise<SysSchemas | null> { return view(SysSchemas).singleOrNull(q(a => a.schema_id == this.schema_id)); }
 }
 
 // sys.periods — the PERIOD FOR SYSTEM_TIME of a system-versioned table (Signum's SysPeriods).
@@ -107,7 +107,7 @@ export class SysColumns extends View {
     is_identity!: boolean;
 
     @quoted
-    type(): Promise<SysTypes> { return view(SysTypes).single(a => a.system_type_id == this.system_type_id && a.user_type_id == this.user_type_id); }
+    type(): Promise<SysTypes> { return view(SysTypes).single(q(a => a.system_type_id == this.system_type_id && a.user_type_id == this.user_type_id)); }
 }
 
 @reflect
@@ -139,7 +139,7 @@ export class SysKeyConstraints extends View {
     type!: string;
 
     @quoted
-    schema(): Promise<SysSchemas> { return view(SysSchemas).single(a => a.schema_id == this.schema_id); }
+    schema(): Promise<SysSchemas> { return view(SysSchemas).single(q(a => a.schema_id == this.schema_id)); }
 }
 
 @reflect
@@ -154,13 +154,13 @@ export class SysForeignKeys extends View {
     is_not_trusted!: boolean;
 
     @quoted
-    foreignKeyColumns(): Query<SysForeignKeyColumns> { return view(SysForeignKeyColumns).filter(fkc => fkc.constraint_object_id == this.object_id); }
+    foreignKeyColumns(): Query<SysForeignKeyColumns> { return view(SysForeignKeyColumns).filter(q(fkc => fkc.constraint_object_id == this.object_id)); }
 
     @quoted
-    schema(): Promise<SysSchemas> { return view(SysSchemas).single(a => a.schema_id == this.schema_id); }
+    schema(): Promise<SysSchemas> { return view(SysSchemas).single(q(a => a.schema_id == this.schema_id)); }
 
     @quoted
-    referencedTable(): Promise<SysTables> { return view(SysTables).single(a => a.object_id == this.referenced_object_id); }
+    referencedTable(): Promise<SysTables> { return view(SysTables).single(q(a => a.object_id == this.referenced_object_id)); }
 }
 
 @reflect
@@ -186,12 +186,12 @@ export class SysIndexes extends View {
     filter_definition!: string;
 
     @quoted
-    indexColumns(): Query<SysIndexColumn> { return view(SysIndexColumn).filter(ixc => ixc.index_id == this.index_id && ixc.object_id == this.object_id); }
+    indexColumns(): Query<SysIndexColumn> { return view(SysIndexColumn).filter(q(ixc => ixc.index_id == this.index_id && ixc.object_id == this.object_id)); }
 
     // The index's storage partitions (Signum's SysIndexes.Partitions()) — the row counts and, through
     // their allocation units, the page counts the schema map's "Rows" / "Table size" scales read.
     @quoted
-    partitions(): Query<SysPartitions> { return view(SysPartitions).filter(p => p.object_id == this.object_id && p.index_id == this.index_id); }
+    partitions(): Query<SysPartitions> { return view(SysPartitions).filter(q(p => p.object_id == this.object_id && p.index_id == this.index_id)); }
 }
 
 // sys.partitions / sys.allocation_units — the two catalog views that carry a table's SIZE, added for
@@ -213,7 +213,7 @@ export class SysPartitions extends View {
     rows!: int;
 
     @quoted
-    allocationUnits(): Query<SysAllocationUnits> { return view(SysAllocationUnits).filter(a => a.container_id == this.partition_id); }
+    allocationUnits(): Query<SysAllocationUnits> { return view(SysAllocationUnits).filter(q(a => a.container_id == this.partition_id)); }
 }
 
 @reflect
@@ -238,7 +238,7 @@ export class SysObjects extends View {
     type!: string;
 
     @quoted
-    schema(): Promise<SysSchemas> { return view(SysSchemas).single(a => a.schema_id == this.schema_id); }
+    schema(): Promise<SysSchemas> { return view(SysSchemas).single(q(a => a.schema_id == this.schema_id)); }
 }
 
 @reflect
@@ -256,7 +256,7 @@ export class SysViews extends View {
     name!: string;
 
     @quoted
-    schema(): Promise<SysSchemas> { return view(SysSchemas).single(a => a.schema_id == this.schema_id); }
+    schema(): Promise<SysSchemas> { return view(SysSchemas).single(q(a => a.schema_id == this.schema_id)); }
 }
 
 @reflect
@@ -291,13 +291,13 @@ export class SysFullTextIndexes extends View {
     is_enabled!: boolean;
 
     @quoted
-    table(): Promise<SysTables> { return view(SysTables).single(t => t.object_id == this.object_id); }
+    table(): Promise<SysTables> { return view(SysTables).single(q(t => t.object_id == this.object_id)); }
 
     @quoted
-    catalog(): Promise<SysFullTextCatalogs> { return view(SysFullTextCatalogs).single(c => c.fulltext_catalog_id == this.fulltext_catalog_id); }
+    catalog(): Promise<SysFullTextCatalogs> { return view(SysFullTextCatalogs).single(q(c => c.fulltext_catalog_id == this.fulltext_catalog_id)); }
 
     @quoted
-    indexColumns(): Query<SysFullTextIndexColumns> { return view(SysFullTextIndexColumns).filter(ic => ic.object_id == this.object_id); }
+    indexColumns(): Query<SysFullTextIndexColumns> { return view(SysFullTextIndexColumns).filter(q(ic => ic.object_id == this.object_id)); }
 }
 
 @reflect

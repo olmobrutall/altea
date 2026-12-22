@@ -102,7 +102,7 @@ export namespace AlertsServer {
         const me = UserHolder.currentUserLite() as Lite<UserEntity> | null;
         if (me == null)
             return [];
-        return await table(AlertEntity).filter(a => a.recipient!.is(me) && a.alerted()).toArray();
+        return await table(AlertEntity).filter(q(a => a.recipient!.is(me) && a.alerted())).toArray();
     }
 
     /**
@@ -115,12 +115,12 @@ export namespace AlertsServer {
         if (me == null)
             return { numAlerts: 0, lastAlert: null };
 
-        const numAlerts = await table(AlertEntity).filter(a => a.recipient!.is(me) && a.alerted()).count();
+        const numAlerts = await table(AlertEntity).filter(q(a => a.recipient!.is(me) && a.alerted())).count();
         if (numAlerts === 0)
             return { numAlerts: 0, lastAlert: null };
 
-        const newest = await table(AlertEntity).filter(a => a.recipient!.is(me) && a.alerted())
-            .orderByDescending(a => a.creationDate).firstOrNull();
+        const newest = await table(AlertEntity).filter(q(a => a.recipient!.is(me) && a.alerted()))
+            .orderByDescending(q(a => a.creationDate)).firstOrNull();
 
         return { numAlerts, lastAlert: newest?.creationDate?.toString() ?? null };
     }
@@ -159,7 +159,7 @@ export namespace AlertsServer {
         // Signum: `alerts.Where(a => a.Recipient != null && a.State == Saved).Select(a => a.Recipient).Distinct()`.
         // Typed as Query so `filter` sees its Quoted<> parameter: the quote-transformer only stamps a lambda
         // whose target type is Quoted, and an unstamped one throws at run time.
-        const rows = await query.filter(a => a.recipient != null && a.state == AlertState.Saved).toArray();
+        const rows = await query.filter(q(a => a.recipient != null && a.state == AlertState.Saved)).toArray();
 
         const byKey = new Map<string, Lite<UserEntity>>();
         for (const a of rows)

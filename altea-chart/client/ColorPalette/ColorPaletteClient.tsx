@@ -44,7 +44,7 @@ export namespace ColorPaletteClient {
             }));
 
         // Show the base color scheme as a swatch in the CategoryName search-result cell.
-        Finder.registerPropertyFormatter(PropertyRoute.root(ColorPaletteEntity).addLambda(a => a.categoryName),
+        Finder.registerPropertyFormatter(PropertyRoute.root(ColorPaletteEntity).addLambda(q(a => a.categoryName)),
             new Finder.CellFormatter((cat: string) => cat ? <span><ColorScheme colorScheme={cat} />{cat}</span> : undefined, true));
 
         // Any palette change invalidates the client cache.

@@ -21,24 +21,24 @@ describe.skipIf(!hasDb || isPostgres)("FullTextSearchTest_SqlServer", () => {
 
     test("Contains", async () => {
         const res = await table(NoteWithDateEntity)
-            .filter(n => SqlFullTextSearch.contains(n.title, "american AND band"))
-            .map(n => n.id)
+            .filter(q(n => SqlFullTextSearch.contains(n.title, "american AND band")))
+            .map(q(n => n.id))
             .toArray();
         assert.equal(res.length, 1);
     });
 
     test("Contains_AllColumns", async () => {
         const res = await table(NoteWithDateEntity)
-            .filter(n => SqlFullTextSearch.contains(n, "american AND band"))
-            .map(n => n.id)
+            .filter(q(n => SqlFullTextSearch.contains(n, "american AND band")))
+            .map(q(n => n.id))
             .toArray();
         assert.equal(res.length, 1);
     });
 
     test("FreeText", async () => {
         const res = await table(NoteWithDateEntity)
-            .filter(n => SqlFullTextSearch.freeText(n.title, "American band"))
-            .map(n => n.id)
+            .filter(q(n => SqlFullTextSearch.freeText(n.title, "American band")))
+            .map(q(n => n.id))
             .toArray();
         assert.equal(res.length, 2);
     });

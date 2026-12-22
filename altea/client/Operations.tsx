@@ -71,9 +71,9 @@ export namespace Operations {
 
     // `OperationLogs` is registered on `Entity`, so every type gets the token — but a part row's history
     // is its owner's, which is where the operations run. Same for `PreviousOperationLog` below.
-    Finder.addExpressionSettings(Entity, e => e.operationLogs!(), { isVisibleForType: isNotPart });
+    Finder.addExpressionSettings(Entity, q(e => e.operationLogs!()), { isVisibleForType: isNotPart });
     // Likewise the operation that produced a row VERSION (registered per @systemVersioned type).
-    Finder.addExpressionSettings(Entity, e => e.previousOperationLog!(), { isVisibleForType: isNotPart });
+    Finder.addExpressionSettings(Entity, q(e => e.previousOperationLog!()), { isVisibleForType: isNotPart });
 
     // ALTEA: Signum's AppContext.clearSettingsActions doesn't exist in altea (it diverged to per-user
     // client state); the operation-settings registry is cleared directly if/when needed.
@@ -84,7 +84,7 @@ export namespace Operations {
     // Signum's `getTypeInfo(entityType).operations && Finder.isFindable(OperationLogEntity, false)`.
     QuickLinkClient.registerGlobalQuickLink(entityType => Promise.resolve([
       new QuickLinkExplore(OperationLogEntity, ctx => OperationLogEntity.findOptions(token => ({
-        filterOptions: [token(e => e.target).filter("EqualTo", ctx.lite)],
+        filterOptions: [token(q(e => e.target)).filter("EqualTo", ctx.lite)],
       })), {
         key: getQueryKey(OperationLogEntity),
         text: () => getTypeInfo(OperationLogEntity).getNicePluralName(),

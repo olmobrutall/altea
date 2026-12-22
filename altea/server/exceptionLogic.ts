@@ -82,7 +82,7 @@ export namespace ExceptionLogic {
             }
 
             await writeRows(ctx, "Updating ExceptionEntity.referenced = false",
-                () => table(ExceptionEntity).executeUpdate(_ => ({ referenced: false })));
+                () => table(ExceptionEntity).executeUpdate(q(_ => ({ referenced: false }))));
 
             await markReferencedExceptions(ctx);
 
@@ -91,7 +91,7 @@ export namespace ExceptionLogic {
             const dateLimit = parameters.getDateLimitDelete(ExceptionEntity.toTypeEntity());
             if (dateLimit != null)
                 await deleteChunksLog(ExceptionEntity, table(ExceptionEntity)
-                    .filter(e => !e.referenced && Temporal.PlainDateTime.compare(e.creationDate, dateLimit) < 0),
+                    .filter(q(e => !e.referenced && Temporal.PlainDateTime.compare(e.creationDate, dateLimit) < 0)),
                     parameters, ctx);
         }));
     }

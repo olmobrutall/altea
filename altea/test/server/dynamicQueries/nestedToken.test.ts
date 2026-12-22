@@ -29,7 +29,7 @@ describe.skipIf(!hasDb)("CollectionNestedToken", () => {
             [new Column(token("Name")), new Column(token("Songs.Nested.Name")), new Column(token("Songs.Nested.Seconds"))]);
 
         const result = await QueryLogic.queries.executeQueryAsync(request);
-        const albums = await table(AlbumEntity).orderBy(a => a.name).toArray();
+        const albums = await table(AlbumEntity).orderBy(q(a => a.name)).toArray();
 
         assert.equal(result.rows.length, albums.length);
         assert.deepEqual(result.columns.map(c => c.token.fullKey()), ["Name", "Songs.Nested"]);

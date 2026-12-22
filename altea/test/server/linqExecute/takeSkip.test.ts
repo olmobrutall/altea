@@ -27,14 +27,14 @@ describe.skipIf(!hasDb)("TakeSkipTest", () => {
 
     // var takeArtist = Database.Query<ArtistEntity>().OrderBy(a => a.Name).Take(2).ToList();
     test("TakeOrder", async () => {
-        const takeArtist = await table(ArtistEntity).orderBy(a => a.name).top(2).toArray();
+        const takeArtist = await table(ArtistEntity).orderBy(q(a => a.name)).top(2).toArray();
         assert.equal(takeArtist.length, 2);
     });
 
     // var takeAlbum = Database.Query<AlbumEntity>().Select(a => new { a.Name, TwoSongs = a.Songs.Take(2) }).ToList();
     test("TakeSql", async () => {
         const takeAlbum = await table(AlbumEntity)
-            .map(a => ({ name: a.name, twoSongs: a.songs.top(2) }))
+            .map(q(a => ({ name: a.name, twoSongs: a.songs.top(2) })))
             .toArray();
         assert.ok(takeAlbum.every(a => a.twoSongs.length <= 2));
     });
@@ -48,8 +48,8 @@ describe.skipIf(!hasDb)("TakeSkipTest", () => {
     // var allAggregates = Database.Query<ArtistEntity>().GroupBy(a => new { }).Select(gr => new { Count = gr.Count(), MaxId = gr.Max(a=>a.Id) }).Skip(2).ToList();
     test("SkipAllAggregates", async () => {
         const allAggregates = await table(ArtistEntity)
-            .groupBy(a => ({}))
-            .map(gr => ({ count: gr.elements.length, maxId: gr.elements.max(a => a.id) }))
+            .groupBy(q(a => ({})))
+            .map(q(gr => ({ count: gr.elements.length, maxId: gr.elements.max(a => a.id) })))
             .skip(2)
             .toArray();
         // GroupBy(new {}) yields a single all-rows group, so Skip(2) drops it entirely.
@@ -59,15 +59,15 @@ describe.skipIf(!hasDb)("TakeSkipTest", () => {
     // var allAggregates = Database.Query<ArtistEntity>().GroupBy(a => new { }).Select(gr => new { Count = gr.Count(), MaxId = gr.Max(a => a.Id) }).OrderBy(a => a.Count).OrderAlsoByKeys().ToList();
     test("AllAggregatesOrderByAndByKeys", async () => {
         const allAggregates = await table(ArtistEntity)
-            .groupBy(a => ({}))
-            .map(gr => ({ count: gr.elements.length, maxId: gr.elements.max(a => a.id) }))
-            .orderBy(a => a.count)
+            .groupBy(q(a => ({})))
+            .map(q(gr => ({ count: gr.elements.length, maxId: gr.elements.max(a => a.id) })))
+            .orderBy(q(a => a.count))
             .orderAlsoByKeys()
             .toArray();
         // Single all-rows group: one aggregate row whose Count/MaxId match the whole table.
         assert.equal(allAggregates.length, 1);
         const total = await table(ArtistEntity).count();
-        const maxId = await table(ArtistEntity).max(a => a.id);
+        const maxId = await table(ArtistEntity).max(q(a => a.id));
         assert.equal(allAggregates[0].count, total);
         assert.equal(allAggregates[0].maxId, maxId);
     });
@@ -75,9 +75,9 @@ describe.skipIf(!hasDb)("TakeSkipTest", () => {
     // var allAggregates = Database.Query<ArtistEntity>().GroupBy(a => new { }).Select(gr => new { Count = gr.Count(), MaxId = gr.Max(a => a.Id) }).OrderBy(a=>a.Count).Skip(2).ToList();
     test("SkipAllAggregatesOrderBy", async () => {
         const allAggregates = await table(ArtistEntity)
-            .groupBy(a => ({}))
-            .map(gr => ({ count: gr.elements.length, maxId: gr.elements.max(a => a.id) }))
-            .orderBy(a => a.count)
+            .groupBy(q(a => ({})))
+            .map(q(gr => ({ count: gr.elements.length, maxId: gr.elements.max(a => a.id) })))
+            .orderBy(q(a => a.count))
             .skip(2)
             .toArray();
         // Single all-rows group, so Skip(2) drops it.
@@ -87,23 +87,23 @@ describe.skipIf(!hasDb)("TakeSkipTest", () => {
     // var count = Database.Query<ArtistEntity>().GroupBy(a => new { }).Select(gr => new { Count = gr.Count(), MaxId = gr.Max(a => a.Id) }).OrderBy(a => a.Count).Count();
     test("AllAggregatesCount", async () => {
         const count = await table(ArtistEntity)
-            .groupBy(a => ({}))
-            .map(gr => ({ count: gr.elements.length, maxId: gr.elements.max(a => a.id) }))
-            .orderBy(a => a.count)
+            .groupBy(q(a => ({})))
+            .map(q(gr => ({ count: gr.elements.length, maxId: gr.elements.max(a => a.id) })))
+            .orderBy(q(a => a.count))
             .count();
         assert.equal(count, 1);
     });
 
     // var skipArtist = Database.Query<ArtistEntity>().OrderBy(a => a.Name).Skip(2).ToList();
     test("SkipOrder", async () => {
-        const skipArtist = await table(ArtistEntity).orderBy(a => a.name).skip(2).toArray();
+        const skipArtist = await table(ArtistEntity).orderBy(q(a => a.name)).skip(2).toArray();
         assert.ok(Array.isArray(skipArtist));
     });
 
     // var takeAlbum = Database.Query<AlbumEntity>().Select(a => new { a.Name, TwoSongs = a.Songs.Skip(2) }).ToList();
     test("SkipSql", async () => {
         const takeAlbum = await table(AlbumEntity)
-            .map(a => ({ name: a.name, twoSongs: a.songs.skip(2) }))
+            .map(q(a => ({ name: a.name, twoSongs: a.songs.skip(2) })))
             .toArray();
         assert.ok(Array.isArray(takeAlbum));
     });
@@ -116,7 +116,7 @@ describe.skipIf(!hasDb)("TakeSkipTest", () => {
 
     // var skipArtist = Database.Query<ArtistEntity>().OrderBy(a => a.Name).Skip(2).Take(1).ToList();
     test("SkipTakeOrder", async () => {
-        const skipArtist = await table(ArtistEntity).orderBy(a => a.name).skip(2).top(1).toArray();
+        const skipArtist = await table(ArtistEntity).orderBy(q(a => a.name)).skip(2).top(1).toArray();
         assert.ok(Array.isArray(skipArtist));
     });
 
@@ -125,8 +125,8 @@ describe.skipIf(!hasDb)("TakeSkipTest", () => {
     // the extra .filter is folded into `.some(a => true)`.
     test("InnerTake", async () => {
         const result = await table(AlbumEntity)
-            .filter(dr => dr.songs.orderByDescending(a => a.seconds).top(1).filter(a => a.name.includes("Zero")).some(a => true))
-            .map(a => a.toLite())
+            .filter(q(dr => dr.songs.orderByDescending(a => a.seconds).top(1).filter(a => a.name.includes("Zero")).some(a => true)))
+            .map(q(a => a.toLite()))
             .toArray();
         assert.equal(result.length, 0);
     });
@@ -134,37 +134,37 @@ describe.skipIf(!hasDb)("TakeSkipTest", () => {
     // TestPaginate(Database.Query<ArtistEntity>().OrderBy(a => a.Sex).Select(a => a.Name));
     // TS-typing: testPaginate is generic over Query<T>, so a projected Query<string> flows through.
     test("OrderByCommonSelectPaginate", async () => {
-        await testPaginate(table(ArtistEntity).orderBy(a => a.sex).map(a => a.name));
+        await testPaginate(table(ArtistEntity).orderBy(q(a => a.sex)).map(q(a => a.name)));
     });
 
     // TestPaginate(Database.Query<ArtistEntity>().OrderBy(a => a.Name).Select(a => a.Name));
     // TS-typing: testPaginate is generic over Query<T>, so a projected Query<string> flows through.
     test("OrderBySelectPaginate", async () => {
-        await testPaginate(table(ArtistEntity).orderBy(a => a.name).map(a => a.name));
+        await testPaginate(table(ArtistEntity).orderBy(q(a => a.name)).map(q(a => a.name)));
     });
 
     // TestPaginate(Database.Query<ArtistEntity>().OrderByDescending(a => a.Name).Select(a => a.Name));
     // TS-typing: testPaginate is generic over Query<T>, so a projected Query<string> flows through.
     test("OrderByDescendingSelectPaginate", async () => {
-        await testPaginate(table(ArtistEntity).orderByDescending(a => a.name).map(a => a.name));
+        await testPaginate(table(ArtistEntity).orderByDescending(q(a => a.name)).map(q(a => a.name)));
     });
 
     // TestPaginate(Database.Query<ArtistEntity>().OrderBy(a => a.Name).ThenBy(a => a.Id).Select(a => a.Name));
     // TS-typing: testPaginate is generic over Query<T>, so a projected Query<string> flows through.
     test("OrderByThenBySelectPaginate", async () => {
-        await testPaginate(table(ArtistEntity).orderBy(a => a.name).thenBy(a => a.id).map(a => a.name));
+        await testPaginate(table(ArtistEntity).orderBy(q(a => a.name)).thenBy(q(a => a.id)).map(q(a => a.name)));
     });
 
     // TestPaginate(Database.Query<ArtistEntity>().Select(a => a.Name).OrderBy(a => a));
     // TS-typing: testPaginate is generic over Query<T>, so a projected OrderedQuery<string> flows through.
     test("SelectOrderByPaginate", async () => {
-        await testPaginate(table(ArtistEntity).map(a => a.name).orderBy(a => a));
+        await testPaginate(table(ArtistEntity).map(q(a => a.name)).orderBy(q(a => a)));
     });
 
     // TestPaginate(Database.Query<ArtistEntity>().Select(a => a.Name).OrderByDescending(a => a));
     // TS-typing: testPaginate is generic over Query<T>, so a projected OrderedQuery<string> flows through.
     test("SelectOrderByDescendingPaginate", async () => {
-        await testPaginate(table(ArtistEntity).map(a => a.name).orderByDescending(a => a));
+        await testPaginate(table(ArtistEntity).map(q(a => a.name)).orderByDescending(q(a => a)));
     });
 
     // private void TestPaginate<T>(IQueryable<T> query) {

@@ -31,16 +31,16 @@ export default function WorkflowConnectionModelComponent(
         <div>
             <div className="row">
                 <div className="col-sm-6">
-                    <AutoLine ctx={ctx.subCtx(e => e.name)} />
+                    <AutoLine ctx={ctx.subCtx(q(e => e.name))} />
                 </div>
                 <div className="col-sm-6">
-                    <AutoLine ctx={ctx.subCtx(e => e.type)}
+                    <AutoLine ctx={ctx.subCtx(q(e => e.type))}
                         onChange={() => { ctx.value.decisionOptionName = null; forceUpdate(); }} />
                 </div>
             </div>
 
             {ctx.value.type === ConnectionType.Decision &&
-                <FormGroup ctx={ctx.subCtx(e => e.decisionOptionName)} label={ctx.niceName(e => e.decisionOptionName)}>
+                <FormGroup ctx={ctx.subCtx(q(e => e.decisionOptionName))} label={ctx.niceName(q(e => e.decisionOptionName))}>
                     {inputId =>
                         <select id={inputId} value={ctx.value.decisionOptionName ?? ""} className="form-select"
                             onChange={handleDecisionNameChange}>
@@ -54,28 +54,28 @@ export default function WorkflowConnectionModelComponent(
                 <div className="col-sm-6">
                     {ctx.value.needCondition
                         ? ctx.value.mainEntityType
-                            ? <EntityLine ctx={ctx.subCtx(e => e.condition)}
+                            ? <EntityLine ctx={ctx.subCtx(q(e => e.condition))}
                                 findOptions={WorkflowConditionEntity.findOptions(token => ({
-                                    filterOptions: [token(e => e.mainEntityType).filter("EqualTo", ctx.value.mainEntityType)],
+                                    filterOptions: [token(q(e => e.mainEntityType)).filter("EqualTo", ctx.value.mainEntityType)],
                                 }))} />
                             : <div className="alert alert-warning">
                                 {WorkflowMessage.ToUse0YouSouldSetTheWorkflow1.niceToString(
-                                    ctx.niceName(e => e.condition), ctx.niceName(e => e.mainEntityType))}
+                                    ctx.niceName(q(e => e.condition)), ctx.niceName(q(e => e.mainEntityType)))}
                             </div>
                         : undefined}
                     {ctx.value.needOrder &&
-                        <AutoLine ctx={ctx.subCtx(e => e.order)}
+                        <AutoLine ctx={ctx.subCtx(q(e => e.order))}
                             helpText={WorkflowMessage.EvaluationOrderOfTheConnectionForIfElse.niceToString()} />}
                 </div>
                 <div className="col-sm-6">
                     {ctx.value.mainEntityType
-                        ? <EntityLine ctx={ctx.subCtx(e => e.action)}
+                        ? <EntityLine ctx={ctx.subCtx(q(e => e.action))}
                             findOptions={WorkflowActionEntity.findOptions(token => ({
-                                filterOptions: [token(e => e.mainEntityType).filter("EqualTo", ctx.value.mainEntityType)],
+                                filterOptions: [token(q(e => e.mainEntityType)).filter("EqualTo", ctx.value.mainEntityType)],
                             }))} />
                         : <div className="alert alert-warning">
                             {WorkflowMessage.ToUse0YouSouldSetTheWorkflow1.niceToString(
-                                ctx.niceName(e => e.action), ctx.niceName(e => e.mainEntityType))}
+                                ctx.niceName(q(e => e.action)), ctx.niceName(q(e => e.mainEntityType)))}
                         </div>}
                 </div>
             </div>

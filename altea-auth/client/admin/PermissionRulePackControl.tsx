@@ -60,8 +60,8 @@ export default function PermissionRulePackControl({ ctx, ref }: { ctx: TypeConte
     return (
         <div>
             <div className="form-compact mb-2">
-                <EntityLine ctx={ctx.subCtx(f => f.role)} readOnly={true} />
-                <AutoLine ctx={ctx.subCtx(f => f.strategy)} readOnly={true} />
+                <EntityLine ctx={ctx.subCtx(q(f => f.role))} readOnly={true} />
+                <AutoLine ctx={ctx.subCtx(q(f => f.strategy))} readOnly={true} />
             </div>
             <table className="table table-sm table-hover sf-auth-rules" style={{ maxWidth: "40rem" }}>
                 <thead>

@@ -67,7 +67,7 @@ class PdOrphan extends Entity {
 }
 
 // What the application's EntityOverrides does — AFTER the owner's own module would have run.
-PdWidenedOwner.decorateField(o => o.content, implementedBy(() => [PdWidenedPart]));
+PdWidenedOwner.decorateField(q(o => o.content), implementedBy(() => [PdWidenedPart]));
 
 describe("a @part's EntityData comes from its owner", () => {
     test("through a collection, a single reference, and a chain of parts", () => {

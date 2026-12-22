@@ -33,23 +33,23 @@ export default function SendNotificationEmailTask(p: { ctx: TypeContext<SendNoti
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(n => n.sendNotificationsOlderThan)} labelColumns={4} valueColumns={2} onChange={forceUpdate} />
-            <AutoLine ctx={ctx.subCtx(n => n.ignoreNotificationsOlderThan)} labelColumns={4} valueColumns={2} onChange={forceUpdate} />
-            <AutoLine ctx={ctx.subCtx(n => n.sendBehavior)} labelColumns={4} onChange={forceUpdate} />
+            <AutoLine ctx={ctx.subCtx(q(n => n.sendNotificationsOlderThan))} labelColumns={4} valueColumns={2} onChange={forceUpdate} />
+            <AutoLine ctx={ctx.subCtx(q(n => n.ignoreNotificationsOlderThan))} labelColumns={4} valueColumns={2} onChange={forceUpdate} />
+            <AutoLine ctx={ctx.subCtx(q(n => n.sendBehavior))} labelColumns={4} onChange={forceUpdate} />
 
-            {byType && <EntityTable ctx={ctx.subCtx(n => n.alertTypes)} onChange={forceUpdate} />}
+            {byType && <EntityTable ctx={ctx.subCtx(q(n => n.alertTypes))} onChange={forceUpdate} />}
 
             <SearchValueLine ctx={ctx} findOptions={AlertEntity.findOptions(token => ({
                 filterOptions: [
-                    token(a => a.state).filter("EqualTo", AlertState.Saved),
-                    token(a => a.emailNotificationsSent).filter("EqualTo", false),
-                    token(a => a.recipient).filter("DistinctTo", null),
-                    maxValue == null ? null : token(a => a.alertDate).filter("LessThan", maxValue),
-                    minValue == null ? null : token(a => a.alertDate).filter("GreaterThan", minValue),
+                    token(q(a => a.state)).filter("EqualTo", AlertState.Saved),
+                    token(q(a => a.emailNotificationsSent)).filter("EqualTo", false),
+                    token(q(a => a.recipient)).filter("DistinctTo", null),
+                    maxValue == null ? null : token(q(a => a.alertDate)).filter("LessThan", maxValue),
+                    minValue == null ? null : token(q(a => a.alertDate)).filter("GreaterThan", minValue),
                 ],
                 groupResults: true,
                 columnOptions: [
-                    token(a => a.recipient),
+                    token(q(a => a.recipient)),
                 ],
                 columnOptionsMode: "ReplaceAll",
             }))} />

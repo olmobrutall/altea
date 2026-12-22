@@ -21,8 +21,8 @@ export default function DynamicCSSOverrideComponent(p: { ctx: TypeContext<Dynami
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(dt => dt.name)} />
-            <CheckboxLine ctx={ctx.subCtx(dt => dt.isDisabled)} onChange={forceUpdate} />
+            <AutoLine ctx={ctx.subCtx(q(dt => dt.name))} />
+            <CheckboxLine ctx={ctx.subCtx(q(dt => dt.isDisabled))} onChange={forceUpdate} />
             <br />
             <div className="code-container">
                 <CssMonaco script={ctx.value.script ?? ""} onChange={handleCodeChange} />

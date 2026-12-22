@@ -50,7 +50,7 @@ describe("token keys are PascalCase, like Signum's", () => {
         // The whole reason for the rule: `Type.token(a => a.name)` has always PascalCased, so a token
         // BUILT by the builder and a token key had to agree — they only did on the client, whose cache
         // is case-insensitive, never on the server's lookup.
-        assert.equal(tokenSequence((a: AlbumEntity) => a.label.name, true), "Label.Name");
+        assert.equal(tokenSequence(q((a: AlbumEntity) => a.label.name), true), "Label.Name");
         assert.equal(album().subToken("Label", O)!.subToken("Name", O)!.fullKey(), "Label.Name");
     });
 });
@@ -100,7 +100,7 @@ describe("a polymorphic reference offers casting, and expressions on the declare
 
     // `AwardEntity` is the abstract base of the three implementations, and declares `Year` / `Category`
     // / `Result`. Registering ONE of them is what tells the two tests below apart.
-    QueryLogic.expressions.register(AwardEntity, (a: AwardEntity) => a.category,
+    QueryLogic.expressions.register(AwardEntity, q((a: AwardEntity) => a.category),
         { niceName: () => "Category" });
 
     test("one AsType token per implementation, plus [EntityType] / HasValue — and the registered expression", () => {

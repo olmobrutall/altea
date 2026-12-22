@@ -59,7 +59,7 @@ export namespace ConcurrentUserServer {
                 // Authorization off: presence is not the entity, and a user who can see the page must be
                 // able to see who else is on it.
                 const rows = await ExecutionMode.global(() => table(ConcurrentUserEntity)
-                    .filter(c => c.targetEntity.is(lite))
+                    .filter(q(c => c.targetEntity.is(lite)))
                     .toArray());
 
                 res.jsonTyped(rows.map(cu => ({
@@ -130,8 +130,8 @@ export namespace ConcurrentUserServer {
             const connectionID = conn.id;
 
             await table(ConcurrentUserEntity)
-                .filter(a => a.targetEntity.is(lite) && a.user.is(user) && a.connectionID == connectionID)
-                .executeUpdate(() => ({ isModified: modified }));
+                .filter(q(a => a.targetEntity.is(lite) && a.user.is(user) && a.connectionID == connectionID))
+                .executeUpdate(q(() => ({ isModified: modified })));
 
             updateConcurrentUsers(new Set([liteKey]));
         });
@@ -142,7 +142,7 @@ export namespace ConcurrentUserServer {
             const connectionID = conn.id;
 
             await table(ConcurrentUserEntity)
-                .filter(a => a.targetEntity.is(lite) && a.user.is(user) && a.connectionID == connectionID)
+                .filter(q(a => a.targetEntity.is(lite) && a.user.is(user) && a.connectionID == connectionID))
                 .executeDelete();
 
             updateConcurrentUsers(new Set([liteKey]));
@@ -155,14 +155,14 @@ export namespace ConcurrentUserServer {
         h.onDisconnected = conn => ExecutionMode.global(() => Transaction.forceNew(async () => {
             const connectionID = conn.id;
             const rows = await table(ConcurrentUserEntity)
-                .filter(a => a.connectionID == connectionID)
+                .filter(q(a => a.connectionID == connectionID))
                 .toArray();
 
             if (rows.length === 0)
                 return;
 
             await table(ConcurrentUserEntity)
-                .filter(a => a.connectionID == connectionID)
+                .filter(q(a => a.connectionID == connectionID))
                 .executeDelete();
 
             updateConcurrentUsers(new Set(rows.map(a => a.targetEntity.key())));
@@ -192,7 +192,7 @@ export namespace ConcurrentUserServer {
             return;
         const limit = Clock.now.subtract({ days: 1 }) as Temporal.PlainDateTime;
         await table(ConcurrentUserEntity)
-            .filter(a => a.startTime < limit)
+            .filter(q(a => a.startTime < limit))
             .executeDelete();
     }
 
@@ -242,7 +242,7 @@ export namespace ConcurrentUserServer {
         // A set-based delete never materialises its rows, so read the keys first. `rowVersion: null` is the
         // "gone" marker — the client's stale check fires on any change.
         ee.preUnsafeDelete.push(async query => {
-            const ids = await query.map(a => a.id).toArray();
+            const ids = await query.map(q(a => a.id)).toArray();
             if (ids.length === 0)
                 return;
             const map = new Map<string, bigint | null>();

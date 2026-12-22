@@ -32,44 +32,44 @@ export default function EmailMessage(p: { ctx: TypeContext<EmailMessageEntity> }
                     <legend>{EmailMessageEntity.niceName()}</legend>
                     <div className="row">
                         <div className="col-sm-2">
-                            <AutoLine ctx={ctx.subCtx(f => f.state)} />
-                            <AutoLine ctx={ctx.subCtx(f => f.creationDate)} />
+                            <AutoLine ctx={ctx.subCtx(q(f => f.state))} />
+                            <AutoLine ctx={ctx.subCtx(q(f => f.creationDate))} />
                         </div>
                         <div className="col-sm-2">
-                            <AutoLine ctx={ctx.subCtx(f => f.sent)} hideIfNull />
-                            <AutoLine ctx={ctx.subCtx(f => f.receptionNotified)} hideIfNull />
+                            <AutoLine ctx={ctx.subCtx(q(f => f.sent))} hideIfNull />
+                            <AutoLine ctx={ctx.subCtx(q(f => f.receptionNotified))} hideIfNull />
                         </div>
                         <div className="col-sm-2">
-                            <AutoLine ctx={ctx.subCtx(f => f.uniqueIdentifier)} />
-                            <AutoLine ctx={ctx.subCtx(f => f.bodyHash)} hideIfNull />
+                            <AutoLine ctx={ctx.subCtx(q(f => f.uniqueIdentifier))} />
+                            <AutoLine ctx={ctx.subCtx(q(f => f.bodyHash))} hideIfNull />
                         </div>
                         <div className="col-sm-2">
-                            <EntityLine ctx={ctx.subCtx(f => f.sentBy)} hideIfNull />
-                            <EntityLine ctx={ctx.subCtx(f => f.exception)} hideIfNull />
+                            <EntityLine ctx={ctx.subCtx(q(f => f.sentBy))} hideIfNull />
+                            <EntityLine ctx={ctx.subCtx(q(f => f.exception))} hideIfNull />
                         </div>
                         <div className="col-sm-4">
-                            <EntityLine ctx={ctx.subCtx(f => f.target, { labelColumns: 2 })} />
-                            <EntityLine ctx={ctx.subCtx(f => f.template)} />
+                            <EntityLine ctx={ctx.subCtx(q(f => f.target), { labelColumns: 2 })} />
+                            <EntityLine ctx={ctx.subCtx(q(f => f.template))} />
                         </div>
                     </div>
                 </fieldset>
 
-                <EntityDetail ctx={ctx.subCtx(f => f.from)} />
-                <EntityRepeater ctx={ctx.subCtx(s => s.recipients)} avoidFieldSet onChange={forceUpdate} />
+                <EntityDetail ctx={ctx.subCtx(q(f => f.from))} />
+                <EntityRepeater ctx={ctx.subCtx(q(s => s.recipients))} avoidFieldSet onChange={forceUpdate} />
 
-                <EntityTable ctx={ctx.subCtx(e => e.attachments)} hideIfNull columns={[
-                    { property: a => a.file },
-                    { property: a => a.type },
-                    { property: a => a.contentId },
+                <EntityTable ctx={ctx.subCtx(q(e => e.attachments))} hideIfNull columns={c => [
+                    { property: q(a => a.file) },
+                    { property: q(a => a.type) },
+                    { property: q(a => a.contentId) },
                 ]} />
 
-                <AutoLine ctx={ctx.subCtx(f => f.subject, { labelColumns: 1 })} />
-                <CheckboxLine ctx={ctx.subCtx(f => f.isBodyHtml)} inlineCheckbox onChange={forceUpdate} />
+                <AutoLine ctx={ctx.subCtx(q(f => f.subject), { labelColumns: 1 })} />
+                <CheckboxLine ctx={ctx.subCtx(q(f => f.isBodyHtml))} inlineCheckbox onChange={forceUpdate} />
                 {ctx.value.isBodyHtml
                     ? <div className="code-container">
-                        <HtmlMonaco ctx={ctx.subCtx(f => f.body.text)} onChange={forceUpdate} />
+                        <HtmlMonaco ctx={ctx.subCtx(q(f => f.body.text))} onChange={forceUpdate} />
                     </div>
-                    : <TextAreaLine ctx={ctx.subCtx(f => f.body.text)} formGroupStyle="SrOnly"
+                    : <TextAreaLine ctx={ctx.subCtx(q(f => f.body.text))} formGroupStyle="SrOnly"
                         valueHtmlAttributes={{ style: { height: "180px" } }} onChange={forceUpdate} />}
 
                 <EmailMessageBodyPreview ctx={ctx} />

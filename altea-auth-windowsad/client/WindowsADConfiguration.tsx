@@ -17,34 +17,34 @@ export default function WindowsADConfiguration(p: { ctx: TypeContext<WindowsADCo
 
     return (
         <div>
-            <CheckboxLine ctx={ctx.subCtx(n => n.loginWithWindowsAuthenticator)} inlineCheckbox="block"
+            <CheckboxLine ctx={ctx.subCtx(q(n => n.loginWithWindowsAuthenticator))} inlineCheckbox="block"
                 helpText="Needs a Negotiate provider on the server (see WindowsADServer)" onChange={forceUpdate} />
-            <CheckboxLine ctx={ctx.subCtx(n => n.loginWithActiveDirectoryRegistry)} inlineCheckbox="block"
+            <CheckboxLine ctx={ctx.subCtx(q(n => n.loginWithActiveDirectoryRegistry))} inlineCheckbox="block"
                 onChange={forceUpdate} />
 
-            <AutoLine ctx={ctx.subCtx(n => n.domainName)} />
-            <AutoLine ctx={ctx.subCtx(n => n.ldapUrl)} helpText="Defaults to ldap://<domain name>" />
-            <AutoLine ctx={ctx.subCtx(n => n.baseDN)} helpText="Search base; defaults to the domain name as DC components" />
+            <AutoLine ctx={ctx.subCtx(q(n => n.domainName))} />
+            <AutoLine ctx={ctx.subCtx(q(n => n.ldapUrl))} helpText="Defaults to ldap://<domain name>" />
+            <AutoLine ctx={ctx.subCtx(q(n => n.baseDN))} helpText="Search base; defaults to the domain name as DC components" />
 
-            <AutoLine ctx={ctx.subCtx(n => n.directoryRegistry_Username)}
+            <AutoLine ctx={ctx.subCtx(q(n => n.directoryRegistry_Username))}
                 helpText="Required for directory lookups when the host process is not a domain member" />
-            <AutoLine ctx={ctx.subCtx(n => n.directoryRegistry_Password)} />
+            <AutoLine ctx={ctx.subCtx(q(n => n.directoryRegistry_Password))} />
 
             <div className="row">
                 <div className="col-sm-4">
-                    <CheckboxLine ctx={ctx.subCtx(n => n.allowMatchUsersBySimpleUserName)} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(n => n.allowMatchUsersBySimpleUserName))} inlineCheckbox="block" />
                 </div>
                 <div className="col-sm-4">
-                    <CheckboxLine ctx={ctx.subCtx(n => n.autoUpdateUsers)} inlineCheckbox="block" onChange={forceUpdate} />
+                    <CheckboxLine ctx={ctx.subCtx(q(n => n.autoUpdateUsers))} inlineCheckbox="block" onChange={forceUpdate} />
                 </div>
                 <div className="col-sm-4">
-                    <CheckboxLine ctx={ctx.subCtx(n => n.autoCreateUsers)} inlineCheckbox="block" onChange={forceUpdate} />
+                    <CheckboxLine ctx={ctx.subCtx(q(n => n.autoCreateUsers))} inlineCheckbox="block" onChange={forceUpdate} />
                 </div>
             </div>
 
             {(ctx.value.autoCreateUsers || ctx.value.autoUpdateUsers) && <div>
-                <EntityTable ctx={ctx.subCtx(n => n.roleMapping)} avoidFieldSet="h3" />
-                <EntityLine ctx={ctx.subCtx(n => n.defaultRole)} />
+                <EntityTable ctx={ctx.subCtx(q(n => n.roleMapping))} avoidFieldSet="h3" />
+                <EntityLine ctx={ctx.subCtx(q(n => n.defaultRole))} />
             </div>}
         </div>
     );

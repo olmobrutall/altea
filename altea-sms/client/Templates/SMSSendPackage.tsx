@@ -8,9 +8,9 @@ import { SMSMessageEntity, type SMSSendPackageEntity } from "../../data/SMS";
 export default function SMSSendPackage(p: { ctx: TypeContext<SMSSendPackageEntity> }): React.JSX.Element {
     return (
         <div>
-            <AutoLine ctx={p.ctx.subCtx(a => a.name)} />
+            <AutoLine ctx={p.ctx.subCtx(q(a => a.name))} />
             <SearchControl findOptions={SMSMessageEntity.findOptions(token => ({
-                filterOptions: [{ token: token(a => a.sendPackage), value: p.ctx.value }],
+                filterOptions: [{ token: token(q(a => a.sendPackage)), value: p.ctx.value }],
             }))} />
         </div>
     );

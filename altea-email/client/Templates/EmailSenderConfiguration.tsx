@@ -14,16 +14,16 @@ export default function EmailSenderConfiguration(p: { ctx: TypeContext<EmailSend
 
     return (
         <div>
-            <AutoLine ctx={sc.subCtx(s => s.name)} />
-            <EntityDetail ctx={sc.subCtx(s => s.defaultFrom)} />
-            <EntityRepeater ctx={sc.subCtx(s => s.additionalRecipients)} />
+            <AutoLine ctx={sc.subCtx(q(s => s.name))} />
+            <EntityDetail ctx={sc.subCtx(q(s => s.defaultFrom))} />
+            <EntityRepeater ctx={sc.subCtx(q(s => s.additionalRecipients))} />
 
             {!sc.value.isNew &&
                 <SearchValueLine ctx={sc} findOptions={EmailMessageEntity.findOptions(token => ({
-                    filterOptions: [{ token: token(a => a.sentBy), value: sc.value }],
+                    filterOptions: [{ token: token(q(a => a.sentBy)), value: sc.value }],
                 }))} />}
 
-            <EntityDetail ctx={sc.subCtx(s => s.service)} />
+            <EntityDetail ctx={sc.subCtx(q(s => s.service))} />
         </div>
     );
 }

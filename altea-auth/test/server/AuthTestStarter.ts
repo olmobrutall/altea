@@ -55,15 +55,15 @@ export namespace AuthTestStarter {
             .withQuery();
         // A row-model query over Sample: no table of its own, its Entity column is the row's `entity`.
         QueryLogic.queries.register(SampleListRowModel, () => new AutoDynamicQueryCore(
-            () => table(SampleEntity).map(s => SampleListRowModel.create({ entity: s.toLite(), name: s.name })), SampleListRowModel));
+            () => table(SampleEntity).map(q(s => SampleListRowModel.create({ entity: s.toLite(), name: s.name }))), SampleListRowModel));
         // Delete must never just follow the type: a role gets it only from an explicit rule.
         OperationAuthLogic.setMaxAutomaticUpgrade(SampleOperation.Delete, OperationAllowed.None);
         // …and `value` must never just follow the type either.
         PropertyAuthLogic.setMaxAutomaticUpgrade(PropertyRoute.parse(SampleEntity, "value"), PropertyAllowed.None);
-        TypeConditionLogic.registerCompile(SampleTypeCondition.Confidential, SampleEntity, s => s.confidential === true);
-        TypeConditionLogic.registerCompile(SampleTypeCondition.Public, SampleEntity, s => s.confidential === false);
+        TypeConditionLogic.registerCompile(SampleTypeCondition.Confidential, SampleEntity, q(s => s.confidential === true));
+        TypeConditionLogic.registerCompile(SampleTypeCondition.Public, SampleEntity, q(s => s.confidential === false));
         // DB-ONLY (no in-memory predicate) → forces the fillTypeConditions SQL path for inTypeCondition.
-        TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity, s => s.value > 0);
+        TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity, q(s => s.value > 0));
 
         // The QUERY-AUDITOR condition — the exact registration Signum.DiffLog makes for
         // OperationLogEntity, here on the sample log: a log row is readable BECAUSE
@@ -71,7 +71,7 @@ export namespace AuthTestStarter {
         sb.include(SampleLogEntity).withQuery();
         TypeConditionLogic.registerWhenAlreadyFilteringBy(
             SampleLogTypeCondition.FilteringByTarget, SampleLogEntity, {
-            property: l => l.target,
+            property: q(l => l.target),
             isConstantAuthorized: async target => target != null
                 && await TypeAuthLogic.isAllowedForLite(target, TypeAllowedBasic.Read, true, FilterQueryArgs.fromLite(target)),
             useInDBForInMemoryCondition: false,

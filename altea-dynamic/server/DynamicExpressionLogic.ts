@@ -48,7 +48,7 @@ export namespace DynamicExpressionLogic {
             return;
 
         sb.include(DynamicExpressionEntity)
-            .withUniqueIndex(e => [e.fromType, e.name])
+            .withUniqueIndex(q(e => [e.fromType, e.name]))
             .withSave(DynamicExpressionOperation.Save)
             .withDelete(DynamicExpressionOperation.Delete)
             .withQuery()

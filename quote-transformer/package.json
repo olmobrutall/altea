@@ -11,12 +11,19 @@
     "./quoted": {
       "types": "./dist/quoted.d.ts",
       "default": "./dist/quoted.js"
+    },
+    "./transformSource": {
+      "types": "./dist/transformSource.d.ts",
+      "default": "./dist/transformSource.js"
     }
   },
   "typesVersions": {
     "*": {
       "quoted": [
         "./dist/quoted.d.ts"
+      ],
+      "transformSource": [
+        "./dist/transformSource.d.ts"
       ]
     }
   },

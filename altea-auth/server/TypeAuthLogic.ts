@@ -213,7 +213,7 @@ export namespace TypeAuthLogic {
         sb.include(RuleTypeEntity);
         // Type conditions: seed the TypeConditionSymbol table + register the framework predicates
         TypeConditionLogic.start(sb);
-        TypeConditionLogic.registerCompile(UserTypeCondition.DeactivatedUsers, UserEntity, u => u.state === UserState.Deactivated);
+        TypeConditionLogic.registerCompile(UserTypeCondition.DeactivatedUsers, UserEntity, q(u => u.state === UserState.Deactivated));
         // Cache the rules + merged values,
         // resetting when a RuleType or Role is saved. (setTypeRulePack also resets explicitly for its deletes.)
         // globalLazy runs the factory in ExecutionMode.global, so its RuleType read is ungated — no explicit
@@ -362,8 +362,8 @@ export namespace TypeAuthLogic {
             // stamped at BUILD time) and this predicate only exists at runtime; the CallExpression below is
             // what that method builds anyway.
             const ids = group.map(l => l.id);
-            const q = table(ctor).filter((e: Entity) => ids.includes(e.id));
-            const writable = buildAuthFilter(ctor, q.elementType, wc, TypeAllowedBasic.Write, true);
+            const qry = table(ctor).filter(q((e: Entity) => ids.includes(e.id)));
+            const writable = buildAuthFilter(ctor, qry.elementType, wc, TypeAllowedBasic.Write, true);
             if (writable === "all")
                 continue;
             if (writable === "none")
@@ -371,9 +371,9 @@ export namespace TypeAuthLogic {
 
             const notWritable = new LambdaExpression(writable.parameters, new UnaryExpression("!", writable.body));
             const count = new CallExpression(
-                new PropertyExpression(q.expression, "count"), [notWritable], LiteralType.number);
+                new PropertyExpression(qry.expression, "count"), [notWritable], LiteralType.number);
 
-            if ((await q.translator.execute(count) as number) > 0)
+            if ((await qry.translator.execute(count) as number) > 0)
                 return true;
         }
         return false;
@@ -710,8 +710,8 @@ export namespace TypeAuthLogic {
                 // Ungated, as Signum's `using (DisableQueryFilter())`: the READ filter must not hide a row
                 // from its own write check.
                 await ExecutionMode.global(async () => {
-                    const q = table(ctor).filter((e: Entity) => ids.includes(e.id));
-                    const found = await q.map(e => e.id).toArray() as PrimaryKey[];
+                    const qry = table(ctor).filter(q((e: Entity) => ids.includes(e.id)));
+                    const found = await qry.map(q(e => e.id)).toArray() as PrimaryKey[];
                     const foundIds = new Set(found.map(String));
                     const missing = ids.filter(id => !foundIds.has(String(id)));
                     if (missing.length > 0)
@@ -719,7 +719,7 @@ export namespace TypeAuthLogic {
 
                     // The role's rules at the Write level as ONE predicate, the row filter's own algebra:
                     // `TypeAuthLogic.inSave()` in a condition folds to `true` while it translates.
-                    const writable = buildAuthFilter(ctor, q.elementType, wc, TypeAllowedBasic.Write, false);
+                    const writable = buildAuthFilter(ctor, qry.elementType, wc, TypeAllowedBasic.Write, false);
                     if (writable === "all")
                         return;
                     const denied = writable === "none" ? ids : await deniedIds(ctor, ids, writable);
@@ -737,14 +737,14 @@ export namespace TypeAuthLogic {
     // one query per id to name them (the refusal is the rare path; naming is what Signum's message does).
     async function deniedIds(ctor: Type<Entity>, ids: PrimaryKey[], writable: LambdaExpression): Promise<PrimaryKey[]> {
         const notWritable = new LambdaExpression(writable.parameters, new UnaryExpression("!", writable.body));
-        const q = table(ctor).filter((e: Entity) => ids.includes(e.id));
-        const failing = await q.translator.execute(
-            new CallExpression(new PropertyExpression(q.expression, "count"), [notWritable], LiteralType.number)) as number;
+        const qry = table(ctor).filter(q((e: Entity) => ids.includes(e.id)));
+        const failing = await qry.translator.execute(
+            new CallExpression(new PropertyExpression(qry.expression, "count"), [notWritable], LiteralType.number)) as number;
         if (failing === 0)
             return [];
         const denied: PrimaryKey[] = [];
         for (const id of ids) {
-            const one = table(ctor).filter((e: Entity) => e.id == id);
+            const one = table(ctor).filter(q((e: Entity) => e.id == id));
             const some = new CallExpression(new PropertyExpression(one.expression, "some"), [notWritable], LiteralType.boolean);
             if (await one.translator.execute(some) === true)
                 denied.push(id);
@@ -935,15 +935,15 @@ export namespace TypeAuthLogic {
             : undefined;
 
         return await ExecutionMode.global(async () => {
-            const q = table(ctor).filter((e: Entity) => e.is(lite));
-            const filter = buildAuthFilter(ctor, q.elementType, wc, requested, userInterface, audited);
+            const qry = table(ctor).filter(q((e: Entity) => e.is(lite)));
+            const filter = buildAuthFilter(ctor, qry.elementType, wc, requested, userInterface, audited);
             if (filter === "all")
                 return true;
             if (filter === "none")
                 return false;
             const some = new CallExpression(
-                new PropertyExpression(q.expression, "some"), [filter], LiteralType.boolean);
-            return (await q.translator.execute(some)) === true;
+                new PropertyExpression(qry.expression, "some"), [filter], LiteralType.boolean);
+            return (await qry.translator.execute(some)) === true;
         });
     }
 
@@ -978,7 +978,7 @@ export namespace TypeAuthLogic {
     // `availableConditions` the type registered (so the UI can offer them). The resource Lite carries the
     // clean name as its toStr for display.
     export async function getTypeRulePack(roleId: PrimaryKey): Promise<TypeRulePack> {
-        const role = await table(RoleEntity).filter(r => r.id == roleId).singleOrNull();
+        const role = await table(RoleEntity).filter(q(r => r.id == roleId)).singleOrNull();
         if (role == null)
             throw new Error(`Role '${roleId}' not found`);
         const roleKey = role.toLite().key();
@@ -1039,12 +1039,12 @@ export namespace TypeAuthLogic {
     // invalidate the cache. The condition rows (RuleTypeConditionEntity + its symbol junction) are owned,
     // so replacing the array orphan-deletes the old rows and inserts the new on save.
     export async function setTypeRulePack(pack: TypeRulePack): Promise<void> {
-        const role = await table(RoleEntity).filter(r => r.id == pack.role.id).singleOrNull();
+        const role = await table(RoleEntity).filter(q(r => r.id == pack.role.id)).singleOrNull();
         if (role == null)
             throw new Error(`Role '${pack.role.id}' not found`);
         const roleLite = role.toLite();
         const symbolById = new Map((await SymbolLogic.cache(TypeConditionSymbol)).symbols().map(s => [String(s.id), s]));
-        const current = await table(RuleTypeEntity).filter(rt => rt.role == roleLite).toArray();
+        const current = await table(RuleTypeEntity).filter(q(rt => rt.role == roleLite)).toArray();
         const currentByType = new Map(current.map(rt => [String(rt.resource.id), rt]));
 
         for (const r of pack.rules) {

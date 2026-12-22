@@ -69,7 +69,7 @@ export namespace TokenMigrationRunner {
     async function setExecuted(infos: MigrationInfo[]): Promise<void> {
         const executed = await ExecutionMode.global(async () =>
             await table(TokenMigrationEntity)
-                .map(m => ({ versionNumber: m.versionNumber, comment: m.comment }))
+                .map(q(m => ({ versionNumber: m.versionNumber, comment: m.comment })))
                 .toArray());
 
         const byVersion = new Map(infos.map(a => [a.version, a]));

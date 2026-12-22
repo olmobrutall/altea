@@ -42,11 +42,11 @@ export namespace ResetPasswordClient {
         cb.configure(ResetPasswordRequestEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(r => r.id),
-                    token(r => r.requestDate),
-                    token(r => r.code),
-                    token(r => r.user),
-                    token(r => r.user.email),
+                    token(q(r => r.id)),
+                    token(q(r => r.requestDate)),
+                    token(q(r => r.code)),
+                    token(q(r => r.user)),
+                    token(q(r => r.user.email)),
                 ],
             }));
     }

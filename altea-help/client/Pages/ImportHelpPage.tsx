@@ -143,7 +143,7 @@ function Preview({ model, file, onImport, onChange }: {
                 multiselectable={false}>
                 <thead>
                     <tr>
-                        <th>{HelpImportPreviewLineEmbedded.nicePropertyName(a => a.type)}</th>
+                        <th>{HelpImportPreviewLineEmbedded.nicePropertyName(q(a => a.type))}</th>
                         <th>{HelpMessage.SelectedFile.niceToString()}</th>
                         <th>{`${HelpMessage.NewKey.niceToString()}`}</th>
                         <th>{HelpMessage.ActionStatus.niceToString()}</th>
@@ -208,7 +208,7 @@ function Report({ report, lastImported }: { report: HelpImportReportModel; lastI
                 multiselectable={false}>
                 <thead>
                     <tr>
-                        <th>{HelpImportReportLineEmbedded.nicePropertyName(a => a.type)}</th>
+                        <th>{HelpImportReportLineEmbedded.nicePropertyName(q(a => a.type))}</th>
                         <th>{HelpMessage.SelectedFile.niceToString()}</th>
                         <th>{HelpMessage.NewKey.niceToString()}</th>
                         <th>{HelpMessage.ActionStatus.niceToString()}</th>

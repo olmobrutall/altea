@@ -109,9 +109,9 @@ export namespace TourServer {
     async function queryKeyOf(lite: Lite<Entity>): Promise<string> {
         if (lite.entityType === QueryEntity) {
             const id = lite.id;
-            const q = await table(QueryEntity).filter(a => a.id == id).singleOrNull();
-            if (q != null)
-                return q.key;
+            const qry = await table(QueryEntity).filter(q(a => a.id == id)).singleOrNull();
+            if (qry != null)
+                return qry.key;
         }
         return lite.key();
     }

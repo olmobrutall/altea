@@ -40,13 +40,13 @@ export namespace PackageLogic {
      */
     export function lines(pack: PackageEntity): Query<PackageLineEntity> {
         const lite = pack.toLite();
-        return table(PackageLineEntity).filter(l => l.package.is(lite));
+        return table(PackageLineEntity).filter(q(l => l.package.is(lite)));
     }
 
     /** The lines of a package that a previous run did not finish — what every algorithm below walks. */
     export function pendingLines(pack: PackageEntity): Query<PackageLineEntity> {
         const lite = pack.toLite();
-        return table(PackageLineEntity).filter(l => l.package.is(lite) && l.finishTime == null);
+        return table(PackageLineEntity).filter(q(l => l.package.is(lite) && l.finishTime == null));
     }
 
     export function start(sb: SchemaBuilder): void {
@@ -78,8 +78,8 @@ export namespace PackageLogic {
             for (let i = 0; i < ids.length; i += CHUNK) {
                 const chunk = ids.slice(i, i + CHUNK);
                 await table(ctor as Type<Entity>)
-                    .filter(e => chunk.includes(e.id))
-                    .executeInsert(PackageLineEntity, e => ({ package: packLite, target: e.toLite() }));
+                    .filter(q(e => chunk.includes(e.id)))
+                    .executeInsert(PackageLineEntity, q(e => ({ package: packLite, target: e.toLite() })));
             }
 
         return pack;
@@ -97,7 +97,7 @@ export namespace PackageLogic {
     export async function createLinesFromQuery<T extends Entity>(pack: PackageEntity, query: Query<T>): Promise<PackageEntity> {
         await pack.save();
         const packLite = pack.toLite();
-        await query.executeInsert(PackageLineEntity, e => ({ package: packLite, target: e.toLite() }));
+        await query.executeInsert(PackageLineEntity, q(e => ({ package: packLite, target: e.toLite() })));
         return pack;
     }
 

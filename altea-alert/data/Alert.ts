@@ -71,7 +71,7 @@ export class AlertEntity extends Entity {
     /** Signum's TitleField. Mandatory only when there is no `alertType` to take a title from. */
     @validate<AlertEntity>(a =>
         a.titleField == null && a.alertType == null
-            ? ValidationMessage._0IsNotSet.niceToString(AlertEntity.nicePropertyName(x => x.titleField))
+            ? ValidationMessage._0IsNotSet.niceToString(AlertEntity.nicePropertyName(q(x => x.titleField)))
             : null)
     @stringLengthValidator({ max: 100 })
     titleField: string | null;

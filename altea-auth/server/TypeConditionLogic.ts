@@ -226,7 +226,7 @@ export namespace TypeConditionLogic {
                 if (byId != null && byId.value != null) {
                     const id = byId.value as PrimaryKey;
                     const value = await ExecutionMode.global(() =>
-                        table(ctor).filter(e => e.id == id).map(readProperty).singleOrNull());
+                        table(ctor).filter(q(e => e.id == id)).map(readProperty).singleOrNull());
                     if (await isConstantAuthorized(convertValue<P>(value)))
                         return constantLambda(elementType, true);
                 }
@@ -482,7 +482,7 @@ export namespace TypeConditionLogic {
                 if (info.condition == null || asyncPerInstance(info) != null)
                     continue; // handled above
                 const predicate = info.condition;
-                const yesIds = await table(ctor).filter(predicate).filter(e => ids.includes(e.id)).map(e => e.id).toArray();
+                const yesIds = await table(ctor).filter(predicate).filter(q(e => ids.includes(e.id))).map(q(e => e.id)).toArray();
                 const yes = new Set(yesIds.map(String));
                 for (const e of need)
                     setCachedValue(e, tc, yes.has(String(e.id)));
@@ -514,7 +514,7 @@ async function inDB<T extends Entity>(ctor: Type<T>, entity: T, property: Quoted
     const id = entity.id;
     if (id == null)
         return undefined; // a new row has nothing stored yet
-    return await table(ctor).filter(e => e.id == id).map(property).singleOrNull();
+    return await table(ctor).filter(q(e => e.id == id)).map(property).singleOrNull();
 }
 
 // Line up what the audit found with what the caller's

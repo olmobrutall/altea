@@ -80,12 +80,12 @@ export namespace AuthAdminClient {
             .withEntityOperation(UserOperation.Reactivate, { hideOnCanExecute: true })
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.userName),
-                    token(a => a.email),
-                    token(a => a.role),
-                    token(a => a.state),
-                    token(a => a.cultureInfo),
+                    token(q(a => a.id)),
+                    token(q(a => a.userName)),
+                    token(q(a => a.email)),
+                    token(q(a => a.role)),
+                    token(q(a => a.state)),
+                    token(q(a => a.cultureInfo)),
                 ],
             }));
 
@@ -95,11 +95,11 @@ export namespace AuthAdminClient {
         cb.configure(UserTicketEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.user),
-                    token(a => a.ticket),
-                    token(a => a.connectionDate),
-                    token(a => a.device),
+                    token(q(a => a.id)),
+                    token(q(a => a.user)),
+                    token(q(a => a.ticket)),
+                    token(q(a => a.connectionDate)),
+                    token(q(a => a.device)),
                 ],
             }));
 
@@ -110,11 +110,11 @@ export namespace AuthAdminClient {
         cb.configure(SessionLogEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.user),
-                    token(a => a.sessionStart),
-                    token(a => a.sessionEnd),
-                    token(a => a.sessionTimeOut),
+                    token(q(a => a.id)),
+                    token(q(a => a.user)),
+                    token(q(a => a.sessionStart)),
+                    token(q(a => a.sessionEnd)),
+                    token(q(a => a.sessionTimeOut)),
                 ],
             }));
 
@@ -122,9 +122,9 @@ export namespace AuthAdminClient {
             .withView(() => import("./Role"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.name),
-                    token(a => a.description),
+                    token(q(a => a.id)),
+                    token(q(a => a.name)),
+                    token(q(a => a.description)),
                 ],
                 // Signum's: a search box, and the merged roles the AD sync creates hidden unless asked for.
                 defaultFilters: [
@@ -132,12 +132,12 @@ export namespace AuthAdminClient {
                         groupOperation: "Or",
                         pinned: { label: SearchMessage.Search.niceToString(), splitValue: true, active: "WhenHasValue" },
                         filters: [
-                            { token: token(a => a.id), operation: "EqualTo" },
+                            { token: token(q(a => a.id)), operation: "EqualTo" },
                             { token: token("ToString"), operation: "Contains" },
                         ],
                     },
                     {
-                        token: token(a => a.isTrivialMerge),
+                        token: token(q(a => a.isTrivialMerge)),
                         value: false,
                         pinned: { active: "NotCheckbox_Unchecked", label: () => AuthMessage.IncludeTrivialMerges.niceToString(), column: 1 },
                     },

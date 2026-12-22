@@ -24,8 +24,8 @@ export namespace TemplatingClient {
         cb.configure(ModelConverterSymbol)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(s => s.id),
-                    token(s => s.key),
+                    token(q(s => s.id)),
+                    token(q(s => s.key)),
                 ],
             }));
     }

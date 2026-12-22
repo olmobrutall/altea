@@ -27,31 +27,31 @@ export default function SMSTemplate(p: { ctx: TypeContext<SMSTemplateEntity> }):
 
     return (
         <div>
-            <AutoLine ctx={p.ctx.subCtx(a => a.name)} />
+            <AutoLine ctx={p.ctx.subCtx(q(a => a.name))} />
             <div className="row">
                 <div className="col-sm-8">
-                    <AutoLine ctx={ctx.subCtx(a => a.isActive)} />
-                    <EntityLine ctx={ctx.subCtx(a => a.query)} onChange={forceUpdate}
+                    <AutoLine ctx={ctx.subCtx(q(a => a.isActive))} />
+                    <EntityLine ctx={ctx.subCtx(q(a => a.query))} onChange={forceUpdate}
                         remove={ctx.value.messages.length > 0 || ctx.value.to != null} />
-                    <EntityCombo ctx={ctx.subCtx(a => a.model)} />
-                    <AutoLine ctx={ctx.subCtx(a => a.from)} />
+                    <EntityCombo ctx={ctx.subCtx(q(a => a.model))} />
+                    <AutoLine ctx={ctx.subCtx(q(a => a.from))} />
                     {ctx.value.query &&
                         <QueryTokenEmbeddedBuilder
-                            ctx={ctx.subCtx(a => a.to)}
+                            ctx={ctx.subCtx(q(a => a.to))}
                             queryKey={ctx.value.query.key}
                             subTokenOptions={SubTokensOptions.CanElement}
                             helpText="Expression pointing to an SMSOwnerData" />}
                 </div>
                 <div className="col-sm-4">
-                    <AutoLine ctx={ctx8.subCtx(a => a.messageLengthExceeded)} />
-                    <AutoLine ctx={ctx8.subCtx(a => a.certified)} />
-                    <AutoLine ctx={ctx8.subCtx(a => a.editableMessage)} />
-                    <AutoLine ctx={ctx8.subCtx(a => a.removeNoSMSCharacters)} onChange={forceUpdate} />
-                    <AutoLine ctx={ctx8.subCtx(a => a.disableAuthorization)} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.messageLengthExceeded))} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.certified))} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.editableMessage))} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.removeNoSMSCharacters))} onChange={forceUpdate} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.disableAuthorization))} />
                 </div>
             </div>
 
-            <EntityTabRepeater ctx={ctx.subCtx(a => a.messages)} onChange={forceUpdate} getComponent={sc =>
+            <EntityTabRepeater ctx={ctx.subCtx(q(a => a.messages))} onChange={forceUpdate} getComponent={sc =>
                 <SMSTemplateMessageComponent ctx={sc}
                     queryKey={ctx.value.query?.key}
                     removeNoSMSCharacters={ctx.value.removeNoSMSCharacters}
@@ -81,10 +81,10 @@ export function SMSTemplateMessageComponent(p: SMSTemplateMessageComponentProps)
 
     return (
         <div className="sf-sms-template-message">
-            <EntityCombo ctx={ec.subCtx(e => e.cultureInfo)} onChange={p.invalidate} valueColumns={3} />
+            <EntityCombo ctx={ec.subCtx(q(e => e.cultureInfo))} onChange={p.invalidate} valueColumns={3} />
             <div>
                 <TemplateControls queryKey={p.queryKey} forHtml={false} />
-                <AutoLine ctx={ec.subCtx(a => a.message)} onChange={forceUpdate}
+                <AutoLine ctx={ec.subCtx(q(a => a.message))} onChange={forceUpdate}
                     formGroupStyle="SrOnly" formGroupHtmlAttributes={{ className: "pt-2" }}
                     helpText={
                         <span className={remaining == null ? "" : remaining < 0 ? "text-danger" : remaining < 20 ? "text-warning" : "text-success"}>

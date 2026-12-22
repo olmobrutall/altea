@@ -27,47 +27,47 @@ export default function OpenIDConfiguration(p: { ctx: TypeContext<OpenIDConfigur
         <div>
             <div className="row">
                 <div className="col-sm-10 offset-sm-2">
-                    <CheckboxLine ctx={ctx.subCtx(n => n.enabled)} inlineCheckbox="block" onChange={forceUpdate} />
+                    <CheckboxLine ctx={ctx.subCtx(q(n => n.enabled))} inlineCheckbox="block" onChange={forceUpdate} />
                 </div>
             </div>
 
-            <AutoLine ctx={ctx.subCtx(n => n.authority)}
+            <AutoLine ctx={ctx.subCtx(q(n => n.authority))}
                 helpText="Base URL of the OpenID provider (e.g. https://keycloak.example.com/realms/myrealm)" />
-            <AutoLine ctx={ctx.subCtx(n => n.clientId)}
+            <AutoLine ctx={ctx.subCtx(q(n => n.clientId))}
                 helpText={"Redirect url: " + window.location.origin + AppContext.toAbsoluteUrl("/openid-callback")} />
-            <AutoLine ctx={ctx.subCtx(n => n.clientSecret)} />
-            <AutoLine ctx={ctx.subCtx(n => n.scopes)} helpText='Space-separated scopes (default: "openid profile email")' />
-            <CheckboxLine ctx={ctx.subCtx(n => n.avoidSSLVerify)} inlineCheckbox="block" />
+            <AutoLine ctx={ctx.subCtx(q(n => n.clientSecret))} />
+            <AutoLine ctx={ctx.subCtx(q(n => n.scopes))} helpText='Space-separated scopes (default: "openid profile email")' />
+            <CheckboxLine ctx={ctx.subCtx(q(n => n.avoidSSLVerify))} inlineCheckbox="block" />
 
             <datalist id={datalistId}>
                 {roleClaimPathSuggestions.map(s => <option key={s} value={s} />)}
             </datalist>
-            <TextBoxLine ctx={ctx.subCtx(n => n.roleClaimPath)}
+            <TextBoxLine ctx={ctx.subCtx(q(n => n.roleClaimPath))}
                 helpText="Claim path for parsing the roles (e.g. roles, groups, realm_access.roles)"
                 valueHtmlAttributes={{ list: datalistId }} />
 
             <div className="row my-2">
                 <div className="col-sm-6">
-                    <CheckboxLine ctx={ctx.subCtx(n => n.allowMatchUsersBySimpleUserName)} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(n => n.allowMatchUsersBySimpleUserName))} inlineCheckbox="block" />
                 </div>
             </div>
 
             <div className="row my-2">
                 <div className="col-sm-6">
-                    <CheckboxLine ctx={ctx.subCtx(n => n.autoUpdateUsers)} inlineCheckbox="block" onChange={forceUpdate} />
+                    <CheckboxLine ctx={ctx.subCtx(q(n => n.autoUpdateUsers))} inlineCheckbox="block" onChange={forceUpdate} />
                 </div>
                 <div className="col-sm-6">
-                    <CheckboxLine ctx={ctx.subCtx(n => n.autoCreateUsers)} inlineCheckbox="block" onChange={forceUpdate} />
+                    <CheckboxLine ctx={ctx.subCtx(q(n => n.autoCreateUsers))} inlineCheckbox="block" onChange={forceUpdate} />
                 </div>
             </div>
 
             {(ctx.value.autoCreateUsers || ctx.value.autoUpdateUsers) && <div>
                 <div className="row">
                     <div className="col-sm-10 offset-sm-2">
-                        <EntityTable ctx={ctx.subCtx(n => n.roleMapping)} avoidFieldSet="h3" />
+                        <EntityTable ctx={ctx.subCtx(q(n => n.roleMapping))} avoidFieldSet="h3" />
                     </div>
                 </div>
-                <EntityLine ctx={ctx.subCtx(n => n.defaultRole)} />
+                <EntityLine ctx={ctx.subCtx(q(n => n.defaultRole))} />
             </div>}
         </div>
     );

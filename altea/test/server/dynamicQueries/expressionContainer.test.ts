@@ -35,10 +35,10 @@ sb.settings.isPostgres = false;
 MusicLogic.start(sb);
 // A SCALAR expression is not an entity navigation, so withExpressionTo/From (which auto-derive the
 // niceName from a target entity) don't apply — register it directly with an explicit niceName thunk.
-QueryLogic.expressions.register(ArtistEntity, (a: ArtistEntity) => a.albumCount(), { niceName: () => "Album Count" });
+QueryLogic.expressions.register(ArtistEntity, q((a: ArtistEntity) => a.albumCount()), { niceName: () => "Album Count" });
 // A clean single-route expression (a plain navigation) — its token should expose the route + inherit
 // the route's IsAllowed via the MetadataVisitor.
-QueryLogic.expressions.register(ArtistEntity, (a: ArtistEntity) => a.name, { key: "artistName", niceName: () => "Artist Name" });
+QueryLogic.expressions.register(ArtistEntity, q((a: ArtistEntity) => a.name), { key: "artistName", niceName: () => "Artist Name" });
 // Registered on the abstract ROOT — Signum's `Register((Entity o) => o.OperationLogs(), …)` shape, for an
 // expression EVERY entity offers, plus the SAME body on a concrete type so the two can be compared.
 //
@@ -48,18 +48,18 @@ QueryLogic.expressions.register(ArtistEntity, (a: ArtistEntity) => a.name, { key
 // all the same, because the transformer stamps a `Quoted<…>` argument where it is WRITTEN and one nested
 // inside a `test(() => …)` callback is left unstamped.
 const rootContainer = new ExpressionContainer();
-rootContainer.register(Entity, (e: Entity) => table(NoteWithDateEntity).filter(n => n.target.is(e)),
+rootContainer.register(Entity, q((e: Entity) => table(NoteWithDateEntity).filter(q(n => n.target.is(e)))),
     { key: "rootNotes", niceName: () => "Root Notes" });
-rootContainer.register(ArtistEntity, (a: ArtistEntity) => table(NoteWithDateEntity).filter(n => n.target.is(a)),
+rootContainer.register(ArtistEntity, q((a: ArtistEntity) => table(NoteWithDateEntity).filter(q(n => n.target.is(a)))),
     { key: "perTypeNotes", niceName: () => "Per Type Notes" });
 // Signum's ForceIsAllowed: the answer replaces the one derived from the columns the body reads.
 let forcedReason: string | null = "Forced";
-rootContainer.register(ArtistEntity, (a: ArtistEntity) => a.name,
+rootContainer.register(ArtistEntity, q((a: ArtistEntity) => a.name),
     { key: "forcedName", niceName: () => "Forced Name", forceIsAllowed: () => forcedReason });
 // withExpressionFrom keys on the lambda's PARAMETER type: configured off the BandEntity include but
 // with an ArtistEntity-param lambda, so `friendsCovariant` (an entity collection) registers on ARTIST.
 sb.include(BandEntity)
-    .withExpressionFrom(ArtistEntity, a => a.friendsCovariant());
+    .withExpressionFrom(ArtistEntity, q(a => a.friendsCovariant()));
 sb.complete();
 
 class FakeConnector extends Connector {
@@ -197,7 +197,7 @@ describe("extension token inlines the registered expression", () => {
 describe("an expression registered on an EMBEDDED", () => {
     test("shows up as a sub-token of the embedded, reached through its owner", () => {
         const container = new ExpressionContainer();
-        container.register(SongEmbedded, (s: SongEmbedded) => s.name, { key: "songTitle", niceName: () => "Song Title" });
+        container.register(SongEmbedded, q((s: SongEmbedded) => s.name), { key: "songTitle", niceName: () => "Song Title" });
 
         const bonusTrack = new RootToken(AlbumEntity).subToken("bonusTrack", O)!;
         assert.ok(bonusTrack, "the embedded is reachable from its owner");
@@ -211,7 +211,7 @@ describe("an expression registered on an EMBEDDED", () => {
 
     test("an entity's own registrations are not offered on an unrelated embedded", () => {
         const container = new ExpressionContainer();
-        container.register(ArtistEntity, (a: ArtistEntity) => a.name, { key: "artistName", niceName: () => "Artist Name" });
+        container.register(ArtistEntity, q((a: ArtistEntity) => a.name), { key: "artistName", niceName: () => "Artist Name" });
 
         const bonusTrack = new RootToken(AlbumEntity).subToken("bonusTrack", O)!;
         assert.deepEqual(container.getExtensionsTokens(bonusTrack).map(t => t.key), []);

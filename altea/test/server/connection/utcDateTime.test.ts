@@ -75,8 +75,8 @@ describe.skipIf(!hasDb)("Clock mode on the database", () => {
         const june25 = Temporal.PlainDateTime.from("2009-06-25T00:00:00");
 
         const notes = await table(NoteWithDateEntity)
-            .filter(n => Temporal.PlainDateTime.compare(n.creationTime, june25) == 0)
-            .map(n => ({ creationTime: n.creationTime, year: n.creationTime.year, hour: n.creationTime.hour }))
+            .filter(q(n => Temporal.PlainDateTime.compare(n.creationTime, june25) == 0))
+            .map(q(n => ({ creationTime: n.creationTime, year: n.creationTime.year, hour: n.creationTime.hour })))
             .toArray();
 
         assert.equal(notes.length, 1);

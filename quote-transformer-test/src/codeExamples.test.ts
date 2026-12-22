@@ -13,13 +13,14 @@ const transformedFilePath = path.resolve(import.meta.dirname, '../examples/codeE
 const candidateFilePath = path.resolve(import.meta.dirname, '../examples/codeExamples.transformed.new.ts');
 
 function transformFile(filePath: string): string {
-    const program = ts.createProgram([filePath], {
+    const options: ts.CompilerOptions = {
         target: ts.ScriptTarget.ESNext,
         module: ts.ModuleKind.CommonJS,
         moduleResolution: ts.ModuleResolutionKind.Node10,
         experimentalDecorators: true,
         skipLibCheck: true,
-    });
+    };
+    const program = ts.createProgram([filePath], options, ts.createCompilerHost(options, /*setParentNodes*/ true));
 
     const sourceFile = program.getSourceFile(filePath);
     if (!sourceFile)
@@ -36,8 +37,9 @@ function transformFile(filePath: string): string {
 
 describe('codeExamples', () => {
     test('matches codeExamples.transformed.ts', () => {
-        const actual = transformFile(sourceFilePath);
-        const expected = fs.readFileSync(transformedFilePath, 'utf8');
+        // A checkout with core.autocrlf has CRLF in the fixture, and the printer follows the source.
+        const actual = transformFile(sourceFilePath).replace(/\r\n/g, "\n");
+        const expected = fs.readFileSync(transformedFilePath, 'utf8').replace(/\r\n/g, "\n");
 
         if (actual === expected) {
             // A candidate left over from an earlier failing run is stale the moment this passes, and a

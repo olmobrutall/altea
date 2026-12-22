@@ -39,9 +39,9 @@ const expand = (lambda: Quoted<(a: ArtistEntity) => unknown>): string =>
     Expression.fromQuotedLambda(lambda, [new ClassType(ArtistEntity)]).body.toString();
 
 describe("a quoted free function", () => {
-    const direct = asQuoted((a: ArtistEntity) => authorName(a));
-    const viaNamespace = asQuoted((a: ArtistEntity) => AuthorQueries.name(a));
-    const viaClass = asQuoted((a: ArtistEntity) => AuthorStatics.name2(a));
+    const direct = asQuoted(q((a: ArtistEntity) => authorName(a)));
+    const viaNamespace = asQuoted(q((a: ArtistEntity) => AuthorQueries.name(a)));
+    const viaClass = asQuoted(q((a: ArtistEntity) => AuthorStatics.name2(a)));
 
     test("expands to its body called by its own name", () => {
         const body = expand(direct);
@@ -58,15 +58,15 @@ describe("a quoted free function", () => {
     });
 
     test("takes every argument, in order", () => {
-        const body = expand(asQuoted((a: ArtistEntity) => AuthorQueries.nameOrDefault(a, "none")));
+        const body = expand(asQuoted(q((a: ArtistEntity) => AuthorQueries.nameOrDefault(a, "none"))));
         assert.match(body, /\.name/);
         assert.match(body, /none/);
     });
 });
 
 describe("a quoted call that cannot be expanded fails instead of folding to NULL", () => {
-    const tooManyArgs = asQuoted((a: ArtistEntity) => AuthorQueries.nameTwoArgs(a, a));
-    const methodWithoutReceiver = asQuoted((a: ArtistEntity) => isDead(a));
+    const tooManyArgs = asQuoted(q((a: ArtistEntity) => AuthorQueries.nameTwoArgs(a, a)));
+    const methodWithoutReceiver = asQuoted(q((a: ArtistEntity) => isDead(a)));
 
     test("more arguments than the expression takes", () => {
         assert.throws(() => expand(tooManyArgs), /takes 1 argument\(s\), the call passes 2/);

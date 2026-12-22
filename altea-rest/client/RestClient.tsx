@@ -11,11 +11,11 @@ export namespace RestClient {
             .withView(() => import("./Templates/RestLog"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.startDate),
-                    token(a => a.url),
-                    token(a => a.user),
-                    token(a => a.exception),
+                    token(q(a => a.id)),
+                    token(q(a => a.startDate)),
+                    token(q(a => a.url)),
+                    token(q(a => a.user)),
+                    token(q(a => a.exception)),
                 ],
             }));
     }

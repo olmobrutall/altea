@@ -10,9 +10,9 @@ export default function ImagePart(p: PartEditorProps<ImagePartEntity>): React.JS
 
     return (
         <div className="form-inline">
-            <AutoLine ctx={ctx.subCtx(c => c.imageSrcContent)} />
-            <AutoLine ctx={ctx.subCtx(c => c.clickActionURL)} />
-            <AutoLine ctx={ctx.subCtx(c => c.altText)} />
+            <AutoLine ctx={ctx.subCtx(q(c => c.imageSrcContent))} />
+            <AutoLine ctx={ctx.subCtx(q(c => c.clickActionURL))} />
+            <AutoLine ctx={ctx.subCtx(q(c => c.altText))} />
         </div>
     );
 }

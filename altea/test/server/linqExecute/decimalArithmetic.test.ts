@@ -49,33 +49,33 @@ describe("Decimal arithmetic — SQL generation", () => {
         describe(dialect, () => {
             test("binary ops lower to the SQL operators, cast to " + numeric, () => {
                 // constants are parameterised (@p0 / @0), so match the operator + the outer numeric cast
-                assert.match(sql(table(AlbumEntity).map(a => inSql(Decimal.add(a.year, 10)))), new RegExp(`cast\\(\\(.*\\+.*\\) as ${numeric}\\)`));
-                assert.match(sql(table(AlbumEntity).map(a => inSql(Decimal.sub(a.year, 10)))), new RegExp(`cast\\(\\(.*-.*\\) as ${numeric}\\)`));
-                assert.match(sql(table(AlbumEntity).map(a => inSql(Decimal.mul(a.year, 2)))), new RegExp(`cast\\(\\(.*\\*.*\\) as ${numeric}\\)`));
-                assert.match(sql(table(AlbumEntity).map(a => inSql(Decimal.mod(a.year, 7)))), new RegExp(`cast\\(\\(.*%.*\\) as ${numeric}\\)`));
+                assert.match(sql(table(AlbumEntity).map(q(a => inSql(Decimal.add(a.year, 10))))), new RegExp(`cast\\(\\(.*\\+.*\\) as ${numeric}\\)`));
+                assert.match(sql(table(AlbumEntity).map(q(a => inSql(Decimal.sub(a.year, 10))))), new RegExp(`cast\\(\\(.*-.*\\) as ${numeric}\\)`));
+                assert.match(sql(table(AlbumEntity).map(q(a => inSql(Decimal.mul(a.year, 2))))), new RegExp(`cast\\(\\(.*\\*.*\\) as ${numeric}\\)`));
+                assert.match(sql(table(AlbumEntity).map(q(a => inSql(Decimal.mod(a.year, 7))))), new RegExp(`cast\\(\\(.*%.*\\) as ${numeric}\\)`));
             });
 
             test("div casts the dividend so it is DECIMAL (not integer) division", () => {
-                const s = sql(table(AlbumEntity).map(a => inSql(Decimal.div(a.year, 100))));
+                const s = sql(table(AlbumEntity).map(q(a => inSql(Decimal.div(a.year, 100)))));
                 // dividend cast to numeric, THEN divided → real division that keeps the fraction
                 assert.match(s, new RegExp(`cast\\(.*as ${numeric}\\) /`));
             });
 
             test("scalar functions lower to their SQL function", () => {
-                assert.match(sql(table(AlbumEntity).map(a => inSql(Decimal.abs(a.year)))), /abs\(/);
-                assert.match(sql(table(AlbumEntity).map(a => inSql(Decimal.round(a.year)))), /round\(/);
-                assert.match(sql(table(AlbumEntity).map(a => inSql(Decimal.max(a.year, 100)))), /greatest\(/);
-                assert.match(sql(table(AlbumEntity).map(a => inSql(Decimal.min(a.year, 100)))), /least\(/);
+                assert.match(sql(table(AlbumEntity).map(q(a => inSql(Decimal.abs(a.year))))), /abs\(/);
+                assert.match(sql(table(AlbumEntity).map(q(a => inSql(Decimal.round(a.year))))), /round\(/);
+                assert.match(sql(table(AlbumEntity).map(q(a => inSql(Decimal.max(a.year, 100))))), /greatest\(/);
+                assert.match(sql(table(AlbumEntity).map(q(a => inSql(Decimal.min(a.year, 100))))), /least\(/);
             });
 
             test("INSTANCE methods (a.plus / .dividedBy) lower like the static ops", () => {
                 // Decimal.mul(...) gives a decimal-typed receiver; .plus(10) is the instance form of add.
-                assert.match(sql(table(AlbumEntity).map(a => inSql(Decimal.mul(a.year, 1).plus(10)))), new RegExp(`cast\\(\\(.*\\+.*\\) as ${numeric}\\)`));
-                assert.match(sql(table(AlbumEntity).map(a => inSql(Decimal.mul(a.year, 1).dividedBy(100)))), new RegExp(`cast\\(.*as ${numeric}\\) /`));
+                assert.match(sql(table(AlbumEntity).map(q(a => inSql(Decimal.mul(a.year, 1).plus(10))))), new RegExp(`cast\\(\\(.*\\+.*\\) as ${numeric}\\)`));
+                assert.match(sql(table(AlbumEntity).map(q(a => inSql(Decimal.mul(a.year, 1).dividedBy(100))))), new RegExp(`cast\\(.*as ${numeric}\\) /`));
             });
 
             test("the plain-number path is NOT cast to decimal (contrast)", () => {
-                const s = sql(table(AlbumEntity).map(a => inSql((a.year as number) / 100)));
+                const s = sql(table(AlbumEntity).map(q(a => inSql((a.year as number) / 100))));
                 assert.doesNotMatch(s, new RegExp(`cast\\(.*as ${numeric}\\)`));
             });
         });
@@ -86,33 +86,33 @@ describe.skipIf(!hasDb)("Decimal arithmetic — execution", () => {
     beforeAll(async () => { await start(); });
 
     test("Decimal.div runs decimal division and materialises a Decimal (vs integer division)", async () => {
-        const decimals = await table(AlbumEntity).map(a => inSql(Decimal.div(a.year, 100))).toArray();
+        const decimals = await table(AlbumEntity).map(q(a => inSql(Decimal.div(a.year, 100)))).toArray();
         assert.ok(decimals.length > 0);
         assert.ok(decimals.every(d => d instanceof Decimal), "each result is a Decimal");
         assert.ok(decimals.some(d => !d.mod(1).isZero()), "decimal division keeps the fraction (e.g. 1993/100 = 19.93)");
 
         // the plain-number path: forced into SQL, int/int truncates
-        const numbers = await table(AlbumEntity).map(a => inSql((a.year as number) / 100)).toArray();
+        const numbers = await table(AlbumEntity).map(q(a => inSql((a.year as number) / 100))).toArray();
         assert.ok(numbers.every(n => typeof n === "number" && Number.isInteger(n)), "SQL integer division truncates");
     });
 
     test("Decimal.add / mul are exact and typed Decimal", async () => {
-        const rows = await table(AlbumEntity).map(a => ({ y: a.year, sum: inSql(Decimal.add(a.year, a.year)), prod: inSql(Decimal.mul(a.year, 2)) })).toArray();
+        const rows = await table(AlbumEntity).map(q(a => ({ y: a.year, sum: inSql(Decimal.add(a.year, a.year)), prod: inSql(Decimal.mul(a.year, 2)) }))).toArray();
         assert.ok(rows.length > 0);
         assert.ok(rows.every(r => r.sum instanceof Decimal && r.prod instanceof Decimal));
         assert.ok(rows.every(r => r.sum.eq(new Decimal(r.y).mul(2)) && r.prod.eq(new Decimal(r.y).mul(2))));
     });
 
     test("Decimal.sub / mod compute exactly in SQL", async () => {
-        const rows = await table(AlbumEntity).map(a => ({ y: a.year, diff: inSql(Decimal.sub(a.year, 3)), rem: inSql(Decimal.mod(a.year, 7)) })).toArray();
+        const rows = await table(AlbumEntity).map(q(a => ({ y: a.year, diff: inSql(Decimal.sub(a.year, 3)), rem: inSql(Decimal.mod(a.year, 7)) }))).toArray();
         assert.ok(rows.every(r => r.diff instanceof Decimal && r.diff.eq(new Decimal(r.y).minus(3))));
         assert.ok(rows.every(r => r.rem instanceof Decimal && r.rem.eq(new Decimal(r.y).mod(7))));
     });
 
     test("INSTANCE .plus / .dividedBy compute exactly in SQL", async () => {
-        const rows = await table(AlbumEntity).map(a => ({ y: a.year, v: inSql(Decimal.mul(a.year, 1).plus(10)) })).toArray();
+        const rows = await table(AlbumEntity).map(q(a => ({ y: a.year, v: inSql(Decimal.mul(a.year, 1).plus(10)) }))).toArray();
         assert.ok(rows.length > 0 && rows.every(r => r.v instanceof Decimal && r.v.eq(new Decimal(r.y).plus(10))));
-        const divs = await table(AlbumEntity).map(a => inSql(Decimal.mul(a.year, 1).dividedBy(100))).toArray();
+        const divs = await table(AlbumEntity).map(q(a => inSql(Decimal.mul(a.year, 1).dividedBy(100)))).toArray();
         assert.ok(divs.every(d => d instanceof Decimal) && divs.some(d => !d.mod(1).isZero()));
     });
 });

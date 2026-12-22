@@ -16,12 +16,12 @@ export namespace ViewLogClient {
         cb.configure(ViewLogEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.target),
-                    token(a => a.viewAction),
-                    token(a => a.user),
-                    token(a => a.startDate),
-                    token(a => a.endDate),
+                    token(q(a => a.id)),
+                    token(q(a => a.target)),
+                    token(q(a => a.viewAction)),
+                    token(q(a => a.user)),
+                    token(q(a => a.startDate)),
+                    token(q(a => a.endDate)),
                 ],
             }));
 
@@ -30,7 +30,7 @@ export namespace ViewLogClient {
         // reason core's operation-log quick link puts its `isFindable` check in `isVisible`).
         QuickLinkClient.registerGlobalQuickLink(entityType => Promise.resolve([
             new QuickLinkExplore(ViewLogEntity, ctx => ViewLogEntity.findOptions(token => ({
-                filterOptions: [token(e => e.target).filter("EqualTo", ctx.lite)],
+                filterOptions: [token(q(e => e.target)).filter("EqualTo", ctx.lite)],
             })), {
                 key: getQueryKey(ViewLogEntity),
                 text: () => getTypeInfo(ViewLogEntity).getNicePluralName(),

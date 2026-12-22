@@ -43,7 +43,7 @@ export namespace VisualTipLogic {
         isConsumeEnabled = options?.isConsumeEnabled;
 
         sb.include(VisualTipConsumedEntity)
-            .withUniqueIndex(e => [e.visualTip, e.user])
+            .withUniqueIndex(q(e => [e.visualTip, e.user]))
             .withDelete(VisualTipConsumedOperation.Delete)
             .withQuery();
 
@@ -87,8 +87,8 @@ export namespace VisualTipLogic {
 
         return await ExecutionMode.global(async () =>
             await table(VisualTipConsumedEntity)
-                .filter(vt => vt.user.is(user))
-                .map(vt => vt.visualTip.key)
+                .filter(q(vt => vt.user.is(user)))
+                .map(q(vt => vt.visualTip.key))
                 .toArray());
     }
 
@@ -104,7 +104,7 @@ export namespace VisualTipLogic {
             // `count` rather than an `any`: altea's Query has no such method, and one COUNT is the same
             // single round trip Signum's `Any()` is.
             const already = await table(VisualTipConsumedEntity)
-                .filter(vt => vt.user.is(user) && vt.visualTip.is(symbol))
+                .filter(q(vt => vt.user.is(user) && vt.visualTip.is(symbol)))
                 .count();
 
             if (already > 0)

@@ -21,12 +21,12 @@ describe.skipIf(!hasDb)("Transaction.preRealCommit", () => {
             const country = await table(CountryEntity).first();
             await LabelEntity.create({ name, country, owner: null }).save();
             Transaction.preRealCommit(async () => {
-                countAtPreCommit = await table(LabelEntity).count(l => l.name == name);
+                countAtPreCommit = await table(LabelEntity).count(q(l => l.name == name));
                 throw new Error("refused at pre-commit");
             });
         }), /refused at pre-commit/);
         assert.equal(countAtPreCommit, 1, "the handler sees the transaction's own writes");
-        assert.equal(await table(LabelEntity).count(l => l.name == name), 0, "rolled back");
+        assert.equal(await table(LabelEntity).count(q(l => l.name == name)), 0, "rolled back");
     });
 
     test("a nested transaction's handler runs at the OUTER commit", async () => {

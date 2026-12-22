@@ -85,8 +85,8 @@ export namespace ChatbotServer {
                 const { sessionID } = req.params;
                 const id = ChatSessionEntity.parseId(sessionID);
                 const messages = await tableQuery(ChatMessageEntity)
-                    .filter(m => m.chatSession.id == id)
-                    .orderBy(m => m.creationDate)
+                    .filter(q(m => m.chatSession.id == id))
+                    .orderBy(q(m => m.creationDate))
                     .toArray();
                 res.jsonTyped(messages);
             });
@@ -246,8 +246,8 @@ export namespace ChatbotServer {
         const sessionLite = session.toLite();
 
         const all = await ExecutionMode.global(() => tableQuery(ChatMessageEntity)
-            .filter(c => c.chatSession.is(sessionLite))
-            .orderBy(c => c.creationDate)
+            .filter(q(c => c.chatSession.is(sessionLite)))
+            .orderBy(q(c => c.creationDate))
             .toArray());
 
         const systemAndSummaries = all.filter(a => a.role === ChatMessageRole.System);

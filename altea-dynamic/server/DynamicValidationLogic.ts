@@ -68,7 +68,7 @@ export namespace DynamicValidationLogic {
         PropertyRouteLogic.start(sb);
 
         sb.include(DynamicValidationEntity)
-            .withUniqueIndex(e => [e.name])
+            .withUniqueIndex(q(e => [e.name]))
             .withSave(DynamicValidationOperation.Save)
             .withDelete(DynamicValidationOperation.Delete)
             .withQuery()

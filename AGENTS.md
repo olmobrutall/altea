@@ -95,6 +95,11 @@ derives from the DTO instead of restating it.
 
 ## Queries
 
+- **A lambda is quoted by writing it inside `q(…)`**: `table(OrderEntity).filter(q(o => o.total > 100))`,
+  `ctx.subCtx(q(a => a.name))`, `{ property: q(a => a.quantity) }`. `q` is a global, never imported and never
+  called: the `quote-transformer` replaces `q(lambda)` by the lambda carrying its expression tree. Only a
+  lambda written in place works; `q(someVariable)` is a build error, and a `Quoted<…>` parameter does not
+  accept a lambda without `q`. See [`Quote-Plan.md`](Quote-Plan.md).
 - **`@quoted` marks a method whose body is an expression TREE.** The `quote-transformer` (a ts-patch
   transformer) rewrites it at build time, which is what lets a lambda navigation lower to SQL. A nav off a
   **nullable** reference uses `singleOrNull` / `firstOrNull` (OUTER APPLY), not `single` / `first`.

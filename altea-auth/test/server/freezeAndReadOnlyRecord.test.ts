@@ -53,9 +53,9 @@ async function createWriterRole(): Promise<RoleEntity> {
 
 async function dropWriterRole(): Promise<void> {
     await AuthLogic.withDisabled(() => Transaction.create(async () => {
-        const roles = await table(RoleEntity).filter(r => r.name == WriterName).toArray();
+        const roles = await table(RoleEntity).filter(q(r => r.name == WriterName)).toArray();
         for (const r of roles) {
-            const rules = await table(RuleTypeEntity).filter(rt => rt.role.is(r)).toArray();
+            const rules = await table(RuleTypeEntity).filter(q(rt => rt.role.is(r))).toArray();
             await deleteList(rules);
             await deleteList([r]);
         }
@@ -64,13 +64,13 @@ async function dropWriterRole(): Promise<void> {
 }
 
 const deleteRows = (): Promise<unknown> => AuthLogic.withDisabled(() => Transaction.create(() =>
-    table(SampleEntity).filter(s => s.name.startsWith("fz-")).executeDelete()));
+    table(SampleEntity).filter(q(s => s.name.startsWith("fz-"))).executeDelete()));
 
 const newRow = (name: string, value: number): SampleEntity =>
     SampleEntity.create({ name, secret: "s", confidential: true, value: toInt(value) });
 
 const valueInDb = async (name: string): Promise<number | undefined> =>
-    (await ExecutionMode.global(() => table(SampleEntity).filter(s => s.name == name).map(s => s.value).toArray()))[0] as number | undefined;
+    (await ExecutionMode.global(() => table(SampleEntity).filter(q(s => s.name == name)).map(q(s => s.value)).toArray()))[0] as number | undefined;
 
 describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable")("type authorization: freeze and read-only records", () => {
 
@@ -103,7 +103,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             await newRow("fz-old", 5).save();
             TypeAuthLogic.isGloballyReadOnly = t => t === SampleEntity;
             await assert.rejects(asRole(writer, async () => {
-                const s = await table(SampleEntity).filter(x => x.name == "fz-old").single();
+                const s = await table(SampleEntity).filter(q(x => x.name == "fz-old")).single();
                 s.value = toInt(7);
                 await s.save();
             }), UnauthorizedAccessException);
@@ -132,7 +132,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
         test("is not writable for isAllowedFor, but readable; the same row without the hook is writable", async () => {
             await newRow("fz-ro-ask", 5).save();
             await asRole(writer, async () => {
-                const s = await table(SampleEntity).filter(x => x.name == "fz-ro-ask").single();
+                const s = await table(SampleEntity).filter(q(x => x.name == "fz-ro-ask")).single();
                 assert.equal(await TypeAuthLogic.isAllowedFor(s, TypeAllowedBasic.Write, false), true);
 
                 TypeAuthLogic.isEntityReadOnly = e => e instanceof SampleEntity && e.name.startsWith("fz-ro");

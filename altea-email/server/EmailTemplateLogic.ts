@@ -346,7 +346,7 @@ export namespace EmailTemplateLogic {
         const models = await EmailModelLogic.allEmailModelEntities();
 
         for (const model of models) {
-            const existing = await table(EmailTemplateEntity).filter(t => t.model!.is(model)).toArray();
+            const existing = await table(EmailTemplateEntity).filter(q(t => t.model!.is(model))).toArray();
             if (existing.length > 0)
                 continue;
 

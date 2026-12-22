@@ -391,7 +391,7 @@ export class FindOptionsAutocompleteConfig implements AutocompleteConfig<ResultR
 
     fo = {
       ...fo,
-      filterOptions: [{ token: QueryTokenString.entity<Entity>().append(e => e.id), operation: "EqualTo", value: lite.id }],
+      filterOptions: [{ token: QueryTokenString.entity<Entity>().append(q(e => e.id)), operation: "EqualTo", value: lite.id }],
       includeDefaultFilters: false,
     };
 

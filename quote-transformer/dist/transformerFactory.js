@@ -60,99 +60,49 @@ function resolveSourceLocation(fileName) {
 }
 /** Changes string literal 'before' to 'after' */
 function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
-    function isQuoteOfT(type) {
-        return type.aliasSymbol?.name == "Quoted" && type.aliasTypeArguments?.length == 1;
+    // A lambda is quoted when it is the argument of `q`: `q(a => a.name)`. Nothing else is: the rule is
+    // syntax, so no type information is needed. `q` is a global that is never called, because the call is
+    // replaced here by the lambda carrying its expression tree.
+    function isQuoteCall(node) {
+        return ts.isIdentifier(node.expression) && node.expression.text == "q" && !declaresLocally(node, "q");
     }
-    function isQuotedLikeType(type) {
-        // A union counts as quoted-like if ANY constituent is (e.g. `Quoted<...> | string` — the type of an
-        // optional `EntityTableColumn.property` / an overloaded param). An arrow can only ever satisfy the
-        // Quoted member, so rewriting it is correct; a non-arrow (string) is never visited here anyway.
-        if (type.isUnion())
-            return type.types.some(isQuotedLikeType);
-        if (isQuoteOfT(type))
-            return true;
-        const quotedProperty = type.getProperty("__quoted");
-        return quotedProperty != null;
-    }
-    // The target of `x = a => a.b`. Uses isQuotedLikeType (not the bare isQuoteOfT) so that an OPTIONAL
-    // quoted member counts: `GetState?: Quoted<(e: T) => S>` has the declared type
-    // `Quoted<…> | undefined`, a UNION that isQuoteOfT rejects — which silently left every
-    // `g.GetState = o => o.state` unstamped. The other branches of assignedToQuoteOfT already used the
-    // union-aware predicate; this one did not.
-    function isQuoteTypedLValue(node, typeChecker) {
-        const symbol = typeChecker.getSymbolAtLocation(node);
-        if (symbol?.declarations != null) {
-            for (const declaration of symbol.declarations) {
-                if ((ts.isVariableDeclaration(declaration) ||
-                    ts.isPropertyDeclaration(declaration) ||
-                    ts.isParameter(declaration) ||
-                    ts.isPropertySignature(declaration)) &&
-                    declaration.type != null) {
-                    const declaredType = typeChecker.getTypeFromTypeNode(declaration.type);
-                    if (isQuotedLikeType(declaredType))
-                        return true;
-                }
+    // Whether `name` is a parameter, a variable, a function, a class or an import in a scope around `node`:
+    // a file's own `q` is not the quote.
+    function declaresLocally(node, name) {
+        const binds = (binding) => ts.isIdentifier(binding)
+            ? binding.text == name
+            : binding.elements.some(element => !ts.isOmittedExpression(element) && binds(element.name));
+        const declares = (statement) => {
+            if (ts.isVariableStatement(statement))
+                return statement.declarationList.declarations.some(declaration => binds(declaration.name));
+            if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement))
+                return statement.name?.text == name;
+            if (ts.isImportDeclaration(statement)) {
+                const clause = statement.importClause;
+                const bindings = clause?.namedBindings;
+                return clause?.name?.text == name
+                    || (bindings != undefined && (ts.isNamespaceImport(bindings)
+                        ? bindings.name.text == name
+                        : bindings.elements.some(element => element.name.text == name)));
             }
-        }
-        return isQuotedLikeType(typeChecker.getTypeAtLocation(node));
-    }
-    function assignedToQuoteOfT(node, typeChecker) {
-        if (node.parent == null)
             return false;
-        // A constructor argument too (`new StateValidator(E, a => a.status, …)`): a NewExpression resolves its
-        // signature the same way a call does.
-        if (ts.isCallExpression(node.parent) || ts.isNewExpression(node.parent)) {
-            var index = node.parent.arguments?.indexOf(node) ?? -1;
-            if (index == -1)
-                return false;
-            var signature = typeChecker.getResolvedSignature(node.parent);
-            if (signature == null)
-                return false;
-            var paramType = signature.getTypeParameterAtPosition(index);
-            if (isQuotedLikeType(paramType))
+        };
+        for (let scope = node.parent; scope != undefined; scope = scope.parent) {
+            if (ts.isFunctionLike(scope) && scope.parameters.some(parameter => binds(parameter.name)))
                 return true;
-            const signatureDeclaration = signature.getDeclaration();
-            const parameterDeclaration = signatureDeclaration?.parameters?.[index];
-            if (parameterDeclaration?.type != null) {
-                const declaredParamType = typeChecker.getTypeFromTypeNode(parameterDeclaration.type);
-                if (isQuotedLikeType(declaredParamType))
-                    return true;
-            }
-            return false;
-        }
-        if (ts.isBinaryExpression(node.parent) &&
-            node.parent.operatorToken.kind == ts.SyntaxKind.EqualsToken &&
-            node.parent.right === node) {
-            return isQuoteTypedLValue(node.parent.left, typeChecker);
-        }
-        if (ts.isVariableDeclaration(node.parent) && node.parent.initializer === node) {
-            const declaredType = node.parent.type != null
-                ? typeChecker.getTypeFromTypeNode(node.parent.type)
-                : typeChecker.getTypeAtLocation(node.parent.name);
-            return isQuotedLikeType(declaredType);
-        }
-        if (ts.isPropertyDeclaration(node.parent) && node.parent.initializer === node && node.parent.type != null) {
-            const declaredType = typeChecker.getTypeFromTypeNode(node.parent.type);
-            return isQuotedLikeType(declaredType);
-        }
-        // A lambda assigned to a property inside an OBJECT LITERAL — e.g. an EntityTable column
-        // `{ property: a => a.key }`, where `property: Quoted<(a: R) => unknown> | string`. The expected
-        // type comes from the object literal's contextual type (the surrounding array / prop / param), so
-        // we read the lambda's contextual type directly rather than a local declaration.
-        if (ts.isPropertyAssignment(node.parent) && node.parent.initializer === node) {
-            const contextualType = typeChecker.getContextualType(node);
-            return contextualType != null && isQuotedLikeType(contextualType);
-        }
-        // A lambda RETURNED from a function declared to return a Quoted — e.g. a stored script whose generated
-        // wrapper is `function evaluate(): Quoted<…> { return a => …; }`.
-        if (ts.isReturnStatement(node.parent) && node.parent.expression === node) {
-            const contextualType = typeChecker.getContextualType(node);
-            return contextualType != null && isQuotedLikeType(contextualType);
+            if ((ts.isSourceFile(scope) || ts.isBlock(scope) || ts.isModuleBlock(scope) || ts.isCaseClause(scope) || ts.isDefaultClause(scope))
+                && scope.statements.some(declares))
+                return true;
+            if ((ts.isForStatement(scope) || ts.isForOfStatement(scope) || ts.isForInStatement(scope))
+                && scope.initializer != undefined && ts.isVariableDeclarationList(scope.initializer)
+                && scope.initializer.declarations.some(declaration => binds(declaration.name)))
+                return true;
+            if (ts.isCatchClause(scope) && scope.variableDeclaration != undefined && binds(scope.variableDeclaration.name))
+                return true;
         }
         return false;
     }
-    const typeChecker = program.getTypeChecker();
-    const quoteExpression = (0, quoteConverter_1.getQuoteConverter)(ts, typeChecker);
+    const quoteExpression = (0, quoteConverter_1.getQuoteConverter)(ts);
     const printer = ts.createPrinter();
     let generatedExParam = false;
     let needsFieldImport = false;
@@ -280,57 +230,46 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
             args.push(optionsArg);
         return ts.factory.updateCallExpression(call, call.expression, call.typeArguments, args);
     }
-    // The concrete Symbol entity class name for an `init()` from its declared container
-    // type: base-walk to the class/interface directly extending `Symbol`
-    // (ExecuteSymbol<E> / ConstructSymbol<E,…> → "OperationSymbol"; TypeConditionSymbol →
-    // itself). That class is emitted as the value reference passed to init(). null when the
-    // type does not descend from a `Symbol` base. Walks declaration heritage clauses (not
-    // getBaseTypes) so it is robust to generic instantiations like ExecuteSymbol<E>.
+    // The interfaces that only refine a Symbol class, by the class `init()` has to instantiate.
+    const SYMBOL_CLASS_OF = {
+        ExecuteSymbol: "OperationSymbol",
+        DeleteSymbol: "OperationSymbol",
+        ConstructSymbol: "OperationSymbol",
+    };
+    // The Symbol class an `init()` instantiates, from the NAME of its declared type: one of the refining
+    // interfaces above, or a type named `…Symbol`, which is taken to be the class itself. null otherwise.
     function deriveSymbolClassName(typeNode) {
-        let sym;
-        try {
-            sym = typeChecker.getTypeFromTypeNode(typeNode).getSymbol();
-        }
-        catch {
+        if (!ts.isTypeReferenceNode(typeNode))
             return null;
-        }
-        return sym == null ? null : findSymbolClass(sym, new Set());
+        const name = cleanTypeName(typeNode.typeName);
+        if (name == null)
+            return null;
+        return SYMBOL_CLASS_OF[name] ?? (name.endsWith("Symbol") ? name : null);
     }
-    function findSymbolClass(sym, seen) {
-        if (seen.has(sym))
-            return null;
-        seen.add(sym);
-        const name = sym.getName();
-        for (const decl of sym.getDeclarations() ?? []) {
-            if (!ts.isInterfaceDeclaration(decl) && !ts.isClassDeclaration(decl))
+    // How `name` is imported in the file: a named, default or namespace import.
+    function findImport(sourceFile, name) {
+        for (const statement of sourceFile.statements) {
+            if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
                 continue;
-            for (const heritage of decl.heritageClauses ?? []) {
-                if (heritage.token !== ts.SyntaxKind.ExtendsKeyword)
-                    continue;
-                for (const baseExpr of heritage.types) {
-                    const baseName = cleanTypeName(exprToEntityName(baseExpr.expression));
-                    // SemiSymbol is Symbol's sibling, not its subclass (it derives from Entity, because its `key` is
-                    // nullable — see data/semiSymbol), so the walk has to recognise BOTH roots or a code-declared
-                    // SemiSymbol could never be written: `init()` would be rejected on it.
-                    if (baseName === 'Symbol' || baseName === 'SemiSymbol')
-                        return name; // the class directly extending one of them (e.g. OperationSymbol, NoteTypeSymbol)
-                    let baseSym = typeChecker.getSymbolAtLocation(baseExpr.expression)
-                        ?? typeChecker.getTypeAtLocation(baseExpr).getSymbol();
-                    if (baseSym != null && (baseSym.flags & ts.SymbolFlags.Alias) !== 0) {
-                        try {
-                            baseSym = typeChecker.getAliasedSymbol(baseSym);
-                        }
-                        catch { /* keep alias */ }
-                    }
-                    if (baseSym != null) {
-                        const deeper = findSymbolClass(baseSym, seen);
-                        if (deeper != null)
-                            return deeper;
-                    }
-                }
+            const clause = statement.importClause;
+            if (clause == null)
+                continue;
+            const spec = statement.moduleSpecifier.text;
+            if (clause.name?.text === name)
+                return { spec, typeOnly: clause.isTypeOnly };
+            const bindings = clause.namedBindings;
+            if (bindings == null)
+                continue;
+            if (ts.isNamespaceImport(bindings)) {
+                if (bindings.name.text === name)
+                    return { spec, typeOnly: clause.isTypeOnly };
+                continue;
             }
+            const element = bindings.elements.find(e => e.name.text === name);
+            if (element != null)
+                return { spec, typeOnly: clause.isTypeOnly || element.isTypeOnly };
         }
-        return null;
+        return undefined;
     }
     // The module specifier the declared Symbol type was imported from (e.g.
     // "@altea/altea/data/operations" for `ConstructSymbol` or `Operations.ConstructSymbol`).
@@ -338,24 +277,10 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
     function symbolModuleSpecifier(typeNode) {
         if (!ts.isTypeReferenceNode(typeNode))
             return null;
-        // Bare `ConstructSymbol` → resolve the identifier's import; qualified
-        // `Operations.ConstructSymbol` → resolve the `Operations` namespace import.
-        const target = ts.isQualifiedName(typeNode.typeName) ? typeNode.typeName.left : typeNode.typeName;
-        const ref = ts.isQualifiedName(target) ? target.right : target;
-        const sym = typeChecker.getSymbolAtLocation(ref);
-        for (const decl of sym?.declarations ?? []) {
-            if (ts.isImportSpecifier(decl)) {
-                const importDecl = decl.parent.parent.parent; // ImportSpecifier→NamedImports→ImportClause→ImportDeclaration
-                if (ts.isImportDeclaration(importDecl) && ts.isStringLiteral(importDecl.moduleSpecifier))
-                    return importDecl.moduleSpecifier.text;
-            }
-            else if (ts.isNamespaceImport(decl)) {
-                const importDecl = decl.parent.parent; // NamespaceImport→ImportClause→ImportDeclaration
-                if (ts.isImportDeclaration(importDecl) && ts.isStringLiteral(importDecl.moduleSpecifier))
-                    return importDecl.moduleSpecifier.text;
-            }
-        }
-        return null;
+        let target = typeNode.typeName;
+        while (ts.isQualifiedName(target))
+            target = target.left;
+        return findImport(typeNode.getSourceFile(), target.text)?.spec ?? null;
     }
     // Prepends `import { <name> } from "<spec>";` unless a value (non-type-only) binding of
     // <name> from <spec> already exists — so init(<name>, …) has the Symbol constructor in
@@ -801,10 +726,6 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
         const { typeName, subTypeName, nullable, lite, array, thunkNode } = resolved;
         const props = [];
         if (thunkNode != null) {
-            if (isTypeOnlyImported(thunkNode))
-                throw new Error(`@field: '${thunkNode.text}' is used as a runtime type reference but is imported with 'import type'. ` +
-                    `Import it as a value (\`import { ${thunkNode.text} }\`) so the transformer can emit a ` +
-                    `\`() => ${thunkNode.text}\` reference (needed for registration under verbatimModuleSyntax).`);
             // A value reference (entity/embedded class or enum): emit a lazy `type` thunk and
             // NOT `typeName`. The thunk makes the module graph mirror the entity reference
             // graph (importing an owner transitively loads + registers the referenced type)
@@ -837,47 +758,40 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
         "Duration", "PlainYearMonth", "PlainMonthDay",
         "Blob", // Uint8Array / Buffer → the binary "Blob" value type (byte[] column); no runtime thunk.
     ]);
-    // True when a type-reference identifier resolves to a runtime value — a class or a
-    // (non-const) enum — i.e. something a `() => X` thunk can reference. Interfaces and
-    // type aliases have no value declaration and return false (those stay name strings,
-    // e.g. @implementedBy interface references).
-    function resolvesToValue(name) {
-        let symbol = typeChecker.getSymbolAtLocation(name);
-        if (symbol == null)
-            return false;
-        if (symbol.flags & ts.SymbolFlags.Alias) {
-            try {
-                symbol = typeChecker.getAliasedSymbol(symbol);
-            }
-            catch {
+    // Whether `name` is declared in an enclosing scope of the file, and as what: true for a class or a
+    // non-const enum (a runtime value), false for an interface, a type alias, a const enum or a type
+    // parameter, undefined when no enclosing scope declares it.
+    function declaredAsValue(name) {
+        for (let scope = name.parent; scope != null; scope = scope.parent) {
+            const typeParameters = scope.typeParameters;
+            if (typeParameters?.some(p => p.name.text === name.text))
                 return false;
+            if (!ts.isSourceFile(scope) && !ts.isBlock(scope) && !ts.isModuleBlock(scope))
+                continue;
+            let asType = false;
+            for (const statement of scope.statements) {
+                if (ts.isClassDeclaration(statement) && statement.name?.text === name.text)
+                    return true;
+                if (ts.isEnumDeclaration(statement) && statement.name.text === name.text)
+                    return !(statement.modifiers?.some(m => m.kind === ts.SyntaxKind.ConstKeyword) ?? false);
+                if ((ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) && statement.name.text === name.text)
+                    asType = true;
             }
+            if (asType)
+                return false;
         }
-        if (symbol.flags & ts.SymbolFlags.ConstEnum)
-            return false; // inlined, no runtime object
-        return (symbol.flags & ts.SymbolFlags.Value) !== 0;
+        return undefined;
     }
-    // True when the identifier is brought in by a type-only import (`import type { X }`
-    // or a type-only specifier). Emitting `() => X` for such a reference would compile
-    // but crash at runtime (the import is erased under verbatimModuleSyntax), so the
-    // transformer refuses it with a clear error instead.
-    function isTypeOnlyImported(name) {
-        const symbol = typeChecker.getSymbolAtLocation(name);
-        if (symbol == null)
-            return false;
-        for (const decl of symbol.declarations ?? []) {
-            if (ts.isImportSpecifier(decl)) {
-                if (decl.isTypeOnly)
-                    return true;
-                const clause = decl.parent.parent;
-                if (ts.isImportClause(clause) && clause.isTypeOnly)
-                    return true;
-            }
-            else if (ts.isImportClause(decl) && decl.isTypeOnly) {
-                return true;
-            }
-        }
-        return false;
+    // True when a type-reference identifier names a runtime value, something a `() => X` thunk can
+    // reference: a class or enum declared in the file, or a name imported without `type`. This leans on
+    // verbatimModuleSyntax, under which an import without `type` cannot name an interface or a type alias.
+    // Those, and anything imported with `type`, stay name strings (e.g. @implementedBy interface references).
+    function resolvesToValue(name) {
+        const declared = declaredAsValue(name);
+        if (declared != null)
+            return declared;
+        const imported = findImport(name.getSourceFile(), name.text);
+        return imported != null && !imported.typeOnly;
     }
     // Resolves the element/inner type to its runtime *name* plus container/nullable
     // metadata. The name is a string (never a `() => Type` reference), so an
@@ -927,17 +841,6 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
                     nullable: elementNullable,
                 };
             }
-            // Regular enum: Color  →  @field({ type: () => Color, typeName: "Color", enum: true }).
-            // The thunk keeps the enum registered across files (import edge); typeName + enum
-            // flag drive the existing enum handling.
-            if (isEnumType(type)) {
-                return {
-                    typeName: type.typeName.text,
-                    isEnum: true,
-                    nullable: elementNullable,
-                    thunkNode: type.typeName,
-                };
-            }
         }
         // Fallback: keyword (number, string, boolean) or a plain named type reference
         // (class, Date, Decimal, Temporal.*, entity, embedded).
@@ -976,30 +879,15 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
         }
         return null;
     }
+    // The branded primitive aliases of data/basics, by the constructor of the primitive they brand.
+    const PRIMITIVE_ALIASES = {
+        short: "Number", int: "Number", long: "Number", float: "Number",
+        uuid: "String", uuid7: "String",
+    };
     function resolvePrimitiveAlias(node) {
-        let tsType = typeChecker.getTypeFromTypeNode(node);
         const aliasName = node.typeName.text;
-        // Branded aliases like `type int = number & { __brand }` are intersection
-        // types — unwrap to the underlying primitive so `int`/`long` resolve to
-        // Number (the alias name is carried through as the `name`/kind).
-        if (tsType.flags & ts.TypeFlags.Intersection) {
-            const primitive = tsType.types.find(t => t.flags & (ts.TypeFlags.Number | ts.TypeFlags.String | ts.TypeFlags.Boolean | ts.TypeFlags.BigInt));
-            if (primitive != null)
-                tsType = primitive;
-        }
-        if (tsType.flags & ts.TypeFlags.Number)
-            return { constructorName: "Number", aliasName };
-        if (tsType.flags & ts.TypeFlags.String)
-            return { constructorName: "String", aliasName };
-        if (tsType.flags & ts.TypeFlags.Boolean)
-            return { constructorName: "Boolean", aliasName };
-        if (tsType.flags & ts.TypeFlags.BigInt)
-            return { constructorName: "BigInt", aliasName };
-        return null;
-    }
-    function isEnumType(node) {
-        const symbol = typeChecker.getSymbolAtLocation(node.typeName);
-        return symbol != null && (symbol.flags & ts.SymbolFlags.RegularEnum) !== 0;
+        const constructorName = PRIMITIVE_ALIASES[aliasName];
+        return constructorName == null || declaredAsValue(node.typeName) === true ? null : { constructorName, aliasName };
     }
     // Injects @field decorators for properties in a class decorated with @entity that are missing them.
     function injectMissingFieldDecorators(node, sourceFile) {
@@ -1013,8 +901,8 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
             // is injected below or already explicit) so same-file enums auto-register.
             if (member.type != null) {
                 const resolved = resolveElementType(member.type, false);
-                if (resolved?.isEnum)
-                    referencedEnumNames.add(resolved.typeName);
+                if (resolved?.thunkNode != null)
+                    referencedEnumNames.add(resolved.thunkNode.text);
             }
             const hasField = member.modifiers?.some(m => isFieldDecorator(m)) ?? false;
             const hasFieldFalse = member.modifiers?.some(m => isFieldFalseDecorator(m)) ?? false;
@@ -1057,6 +945,10 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
     }
     return function myTransformer(ctx) {
         return (sourceFile) => {
+            // Every rule reads `node.parent`. A program that was type-checked has them; one that was only parsed
+            // needs `setParentNodes`.
+            if (sourceFile.statements.length > 0 && sourceFile.statements[0].parent == null)
+                throw new Error(`quote-transformer: ${sourceFile.fileName} was parsed without parent nodes (setParentNodes)`);
             generatedExParam = false;
             needsFieldImport = false;
             registerNames = [];
@@ -1146,6 +1038,28 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
                         return result;
                     }
                 }
+                if (ts.isCallExpression(node) && isQuoteCall(node)) {
+                    const lambda = node.arguments.length == 1 ? node.arguments[0] : undefined;
+                    if (lambda == undefined || !ts.isArrowFunction(lambda)) {
+                        addNodeError(sourceFile, node, "q(...) takes one lambda written in place, q(a => a.name): a variable, a function or any other expression has no source to quote");
+                        return ts.visitEachChild(node, visit, ctx);
+                    }
+                    const visited = visitWithQuotedContext(lambda);
+                    // Inside another quoted lambda it is part of that lambda's tree.
+                    if (quotedContextDepth > 0)
+                        return visited;
+                    const quote = quoteExpression(visited, []);
+                    if (quote instanceof quoteConverter_1.QuoteError) {
+                        addQuoteError(sourceFile, quote);
+                        return visited;
+                    }
+                    return ts.factory.createCallExpression(ts.factory.createPropertyAccessExpression(ts.factory.createIdentifier("Object"), "assign"), undefined, [
+                        visited,
+                        ts.factory.createObjectLiteralExpression([
+                            ts.factory.createPropertyAssignment("__quoted", createQuotedArg(quote)),
+                        ], true),
+                    ]);
+                }
                 if (ts.isCallExpression(node)) {
                     let visited;
                     // The runtime function of a `withQuoted(fn)`: fn visited like any other code, so the query lambdas in
@@ -1205,28 +1119,6 @@ function transformerFactory(program, pluginConfig, { ts, addDiagnostic }) {
                     const quoted = transformQuotedMethod(visitWithQuotedContext(node), sourceFile);
                     const runtime = ts.visitEachChild(node, visit, ctx);
                     return ts.factory.updateMethodDeclaration(quoted, quoted.modifiers, quoted.asteriskToken, quoted.name, quoted.questionToken, quoted.typeParameters, runtime.parameters, quoted.type, runtime.body);
-                }
-                if (ts.isArrowFunction(node)) {
-                    const assignedToQuoted = assignedToQuoteOfT(node, typeChecker);
-                    const visited = assignedToQuoted
-                        ? visitWithQuotedContext(node)
-                        : ts.visitEachChild(node, visit, ctx);
-                    if (!(assignedToQuoted && quotedContextDepth == 0))
-                        return visited;
-                    var quote = quoteExpression(visited, []);
-                    if (quote instanceof quoteConverter_1.QuoteError) {
-                        addQuoteError(sourceFile, quote);
-                        return visited;
-                    }
-                    else {
-                        const quotedArg = createQuotedArg(quote);
-                        return ts.factory.createCallExpression(ts.factory.createPropertyAccessExpression(ts.factory.createIdentifier("Object"), "assign"), undefined, [
-                            visited,
-                            ts.factory.createObjectLiteralExpression([
-                                ts.factory.createPropertyAssignment("__quoted", quotedArg),
-                            ], true),
-                        ]);
-                    }
                 }
                 if (ts.isClassDeclaration(node)) {
                     // Check BEFORE visiting children (type checker works on original AST)

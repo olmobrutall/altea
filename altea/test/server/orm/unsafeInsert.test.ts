@@ -31,10 +31,10 @@ describe.skipIf(!hasDb)("UnsafeInsertTest", () => {
     // Database.Query<AlbumEntity>().UnsafeInsert(a => new AlbumEntity { Author=a.Author, BonusTrack=a.BonusTrack, Label=a.Label, Name=a.Name+"copy", State=a.State, Year=a.Year }.SetReadonly(_ => _.Ticks, a.Ticks));
     txTest("InsertSimple", async () => {
         const before = await table(AlbumEntity).count();
-        const value = await table(AlbumEntity).executeInsert(AlbumEntity, a => ({
+        const value = await table(AlbumEntity).executeInsert(AlbumEntity, q(a => ({
             author: a.author, bonusTrack: a.bonusTrack, label: a.label,
             name: a.name + "copy", state: a.state, year: a.year, rowVersion: a.rowVersion,
-        }));
+        })));
         assert.ok(value > 0);
         assert.equal(await table(AlbumEntity).count(), before + value);
     });
@@ -43,9 +43,9 @@ describe.skipIf(!hasDb)("UnsafeInsertTest", () => {
     txTest("InsertSimpleParameter", async () => {
         const before = await table(AlbumEntity).count();
         const value = await table(AlbumEntity)
-            .map(a => ({ author: a.author, bonusTrack: a.bonusTrack, label: a.label,
-                name: a.name + "copy", state: a.state, year: a.year, rowVersion: a.rowVersion }))
-            .executeInsert(AlbumEntity, a => a);
+            .map(q(a => ({ author: a.author, bonusTrack: a.bonusTrack, label: a.label,
+                name: a.name + "copy", state: a.state, year: a.year, rowVersion: a.rowVersion })))
+            .executeInsert(AlbumEntity, q(a => a));
         assert.ok(value > 0);
         assert.equal(await table(AlbumEntity).count(), before + value);
     });
@@ -53,11 +53,11 @@ describe.skipIf(!hasDb)("UnsafeInsertTest", () => {
     // using (Administrator.DisableIdentity<AlbumEntity>()) Database.Query<AlbumEntity>().UnsafeInsert(a => new AlbumEntity { ... }.SetReadonly(_ => _.Ticks, a.Ticks).SetReadonly(_ => _.Id, (int)a.Id + 100));
     txTest("InsertSimpleId", async () => {
         const before = await table(AlbumEntity).count();
-        const value = await table(AlbumEntity).executeInsert(AlbumEntity, a => ({
+        const value = await table(AlbumEntity).executeInsert(AlbumEntity, q(a => ({
             author: a.author, bonusTrack: a.bonusTrack, label: a.label,
             name: a.name + "copy", state: a.state, year: a.year,
             rowVersion: a.rowVersion, id: (a.id as number) + 100,
-        }));
+        })));
         assert.ok(value > 0);
         assert.equal(await table(AlbumEntity).count(), before + value);
     });
@@ -67,7 +67,7 @@ describe.skipIf(!hasDb)("UnsafeInsertTest", () => {
     txTest("InsertMListSimple", async () => {
         const before = await table(AlbumEntity_Song).count();
         const value = await table(AlbumEntity_Song)
-            .executeInsert(AlbumEntity_Song, mle => ({ album: mle.album, name: mle.name, seconds: mle.seconds, index: mle.index, rowOrder: mle.rowOrder }));
+            .executeInsert(AlbumEntity_Song, q(mle => ({ album: mle.album, name: mle.name, seconds: mle.seconds, index: mle.index, rowOrder: mle.rowOrder })));
         assert.ok(value > 0);
         assert.equal(await table(AlbumEntity_Song).count(), before + value);
     });
@@ -76,8 +76,8 @@ describe.skipIf(!hasDb)("UnsafeInsertTest", () => {
     txTest("InsertMListParameter", async () => {
         const before = await table(AlbumEntity_Song).count();
         const value = await table(AlbumEntity_Song)
-            .map(mle => ({ album: mle.album, name: mle.name, seconds: mle.seconds, index: mle.index, rowOrder: mle.rowOrder }))
-            .executeInsert(AlbumEntity_Song, mle => mle);
+            .map(q(mle => ({ album: mle.album, name: mle.name, seconds: mle.seconds, index: mle.index, rowOrder: mle.rowOrder })))
+            .executeInsert(AlbumEntity_Song, q(mle => mle));
         assert.ok(value > 0);
         assert.equal(await table(AlbumEntity_Song).count(), before + value);
     });
@@ -86,7 +86,7 @@ describe.skipIf(!hasDb)("UnsafeInsertTest", () => {
     txTest("InsertMListId", async () => {
         const before = await table(AlbumEntity_Song).count();
         const value = await table(AlbumEntity_Song)
-            .executeInsert(AlbumEntity_Song, mle => ({ album: mle.album, name: mle.name, seconds: mle.seconds, index: mle.index, id: (mle.id as number) + 1000, rowOrder: mle.rowOrder }));
+            .executeInsert(AlbumEntity_Song, q(mle => ({ album: mle.album, name: mle.name, seconds: mle.seconds, index: mle.index, id: (mle.id as number) + 1000, rowOrder: mle.rowOrder })));
         assert.ok(value > 0);
         assert.equal(await table(AlbumEntity_Song).count(), before + value);
     });
@@ -97,11 +97,11 @@ describe.skipIf(!hasDb)("UnsafeInsertTest", () => {
     // terminal's projector straight through — see QueryBinder.bindMember `$v`).
     txTest("InsertSimpleSingle", async () => {
         const before = await table(AlbumEntity).count();
-        const value = await table(AlbumEntity).executeInsert(AlbumEntity, a => ({
+        const value = await table(AlbumEntity).executeInsert(AlbumEntity, q(a => ({
             author: a.author, bonusTrack: a.bonusTrack,
-            label: table(LabelEntity).single(l => l.is(a.label)).$v,
+            label: table(LabelEntity).single(q(l => l.is(a.label))).$v,
             name: a.name + "copy", state: a.state, year: a.year, rowVersion: a.rowVersion,
-        }));
+        })));
         assert.ok(value > 0);
         assert.equal(await table(AlbumEntity).count(), before + value);
     });
@@ -109,8 +109,8 @@ describe.skipIf(!hasDb)("UnsafeInsertTest", () => {
     // Database.Query<LabelEntity>().Select(a => a.Country).Distinct().UnsafeInsert(c => new CountryEntity { Name = "Clone of " + c.Name, Ticks = 0 });
     txTest("InsertDistinct", async () => {
         const before = await table(CountryEntity).count();
-        const value = await table(LabelEntity).map(a => a.country).distinct()
-            .executeInsert(CountryEntity, c => ({ name: "Clone of " + c.name, rowVersion: 0n }));
+        const value = await table(LabelEntity).map(q(a => a.country)).distinct()
+            .executeInsert(CountryEntity, q(c => ({ name: "Clone of " + c.name, rowVersion: 0n })));
         assert.ok(value > 0);
         assert.equal(await table(CountryEntity).count(), before + value);
     });
@@ -119,8 +119,8 @@ describe.skipIf(!hasDb)("UnsafeInsertTest", () => {
     txTest("UnsafeInsertMyView", async () => {
         await Administrator.createTemporaryTable(MyTempView);
         // UnsafeInsertView is just an UnsafeInsert whose target is the temp-table view.
-        const value = await table(ArtistEntity).filter(a => a.name.startsWith("M"))
-            .executeInsert(MyTempView, a => ({ artist: a.toLite() }));
+        const value = await table(ArtistEntity).filter(q(a => a.name.startsWith("M")))
+            .executeInsert(MyTempView, q(a => ({ artist: a.toLite() })));
         assert.ok(value >= 0);
     });
 });

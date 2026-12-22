@@ -497,7 +497,7 @@ async function synchronizeTypes(replacements: Replacements): Promise<SqlPreComma
         currentByTable,
         (_k, s) => insertSqlSyncGenerated(table, s),
         // Found by clean name, not by id: the ids differ between databases (Signum does the same).
-        (_k, c) => deleteSqlSync(table, c, t => t.cleanName == c.cleanName),
+        (_k, c) => deleteSqlSync(table, c, q(t => t.cleanName == c.cleanName)),
         (_k, s, c) => {
             const originalCleanName = c.cleanName;
             const originalFullName = c.namespace != null ? `${c.namespace}.${c.className}` : c.className;
@@ -521,7 +521,7 @@ async function synchronizeTypes(replacements: Replacements): Promise<SqlPreComma
             // ones back; and the FIRST sync that introduces the column cannot read it at all, so this
             // whole step is commented out of that script — run the sync TWICE and apply the second.)
             copyRowFields(c, s);
-            return updateSqlSync(table, c, t => t.cleanName == originalCleanName, originalFullName);
+            return updateSqlSync(table, c, q(t => t.cleanName == originalCleanName), originalFullName);
         },
     );
 }

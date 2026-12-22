@@ -23,9 +23,9 @@ MusicLogic.start(sb);
 sb.complete();
 
 const container = new ExpressionContainer();
-container.register(Entity, (e: Entity) => table(NoteWithDateEntity).filter(n => n.target.is(e)), { key: "BaseInherited", niceName: () => "Base inherited" });
-container.register(Entity, (e: Entity) => table(NoteWithDateEntity).filter(n => n.target.is(e)), { key: "BaseOnly", niceName: () => "Base only", inherit: false });
-container.register(ArtistEntity, (a: ArtistEntity) => a.name, { key: "ArtistOnly", niceName: () => "Artist only", inherit: false });
+container.register(Entity, q((e: Entity) => table(NoteWithDateEntity).filter(q(n => n.target.is(e)))), { key: "BaseInherited", niceName: () => "Base inherited" });
+container.register(Entity, q((e: Entity) => table(NoteWithDateEntity).filter(q(n => n.target.is(e)))), { key: "BaseOnly", niceName: () => "Base only", inherit: false });
+container.register(ArtistEntity, q((a: ArtistEntity) => a.name), { key: "ArtistOnly", niceName: () => "Artist only", inherit: false });
 
 const keysOf = (token: RootToken): string[] => container.getExtensionsTokens(token).map(t => t.key);
 

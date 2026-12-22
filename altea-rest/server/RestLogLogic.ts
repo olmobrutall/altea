@@ -24,13 +24,13 @@ export namespace RestLogLogic {
         started = true;
 
         sb.include(RestLogEntity)
-            .withIndex(e => e.startDate)
-            .withIndex(e => e.endDate)
-            .withIndex(e => e.controller)
-            .withIndex(e => e.action)
+            .withIndex(q(e => e.startDate))
+            .withIndex(q(e => e.endDate))
+            .withIndex(q(e => e.controller))
+            .withIndex(q(e => e.action))
             .withQuery();
 
-        QueryLogic.expressions.register(RestLogEntity, e => e.durationMilliseconds(),
+        QueryLogic.expressions.register(RestLogEntity, q(e => e.durationMilliseconds()),
             RestLogMessage.Duration);
 
         // Signum's `ExceptionLogic.DeleteLogs += ExceptionLogic_DeleteRestLogs`.
@@ -40,12 +40,12 @@ export namespace RestLogLogic {
             const dateLimit = parameters.getDateLimitDelete(typeEntity);
             if (dateLimit != null)
                 await ExceptionLogic.deleteChunksLog(RestLogEntity, table(RestLogEntity)
-                    .filter(r => Temporal.PlainDateTime.compare(r.startDate, dateLimit) < 0), parameters, ctx);
+                    .filter(q(r => Temporal.PlainDateTime.compare(r.startDate, dateLimit) < 0)), parameters, ctx);
 
             const exceptionsDateLimit = parameters.getDateLimitDeleteWithExceptions(typeEntity);
             if (exceptionsDateLimit != null)
                 await ExceptionLogic.deleteChunksLog(RestLogEntity, table(RestLogEntity)
-                    .filter(r => Temporal.PlainDateTime.compare(r.startDate, exceptionsDateLimit) < 0 && r.exception != null),
+                    .filter(q(r => Temporal.PlainDateTime.compare(r.startDate, exceptionsDateLimit) < 0 && r.exception != null)),
                     parameters, ctx);
         });
     }

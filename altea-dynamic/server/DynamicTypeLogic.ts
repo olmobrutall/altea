@@ -39,7 +39,7 @@ export namespace DynamicTypeLogic {
             return;
 
         sb.include(DynamicTypeEntity)
-            .withUniqueIndex(e => [e.typeName])
+            .withUniqueIndex(q(e => [e.typeName]))
             .withQuery()
             .withOperations(op => {
                 op.withConstruct(DynamicTypeOperation.Create, {
@@ -181,12 +181,12 @@ export namespace DynamicTypeLogic {
         const { result } = await StartParameters.withIgnoredDatabaseMismatches(async () =>
             await ExecutionMode.global(async () =>
                 await table(DynamicTypeEntity)
-                    .map(dt => ({
+                    .map(q(dt => ({
                         typeName: dt.typeName,
                         baseType: dt.baseType,
                         dataCode: dt.dataCode,
                         serverCode: dt.serverCode,
-                    }))
+                    })))
                     .toArray()));
 
         return result;

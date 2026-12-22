@@ -52,7 +52,7 @@ export namespace NoteLogic {
 
         // Signum registers ONE ExtensionInfo per requested type; altea needs the same, per concrete type.
         for (const type of options?.registerExpressionsFor ?? [])
-            QueryLogic.expressions.register(type, (e: Entity) => e.entityNotes!(),
+            QueryLogic.expressions.register(type, q((e: Entity) => e.entityNotes!()),
                 { niceName: () => NoteEntity.nicePluralName() });
 
         started = true;
@@ -95,5 +95,5 @@ export namespace NoteLogic {
 
 // The body of the expression DECLARED in data/Notes (see there for the name and the two-halves split).
 Entity.prototype.entityNotes = withQuoted(function (this: Entity): IQuery<NoteEntity> {
-    return table(NoteEntity).filter(n => n.target.is(this));
+    return table(NoteEntity).filter(q(n => n.target.is(this)));
 });

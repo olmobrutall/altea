@@ -27,8 +27,8 @@ export namespace DiffLogServer {
                 const logId = OperationLogEntity.parseId(id);
 
                 const log = await tableQuery(OperationLogEntity)
-                    .filter(a => a.id == logId)
-                    .map(a => ({ target: a.target, start: a.start }))
+                    .filter(q(a => a.id == logId))
+                    .map(q(a => ({ target: a.target, start: a.start })))
                     .singleOrNull();
 
                 if (log == null || log.target == null) {
@@ -39,8 +39,8 @@ export namespace DiffLogServer {
                 const target = log.target;
                 const start = log.start;
                 const prev = await tableQuery(OperationLogEntity)
-                    .filter(a => a.exception == null && a.target!.is(target) && a.end! < start)
-                    .orderByDescending(a => a.end)
+                    .filter(q(a => a.exception == null && a.target!.is(target) && a.end! < start))
+                    .orderByDescending(q(a => a.end))
                     .firstOrNull();
 
                 if (prev == null) {
@@ -61,8 +61,8 @@ export namespace DiffLogServer {
                 const logId = OperationLogEntity.parseId(id);
 
                 const log = await tableQuery(OperationLogEntity)
-                    .filter(a => a.id == logId)
-                    .map(a => ({ target: a.target, end: a.end }))
+                    .filter(q(a => a.id == logId))
+                    .map(q(a => ({ target: a.target, end: a.end })))
                     .singleOrNull();
 
                 if (log == null || log.target == null) {
@@ -73,8 +73,8 @@ export namespace DiffLogServer {
                 const target = log.target;
                 const end = log.end;
                 const next = end == null ? null : await tableQuery(OperationLogEntity)
-                    .filter(a => a.exception == null && a.target!.is(target) && a.start > end)
-                    .orderBy(a => a.start)
+                    .filter(q(a => a.exception == null && a.target!.is(target) && a.start > end))
+                    .orderBy(q(a => a.start))
                     .firstOrNull();
 
                 if (next != null) {

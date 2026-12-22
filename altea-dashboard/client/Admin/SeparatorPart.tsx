@@ -10,7 +10,7 @@ export default function SeparatorPart(p: PartEditorProps<SeparatorPartEntity>): 
 
     return (
         <div className="form-inline">
-            <AutoLine ctx={ctx.subCtx(c => c.title)} />
+            <AutoLine ctx={ctx.subCtx(q(c => c.title))} />
         </div>
     );
 }

@@ -15,23 +15,23 @@ export default function SMSMessage(p: { ctx: TypeContext<SMSMessageEntity> }): R
         <div>
             <div className="row">
                 <div className="col-sm-6">
-                    <AutoLine ctx={ctx4.subCtx(a => a.from)} readOnly={!isCreated} />
-                    <AutoLine ctx={ctx4.subCtx(a => a.destinationNumber)} readOnly={!isCreated} />
-                    <AutoLine ctx={ctx4.subCtx(a => a.certified)} readOnly={!isCreated} />
-                    <EntityLine ctx={ctx4.subCtx(a => a.referred)} readOnly={true} />
+                    <AutoLine ctx={ctx4.subCtx(q(a => a.from))} readOnly={!isCreated} />
+                    <AutoLine ctx={ctx4.subCtx(q(a => a.destinationNumber))} readOnly={!isCreated} />
+                    <AutoLine ctx={ctx4.subCtx(q(a => a.certified))} readOnly={!isCreated} />
+                    <EntityLine ctx={ctx4.subCtx(q(a => a.referred))} readOnly={true} />
                 </div>
                 <div className="col-sm-6">
-                    <AutoLine ctx={ctx4.subCtx(a => a.messageID)} readOnly={true} />
-                    <EntityLine ctx={ctx4.subCtx(a => a.template)} readOnly={true} />
+                    <AutoLine ctx={ctx4.subCtx(q(a => a.messageID))} readOnly={true} />
+                    <EntityLine ctx={ctx4.subCtx(q(a => a.template))} readOnly={true} />
                     {!isCreated &&
                         <div>
-                            <AutoLine ctx={ctx4.subCtx(a => a.sendDate)} readOnly={true} />
-                            <AutoLine ctx={ctx4.subCtx(a => a.state)} readOnly={true} />
+                            <AutoLine ctx={ctx4.subCtx(q(a => a.sendDate))} readOnly={true} />
+                            <AutoLine ctx={ctx4.subCtx(q(a => a.state))} readOnly={true} />
                         </div>}
                 </div>
             </div>
 
-            <AutoLine ctx={p.ctx.subCtx(a => a.message)}
+            <AutoLine ctx={p.ctx.subCtx(q(a => a.message))}
                 readOnly={!(p.ctx.value.editableMessage || isCreated)}
                 formGroupHtmlAttributes={{ className: "sf-sms-msg-text" }} />
         </div>

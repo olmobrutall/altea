@@ -59,7 +59,7 @@ export namespace CachedQueryLogic {
             .withQuery();
 
         // Signum's `QueryLogic.Expressions.Register((DashboardEntity db) => db.CachedQueries())`.
-        QueryLogic.expressions.register(DashboardEntity, (db: DashboardEntity) => db.cachedQueries!(),
+        QueryLogic.expressions.register(DashboardEntity, q((db: DashboardEntity) => db.cachedQueries!()),
             { niceName: () => CachedQueryEntity.nicePluralName() });
 
         // Signum registers RegenerateCachedQueries inside its DashboardGraph; altea hangs it off the
@@ -70,7 +70,7 @@ export namespace CachedQueryLogic {
                 // Signum's CanExecute: there is nothing to regenerate without a configuration.
                 canExecute: db => db.cacheQueryConfiguration == null
                     ? ValidationMessage._0IsNotSet.niceToString(
-                        DashboardEntity.nicePropertyName(a => a.cacheQueryConfiguration))
+                        DashboardEntity.nicePropertyName(q(a => a.cacheQueryConfiguration)))
                     : null,
                 // NOT ported: Signum's `ForReadonlyEntity = true`, which offers the operation on an entity
                 // the user may only READ — regenerating replaces the SNAPSHOTS, not the dashboard, so it is
@@ -84,8 +84,8 @@ export namespace CachedQueryLogic {
     /** Every snapshot row of a dashboard, newest first — what the client's fetch turns into file downloads. */
     export async function getCachedQueries(dashboard: DashboardEntity): Promise<CachedQueryEntity[]> {
         return await table(CachedQueryEntity)
-            .filter(cq => cq.dashboard.is(dashboard))
-            .orderByDescending(cq => cq.creationDate)
+            .filter(q(cq => cq.dashboard.is(dashboard)))
+            .orderByDescending(q(cq => cq.creationDate))
             .toArray();
     }
 
@@ -183,7 +183,7 @@ function definitionsOfPart(part: DashboardEntity_Part): CachedQueryDefinition[] 
 // Signum's `DashboardLogic.CachedQueries(this DashboardEntity db)` — a `withQuoted` prototype member plus
 // the registration above, which is how altea spells an [AutoExpressionField] extension method.
 DashboardEntity.prototype.cachedQueries = withQuoted(function (this: DashboardEntity): IQuery<CachedQueryEntity> {
-    return table(CachedQueryEntity).filter(cq => cq.dashboard.is(this));
+    return table(CachedQueryEntity).filter(q(cq => cq.dashboard.is(this)));
 });
 
 // Keep the row type reachable from this module, so a caller needs only one import.

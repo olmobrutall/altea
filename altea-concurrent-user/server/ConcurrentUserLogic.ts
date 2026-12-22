@@ -30,8 +30,8 @@ export namespace ConcurrentUserLogic {
         watchSaveFor = activatedFor ?? defaultWatchSaveFor;
 
         sb.include(ConcurrentUserEntity)
-            .withIndex(a => a.connectionID)
-            .withUniqueIndex(a => [a.connectionID, a.user, a.startTime, a.targetEntity])
+            .withIndex(q(a => a.connectionID))
+            .withUniqueIndex(q(a => [a.connectionID, a.user, a.startTime, a.targetEntity]))
             .withDelete(ConcurrentUserOperation.Delete)
             .withQuery();
 

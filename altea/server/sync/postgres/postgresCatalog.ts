@@ -28,10 +28,10 @@ export class PgNamespace extends View {
     isInternal(): boolean { return this.nspname == "information_schema" || this.nspname.startsWith("pg_"); }
 
     @quoted
-    owner(): Promise<PgRoles | null> { return view(PgRoles).singleOrNull(t => t.oid == this.nspowner); }
+    owner(): Promise<PgRoles | null> { return view(PgRoles).singleOrNull(q(t => t.oid == this.nspowner)); }
 
     @quoted
-    tables(): Query<PgClass> { return view(PgClass).filter(t => t.relnamespace == this.oid && t.relkind == "r"); }
+    tables(): Query<PgClass> { return view(PgClass).filter(q(t => t.relnamespace == this.oid && t.relkind == "r")); }
 }
 
 @reflect
@@ -55,24 +55,24 @@ export class PgClass extends View {
     reltuples!: number;
 
     @quoted
-    owner(): Promise<PgRoles | null> { return view(PgRoles).singleOrNull(t => t.oid == this.relowner); }
+    owner(): Promise<PgRoles | null> { return view(PgRoles).singleOrNull(q(t => t.oid == this.relowner)); }
 
     @quoted
-    attributes(): Query<PgAttribute> { return view(PgAttribute).filter(t => t.attrelid == this.oid); }
+    attributes(): Query<PgAttribute> { return view(PgAttribute).filter(q(t => t.attrelid == this.oid)); }
 
     @quoted
-    constraints(): Query<PgConstraint> { return view(PgConstraint).filter(t => t.conrelid == this.oid); }
+    constraints(): Query<PgConstraint> { return view(PgConstraint).filter(q(t => t.conrelid == this.oid)); }
 
     @quoted
-    indices(): Query<PgIndex> { return view(PgIndex).filter(t => t.indrelid == this.oid); }
+    indices(): Query<PgIndex> { return view(PgIndex).filter(q(t => t.indrelid == this.oid)); }
 
     // The triggers defined on this table (Signum's PgClass.Triggers()). Used to detect the
     // system-versioning trigger (its function is `versioning`).
     @quoted
-    triggers(): Query<PgTrigger> { return view(PgTrigger).filter(t => t.tgrelid == this.oid); }
+    triggers(): Query<PgTrigger> { return view(PgTrigger).filter(q(t => t.tgrelid == this.oid)); }
 
     @quoted
-    namespace(): Promise<PgNamespace> { return view(PgNamespace).single(t => t.oid == this.relnamespace); }
+    namespace(): Promise<PgNamespace> { return view(PgNamespace).single(q(t => t.oid == this.relnamespace)); }
 }
 
 // pg_trigger — read by PostgresCatalogSchema to detect a table's system-versioning trigger.
@@ -93,7 +93,7 @@ export class PgTrigger extends View {
 
     // The function this trigger executes (Signum's PgTrigger.Proc()).
     @quoted
-    proc(): Promise<PgProc> { return view(PgProc).single(p => p.oid == this.tgfoid); }
+    proc(): Promise<PgProc> { return view(PgProc).single(q(p => p.oid == this.tgfoid)); }
 }
 
 // pg_proc / pg_extension / pg_depend — read by SchemaAssets.SyncProcedures (Postgres branch) to
@@ -108,14 +108,14 @@ export class PgProc extends View {
     proname!: string;
 
     @quoted
-    namespace(): Promise<PgNamespace | null> { return view(PgNamespace).firstOrNull(t => t.oid == this.pronamespace); }
+    namespace(): Promise<PgNamespace | null> { return view(PgNamespace).firstOrNull(q(t => t.oid == this.pronamespace)); }
 
     // The extension that owns this function (via a pg_depend deptype='e' edge), or null.
     @quoted
     extension(): Promise<PgExtension | null> {
         return view(PgDepend)
-            .filter(t => t.deptype == "e" && t.objid == this.oid)
-            .map(d => view(PgExtension).single(e => e.oid == d.refobjid).$v)
+            .filter(q(t => t.deptype == "e" && t.objid == this.oid))
+            .map(q(d => view(PgExtension).single(q(e => e.oid == d.refobjid)).$v))
             .firstOrNull();
     }
 }
@@ -158,11 +158,11 @@ export class PgAttribute extends View {
     attisdropped!: boolean;
 
     @quoted
-    type(): Promise<PgType> { return view(PgType).single(t => t.oid == this.atttypid); }
+    type(): Promise<PgType> { return view(PgType).single(q(t => t.oid == this.atttypid)); }
 
     // The column's default row in pg_attrdef, or null (Signum's PgAttribute.AttrDef()).
     @quoted
-    attrDef(): Promise<PgAttrDef | null> { return view(PgAttrDef).filter(d => d.adrelid == this.attrelid && d.adnum == this.attnum).firstOrNull(); }
+    attrDef(): Promise<PgAttrDef | null> { return view(PgAttrDef).filter(q(d => d.adrelid == this.attrelid && d.adnum == this.attnum)).firstOrNull(); }
 }
 
 @reflect
@@ -196,11 +196,11 @@ export class PgConstraint extends View {
     confkey!: number[];
 
     @quoted
-    namespace(): Promise<PgNamespace> { return view(PgNamespace).single(n => n.oid == this.connamespace); }
+    namespace(): Promise<PgNamespace> { return view(PgNamespace).single(q(n => n.oid == this.connamespace)); }
 
     // The referenced (target) table of a foreign key (Signum's PgConstraint.TargetTable()).
     @quoted
-    targetTable(): Promise<PgClass> { return view(PgClass).single(c => c.oid == this.confrelid); }
+    targetTable(): Promise<PgClass> { return view(PgClass).single(q(c => c.oid == this.confrelid)); }
 }
 
 // pg_constraint.contype values (Signum's ConstraintType).
@@ -229,5 +229,5 @@ export class PgIndex extends View {
 
     // The index's row in pg_class carries its NAME (Signum's PgIndex.Class().relname).
     @quoted
-    class(): Promise<PgClass> { return view(PgClass).single(t => t.oid == this.indexrelid); }
+    class(): Promise<PgClass> { return view(PgClass).single(q(t => t.oid == this.indexrelid)); }
 }

@@ -27,8 +27,8 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // Database.Query<BandEntity>().SelectMany(b => b.Members).Select(a => new { Artist = a.ToLite() }).ToList();
     test("SelectMany", async () => {
         const list = await table(BandEntity)
-            .flatMap(b => b.members)
-            .map(a => ({ artist: a.member.toLite() }))
+            .flatMap(q(b => b.members))
+            .map(q(a => ({ artist: a.member.toLite() })))
             .toArray();
         assert.ok(Array.isArray(list));
     });
@@ -38,7 +38,7 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // the collection map. The `(b, i)` index overload binds `i` to a ROW_NUMBER column.
     test("SelectManyIndex", async () => {
         const list = await table(BandEntity)
-            .flatMap((b, i) => b.members.map(m => ({ artist: m.member.toLite(), i })))
+            .flatMap(q((b, i) => b.members.map(m => ({ artist: m.member.toLite(), i }))))
             .toArray();
         assert.ok(Array.isArray(list));
     });
@@ -48,7 +48,7 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // projecting the outer entity inside the collection map (b captured in the inner map).
     test("SelectMany2", async () => {
         const list = await table(BandEntity)
-            .flatMap(b => b.members.map(a => ({ artist: a.member.toLite(), band: b.toLite() })))
+            .flatMap(q(b => b.members.map(a => ({ artist: a.member.toLite(), band: b.toLite() }))))
             .toArray();
         assert.ok(Array.isArray(list));
     });
@@ -58,7 +58,7 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // the collection map, folding the C# result-selector into it.
     test("SelectMany2Index", async () => {
         const list = await table(BandEntity)
-            .flatMap((b, i) => b.members.map(m => ({ artist: m.member.toLite(), i, band: b.toLite() })))
+            .flatMap(q((b, i) => b.members.map(m => ({ artist: m.member.toLite(), i, band: b.toLite() }))))
             .toArray();
         assert.ok(Array.isArray(list));
     });
@@ -66,8 +66,8 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // Database.Query<BandEntity>().SelectMany(b => b.Members.Where(a => a.IsMale)).Select(a => new { Artist = a.ToLite() }).ToList();
     test("SelectManyWhere1", async () => {
         const list = await table(BandEntity)
-            .flatMap(b => b.members.filter(a => a.member.sex == Sex.Male))
-            .map(a => ({ artist: a.member.toLite() }))
+            .flatMap(q(b => b.members.filter(a => a.member.sex == Sex.Male)))
+            .map(q(a => ({ artist: a.member.toLite() })))
             .toArray();
         assert.ok(Array.isArray(list));
     });
@@ -75,9 +75,9 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // Database.Query<BandEntity>().Where(b => b.LastAward != null).SelectMany(b => b.Members.Where(a => a.IsMale)).Select(a => a.ToLite()).ToList();
     test("SelectManyWhere2", async () => {
         const list = await table(BandEntity)
-            .filter(b => b.lastAward != null)
-            .flatMap(b => b.members.filter(a => a.member.sex == Sex.Male))
-            .map(a => a.member.toLite())
+            .filter(q(b => b.lastAward != null))
+            .flatMap(q(b => b.members.filter(a => a.member.sex == Sex.Male)))
+            .map(q(a => a.member.toLite()))
             .toArray();
         assert.ok(Array.isArray(list));
     });
@@ -86,7 +86,7 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // Single collection selector: the result-selector `s.Name` becomes the collection map.
     test("SelectManyEmbedded", async () => {
         const list = await table(AlbumEntity)
-            .flatMap(a => a.songs.map(s => s.name))
+            .flatMap(q(a => a.songs.map(s => s.name)))
             .toArray();
         assert.ok(Array.isArray(list));
     });
@@ -94,7 +94,7 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // Database.Query<ArtistEntity>().SelectMany(a => a.Friends).ToList();
     test("SelectManyLazy", async () => {
         const list = await table(ArtistEntity)
-            .flatMap(a => a.friends)
+            .flatMap(q(a => a.friends))
             .toArray();
         assert.ok(Array.isArray(list));
     });
@@ -102,8 +102,8 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // Database.Query<BandEntity>().SelectMany(b => b.Members.DefaultIfEmpty()).Select(a => new { Artist = a!.ToLite() }).ToList();
     test("SelectManyDefaultIfEmpty", async () => {
         const list = await table(BandEntity)
-            .flatMap(b => b.members.defaultIfEmpty())
-            .map(a => ({ artist: a!.member.toLite() }))
+            .flatMap(q(b => b.members.defaultIfEmpty()))
+            .map(q(a => ({ artist: a!.member.toLite() })))
             .toArray();
         assert.ok(list.length > 0);
     });
@@ -113,7 +113,7 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // is captured inside the collection map, folding the C# result-selector into flatMap.
     test("SelectManyOverload", async () => {
         const list = await table(ArtistEntity)
-            .flatMap(a1 => a1.friends.map(a => ({ artist: a1.toLite(), friend: a.friend })))
+            .flatMap(q(a1 => a1.friends.map(a => ({ artist: a1.toLite(), friend: a.friend }))))
             .toArray();
         assert.ok(list.length > 0);
         assert.ok(list.every(x => x.artist.entityType === ArtistEntity && x.friend != null));
@@ -122,7 +122,7 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // from a1 in Database.Query<ArtistEntity>() from a in a1.Friends.DefaultIfEmpty() select new { Artist = a1.ToLite(), Friend = a }
     test("SelectManyDefaultIfEmptyTwo", async () => {
         const list = await table(ArtistEntity)
-            .flatMap(a1 => a1.friends.map(a => ({ artist: a1.toLite(), friend: a.friend })).defaultIfEmpty())
+            .flatMap(q(a1 => a1.friends.map(a => ({ artist: a1.toLite(), friend: a.friend })).defaultIfEmpty()))
             .toArray();
         // DefaultIfEmpty keeps friendless artists (a null row), so the list is longer than the
         // inner-only projection and contains at least one null-friend row.
@@ -133,7 +133,7 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // from a1 in Database.Query<ArtistEntity>() from a in a1.Friends.DefaultIfEmpty() select new { Artist = a1.ToLite(), Friend = a, HasFriend = a != null }
     test("SelectManyDefaultIfEmptyNotNull", async () => {
         const list = await table(ArtistEntity)
-            .flatMap(a1 => a1.friends.map(a => ({ artist: a1.toLite(), friend: a.friend, hasFriend: a != null })).defaultIfEmpty())
+            .flatMap(q(a1 => a1.friends.map(a => ({ artist: a1.toLite(), friend: a.friend, hasFriend: a != null })).defaultIfEmpty()))
             .toArray();
         assert.ok(list.length > 0);
         assert.ok(list.some(x => x == null || !x.hasFriend));
@@ -144,7 +144,7 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // faithful `from a1 … from a in a1.Friends.DefaultIfEmpty() select new { Artist = a1.ToLite(), Friend = a }`.
     test("SelectManyResultSelectorOuterApply", async () => {
         const list = await table(ArtistEntity)
-            .flatMap(a1 => a1.friends.defaultIfEmpty(), (a1, f) => ({ artist: a1.toLite(), friend: f?.friend }))
+            .flatMap(q(a1 => a1.friends.defaultIfEmpty()), q((a1, f) => ({ artist: a1.toLite(), friend: f?.friend })))
             .toArray();
         assert.ok(list.length > 0);
         // The discriminating property: the OUTER artist is ALWAYS populated (single-arg would give a
@@ -159,11 +159,11 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     // the outer flatMap element) and a nullable-int MAX projection all run in altea.
     test("SelectManySingleJoinExpander", async () => {
         const list = await table(BandEntity)
-            .flatMap(b => b.members.map(a => ({
+            .flatMap(q(b => b.members.map(a => ({
                 maxAlbum: table(ArtistEntity)
-                    .filter(n => n.friends.some(f => f.friend.is(a.member.toLite())))
-                    .max(n => (n.id as number | null)),
-            })))
+                    .filter(q(n => n.friends.some(f => f.friend.is(a.member.toLite()))))
+                    .max(q(n => (n.id as number | null))),
+            }))))
             .toArray();
         assert.ok(list.length > 0);
         assert.ok(list.every(x => x.maxAlbum === null || typeof x.maxAlbum === "number"));
@@ -177,11 +177,11 @@ describe.skipIf(!hasDb)("SelectManyTest", () => {
     test("JoinSingleJoinExpander", async () => {
         const mle = table(BandEntity_Member);
         const list = await table(BandEntity)
-            .innerJoin(mle, b => b.toLite(), m => m.band, (b, m) => ({
+            .innerJoin(mle, q(b => b.toLite()), q(m => m.band), q((b, m) => ({
                 maxAlbum: table(ArtistEntity)
-                    .filter(n => n.friends.some(f => f.friend.is(m.member)))
-                    .max(n => (n.id as number | null)),
-            }))
+                    .filter(q(n => n.friends.some(f => f.friend.is(m.member))))
+                    .max(q(n => (n.id as number | null))),
+            })))
             .toArray();
         assert.ok(Array.isArray(list));
     });

@@ -280,7 +280,7 @@ export namespace QueryAuthLogic {
 
     // The admin pack for one (role, type): every query of the type with the role's allowed/allowedBase.
     export async function getQueryRulePack(typeName: string, roleId: PrimaryKey): Promise<QueryRulePack> {
-        const role = await table(RoleEntity).filter(r => r.id == roleId).singleOrNull();
+        const role = await table(RoleEntity).filter(q(r => r.id == roleId)).singleOrNull();
         if (role == null)
             throw new Error(`Role '${roleId}' not found`);
         const roleKey = role.toLite().key();
@@ -309,12 +309,12 @@ export namespace QueryAuthLogic {
 
     // Persist the pack (scoped to this type's queries): redundant (allowed==base) → delete; else upsert.
     export async function setQueryRulePack(pack: QueryRulePack): Promise<void> {
-        const role = await table(RoleEntity).filter(r => r.id == pack.role.id).singleOrNull();
+        const role = await table(RoleEntity).filter(q(r => r.id == pack.role.id)).singleOrNull();
         if (role == null)
             throw new Error(`Role '${pack.role.id}' not found`);
         const roleLite = role.toLite();
         const packQueryIds = new Set(pack.rules.map(r => String(r.resource.id)));
-        const current = (await table(RuleQueryEntity).filter(rq => rq.role == roleLite).toArray())
+        const current = (await table(RuleQueryEntity).filter(q(rq => rq.role == roleLite)).toArray())
             .filter(rq => packQueryIds.has(String(rq.resource.id)));
         const currentByQuery = new Map(current.map(rq => [String(rq.resource.id), rq]));
 

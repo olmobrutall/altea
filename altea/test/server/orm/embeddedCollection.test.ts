@@ -23,7 +23,7 @@ describe.skipIf(!hasDb)("EmbeddedCollectionTest", () => {
 
     // The seeded config (MusicLoader) has one award inside its embedded.
     txTest("Retrieve eager-loads a collection declared inside an embedded", async () => {
-        const config = await table(ConfigEntity).orderBy(c => c.id).first();
+        const config = await table(ConfigEntity).orderBy(q(c => c.id)).first();
         assert.ok(config.embeddedConfig != null, "the embedded was read");
         assert.equal(config.embeddedConfig!.awards.length, 1);
         assert.ok(config.embeddedConfig!.awards[0].award != null);
@@ -72,7 +72,7 @@ describe.skipIf(!hasDb)("EmbeddedCollectionTest", () => {
 
         const back = await retrieve(ConfigEntity, c.id);
         assert.equal(back.embeddedConfig!.awards.length, 1);
-        const orphan = await table(ConfigEntity_Award).count(r => r.id == droppedId);
+        const orphan = await table(ConfigEntity_Award).count(q(r => r.id == droppedId));
         assert.equal(orphan, 0, "the dropped row was deleted, not left orphaned");
     });
 
@@ -95,7 +95,7 @@ describe.skipIf(!hasDb)("EmbeddedCollectionTest", () => {
 
         const back = await retrieve(ConfigEntity, c.id);
         assert.equal(back.embeddedConfig, null);
-        const orphan = await table(ConfigEntity_Award).count(r => r.id == rowId);
+        const orphan = await table(ConfigEntity_Award).count(q(r => r.id == rowId));
         assert.equal(orphan, 0, "the embedded's rows went with it");
     });
 
@@ -114,16 +114,16 @@ describe.skipIf(!hasDb)("EmbeddedCollectionTest", () => {
         await c.save();
         const rowId = c.embeddedConfig!.awards[0].id;
 
-        await table(ConfigEntity).filter(x => x.id == c.id).executeDelete();
+        await table(ConfigEntity).filter(q(x => x.id == c.id)).executeDelete();
 
-        assert.equal(await table(ConfigEntity).count(x => x.id == c.id), 0);
-        assert.equal(await table(ConfigEntity_Award).count(r => r.id == rowId), 0, "the rows went with it");
+        assert.equal(await table(ConfigEntity).count(q(x => x.id == c.id)), 0);
+        assert.equal(await table(ConfigEntity_Award).count(q(r => r.id == rowId)), 0, "the rows went with it");
     });
 
     // The collection correlates on the OWNER's id, so it is navigable in SQL like any other.
     txTest("The collection is queryable through the embedded", async () => {
         const counts = await table(ConfigEntity)
-            .map(c => ({ id: c.id, awards: c.embeddedConfig!.awards.length }))
+            .map(q(c => ({ id: c.id, awards: c.embeddedConfig!.awards.length })))
             .toArray();
         assert.ok(counts.length > 0);
         assert.ok(counts.some(x => x.awards > 0), JSON.stringify(counts));

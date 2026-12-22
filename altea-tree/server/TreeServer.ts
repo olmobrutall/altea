@@ -98,9 +98,9 @@ export namespace TreeServer {
         // orders by name LENGTH, so the closest match comes first.
         let query = table(type);
         for (const part of parts)
-            query = query.filter(a => a.name.includes(part));
+            query = query.filter(q(a => a.name.includes(part)));
 
-        const nodes = await query.orderBy(a => a.name.length).top(count).toArray();
+        const nodes = await query.orderBy(q(a => a.name.length)).top(count).toArray();
 
         return nodes.map(n => n.toLite());
     }
@@ -113,7 +113,7 @@ export namespace TreeServer {
         typeName: string,
         request: GetNodeRequest,
     ): Promise<TreeNode> {
-        const node = await table(type).singleOrNull(a => a.id == request.lite.id) as TreeEntity | null;
+        const node = await table(type).singleOrNull(q(a => a.id == request.lite.id)) as TreeEntity | null;
         if (node == null)
             throw new Error(`'${request.lite.toString()}' no longer exists`);
 
@@ -220,21 +220,21 @@ export namespace TreeServer {
             return [];
 
         const ids = lites.map(l => l.id);
-        return await table(type).filter(a => ids.includes(a.id)).toArray();
+        return await table(type).filter(q(a => ids.includes(a.id))).toArray();
     }
 
     /** The rows at exactly these routes. */
     async function nodesByRoute(type: Type<TreeEntity>, routes: string[]): Promise<TreeEntity[]> {
         if (routes.length === 0)
             return [];
-        return await table(type).filter(a => routes.includes(a.route)).toArray();
+        return await table(type).filter(q(a => routes.includes(a.route))).toArray();
     }
 
     async function routesOf(type: Type<TreeEntity>, lites: Lite<TreeEntity>[]): Promise<string[]> {
         if (lites.length === 0)
             return [];
         const ids = lites.map(l => l.id);
-        return await table(type).filter(a => ids.includes(a.id)).map(a => a.route).toArray();
+        return await table(type).filter(q(a => ids.includes(a.id))).map(q(a => a.route)).toArray();
     }
 
     /**
@@ -248,9 +248,9 @@ export namespace TreeServer {
             return new Map();
 
         const rows = await table(type)
-            .filter(c => routes.includes(c.parentRoute))
-            .groupBy(c => c.parentRoute)
-            .map(g => ({ parentRoute: g.key, count: g.elements.length }))
+            .filter(q(c => routes.includes(c.parentRoute)))
+            .groupBy(q(c => c.parentRoute))
+            .map(q(g => ({ parentRoute: g.key, count: g.elements.length })))
             .toArray();
 
         return new Map(rows.map(r => [r.parentRoute, toInt(r.count)]));

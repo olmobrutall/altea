@@ -25,8 +25,8 @@ export namespace FilesClient {
         cb.configure(FileEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.fileName),
+                    token(q(a => a.id)),
+                    token(q(a => a.fileName)),
                 ],
             }));
     }

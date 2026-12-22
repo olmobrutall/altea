@@ -59,7 +59,7 @@ export namespace PredictorPredictLogic {
         const key = publication.key;
         const found = await ExecutionMode.global(async () =>
             await table(PredictorEntity)
-                .filter(p => p.publication!.key == key && p.state == PredictorState.Trained)
+                .filter(q(p => p.publication!.key == key && p.state == PredictorState.Trained))
                 .toArray());
 
         if (found.length === 0)

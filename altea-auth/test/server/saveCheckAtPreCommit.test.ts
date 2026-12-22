@@ -55,9 +55,9 @@ async function createWriterRole(): Promise<RoleEntity> {
 
 async function dropWriterRole(): Promise<void> {
     await AuthLogic.withDisabled(() => Transaction.create(async () => {
-        const roles = await table(RoleEntity).filter(r => r.name == WriterName).toArray();
+        const roles = await table(RoleEntity).filter(q(r => r.name == WriterName)).toArray();
         for (const r of roles) {
-            const rules = await table(RuleTypeEntity).filter(rt => rt.role.is(r)).toArray();
+            const rules = await table(RuleTypeEntity).filter(q(rt => rt.role.is(r))).toArray();
             await deleteList(rules);
             await deleteList([r]);
         }
@@ -66,7 +66,7 @@ async function dropWriterRole(): Promise<void> {
 }
 
 const deleteRows = (): Promise<unknown> => AuthLogic.withDisabled(() => Transaction.create(() =>
-    table(SampleEntity).filter(s => s.name.startsWith("pc-")).executeDelete()));
+    table(SampleEntity).filter(q(s => s.name.startsWith("pc-"))).executeDelete()));
 
 /** Committed, with no role: nothing is checked. */
 async function seedRow(name: string, value: number): Promise<SampleEntity> {
@@ -80,13 +80,13 @@ const newRow = (name: string, value: number): SampleEntity =>
 
 /** The row as the database has it (committed), read ungated. */
 const valueInDb = async (name: string): Promise<number | undefined> =>
-    (await ExecutionMode.global(() => table(SampleEntity).filter(s => s.name == name).map(s => s.value).toArray()))[0] as number | undefined;
+    (await ExecutionMode.global(() => table(SampleEntity).filter(q(s => s.name == name)).map(q(s => s.value)).toArray()))[0] as number | undefined;
 
 const retrieveByName = async (name: string): Promise<SampleEntity> =>
-    await table(SampleEntity).filter(s => s.name == name).single();
+    await table(SampleEntity).filter(q(s => s.name == name)).single();
 
 function restoreConditions(): void {
-    TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity, s => s.value > 0, undefined, true);
+    TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity, q(s => s.value > 0), undefined, true);
 }
 
 describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable")("type authorization: the Write check at pre-commit", () => {
@@ -109,9 +109,9 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
     describe("a NEW row", () => {
         test.each([
             ["on its own column", () => TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity,
-                s => s.value > 0, undefined, true)],
+                q(s => s.value > 0), undefined, true)],
             ["through a query that finds the row itself", () => TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity,
-                s => table(SampleEntity).some(o => o.is(s) && o.value > 0).$v, undefined, true)],
+                q(s => table(SampleEntity).some(q(o => o.is(s) && o.value > 0)).$v), undefined, true)],
         ])("whose DB-only condition (%s) holds once it exists is allowed", async (_, registerCondition) => {
             registerCondition();
             await asRole(writer, () => newRow("pc-new-ok", 5).save());
@@ -166,7 +166,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             await assert.rejects(asRole(writer, () => Transaction.create(async () => {
                 await Transaction.create(() => newRow("pc-nested", 0).save());
                 savedWithoutRefusal = true;
-                assert.equal(await ExecutionMode.global(() => table(SampleEntity).count(s => s.name == "pc-nested")), 1,
+                assert.equal(await ExecutionMode.global(() => table(SampleEntity).count(q(s => s.name == "pc-nested"))), 1,
                     "written, and not yet checked");
             })), UnauthorizedAccessException);
             assert.equal(savedWithoutRefusal, true);
@@ -229,15 +229,15 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
 
         test.each([
             ["in SQL", () => TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity,
-                s => TypeAuthLogic.inSave() || s.value > 100, undefined, true)],
+                q(s => TypeAuthLogic.inSave() || s.value > 100), undefined, true)],
             ["in memory", () => TypeConditionLogic.registerCompile(SampleTypeCondition.HighValue, SampleEntity,
-                s => TypeAuthLogic.inSave() || s.value > 100, true)],
+                q(s => TypeAuthLogic.inSave() || s.value > 100), true)],
         ])("is true while the pre-commit check evaluates a condition, %s", async (_, registerCondition) => {
             await seedRow("pc-insave-old", 0);
             registerCondition();
             const seen: boolean[] = [];
             await asRole(writer, async () => {
-                assert.equal(await table(SampleEntity).count(s => s.name.startsWith("pc-insave")), 0,
+                assert.equal(await table(SampleEntity).count(q(s => s.name.startsWith("pc-insave"))), 0,
                     "reading: not in a save, value <= 100");
                 const old = await AuthLogic.withDisabled(() => retrieveByName("pc-insave-old"));
                 old.secret = "changed";
@@ -258,7 +258,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
         });
 
         test("without it the same saves are refused", async () => {
-            TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity, s => s.value > 100, undefined, true);
+            TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity, q(s => s.value > 100), undefined, true);
             await seedRow("pc-insave-old", 0);
             const old = await retrieveByName("pc-insave-old");
             old.secret = "changed";

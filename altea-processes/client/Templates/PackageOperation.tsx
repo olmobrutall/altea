@@ -11,14 +11,14 @@ export default function PackageOperation(p: { ctx: TypeContext<PackageOperationE
     const e = p.ctx;
     const lines: FindOptions = {
         queryName: PackageLineLastProcessRowModel,
-        filterOptions: [{ token: PackageLineLastProcessRowModel.token(l => l.package), operation: "EqualTo", value: e.value }],
+        filterOptions: [{ token: PackageLineLastProcessRowModel.token(q(l => l.package)), operation: "EqualTo", value: e.value }],
     };
 
     return (
         <div>
-            <AutoLine ctx={e.subCtx(f => f.name)} />
-            <EntityLine ctx={e.subCtx(f => f.operation)} readOnly={true} />
-            <TextAreaLine ctx={e.subCtx(f => f.configString)} readOnly={false} />
+            <AutoLine ctx={e.subCtx(q(f => f.name))} />
+            <EntityLine ctx={e.subCtx(q(f => f.operation))} readOnly={true} />
+            <TextAreaLine ctx={e.subCtx(q(f => f.configString))} readOnly={false} />
 
             <fieldset>
                 <legend>{PackageLineEntity.nicePluralName()}</legend>

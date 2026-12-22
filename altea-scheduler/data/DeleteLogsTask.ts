@@ -32,4 +32,4 @@ export namespace DeleteLogsTaskOperation {
 // altea/data/deleteLogs.ts. Top-level, because an implementedBy override has to be applied on both tiers
 // before anything is (de)serialized or the schema is built; there is exactly one possible owner, so unlike
 // `ScheduledTaskEntity.task` it is not the application's choice to make.
-DeleteLogsTypeOverridesEmbedded.decorateField(o => o.parameters, implementedBy(() => [DeleteLogsTaskEntity]));
+DeleteLogsTypeOverridesEmbedded.decorateField(q(o => o.parameters), implementedBy(() => [DeleteLogsTaskEntity]));

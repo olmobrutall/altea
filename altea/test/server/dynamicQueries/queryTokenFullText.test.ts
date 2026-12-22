@@ -26,7 +26,7 @@ import { NoteWithDateEntity, AlbumEntity } from "../../data/music";
 const O = SubTokensOptionsAll;
 
 @entity("Main", "Master")
-@fullTextIndex<FtProbeEntity>(a => [a.shortTitle])
+@fullTextIndex<FtProbeEntity>(q(a => [a.shortTitle]))
 class FtProbeEntity extends Entity {
     // Indexed, but capped at 100 characters — Signum offers no Snippet for a column that short.
     @stringLengthValidator({ max: 100 })

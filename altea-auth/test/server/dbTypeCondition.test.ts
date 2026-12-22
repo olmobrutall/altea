@@ -56,7 +56,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
             // authorization applies and the role uses the condition.
             // The values are the retrieving user's, so they are read as that user.
             await asRole(highValueReader, async () => {
-                const rows = await table(SampleEntity).filter(s => s.name == "retr-hi" || s.name == "retr-lo").toArray() as SampleEntity[];
+                const rows = await table(SampleEntity).filter(q(s => s.name == "retr-hi" || s.name == "retr-lo")).toArray() as SampleEntity[];
                 const hi = rows.find(r => r.name === "retr-hi")!;
                 const lo = rows.find(r => r.name === "retr-lo")!;
 
@@ -73,7 +73,7 @@ describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable"
         await Transaction.noCommit(async () => {
             await SampleEntity.create({ name: "retr-super", secret: "s", value: toInt(7) }).save();
             const rows = await asRole(await role(Roles.Super), () =>
-                table(SampleEntity).filter(s => s.name == "retr-super").toArray()) as SampleEntity[];
+                table(SampleEntity).filter(q(s => s.name == "retr-super")).toArray()) as SampleEntity[];
             assert.equal(rows.length, 1);
             assert.equal(TypeConditionLogic.typeConditionsOf(rows[0]!), undefined, "no condition was bound for this role");
         });

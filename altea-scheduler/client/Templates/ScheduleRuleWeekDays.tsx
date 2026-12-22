@@ -11,20 +11,20 @@ export default function ScheduleRuleWeekDays(p: { ctx: TypeContext<ScheduleRuleW
     return (
         <div>
             <div className="row">
-                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(r => r.startingOn)} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(r => r.startingOn))} /></div>
             </div>
             <div className="row">
-                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(r => r.monday)} /></div>
-                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(r => r.tuesday)} /></div>
-                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(r => r.wednesday)} /></div>
-                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(r => r.thursday)} /></div>
-                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(r => r.friday)} /></div>
-                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(r => r.saturday)} /></div>
-                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(r => r.sunday)} /></div>
+                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(q(r => r.monday))} /></div>
+                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(q(r => r.tuesday))} /></div>
+                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(q(r => r.wednesday))} /></div>
+                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(q(r => r.thursday))} /></div>
+                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(q(r => r.friday))} /></div>
+                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(q(r => r.saturday))} /></div>
+                <div className="col-sm-1"><AutoLine ctx={ctx.subCtx(q(r => r.sunday))} /></div>
             </div>
             <div className="row">
-                <div className="col-sm-6"><EntityLine ctx={ctx.subCtx(r => r.calendar)} /></div>
-                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(r => r.holiday)} /></div>
+                <div className="col-sm-6"><EntityLine ctx={ctx.subCtx(q(r => r.calendar))} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(r => r.holiday))} /></div>
             </div>
         </div>
     );

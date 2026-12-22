@@ -23,34 +23,34 @@ export default function RestLog(p: { ctx: TypeContext<RestLogEntity> }): React.J
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(f => f.startDate)} />
-            <AutoLine ctx={ctx.subCtx(f => f.endDate)} />
-            <EntityLine ctx={ctx.subCtx(f => f.user)} />
-            <AutoLine ctx={ctx.subCtx(f => f.url)} unit={ctx.value.httpMethod ?? undefined} />
+            <AutoLine ctx={ctx.subCtx(q(f => f.startDate))} />
+            <AutoLine ctx={ctx.subCtx(q(f => f.endDate))} />
+            <EntityLine ctx={ctx.subCtx(q(f => f.user))} />
+            <AutoLine ctx={ctx.subCtx(q(f => f.url))} unit={ctx.value.httpMethod ?? undefined} />
 
             <div className="row">
-                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(f => f.controller)} /></div>
-                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(f => f.controllerName)} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(q(f => f.controller))} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(q(f => f.controllerName))} /></div>
             </div>
             <div className="row">
-                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(f => f.action)} /></div>
-                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(f => f.machineName)} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(q(f => f.action))} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(q(f => f.machineName))} /></div>
             </div>
             <div className="row">
-                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(f => f.applicationName)} /></div>
-                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(f => f.userHostAddress)} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(q(f => f.applicationName))} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(q(f => f.userHostAddress))} /></div>
             </div>
             <div className="row">
-                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(f => f.userHostName)} /></div>
-                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(f => f.referrer)} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(q(f => f.userHostName))} /></div>
+                <div className="col-sm-6"><AutoLine ctx={ctx4.subCtx(q(f => f.referrer))} /></div>
             </div>
 
-            <EntityLine ctx={ctx.subCtx(f => f.exception)} />
+            <EntityLine ctx={ctx.subCtx(q(f => f.exception))} />
 
-            <AutoLine ctx={ctx.subCtx(f => f.replayDate)} />
-            <AutoLine ctx={ctx.subCtx(f => f.changedPercentage)} />
+            <AutoLine ctx={ctx.subCtx(q(f => f.replayDate))} />
+            <AutoLine ctx={ctx.subCtx(q(f => f.changedPercentage))} />
 
-            <EntityTable ctx={ctx.subCtx(f => f.queryString)} avoidFieldSet />
+            <EntityTable ctx={ctx.subCtx(q(f => f.queryString))} avoidFieldSet />
 
             {ctx.value.allowReplay &&
                 <div className="row mt-2">
@@ -67,12 +67,12 @@ export default function RestLog(p: { ctx: TypeContext<RestLogEntity> }): React.J
                 </div>}
 
             <fieldset>
-                <legend>{ctx.subCtx(f => f.requestBody.text).niceName()}</legend>
+                <legend>{ctx.subCtx(q(f => f.requestBody.text)).niceName()}</legend>
                 <FormatJson code={ctx.value.requestBody.text} />
             </fieldset>
 
             <fieldset>
-                <legend>{ctx.subCtx(f => f.responseBody).niceName()}</legend>
+                <legend>{ctx.subCtx(q(f => f.responseBody)).niceName()}</legend>
                 <Tabs defaultActiveKey="prev" id="restLogs">
                     <Tab title={RestLogMessage.Previous.niceToString()} eventKey="prev" className="linkTab">
                         <FormatJson code={ctx.value.responseBody.text} />

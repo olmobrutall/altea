@@ -251,7 +251,7 @@ function DynamicViewDesigner(p: DynamicViewDesignerProps): React.JSX.Element {
             <h3>
                 <small>{Navigator.getTypeSubTitle(p.dynamicView, undefined)}</small>
             </h3>
-            <AutoLine ctx={ctx.subCtx(e => e.viewName)} formGroupStyle="SrOnly" placeholderLabels={true} />
+            <AutoLine ctx={ctx.subCtx(q(e => e.viewName))} formGroupStyle="SrOnly" placeholderLabels={true} />
             {renderButtonBar()}
             <DynamicViewTabs ctx={ctx} rootNode={p.rootNode} />
         </div>

@@ -87,7 +87,7 @@ export function quoted(arg1?: unknown, arg2?: unknown, _arg3?: unknown): unknown
 export function withQuoted<T extends (this: any, ...args: any[]) => any>(f: T, expression: T): T;
 export function withQuoted<T extends Function>(f: T, quoted?: () => ExLambda): T;
 export function withQuoted<T extends Function>(f: T, quoted?: () => ExLambda): T {
-    (f as Quoted<T>).__quoted = quoted;
+    (f as T & { __quoted?: () => ExLambda }).__quoted = quoted;
     return f;
 }
 

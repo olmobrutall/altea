@@ -70,7 +70,7 @@ export namespace DynamicViewLogic {
         // altea's set-based delete event is `preUnsafeDelete`, and it is also the delete SIGNAL (there is no
         // per-row `deleted` event) — see the globalLazy invalidation note in CLAUDE.md.
         sb.schema.entityEvents(TypeEntity).preUnsafeDelete.push(async query => {
-            const doomed = new Set((await query.map(t => t.cleanName).toArray()) as string[]);
+            const doomed = new Set((await query.map(q(t => t.cleanName)).toArray()) as string[]);
             if (doomed.size === 0)
                 return;
 

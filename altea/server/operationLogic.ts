@@ -320,9 +320,9 @@ export namespace OperationLogic {
     async function distinctStates(ctor: Type<Entity>, lites: Lite<Entity>[], getState: (entity: any) => unknown): Promise<unknown[]> {
         const ids = lites.map(l => l.id);
         const rows = await table(ctor)
-            .filter((e: Entity) => ids.includes(e.id))
+            .filter(q((e: Entity) => ids.includes(e.id)))
             .groupBy(getState as Quoted<(entity: Entity) => unknown>)
-            .map(g => g.key)
+            .map(q(g => g.key))
             .toArray();
         return rows.filter(s => s != null);
     }
@@ -478,24 +478,24 @@ export namespace OperationLogic {
 
         SymbolLogic.start(sb, OperationSymbol, () => registeredOperations());
         // Signum's `.WithIndex(a => a.Start)` — the operation log is browsed and swept by date.
-        sb.include(OperationLogEntity).withIndex(a => a.start).withQuery();
+        sb.include(OperationLogEntity).withIndex(q(a => a.start)).withQuery();
 
         // Signum's `QueryLogic.Expressions.Register((Entity o) => o.OperationLogs(), …)`, verbatim: every
         // entity offers its own operation history as a sub-token. ONE registration, on the abstract root —
         // an extension token is resolved by walking the parent token's prototype chain, so every concrete
         // type finds it there (the call altea-sms makes for `SMSOwnerData` on its abstract base).
-        QueryLogic.expressions.register(Entity, (e: Entity) => e.operationLogs!(),
+        QueryLogic.expressions.register(Entity, q((e: Entity) => e.operationLogs!()),
             { niceName: () => OperationLogEntity.nicePluralName() });
 
         // Signum's `QueryLogic.Expressions.Register((OperationSymbol o) => o.Logs(), OperationMessage.Logs)`
         // — the same history read from the operation's end. The page it hangs off is the one SymbolLogic
         // just gave OperationSymbol above.
-        QueryLogic.expressions.register(OperationSymbol, (o: OperationSymbol) => o.logs!(),
+        QueryLogic.expressions.register(OperationSymbol, q((o: OperationSymbol) => o.logs!()),
             OperationMessage.Logs);
 
         // Signum's `QueryLogic.Expressions.Register((Entity o) => o.LastOperationLog(), OperationMessage.LastOperationLog)`
         // — on every entity, as OperationLogs.
-        QueryLogic.expressions.register(Entity, (e: Entity) => e.lastOperationLog!(),
+        QueryLogic.expressions.register(Entity, q((e: Entity) => e.lastOperationLog!()),
             OperationMessage.LastOperationLog);
 
         // Signum's `[ExpressionField("DurationExpression")] public double? Duration` — how long the
@@ -509,7 +509,7 @@ export namespace OperationLogic {
         // `PropertyRoute.memberPaths`, i.e. from FIELDS. So it would silently humanise to "Duration
         // milliseconds" in every culture. `OperationMessage.Duration` is a real localizable member, the
         // same move `registerSystemValidTokens` below makes for its two tokens.
-        QueryLogic.expressions.register(OperationLogEntity, (o: OperationLogEntity) => o.durationMilliseconds(),
+        QueryLogic.expressions.register(OperationLogEntity, q((o: OperationLogEntity) => o.durationMilliseconds()),
             OperationMessage.Duration);
 
         // Signum's `ExceptionLogic.DeleteLogs += ExceptionLogic_DeleteLogs`. Two passes, because a log row
@@ -520,12 +520,12 @@ export namespace OperationLogic {
             const dateLimit = parameters.getDateLimitDelete(typeEntity);
             if (dateLimit != null)
                 await ExceptionLogic.deleteChunksLog(OperationLogEntity, table(OperationLogEntity)
-                    .filter(o => Temporal.PlainDateTime.compare(o.start, dateLimit) < 0), parameters, ctx);
+                    .filter(q(o => Temporal.PlainDateTime.compare(o.start, dateLimit) < 0)), parameters, ctx);
 
             const exceptionsDateLimit = parameters.getDateLimitDeleteWithExceptions(typeEntity);
             if (exceptionsDateLimit != null)
                 await ExceptionLogic.deleteChunksLog(OperationLogEntity, table(OperationLogEntity)
-                    .filter(o => Temporal.PlainDateTime.compare(o.start, exceptionsDateLimit) < 0 && o.exception != null),
+                    .filter(q(o => Temporal.PlainDateTime.compare(o.start, exceptionsDateLimit) < 0 && o.exception != null)),
                     parameters, ctx);
         });
 
@@ -578,14 +578,14 @@ export namespace OperationLogic {
      * bare key.
      */
     export function registerSystemValidTokens<T extends Entity>(type: Type<T>): void {
-        QueryLogic.expressions.register(type, (e: Entity) => e.systemValidFrom!(),
+        QueryLogic.expressions.register(type, q((e: Entity) => e.systemValidFrom!()),
             OperationMessage.SystemValidFrom);
-        QueryLogic.expressions.register(type, (e: Entity) => e.systemValidTo!(),
+        QueryLogic.expressions.register(type, q((e: Entity) => e.systemValidTo!()),
             OperationMessage.SystemValidTo);
     }
 
     export function registerPreviousLog<T extends Entity>(type: Type<T>): void {
-        QueryLogic.expressions.register(type, (e: Entity) => e.previousOperationLog!(),
+        QueryLogic.expressions.register(type, q((e: Entity) => e.previousOperationLog!()),
             OperationMessage.PreviousOperationLog);
     }
 }
@@ -594,11 +594,11 @@ export namespace OperationLogic {
 // split). The five on `Entity` are stamped ONCE on `Entity.prototype`, because none of them depends on the
 // type: which types OFFER them as tokens is what the registrations above decide.
 Entity.prototype.operationLogs = withQuoted(function (this: Entity): IQuery<OperationLogEntity> {
-    return table(OperationLogEntity).filter(a => a.target!.is(this));
+    return table(OperationLogEntity).filter(q(a => a.target!.is(this)));
 });
 
 OperationSymbol.prototype.logs = withQuoted(function (this: OperationSymbol): IQuery<OperationLogEntity> {
-    return table(OperationLogEntity).filter(a => a.operation.is(this));
+    return table(OperationLogEntity).filter(q(a => a.operation.is(this)));
 });
 
 Entity.prototype.systemValidFrom = withQuoted(function (this: Entity): Temporal.PlainDateTime | null {
@@ -614,20 +614,20 @@ Entity.prototype.systemValidTo = withQuoted(function (this: Entity): Temporal.Pl
 Entity.prototype.lastOperationLog = withQuoted(function (this: Entity): Promise<OperationLogEntity | null> {
     return table(OperationLogEntity)
         .disableQueryFilter()
-        .filter(ol => ol.target!.is(this) && ol.exception == null)
-        .orderByDescending(a => a.end)
+        .filter(q(ol => ol.target!.is(this) && ol.exception == null))
+        .orderByDescending(q(a => a.end))
         .firstOrNull();
 });
 
 Entity.prototype.previousOperationLog = withQuoted(function (this: Entity): Promise<OperationLogEntity | null> {
     return table(OperationLogEntity)
-        .filter(ol => ol.target!.is(this)
+        .filter(q(ol => ol.target!.is(this)
             && ol.exception == null
             && ol.end != null
             && Temporal.PlainDateTime.compare(this.systemPeriod().min!, ol.end!) <= 0
             && (this.systemPeriod().max == null
-                || Temporal.PlainDateTime.compare(ol.end!, this.systemPeriod().max!) < 0))
-        .orderBy(a => a.end)
+                || Temporal.PlainDateTime.compare(ol.end!, this.systemPeriod().max!) < 0)))
+        .orderBy(q(a => a.end))
         .firstOrNull();
 });
 

@@ -87,13 +87,13 @@ export namespace EmailReceptionLogic {
         // SchemaBuilder includes it — and its own @part rows — itself.
         sb.include(EmailReceptionConfigurationEntity)
             .withOperations(registerEmailReceptionConfigurationOperations)
-            .withExpressionTo(c => c.receptions())
+            .withExpressionTo(q(c => c.receptions()))
             .withQuery();
 
         sb.include(EmailReceptionEntity)
-            .withExpressionTo(r => r.emailMessages())
-            .withExpressionTo(r => r.exceptions())
-            .withExpressionFrom(ExceptionEntity, (e: ExceptionEntity) => e.pop3Reception())
+            .withExpressionTo(q(r => r.emailMessages()))
+            .withExpressionTo(q(r => r.exceptions()))
+            .withExpressionFrom(ExceptionEntity, q((e: ExceptionEntity) => e.pop3Reception()))
             .withQuery();
 
         sb.include(EmailReceptionExceptionEntity).withQuery();
@@ -112,7 +112,7 @@ export namespace EmailReceptionLogic {
             if (!(await EmailLogic.configuration()).reciveEmails)
                 throw new Error("EmailLogic.configuration().reciveEmails is set to false");
 
-            const active = await table(EmailReceptionConfigurationEntity).filter(c => c.active).toArray();
+            const active = await table(EmailReceptionConfigurationEntity).filter(q(c => c.active)).toArray();
             for (const config of active as EmailReceptionConfigurationEntity[]) {
                 ctx.signal.throwIfAborted();
                 await receiveEmails(config, ctx);
@@ -232,23 +232,23 @@ export namespace EmailReceptionLogic {
 // Declared in data/EmailReception.ts and implemented here, where `table(T)` lives.
 
 EmailReceptionConfigurationEntity.prototype.receptions = withQuoted(function (this: EmailReceptionConfigurationEntity): Query<EmailReceptionEntity> {
-    return table(EmailReceptionEntity).filter(r => r.emailReceptionConfiguration.id == this.id);
+    return table(EmailReceptionEntity).filter(q(r => r.emailReceptionConfiguration.id == this.id));
 });
 
 EmailReceptionEntity.prototype.emailMessages = withQuoted(function (this: EmailReceptionEntity): Query<EmailMessageEntity> {
     return table(EmailMessageEntity)
-        .filter(m => m.mixin(EmailReceptionMixin).receptionInfo!.reception.id == this.id);
+        .filter(q(m => m.mixin(EmailReceptionMixin).receptionInfo!.reception.id == this.id));
 });
 
 EmailReceptionEntity.prototype.exceptions = withQuoted(function (this: EmailReceptionEntity): Query<ExceptionEntity> {
     return table(EmailReceptionExceptionEntity)
-        .filter(a => a.reception.id == this.id)
-        .map(a => a.exception.entity);
+        .filter(q(a => a.reception.id == this.id))
+        .map(q(a => a.exception.entity));
 });
 
 ExceptionEntity.prototype.pop3Reception = withQuoted(function (this: ExceptionEntity): Promise<EmailReceptionEntity | null> {
     return table(EmailReceptionExceptionEntity)
-        .filter(re => re.exception.id == this.id)
-        .map(re => re.reception.entity)
+        .filter(q(re => re.exception.id == this.id))
+        .map(q(re => re.reception.entity))
         .singleOrNull();
 });

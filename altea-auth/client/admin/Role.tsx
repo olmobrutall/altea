@@ -18,19 +18,19 @@ export default function Role(p: { ctx: TypeContext<RoleEntity> }): React.JSX.Ele
     const ctx = p.ctx;
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(r => r.name)} />
-            <AutoLine ctx={ctx.subCtx(r => r.mergeStrategy)} />
-            <AutoLine ctx={ctx.subCtx(r => r.isTrivialMerge)} />
-            <EntityStrip ctx={ctx.subCtx(r => r.inheritsFrom)} />
-            <TextAreaLine ctx={ctx.subCtx(r => r.description)} />
+            <AutoLine ctx={ctx.subCtx(q(r => r.name))} />
+            <AutoLine ctx={ctx.subCtx(q(r => r.mergeStrategy))} />
+            <AutoLine ctx={ctx.subCtx(q(r => r.isTrivialMerge))} />
+            <EntityStrip ctx={ctx.subCtx(q(r => r.inheritsFrom))} />
+            <TextAreaLine ctx={ctx.subCtx(q(r => r.description))} />
 
             {!ctx.value.isNew && <>
                 <h4 className="lead mt-4">Referenced by</h4>
                 <SearchValueLine ctx={ctx} findOptions={UserEntity.findOptions(token => ({
-                    filterOptions: [token(u => u.role).filter("EqualTo", ctx.value)],
+                    filterOptions: [token(q(u => u.role)).filter("EqualTo", ctx.value)],
                 }))} />
                 <SearchValueLine ctx={ctx} findOptions={RoleEntity.findOptions(token => ({
-                    filterOptions: [token(a => a.inheritsFrom).any().append(x => x.inheritsFrom).filter("EqualTo", ctx.value)],
+                    filterOptions: [token(q(a => a.inheritsFrom)).any().append(q(x => x.inheritsFrom)).filter("EqualTo", ctx.value)],
                 }))} />
             </>}
         </div>

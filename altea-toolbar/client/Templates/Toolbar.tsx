@@ -37,16 +37,16 @@ export default function Toolbar(p: { ctx: TypeContext<ToolbarEntity> }): React.J
         <div>
             <div className="row">
                 <div className="col-sm-7">
-                    <AutoLine ctx={ctx3.subCtx(f => f.name)} />
-                    <EntityLine ctx={ctx3.subCtx(e => e.owner)} />
+                    <AutoLine ctx={ctx3.subCtx(q(f => f.name))} />
+                    <EntityLine ctx={ctx3.subCtx(q(e => e.owner))} />
                 </div>
 
                 <div className="col-sm-5">
-                    <AutoLine ctx={ctx3.subCtx(f => f.location)} />
-                    <AutoLine ctx={ctx3.subCtx(e => e.priority)} />
+                    <AutoLine ctx={ctx3.subCtx(q(f => f.location))} />
+                    <AutoLine ctx={ctx3.subCtx(q(e => e.priority))} />
                 </div>
             </div>
-            <ToolbarElementTable ctx={ctx3.subCtx(a => a.elements)} />
+            <ToolbarElementTable ctx={ctx3.subCtx(q(a => a.elements))} />
         </div>
     );
 }
@@ -81,7 +81,7 @@ export function ToolbarElementTable<R extends ToolbarElementBaseEntity>({ ctx, e
 }): React.JSX.Element {
 
     function selectContentType(filter: (ti: TypeInfo) => boolean): Promise<TypeInfo | undefined> {
-        const pr = ctx.memberInfo(ml => ml[0].content);
+        const pr = ctx.memberInfo(q(ml => ml[0].content));
         return SelectorModal.chooseType(pr!.typeInfos().filter(filter), {
             size: "def" as any,
             buttonDisplay: ti => {
@@ -102,7 +102,7 @@ export function ToolbarElementTable<R extends ToolbarElementBaseEntity>({ ctx, e
                 type: ToolbarElementType.Item,
                 ...(withEntity == undefined ? {} : { withEntity }),
             }, pr) as Promise<R | undefined>}
-            columns={[
+            columns={c => [
                 {
                     header: "Icon",
                     headerHtmlAttributes: { style: { width: "5%" } },
@@ -115,15 +115,15 @@ export function ToolbarElementTable<R extends ToolbarElementBaseEntity>({ ctx, e
                         </div>;
                     },
                 },
-                { property: a => a.type, headerHtmlAttributes: { style: { width: "15%" } }, template: (ctx, row) => <AutoLine ctx={ctx.subCtx(a => a.type)} onChange={() => { row.forceUpdate(); }} /> },
+                { property: q(a => a.type), headerHtmlAttributes: { style: { width: "15%" } }, template: (ctx, row) => <AutoLine ctx={ctx.subCtx(q(a => a.type))} onChange={() => { row.forceUpdate(); }} /> },
                 {
-                    property: a => a.content, headerHtmlAttributes: { style: { width: "30%" } }, template: ctx => <EntityLine ctx={ctx.subCtx(a => a.content)}
+                    property: q(a => a.content), headerHtmlAttributes: { style: { width: "30%" } }, template: ctx => <EntityLine ctx={ctx.subCtx(q(a => a.content))}
                         onFind={() => selectContentType(ti => Navigator.isFindable(cleanTypeName(ti.ctor!))).then(ti => ti && Finder.find({ queryName: cleanTypeName(ti.ctor!) }))}
                         onCreate={() => selectContentType(ti => Navigator.isCreable(cleanTypeName(ti.ctor!))).then(ti => ti && Constructor.construct(cleanTypeName(ti.ctor!)) as Promise<Entity>)}
                     />,
                 },
-                { property: a => a.label, headerHtmlAttributes: { style: { width: "25%" } }, template: ctx => <AutoLine ctx={ctx.subCtx(a => a.label)} /> },
-                { property: a => a.url, headerHtmlAttributes: { style: { width: "25%" } }, template: ctx => <AutoLine ctx={ctx.subCtx(a => a.url)} /> },
+                { property: q(a => a.label), headerHtmlAttributes: { style: { width: "25%" } }, template: ctx => <AutoLine ctx={ctx.subCtx(q(a => a.label))} /> },
+                { property: q(a => a.url), headerHtmlAttributes: { style: { width: "25%" } }, template: ctx => <AutoLine ctx={ctx.subCtx(q(a => a.url))} /> },
                 ...(extraColumns ?? []),
             ]} />
     );

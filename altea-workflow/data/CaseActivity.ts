@@ -70,8 +70,8 @@ Enum.markAsNotMapped(CaseActivityState, CaseActivityState.New);
 // The two filtered indexes on the include (`.withIndex(a => new { a.scriptExecution!.processIdentifier },
 // a => a.DoneDate == null)` and the same for NextExecution) — the two lookups the script runner does on
 // every pass, over the tiny slice of rows that are still pending.
-@index<CaseActivityEntity>(a => [a.scriptExecution!.processIdentifier], a => a.doneDate == null)
-@index<CaseActivityEntity>(a => [a.scriptExecution!.nextExecution], a => a.doneDate == null)
+@index<CaseActivityEntity>(q(a => [a.scriptExecution!.processIdentifier]), q(a => a.doneDate == null))
+@index<CaseActivityEntity>(q(a => [a.scriptExecution!.nextExecution]), q(a => a.doneDate == null))
 @entity("System", "Transactional")
 export class CaseActivityEntity extends Entity {
 

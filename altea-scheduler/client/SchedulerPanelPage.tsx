@@ -89,7 +89,7 @@ export default function SchedulerPanelPage(): React.JSX.Element {
             <h2 className="h4 mt-4">{ScheduledTaskLogEntity.niceName()}</h2>
             <SearchControl findOptions={{
                 queryName: ScheduledTaskLogEntity,
-                orderOptions: [{ token: ScheduledTaskLogEntity.token(l => l.startTime), orderType: "Descending" }],
+                orderOptions: [{ token: ScheduledTaskLogEntity.token(q(l => l.startTime)), orderType: "Descending" }],
                 pagination: { elementsPerPage: 10, mode: "Firsts" },
             }} />
         </div>

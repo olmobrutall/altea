@@ -26,7 +26,7 @@ class PgNamespace {
     // view class — no logic-layer prototype expansion. `this.oid` correlates to pg_class,
     // exactly like the entity `albumCount()` correlated-count member.
     @quoted
-    tableCount(): Promise<number> { return view(PgClass).filter(t => t.relnamespace == this.oid).count(); }
+    tableCount(): Promise<number> { return view(PgClass).filter(q(t => t.relnamespace == this.oid)).count(); }
 }
 
 @reflect
@@ -57,7 +57,7 @@ function sqlSs(query: { expression: any }): string {
 
 describe("view() source (IView)", () => {
     test("scalar view: filter + map maps to raw table + columns (Postgres)", () => {
-        const sql = sqlPg(view(PgNamespace).filter(n => n.nspname != "information_schema").map(n => n.oid));
+        const sql = sqlPg(view(PgNamespace).filter(q(n => n.nspname != "information_schema")).map(q(n => n.oid)));
         assert.match(sql, /pg_catalog\b/);
         assert.match(sql, /pg_namespace\b/);
         assert.match(sql, /\boid\b/);
@@ -65,14 +65,14 @@ describe("view() source (IView)", () => {
     });
 
     test("scalar view: projects verbatim column names, no entity id/ticks (Postgres)", () => {
-        const sql = sqlPg(view(PgNamespace).map(n => n.nspname));
+        const sql = sqlPg(view(PgNamespace).map(q(n => n.nspname)));
         assert.match(sql, /\bnspname\b/);
         // Views carry no ticks column and the PK column is the raw `oid`, never `id`.
         assert.doesNotMatch(sql, /\bticks\b/i);
     });
 
     test("scalar view: SQL Server escapes the schema-qualified view name", () => {
-        const sql = sqlSs(view(PgNamespace).filter(n => n.nspname != "").map(n => n.nspowner));
+        const sql = sqlSs(view(PgNamespace).filter(q(n => n.nspname != "")).map(q(n => n.nspowner)));
         assert.match(sql, /pg_catalog/);
         assert.match(sql, /pg_namespace/);
         assert.match(sql, /nspowner/);
@@ -82,7 +82,7 @@ describe("view() source (IView)", () => {
     // sub-view expands into a subquery over pg_class filtered by the outer namespace oid —
     // the exact pattern the catalog readers use (Tables()/Attributes()/Constraints()).
     test("view @quoted navigation expands to a correlated sub-view (Postgres)", () => {
-        const sql = sqlPg(view(PgNamespace).map(ns => ({ nspname: ns.nspname, tableCount: ns.tableCount() })));
+        const sql = sqlPg(view(PgNamespace).map(q(ns => ({ nspname: ns.nspname, tableCount: ns.tableCount() }))));
         assert.match(sql, /pg_namespace\b/);
         assert.match(sql, /pg_class\b/);
         assert.match(sql, /relnamespace\b/);

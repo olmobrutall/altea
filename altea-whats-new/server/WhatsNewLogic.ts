@@ -51,16 +51,16 @@ export namespace WhatsNewLogic {
             return;
 
         sb.include(WhatsNewEntity)
-            .withStateMachine(wn => wn.status, registerWhatsNewOperations)
+            .withStateMachine(q(wn => wn.status), registerWhatsNewOperations)
             .withQuery();
 
         sb.include(WhatsNewLogEntity)
             .withDelete(WhatsNewLogOperation.Delete)
             .withQuery();
 
-        QueryLogic.expressions.register(WhatsNewEntity, (wn: WhatsNewEntity) => wn.whatsNewLogs!(),
+        QueryLogic.expressions.register(WhatsNewEntity, q((wn: WhatsNewEntity) => wn.whatsNewLogs!()),
             { niceName: () => WhatsNewLogEntity.nicePluralName() });
-        QueryLogic.expressions.register(WhatsNewEntity, (wn: WhatsNewEntity) => wn.isRead!(),
+        QueryLogic.expressions.register(WhatsNewEntity, q((wn: WhatsNewEntity) => wn.isRead!()),
             WhatsNewMessage.IsRead);
 
         // A news item
@@ -86,7 +86,7 @@ export namespace WhatsNewLogic {
 
     /** The condition an app grants ordinary users. */
     export function registerPublishedTypeCondition(typeCondition: TypeConditionSymbol): void {
-        TypeConditionLogic.registerCompile(typeCondition, WhatsNewEntity, wn => wn.status === WhatsNewState.Publish);
+        TypeConditionLogic.registerCompile(typeCondition, WhatsNewEntity, q(wn => wn.status === WhatsNewState.Publish));
     }
 
     /** Teach the module how to reach — and how to icon — a `Related` type of an app's own. */
@@ -118,7 +118,7 @@ export namespace WhatsNewLogic {
 
     /** The same visibility rules for one item; null when it is not visible. */
     export async function getWhatNew(id: string | number): Promise<WhatsNewEntity | null> {
-        const found = await table(WhatsNewEntity).filter(wn => wn.id == id).singleOrNull();
+        const found = await table(WhatsNewEntity).filter(q(wn => wn.id == id)).singleOrNull();
         if (found == null || !await isRelatedAuthorized(found))
             return null;
         return found;
@@ -140,8 +140,8 @@ export namespace WhatsNewLogic {
             return new Set();
 
         const logs = await ExecutionMode.global(() => table(WhatsNewLogEntity)
-            .filter(l => l.user.is(user))
-            .map(l => l.whatsNew)
+            .filter(q(l => l.user.is(user)))
+            .map(q(l => l.whatsNew))
             .toArray()) as Lite<WhatsNewEntity>[];
 
         return new Set(logs.map(l => l.key()));
@@ -194,7 +194,7 @@ function registerWhatsNewOperations(sm: FluentStateMachine<WhatsNewEntity, Whats
 // registered expression needs a quoted member to point at, and both bodies are queries, so they are
 // server-only.
 WhatsNewEntity.prototype.whatsNewLogs = withQuoted(function (this: WhatsNewEntity): IQuery<WhatsNewLogEntity> {
-    return table(WhatsNewLogEntity).filter(log => log.whatsNew.is(this));
+    return table(WhatsNewLogEntity).filter(q(log => log.whatsNew.is(this)));
 });
 
 // A quoted member's body must be ONE return statement (the transformer stamps that expression), so the
@@ -203,5 +203,5 @@ WhatsNewEntity.prototype.whatsNewLogs = withQuoted(function (this: WhatsNewEntit
 // query terminal, as @altea/altea-workflow's `currentUserHasNotification` declares it; as a query TOKEN it
 // is a plain boolean column.
 WhatsNewEntity.prototype.isRead = withQuoted(function (this: WhatsNewEntity): Promise<boolean> {
-    return table(WhatsNewLogEntity).some(log => log.whatsNew.is(this) && log.user.is(UserHolder.currentUserLite()));
+    return table(WhatsNewLogEntity).some(q(log => log.whatsNew.is(this) && log.user.is(UserHolder.currentUserLite())));
 });

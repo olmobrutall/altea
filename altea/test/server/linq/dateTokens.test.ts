@@ -69,13 +69,13 @@ describe("WeekNumber — ISO on both providers and in memory", () => {
     // weeks start Sunday) and its PostgreSQL SQL is EXTRACT(week) (ISO). altea is ISO in all three,
     // which is also the Monday-first convention `weekStart` already uses.
     test("lowers as EXTRACT(week …) / DATEPART(iso_week, …) on a PlainDateTime", () =>
-        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(n => n.creationTime.weekNumber()).toArray(), NoteWithDateEntity), {
+        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(q(n => n.creationTime.weekNumber())).toArray(), NoteWithDateEntity), {
             postgres: /ORDER BY EXTRACT\(week from nwd\.creation_time\) ASC/i,
             sqlserver: /ORDER BY DATEPART\(iso_week, NWD\.CreationTime\) ASC/i,
         }, "weekNumber"));
 
     test("and on a PlainDate", () =>
-        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(n => n.creationDate.weekNumber()).toArray(), NoteWithDateEntity), {
+        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(q(n => n.creationDate.weekNumber())).toArray(), NoteWithDateEntity), {
             postgres: /ORDER BY EXTRACT\(week from nwd\.creation_date\) ASC/i,
             sqlserver: /ORDER BY DATEPART\(iso_week, NWD\.CreationDate\) ASC/i,
         }, "weekNumber on a date"));
@@ -97,13 +97,13 @@ describe("the sub-minute parts — where EXTRACT is not DATEPART", () => {
     // whole sub-minute expressed in milliseconds (12789), while SQL Server's DATEPART and Temporal's own
     // members are the integer COMPONENT (12 and 789).
     test("Second is the integer component on both", () =>
-        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(n => n.creationTime.second).toArray(), NoteWithDateEntity), {
+        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(q(n => n.creationTime.second)).toArray(), NoteWithDateEntity), {
             postgres: /ORDER BY FLOOR\(EXTRACT\(second from nwd\.creation_time\)\) ASC/i,
             sqlserver: /ORDER BY DATEPART\(second, NWD\.CreationTime\) ASC/i,
         }, "second"));
 
     test("Millisecond is the sub-second component on both", () =>
-        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(n => n.creationTime.millisecond).toArray(), NoteWithDateEntity), {
+        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(q(n => n.creationTime.millisecond)).toArray(), NoteWithDateEntity), {
             postgres: /ORDER BY \(FLOOR\(EXTRACT\(milliseconds from nwd\.creation_time\)\) % 1000\) ASC/i,
             sqlserver: /ORDER BY DATEPART\(millisecond, NWD\.CreationTime\) ASC/i,
         }, "millisecond"));
@@ -115,19 +115,19 @@ describe("the Every N … steps (Signum's stepped DatePartStartToken)", () => {
     // overflows) and its PostgreSQL branch drops the step entirely, answering the UNSTEPPED
     // truncation — so this deliberately is not a transcription of it.
     test("Every 6 Hours", () =>
-        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(n => n.creationTime.truncHours(6)).toArray(), NoteWithDateEntity), {
+        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(q(n => n.creationTime.truncHours(6))).toArray(), NoteWithDateEntity), {
             postgres: /ORDER BY \(date_trunc\('hour', nwd\.creation_time\) - \(CAST\(\(FLOOR\(EXTRACT\(hour from nwd\.creation_time\)\) % 6\) AS int\) \* INTERVAL '1 hour'\)\) ASC/i,
             sqlserver: /ORDER BY DATEADD\(hour, \(0 - \(DATEPART\(hour, NWD\.CreationTime\) % 6\)\), DATETRUNC\(hour, NWD\.CreationTime\)\) ASC/i,
         }, "truncHours(6)"));
 
     test("Every 10 Minutes", () =>
-        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(n => n.creationTime.truncMinutes(10)).toArray(), NoteWithDateEntity), {
+        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(q(n => n.creationTime.truncMinutes(10))).toArray(), NoteWithDateEntity), {
             postgres: /ORDER BY \(date_trunc\('minute', nwd\.creation_time\) - \(CAST\(\(FLOOR\(EXTRACT\(minute from nwd\.creation_time\)\) % 10\) AS int\) \* INTERVAL '1 minute'\)\) ASC/i,
             sqlserver: /ORDER BY DATEADD\(minute, \(0 - \(DATEPART\(minute, NWD\.CreationTime\) % 10\)\), DATETRUNC\(minute, NWD\.CreationTime\)\) ASC/i,
         }, "truncMinutes(10)"));
 
     test("Every 30 Seconds", () =>
-        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(n => n.creationTime.truncSeconds(30)).toArray(), NoteWithDateEntity), {
+        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(q(n => n.creationTime.truncSeconds(30))).toArray(), NoteWithDateEntity), {
             postgres: /ORDER BY \(date_trunc\('second', nwd\.creation_time\) - \(CAST\(\(FLOOR\(EXTRACT\(second from nwd\.creation_time\)\) % 30\) AS int\) \* INTERVAL '1 second'\)\) ASC/i,
             sqlserver: /ORDER BY DATEADD\(second, \(0 - \(DATEPART\(second, NWD\.CreationTime\) % 30\)\), DATETRUNC\(second, NWD\.CreationTime\)\) ASC/i,
         }, "truncSeconds(30)"));
@@ -136,14 +136,14 @@ describe("the Every N … steps (Signum's stepped DatePartStartToken)", () => {
     // EXTRACT leaves the same remainder as the sub-second component would — the extra whole seconds
     // cancel in the modulo.
     test("Every 100 Milliseconds", () =>
-        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(n => n.creationTime.truncMilliseconds(100)).toArray(), NoteWithDateEntity), {
+        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(q(n => n.creationTime.truncMilliseconds(100))).toArray(), NoteWithDateEntity), {
             postgres: /ORDER BY \(date_trunc\('millisecond', nwd\.creation_time\) - \(CAST\(\(FLOOR\(EXTRACT\(millisecond from nwd\.creation_time\)\) % 100\) AS int\) \* INTERVAL '1 millisecond'\)\) ASC/i,
             sqlserver: /ORDER BY DATEADD\(millisecond, \(0 - \(DATEPART\(millisecond, NWD\.CreationTime\) % 100\)\), DATETRUNC\(millisecond, NWD\.CreationTime\)\) ASC/i,
         }, "truncMilliseconds(100)"));
 
     // Without a step the same member is the plain HourStart token, unchanged by this port.
     test("no step is still the plain truncation", () =>
-        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(n => n.creationTime.truncHours()).toArray(), NoteWithDateEntity), {
+        assertBoth(p => capture(p, () => table(NoteWithDateEntity).orderBy(q(n => n.creationTime.truncHours())).toArray(), NoteWithDateEntity), {
             postgres: /ORDER BY date_trunc\('hour', nwd\.creation_time\) ASC/i,
             sqlserver: /ORDER BY DATETRUNC\(hour, NWD\.CreationTime\) ASC/i,
         }, "truncHours()"));
@@ -153,7 +153,7 @@ describe("the Every N … steps (Signum's stepped DatePartStartToken)", () => {
     test("a non-constant step is refused, saying why", async () => {
         for (const isPostgres of bothProviders)
             await assert.rejects(
-                () => capture(isPostgres, () => table(NoteWithDateEntity).orderBy(n => n.creationTime.truncHours(n.title.length)).toArray(), NoteWithDateEntity),
+                () => capture(isPostgres, () => table(NoteWithDateEntity).orderBy(q(n => n.creationTime.truncHours(n.title.length))).toArray(), NoteWithDateEntity),
                 /CONSTANT number/,
                 providerName(isPostgres));
     });
@@ -174,22 +174,22 @@ describe("the Every N … steps (Signum's stepped DatePartStartToken)", () => {
 // half, which is a different question — `PT1H30M` has Minutes 30 but TotalMinutes 90.
 describe("Duration components (Signum's TimeSpan.Hours / .Minutes / .Days)", () => {
     test("Hours and Minutes are a plain DATEPART over the time column", async () => {
-        await assertBoth(p => capture(p, () => table(AlbumEntity_Song).orderBy(s => s.duration!.hours).toArray(), AlbumEntity_Song), {
+        await assertBoth(p => capture(p, () => table(AlbumEntity_Song).orderBy(q(s => s.duration!.hours)).toArray(), AlbumEntity_Song), {
             postgres: /ORDER BY EXTRACT\(hour from "as"\.duration\) ASC/i,
             sqlserver: /ORDER BY DATEPART\(hour, \[AS\]\.Duration\) ASC/i,
         }, "duration.hours");
-        await assertBoth(p => capture(p, () => table(AlbumEntity_Song).orderBy(s => s.duration!.minutes).toArray(), AlbumEntity_Song), {
+        await assertBoth(p => capture(p, () => table(AlbumEntity_Song).orderBy(q(s => s.duration!.minutes)).toArray(), AlbumEntity_Song), {
             postgres: /ORDER BY EXTRACT\(minute from "as"\.duration\) ASC/i,
             sqlserver: /ORDER BY DATEPART\(minute, \[AS\]\.Duration\) ASC/i,
         }, "duration.minutes");
     });
 
     test("Seconds and Milliseconds take the component correction too", async () => {
-        await assertBoth(p => capture(p, () => table(AlbumEntity_Song).orderBy(s => s.duration!.seconds).toArray(), AlbumEntity_Song), {
+        await assertBoth(p => capture(p, () => table(AlbumEntity_Song).orderBy(q(s => s.duration!.seconds)).toArray(), AlbumEntity_Song), {
             postgres: /ORDER BY FLOOR\(EXTRACT\(second from "as"\.duration\)\) ASC/i,
             sqlserver: /ORDER BY DATEPART\(second, \[AS\]\.Duration\) ASC/i,
         }, "duration.seconds");
-        await assertBoth(p => capture(p, () => table(AlbumEntity_Song).orderBy(s => s.duration!.milliseconds).toArray(), AlbumEntity_Song), {
+        await assertBoth(p => capture(p, () => table(AlbumEntity_Song).orderBy(q(s => s.duration!.milliseconds)).toArray(), AlbumEntity_Song), {
             postgres: /ORDER BY \(FLOOR\(EXTRACT\(milliseconds from "as"\.duration\)\) % 1000\) ASC/i,
             sqlserver: /ORDER BY DATEPART\(millisecond, \[AS\]\.Duration\) ASC/i,
         }, "duration.milliseconds");
@@ -198,7 +198,7 @@ describe("Duration components (Signum's TimeSpan.Hours / .Minutes / .Days)", () 
     // Signum's `TimeSpan.Days` is FLOOR of the total days, NOT a DATEPART — SQL Server refuses
     // `DATEPART(day, <time>)` outright ("the datepart day is not supported … for data type time").
     test("Days is the floor of the total days, not a DATEPART", () =>
-        assertBoth(p => capture(p, () => table(AlbumEntity_Song).orderBy(s => s.duration!.days).toArray(), AlbumEntity_Song), {
+        assertBoth(p => capture(p, () => table(AlbumEntity_Song).orderBy(q(s => s.duration!.days)).toArray(), AlbumEntity_Song), {
             postgres: /ORDER BY floor\(\(EXTRACT\(EPOCH from \("as"\.duration - TIME '00:00:00'\)\) \/ 86400\)\) ASC/i,
             sqlserver: /ORDER BY FLOOR\(\(CAST\(DATEDIFF_BIG\(minute, CAST\('00:00:00' AS time\), \[AS\]\.Duration\) AS float\) \/ 1440\)\) ASC/i,
         }, "duration.days"));

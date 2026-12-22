@@ -41,7 +41,7 @@ describe("RedundantJoinRemover", () => {
     // model navigates the label for its ToStr — the same join `a.label.name` needs.
     test("plain: { lbl: a.label.toLite(), nm: a.label.name } → one Label join", () => {
         const proj = Connector.withConnector(fake, () =>
-            bindAndOptimize(table(AlbumEntity).map(a => ({ lbl: a.label.toLite(), nm: a.label.name })).expression, sb.schema, false));
+            bindAndOptimize(table(AlbumEntity).map(q(a => ({ lbl: a.label.toLite(), nm: a.label.name }))).expression, sb.schema, false));
         const sql = QueryFormatter.format(proj.select, false).sql;
         assert.equal(labelJoins(sql), 1);
         assert.match(sql.replace(/\s+/g, " "), /label/i);
@@ -66,7 +66,7 @@ describe("RedundantJoinRemover", () => {
         // a.label.name navigates it too. The completion join on the album's LabelID must be shared —
         // exactly one — even though the expansion adds a SEPARATE join for label.owner (on OwnerID).
         const proj = Connector.withConnector(fake, () =>
-            bindAndOptimize(table(AlbumEntity).map(a => ({ lbl: a.label, nm: a.label.name })).expression, sb.schema, false));
+            bindAndOptimize(table(AlbumEntity).map(q(a => ({ lbl: a.label, nm: a.label.name }))).expression, sb.schema, false));
         const sql = QueryFormatter.format(proj.select, false).sql;
         assert.equal(albumLabelJoins(sql), 1);                              // one join on A.LabelID
         assert.match(sql.replace(/\s+/g, " ").toLowerCase(), /\.ownerid = /); // label.owner is a distinct join
@@ -75,7 +75,7 @@ describe("RedundantJoinRemover", () => {
     test("distinct references still keep separate joins (label vs country)", () => {
         // label and label.country are different tables → two joins, not merged.
         const proj = Connector.withConnector(fake, () =>
-            bindAndOptimize(table(AlbumEntity).map(a => ({ n: a.label.name, c: a.label.country.name })).expression, sb.schema, false));
+            bindAndOptimize(table(AlbumEntity).map(q(a => ({ n: a.label.name, c: a.label.country.name }))).expression, sb.schema, false));
         const sql = QueryFormatter.format(proj.select, false).sql.replace(/\s+/g, " ").toLowerCase();
         assert.equal(labelJoins(sql), 1);        // label joined once
         assert.match(sql, /join dbo\.country/);  // country joined separately

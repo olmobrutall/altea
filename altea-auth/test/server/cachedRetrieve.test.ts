@@ -43,15 +43,15 @@ class SampleCache implements CacheController<SampleEntity> {
 }
 
 async function cacheOf(names: string[]): Promise<SampleCache> {
-    const rows = await ExecutionMode.global(() => table(SampleEntity).filter(s => names.includes(s.name))
-        .map(s => ({ id: s.id, name: s.name, secret: s.secret, confidential: s.confidential, value: s.value })).toArray());
+    const rows = await ExecutionMode.global(() => table(SampleEntity).filter(q(s => names.includes(s.name)))
+        .map(q(s => ({ id: s.id, name: s.name, secret: s.secret, confidential: s.confidential, value: s.value }))).toArray());
     const cache = new SampleCache(new Map(rows.map(r => [String(r.id), r as Row])));
     registerCacheController(SampleEntity as Type<Entity>, cache as CacheController);
     return cache;
 }
 
 const idOf = (name: string): Promise<PrimaryKey> =>
-    ExecutionMode.global(async () => (await table(SampleEntity).filter(s => s.name == name).map(s => s.id).single()) as PrimaryKey);
+    ExecutionMode.global(async () => (await table(SampleEntity).filter(q(s => s.name == name)).map(q(s => s.id)).single()) as PrimaryKey);
 
 describe.skipIf(hasDb ? false : "set ALTEA_AUTH_TEST_DB (and run gen) to enable")("cached retrieve under type authorization", () => {
 

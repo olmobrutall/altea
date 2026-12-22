@@ -117,7 +117,7 @@ describe.skipIf(!hasDb)("Mixin (in queries)", () => {
 
     // Project a mixin field: Select(a => a.Mixin<CorruptMixin>().Corrupt).
     test("projects a mixin field", async () => {
-        const list = await table(NoteWithDateEntity).map(a => a.mixin(CorruptMixin).corrupt).toArray();
+        const list = await table(NoteWithDateEntity).map(q(a => a.mixin(CorruptMixin).corrupt)).toArray();
         assert.ok(list.length > 0);
         assert.ok(list.every(c => typeof c === "boolean"));
     });
@@ -125,7 +125,7 @@ describe.skipIf(!hasDb)("Mixin (in queries)", () => {
     // Filter on a mixin field: Where(a => a.Mixin<CorruptMixin>().Corrupt == true).
     test("filters on a mixin field", async () => {
         const list = await table(NoteWithDateEntity)
-            .filter(a => a.mixin(CorruptMixin).corrupt == true)
+            .filter(q(a => a.mixin(CorruptMixin).corrupt == true))
             .toArray();
         assert.ok(list.every(n => n.mixin(CorruptMixin).corrupt === true));
     });
@@ -133,7 +133,7 @@ describe.skipIf(!hasDb)("Mixin (in queries)", () => {
     // Flatten a mixin collection: from n from c in n.Mixin<ColaboratorsMixin>().Colaborators.
     test("flattens a mixin collection", async () => {
         const result = await table(NoteWithDateEntity)
-            .flatMap(n => n.mixin(ColaboratorsMixin).colaborators)
+            .flatMap(q(n => n.mixin(ColaboratorsMixin).colaborators))
             .toArray();
         assert.ok(result.every(c => c.colaborator instanceof ArtistEntity));
     });
@@ -141,7 +141,7 @@ describe.skipIf(!hasDb)("Mixin (in queries)", () => {
     // Projecting a whole mixin (detached from its main entity) is rejected — mirrors Signum.
     test("projecting a whole mixin throws", async () => {
         await assert.rejects(
-            async () => table(NoteWithDateEntity).map(a => a.mixin(CorruptMixin)).toArray(),
+            async () => table(NoteWithDateEntity).map(q(a => a.mixin(CorruptMixin))).toArray(),
             /without their main entity/);
     });
 });

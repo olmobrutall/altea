@@ -165,13 +165,13 @@ export function Workflow(p: WorkflowProps): React.JSX.Element {
                 defaultOpen={ctx.value.isNew}>
                 <div className="row">
                     <div className="col-sm-6">
-                        <AutoLine ctx={ctx.subCtx(d => d.name)} />
-                        <EntityLine ctx={ctx.subCtx(d => d.mainEntityType)}
+                        <AutoLine ctx={ctx.subCtx(q(d => d.name))} />
+                        <EntityLine ctx={ctx.subCtx(q(d => d.mainEntityType))}
                             autocomplete={new LiteAutocompleteConfig((signal, str) =>
                                 WorkflowClient.API.findMainEntityType({ subString: str, count: 5 }, signal))}
                             find={false}
                             onRemove={handleMainEntityTypeChange} />
-                        <AutoLine ctx={ctx.subCtx(d => d.expirationDate)} />
+                        <AutoLine ctx={ctx.subCtx(q(d => d.expirationDate))} />
                     </div>
                     <div className="col-sm-6">
                         <MainEntityStrategyCheckboxList ctx={ctx} />
@@ -221,7 +221,7 @@ function MainEntityStrategyCheckboxList(p: { ctx: TypeContext<WorkflowEntity> })
     return (
         <div className="sf-checkbox-list" style={{ marginTop: "-15px" }}>
             <label className="form-label">
-                {WorkflowEntity.nicePropertyName(a => a.mainEntityStrategies)}
+                {WorkflowEntity.nicePropertyName(q(a => a.mainEntityStrategies))}
             </label>
             <div className="sf-checkbox-elements">
                 {Enum.values(WorkflowMainEntityStrategy).map(name => {

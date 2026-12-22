@@ -24,13 +24,13 @@ export namespace ExceptionClient {
       .withView(() => import('./Exception'), { allowWrapEntityLink: true })
       .withQuerySettings(token => ({
         defaultColumns: [
-          token(e => e.id),
-          token(e => e.creationDate),
-          token(e => e.origin),
-          token(e => e.user),
-          token(e => e.exceptionType),
-          token(e => e.exceptionMessage),
-          token(e => e.stackTraceHash),
+          token(q(e => e.id)),
+          token(q(e => e.creationDate)),
+          token(q(e => e.origin)),
+          token(q(e => e.user)),
+          token(q(e => e.exceptionType)),
+          token(q(e => e.exceptionMessage)),
+          token(q(e => e.stackTraceHash)),
         ],
       }));
 
@@ -42,7 +42,7 @@ export namespace ExceptionClient {
 
       return (p) => {
         const { ctx, ...rest } = p;
-        return <TextAreaLine ctx={(ctx as TypeContext<BigStringEmbedded>).subCtx(a => a.text)} {...rest as any} readOnly />;
+        return <TextAreaLine ctx={(ctx as TypeContext<BigStringEmbedded>).subCtx(q(a => a.text))} {...rest as any} readOnly />;
       };
     });
   }

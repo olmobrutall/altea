@@ -10,11 +10,11 @@ export default function PrintPackage(p: { ctx: TypeContext<PrintPackageEntity> }
 
     return (
         <div>
-            <AutoLine ctx={e.subCtx(f => f.name)} />
+            <AutoLine ctx={e.subCtx(q(f => f.name))} />
             <fieldset>
                 <legend>{PrintLineEntity.nicePluralName()}</legend>
                 <SearchControl findOptions={PrintLineEntity.findOptions(token => ({
-                    filterOptions: [token(l => l.package).filter("EqualTo", e.value)],
+                    filterOptions: [token(q(l => l.package)).filter("EqualTo", e.value)],
                 }))} />
             </fieldset>
         </div>

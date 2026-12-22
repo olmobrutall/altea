@@ -41,7 +41,7 @@ namespace MetaOperation {
 
 // Operations are declared on the include, so this suite opens a bare SchemaBuilder for one — it builds
 // the table from reflection and touches no database.
-new SchemaBuilder().include(AlbumEntity).withStateMachine(a => a.state, sm => {
+new SchemaBuilder().include(AlbumEntity).withStateMachine(q(a => a.state), sm => {
     sm.withConstruct(MetaOperation.Create, {
         toStates: [AlbumState.New],
         construct: () => AlbumEntity.create({ state: AlbumState.New }),

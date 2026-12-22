@@ -8,8 +8,8 @@ export default function ScheduleRuleMinutely(p: { ctx: TypeContext<ScheduleRuleM
     const ctx = p.ctx.subCtx({ formGroupStyle: "Basic" });
     return (
         <div className="row">
-            <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(r => r.startingOn)} /></div>
-            <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(r => r.eachMinutes)} /></div>
+            <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(r => r.startingOn))} /></div>
+            <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(r => r.eachMinutes))} /></div>
         </div>
     );
 }

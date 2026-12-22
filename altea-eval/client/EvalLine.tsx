@@ -54,7 +54,7 @@ export interface EvalLineProps<F extends EvalFunction> {
 export function EvalLine<F extends EvalFunction>(p: EvalLineProps<F>): React.JSX.Element {
     const forceUpdate = useForceUpdate();
     const ctx = p.ctx;
-    const scriptCtx = ctx.subCtx(e => e.scriptTS);
+    const scriptCtx = ctx.subCtx(q(e => e.scriptTS));
 
     function handleCodeChange(newScript: string): void {
         ctx.value.scriptTS = newScript;
@@ -92,7 +92,7 @@ export function EvalLine<F extends EvalFunction>(p: EvalLineProps<F>): React.JSX
             )}
         </FormGroup>
         {isLegacyMode() &&
-            <CollapsableCard header={ctx.subCtx(e => e.scriptCS).niceName()} size="xs"
+            <CollapsableCard header={ctx.subCtx(q(e => e.scriptCS)).niceName()} size="xs"
                 defaultOpen={script.trim() === "" && (ctx.value.scriptCS ?? "").trim() !== ""}>
                 <CSharpMonaco script={ctx.value.scriptCS ?? ""} isReadOnly={ctx.readOnly}
                     height={p.height} onChange={handleCSharpChange} />

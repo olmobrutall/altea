@@ -26,14 +26,14 @@ export namespace TypeEntityClient {
         cb.configure(TypeEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.cleanName),
-                    token(a => a.className),
-                    token(a => a.tableName),
-                    token(a => a.package),
+                    token(q(a => a.id)),
+                    token(q(a => a.cleanName)),
+                    token(q(a => a.className)),
+                    token(q(a => a.tableName)),
+                    token(q(a => a.package)),
                 ],
                 defaultFilters: [{
-                    token: token(a => a.isPart),
+                    token: token(q(a => a.isPart)),
                     operation: "EqualTo",
                     value: false,
                     pinned: {

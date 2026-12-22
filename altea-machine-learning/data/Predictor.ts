@@ -318,7 +318,7 @@ export class PredictorSubQueryEntity_Column extends Entity {
 // An encoding and a null handling are what a column FEEDS the network with, so only Input/Output have them;
 // ParentKey / SplitBy are structural.
 export const subQueryColumnStates = new StateValidator(PredictorSubQueryEntity_Column,
-    c => c.usage,                             "encoding", "nullHandling")
+    q(c => c.usage),                             "encoding", "nullHandling")
     .add(PredictorSubQueryColumnUsage.Input,     true,       true          )
     .add(PredictorSubQueryColumnUsage.Output,    true,       true          )
     .add(PredictorSubQueryColumnUsage.SplitBy,   false,      false         )

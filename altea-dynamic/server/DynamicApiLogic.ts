@@ -37,7 +37,7 @@ export namespace DynamicApiLogic {
             return;
 
         sb.include(DynamicApiEntity)
-            .withUniqueIndex(e => [e.name])
+            .withUniqueIndex(q(e => [e.name]))
             .withSave(DynamicApiOperation.Save)
             .withDelete(DynamicApiOperation.Delete)
             .withQuery()

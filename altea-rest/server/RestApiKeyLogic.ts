@@ -50,7 +50,7 @@ export namespace RestApiKeyLogic {
 
     /** The key belonging to a user, if any — what the client's "open Swagger / MCP with my key" needs. */
     export async function apiKeyOf(userId: RestApiKeyEntity["user"]["id"]): Promise<string | null> {
-        const found = await table(RestApiKeyEntity).filter(k => k.user.id == userId).toArray();
+        const found = await table(RestApiKeyEntity).filter(q(k => k.user.id == userId)).toArray();
         return found.length === 0 ? null : found[0]!.apiKey;
     }
 }

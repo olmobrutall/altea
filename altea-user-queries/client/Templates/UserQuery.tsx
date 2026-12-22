@@ -72,23 +72,23 @@ export default function UserQuery(p: { ctx: TypeContext<UserQueryEntity> }): Rea
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(e => e.displayName)} />
-            <EntityLine ctx={ctx.subCtx(e => e.owner)} />
-            <FormGroup ctx={ctx.subCtx(e => e.query)}>
+            <AutoLine ctx={ctx.subCtx(q(e => e.displayName))} />
+            <EntityLine ctx={ctx.subCtx(q(e => e.owner))} />
+            <FormGroup ctx={ctx.subCtx(q(e => e.query))}>
                 {() => query && <span className="form-control-static">{getQueryNiceName(query.key)}</span>}
             </FormGroup>
 
-            <EntityLine ctx={ctx.subCtx(e => e.entityType)} readOnly={ctx.value.appendFilters || undefined} onChange={() => forceUpdate()}
+            <EntityLine ctx={ctx.subCtx(q(e => e.entityType))} readOnly={ctx.value.appendFilters || undefined} onChange={() => forceUpdate()}
                 helpText={
                     <div>
                         {UserQueryMessage.MakesThe0AvailableAsAQuickLinkOf1.niceToString(
                             UserQueryEntity.niceName(),
-                            ctx.value.entityType ? ctx.value.entityType.toString() : UserQueryMessage.TheSelected0.niceToString(ctx.niceName(a => a.entityType)))}
+                            ctx.value.entityType ? ctx.value.entityType.toString() : UserQueryMessage.TheSelected0.niceToString(ctx.niceName(q(a => a.entityType))))}
                         {ctx.value.entityType && <br />}
                         {ctx.value.entityType && <span>{UserQueryMessage.Use0ToFilterCurrentEntity.niceToString("")}<code style={{ display: "inline" }}><strong>{CurrentEntityKey}</strong></code></span>}
                         {ctx.value.entityType && <div className="d-flex gap-3">
-                            <CheckboxLine ctx={ctx.subCtx(e => e.hideQuickLink)} inlineCheckbox />
-                            <CheckboxLine ctx={ctx.subCtx(e => e.showTitleAsBreadcrumb)} inlineCheckbox />
+                            <CheckboxLine ctx={ctx.subCtx(q(e => e.hideQuickLink))} inlineCheckbox />
+                            <CheckboxLine ctx={ctx.subCtx(q(e => e.showTitleAsBreadcrumb))} inlineCheckbox />
                         </div>}
                     </div>
                 } />
@@ -98,9 +98,9 @@ export default function UserQuery(p: { ctx: TypeContext<UserQueryEntity> }): Rea
                     <CollapsableCard header={UserAssetMessage.Advanced.niceToString()} size="xs">
                         <div className="row mt-2 mb-2">
                             <div className="col-sm-6">
-                                <AutoLine ctx={ctx4.subCtx(e => e.appendFilters)} readOnly={ctx.value.entityType != null || undefined} onChange={() => forceUpdate()}
+                                <AutoLine ctx={ctx4.subCtx(q(e => e.appendFilters))} readOnly={ctx.value.entityType != null || undefined} onChange={() => forceUpdate()}
                                     helpText={UserQueryMessage.MakesThe0AvailableForCustomDrilldownsAndInContextualMenuWhenGrouping0.niceToString(UserQueryEntity.niceName(), query?.key)} />
-                                <AutoLine ctx={ctx4.subCtx(e => e.refreshMode)} />
+                                <AutoLine ctx={ctx4.subCtx(q(e => e.refreshMode))} />
                                 {/* EXTENSION POINT: customDrilldowns (Signum's EntityStrip) is deferred — altea
                                     has no EntityStrip yet, and CustomDrilldowns targets other UserQueries. */}
                             </div>
@@ -114,19 +114,19 @@ export default function UserQuery(p: { ctx: TypeContext<UserQueryEntity> }): Rea
             </div>
 
             <h2 className="d-inline-block h4">
-                <CheckboxLine ctx={ctx4.subCtx(e => e.groupResults)} onChange={() => forceUpdate()} inlineCheckbox="block" formSize="lg" />
+                <CheckboxLine ctx={ctx4.subCtx(q(e => e.groupResults))} onChange={() => forceUpdate()} inlineCheckbox="block" formSize="lg" />
             </h2>
 
             <div className="my-2">
-                <h2 className="h4">{ctx.niceName(a => a.filters)}</h2>
+                <h2 className="h4">{ctx.niceName(q(a => a.filters))}</h2>
                 <div className="ms-3">
-                    <AutoLine ctx={ctxxs.subCtx(e => e.includeDefaultFilters)} valueColumns={4} />
+                    <AutoLine ctx={ctxxs.subCtx(q(e => e.includeDefaultFilters))} valueColumns={4} />
                     {/* altea divergence: a "Show preview" toggle (default OFF) that runs the query-so-far. */}
                     <label className="d-flex align-items-center gap-2 mb-2" style={{ cursor: "pointer" }}>
                         <input type="checkbox" className="form-check-input mt-0" checked={showPreview} onChange={() => setShowPreview(!showPreview)} />
                         {UserQueryMessage.Preview.niceToString()}
                     </label>
-                    <FilterBuilderEmbedded ctx={ctxxs.subCtx(e => e.filters)}
+                    <FilterBuilderEmbedded ctx={ctxxs.subCtx(q(e => e.filters))}
                         avoidFieldSet
                         subTokenOptions={SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement | canAggregate | canTimeSeries}
                         queryKey={query.key}
@@ -136,16 +136,16 @@ export default function UserQuery(p: { ctx: TypeContext<UserQueryEntity> }): Rea
             </div>
 
             <div className="my-2">
-                <h2 className="h4">{ctx.niceName(a => a.columns)}</h2>
+                <h2 className="h4">{ctx.niceName(q(a => a.columns))}</h2>
                 <div className="ms-3">
-                    <AutoLine ctx={ctxxs.subCtx(e => e.columnsMode)} valueColumns={4} />
-                    <EntityTable ctx={ctxxs.subCtx(e => e.columns)} avoidFieldSet columns={[
+                    <AutoLine ctx={ctxxs.subCtx(q(e => e.columnsMode))} valueColumns={4} />
+                    <EntityTable ctx={ctxxs.subCtx(q(e => e.columns))} avoidFieldSet columns={c => [
                         {
-                            property: a => a.token,
+                            property: q(a => a.token),
                             template: (cctx, row) =>
                                 <div>
                                     <QueryTokenEmbeddedBuilder
-                                        ctx={cctx.subCtx(a => a.token, { formGroupStyle: "SrOnly" })}
+                                        ctx={cctx.subCtx(q(a => a.token), { formGroupStyle: "SrOnly" })}
                                         queryKey={query.key}
                                         onTokenChanged={() => { cctx.value.summaryToken = null; row.forceUpdate(); }}
                                         subTokenOptions={columnSubTokens} />
@@ -159,7 +159,7 @@ export default function UserQuery(p: { ctx: TypeContext<UserQueryEntity> }): Rea
                                         <div className="flex-grow-1">
                                             {cctx.value.summaryToken &&
                                                 <QueryTokenEmbeddedBuilder
-                                                    ctx={cctx.subCtx(a => a.summaryToken, { formGroupStyle: "SrOnly" })}
+                                                    ctx={cctx.subCtx(q(a => a.summaryToken), { formGroupStyle: "SrOnly" })}
                                                     queryKey={query.key}
                                                     subTokenOptions={SubTokensOptions.CanElement | SubTokensOptions.CanAggregate} />}
                                         </div>
@@ -167,14 +167,14 @@ export default function UserQuery(p: { ctx: TypeContext<UserQueryEntity> }): Rea
                                 </div>,
                         },
                         {
-                            property: a => a.displayName,
+                            property: q(a => a.displayName),
                             template: (cctx, row) =>
-                                <TextBoxLine ctx={cctx.subCtx(a => a.displayName)} readOnly={cctx.value.hiddenColumn || undefined}
+                                <TextBoxLine ctx={cctx.subCtx(q(a => a.displayName))} readOnly={cctx.value.hiddenColumn || undefined}
                                     valueHtmlAttributes={{ placeholder: cctx.value.token?.tokenString }}
                                     helpText={
                                         <div>
-                                            <AutoLine ctx={cctx.subCtx(a => a.combineRows)} readOnly={cctx.value.hiddenColumn || undefined} />
-                                            <CheckboxLine ctx={cctx.subCtx(a => a.hiddenColumn)} inlineCheckbox="block"
+                                            <AutoLine ctx={cctx.subCtx(q(a => a.combineRows))} readOnly={cctx.value.hiddenColumn || undefined} />
+                                            <CheckboxLine ctx={cctx.subCtx(q(a => a.hiddenColumn))} inlineCheckbox="block"
                                                 onChange={() => { cctx.value.summaryToken = null; cctx.value.displayName = null; cctx.value.combineRows = null; row.forceUpdate(); }} />
                                         </div>
                                     } />,
@@ -184,18 +184,18 @@ export default function UserQuery(p: { ctx: TypeContext<UserQueryEntity> }): Rea
             </div>
 
             <div className="my-2">
-                <h2 className="h4">{ctx.niceName(a => a.orders)}</h2>
+                <h2 className="h4">{ctx.niceName(q(a => a.orders))}</h2>
                 <div className="ms-3">
-                    <EntityTable ctx={ctxxs.subCtx(e => e.orders)} avoidFieldSet columns={[
+                    <EntityTable ctx={ctxxs.subCtx(q(e => e.orders))} avoidFieldSet columns={c => [
                         {
-                            property: a => a.token,
+                            property: q(a => a.token),
                             template: octx =>
                                 <QueryTokenEmbeddedBuilder
-                                    ctx={octx.subCtx(a => a.token, { formGroupStyle: "SrOnly" })}
+                                    ctx={octx.subCtx(q(a => a.token), { formGroupStyle: "SrOnly" })}
                                     queryKey={query.key}
                                     subTokenOptions={orderSubTokens} />,
                         },
-                        { property: a => a.orderType },
+                        { property: q(a => a.orderType) },
                     ]} />
                 </div>
             </div>
@@ -203,21 +203,21 @@ export default function UserQuery(p: { ctx: TypeContext<UserQueryEntity> }): Rea
             <div className="my-4">
                 <h3 className="h5">{UserQueryMessage.Pagination.niceToString()}</h3>
                 <div className="ms-3 row">
-                    <div className="col-sm-6"><AutoLine ctx={ctxxs.subCtx(e => e.paginationMode, { labelColumns: { sm: 4 } })} formGroupStyle="Basic" /></div>
-                    <div className="col-sm-6"><AutoLine ctx={ctxxs.subCtx(e => e.elementsPerPage, { labelColumns: { sm: 4 } })} formGroupStyle="Basic" /></div>
+                    <div className="col-sm-6"><AutoLine ctx={ctxxs.subCtx(q(e => e.paginationMode), { labelColumns: { sm: 4 } })} formGroupStyle="Basic" /></div>
+                    <div className="col-sm-6"><AutoLine ctx={ctxxs.subCtx(q(e => e.elementsPerPage), { labelColumns: { sm: 4 } })} formGroupStyle="Basic" /></div>
                 </div>
             </div>
 
             {(hasSystemTime || ctx.value.systemTime) &&
-                <EntityDetail ctx={ctx.subCtx(a => a.systemTime)} avoidFieldSet="h5" onChange={() => forceUpdate()}
+                <EntityDetail ctx={ctx.subCtx(q(a => a.systemTime))} avoidFieldSet="h5" onChange={() => forceUpdate()}
                     getComponent={stc => <SystemTime ctx={stc} />} />}
 
-            <EntityDetail ctx={ctx.subCtx(a => a.healthCheck)} avoidFieldSet="h5"
+            <EntityDetail ctx={ctx.subCtx(q(a => a.healthCheck))} avoidFieldSet="h5"
                 onChange={() => forceUpdate()}
                 getComponent={hcctx =>
                     <div>
-                        <HealthCondition ctx={hcctx.subCtx(a => a.failWhen)} color="var(--bs-danger-bg-subtle)" queryNiceName={getQueryNiceName(query.key)} />
-                        <HealthCondition ctx={hcctx.subCtx(a => a.degradedWhen)} color="var(--bs-warning-bg-subtle)" queryNiceName={getQueryNiceName(query.key)} />
+                        <HealthCondition ctx={hcctx.subCtx(q(a => a.failWhen))} color="var(--bs-danger-bg-subtle)" queryNiceName={getQueryNiceName(query.key)} />
+                        <HealthCondition ctx={hcctx.subCtx(q(a => a.degradedWhen))} color="var(--bs-warning-bg-subtle)" queryNiceName={getQueryNiceName(query.key)} />
                     </div>} />
         </div>
     );
@@ -253,7 +253,7 @@ function SystemTime(p: { ctx: TypeContext<SystemTimeEmbedded> }): React.JSX.Elem
         <div>
             <div className="row">
                 <div className="col-sm-3">
-                    <AutoLine ctx={ctx.subCtx(e => e.mode)} onChange={() => {
+                    <AutoLine ctx={ctx.subCtx(q(e => e.mode))} onChange={() => {
                         const m = Enum.toName(SystemTimeMode, ctx.value.mode);
                         ctx.value.startDate = m === "All" ? null : ctx.value.startDate;
                         ctx.value.endDate = (m === "All" || m === "AsOf") ? null : ctx.value.endDate;
@@ -266,20 +266,20 @@ function SystemTime(p: { ctx: TypeContext<SystemTimeEmbedded> }): React.JSX.Elem
                     }} />
                 </div>
                 <div className="col-sm-3">
-                    {mode === "All" ? null : <AutoLine ctx={ctx.subCtx(e => e.startDate)} label={mode === "AsOf" ? UserQueryMessage.Date.niceToString() : undefined} mandatory />}
+                    {mode === "All" ? null : <AutoLine ctx={ctx.subCtx(q(e => e.startDate))} label={mode === "AsOf" ? UserQueryMessage.Date.niceToString() : undefined} mandatory />}
                 </div>
                 <div className="col-sm-3">
-                    {(mode === "All" || mode === "AsOf") ? null : <AutoLine ctx={ctx.subCtx(e => e.endDate)} mandatory />}
+                    {(mode === "All" || mode === "AsOf") ? null : <AutoLine ctx={ctx.subCtx(q(e => e.endDate))} mandatory />}
                 </div>
                 <div className="col-sm-3">
-                    {(mode === "AsOf" || mode === "TimeSeries") ? null : <AutoLine ctx={ctx.subCtx(e => e.joinMode)} mandatory />}
+                    {(mode === "AsOf" || mode === "TimeSeries") ? null : <AutoLine ctx={ctx.subCtx(q(e => e.joinMode))} mandatory />}
                 </div>
             </div>
             {mode === "TimeSeries" &&
                 <div className="row">
-                    <div className="col-sm-3"><AutoLine ctx={ctx.subCtx(e => e.timeSeriesStep)} mandatory /></div>
-                    <div className="col-sm-3"><AutoLine ctx={ctx.subCtx(e => e.timeSeriesUnit)} mandatory /></div>
-                    <div className="col-sm-3"><AutoLine ctx={ctx.subCtx(e => e.timeSeriesMaxRowsPerStep)} mandatory /></div>
+                    <div className="col-sm-3"><AutoLine ctx={ctx.subCtx(q(e => e.timeSeriesStep))} mandatory /></div>
+                    <div className="col-sm-3"><AutoLine ctx={ctx.subCtx(q(e => e.timeSeriesUnit))} mandatory /></div>
+                    <div className="col-sm-3"><AutoLine ctx={ctx.subCtx(q(e => e.timeSeriesMaxRowsPerStep))} mandatory /></div>
                 </div>}
         </div>
     );
@@ -298,8 +298,8 @@ function HealthCondition(p: { ctx: TypeContext<HealthCheckConditionEmbedded | nu
                 <span style={{ backgroundColor: p.color }} className="d-flex flex-row align-items-center gap-2 p-2">
                     <strong>{ctx.niceName()}</strong>
                     {p.queryNiceName}
-                    <EnumLine ctx={ctx.subCtx(a => a.operation)} formGroupHtmlAttributes={{ className: "d-inline-block" }} />
-                    <NumberLine ctx={ctx.subCtx(a => a.value)} formGroupHtmlAttributes={{ className: "d-inline-block" }} />
+                    <EnumLine ctx={ctx.subCtx(q(a => a.operation))} formGroupHtmlAttributes={{ className: "d-inline-block" }} />
+                    <NumberLine ctx={ctx.subCtx(q(a => a.value))} formGroupHtmlAttributes={{ className: "d-inline-block" }} />
                 </span>}
         </label>
     );

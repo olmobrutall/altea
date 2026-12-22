@@ -45,7 +45,7 @@ declare module '../data/entity' {
 // Runtime install. Assigned through a cast (the declared statics are an overloaded set; a single impl
 // isn't directly assignable to that type, but the bodies are the faithful Signum implementations).
 const impls = {
-  token(this: Type<BaseEntity>, lambdaToColumn?: ((a: any) => any) | string): QueryTokenString<any> {
+  token(this: Type<BaseEntity>, lambdaToColumn?: Quoted<(a: any) => any> | string): QueryTokenString<any> {
     if (lambdaToColumn == null)
       return new QueryTokenString("");
     if (typeof lambdaToColumn === "string")

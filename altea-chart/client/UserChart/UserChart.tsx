@@ -54,20 +54,20 @@ export default function UserChart(p: { ctx: TypeContext<UserChartEntity> }): Rea
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(e => e.owner)} />
-            <AutoLine ctx={ctx.subCtx(e => e.displayName)} />
-            <FormGroup ctx={ctx.subCtx(e => e.query)}>
+            <EntityLine ctx={ctx.subCtx(q(e => e.owner))} />
+            <AutoLine ctx={ctx.subCtx(q(e => e.displayName))} />
+            <FormGroup ctx={ctx.subCtx(q(e => e.query))}>
                 {() => uc.query && <span className="form-control-static">{getQueryNiceName(queryKey!)}</span>}
             </FormGroup>
 
-            <EntityLine ctx={ctx.subCtx(e => e.entityType)} onChange={() => forceUpdate()}
+            <EntityLine ctx={ctx.subCtx(q(e => e.entityType))} onChange={() => forceUpdate()}
                 helpText={
                     <div>
                         {UserQueryMessage.MakesThe0AvailableAsAQuickLinkOf1.niceToString(
                             UserChartEntity.niceName(),
-                            uc.entityType ? uc.entityType.toString() : UserQueryMessage.TheSelected0.niceToString(ctx.niceName(a => a.entityType)))}
+                            uc.entityType ? uc.entityType.toString() : UserQueryMessage.TheSelected0.niceToString(ctx.niceName(q(a => a.entityType))))}
                         {uc.entityType && <br />}
-                        {uc.entityType && <CheckboxLine ctx={ctx.subCtx(e => e.hideQuickLink)} inlineCheckbox />}
+                        {uc.entityType && <CheckboxLine ctx={ctx.subCtx(q(e => e.hideQuickLink))} inlineCheckbox />}
                     </div>
                 } />
 
@@ -76,8 +76,8 @@ export default function UserChart(p: { ctx: TypeContext<UserChartEntity> }): Rea
                     <CollapsableCard header={UserAssetMessage.Advanced.niceToString()} size="xs">
                         <div className="row mt-2 mb-2">
                             <div className="col-sm-6">
-                                <AutoLine ctx={ctx.subCtx(e => e.includeDefaultFilters, { labelColumns: 4 })} />
-                                <NumberLine ctx={ctx.subCtx(e => e.minHeight, { labelColumns: 4 })}
+                                <AutoLine ctx={ctx.subCtx(q(e => e.includeDefaultFilters), { labelColumns: 4 })} />
+                                <NumberLine ctx={ctx.subCtx(q(e => e.minHeight), { labelColumns: 4 })}
                                     valueHtmlAttributes={{ placeholder: ReactChart.Options.defaultMinHeight.toString() }} />
                                 {/* EXTENSION POINT: customDrilldowns (EntityStrip) + "Used by" (Toolbar/Dashboard
                                     SearchValueLines) are deferred until those altea modules land. */}

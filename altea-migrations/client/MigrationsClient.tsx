@@ -13,31 +13,31 @@ export namespace MigrationsClient {
         cb.configure(SqlMigrationEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.versionNumber),
-                    token(a => a.comment),
+                    token(q(a => a.id)),
+                    token(q(a => a.versionNumber)),
+                    token(q(a => a.comment)),
                 ],
             }));
 
         cb.configure(TypeScriptMigrationEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.uniqueName),
-                    token(a => a.executionDate),
+                    token(q(a => a.id)),
+                    token(q(a => a.uniqueName)),
+                    token(q(a => a.executionDate)),
                 ],
             }));
 
         cb.configure(LoadMethodLogEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.start),
-                    token(a => a.end),
-                    token(a => a.className),
-                    token(a => a.methodName),
-                    token(a => a.description),
-                    token(a => a.exception),
+                    token(q(a => a.id)),
+                    token(q(a => a.start)),
+                    token(q(a => a.end)),
+                    token(q(a => a.className)),
+                    token(q(a => a.methodName)),
+                    token(q(a => a.description)),
+                    token(q(a => a.exception)),
                 ],
             }));
     }

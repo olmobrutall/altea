@@ -11,16 +11,16 @@ export default function TimeSpan(p: { ctx: TypeContext<TimeSpanEmbedded> }): Rea
     return (
         <div className="row">
             <div className="col-sm-3">
-                <AutoLine ctx={sc.subCtx(n => n.days)} />
+                <AutoLine ctx={sc.subCtx(q(n => n.days))} />
             </div>
             <div className="col-sm-3">
-                <AutoLine ctx={sc.subCtx(n => n.hours)} />
+                <AutoLine ctx={sc.subCtx(q(n => n.hours))} />
             </div>
             <div className="col-sm-3">
-                <AutoLine ctx={sc.subCtx(n => n.minutes)} />
+                <AutoLine ctx={sc.subCtx(q(n => n.minutes))} />
             </div>
             <div className="col-sm-3">
-                <AutoLine ctx={sc.subCtx(n => n.seconds)} />
+                <AutoLine ctx={sc.subCtx(q(n => n.seconds))} />
             </div>
         </div>
     );

@@ -1,0 +1,110 @@
+# `q(…)`: quoting lambdas without type information
+
+Status: done on branch `ts7-q` for altea and one application, except the points under *Open*.
+It replaces the `$`-prefix design of branch `ts7`, which is kept for reference and not merged.
+
+## The rule
+
+A lambda is quoted when it is written as the argument of `q`:
+
+```ts
+table(ProductEntity)
+    .filter(q(a => a.price > 100))
+    .orderBy(q(a => a.name))
+    .skip(20).top(10)
+    .toArray()
+
+ctx.subCtx(q(a => a.name))        token(q(a => a.id))        { property: q(a => a.quantity) }
+```
+
+- The rule is syntax, so the transformer needs no type checker. That is what lets it run as a per-file text
+  transform, and what a TypeScript 7 pipeline needs, where a transformer cannot ask for types.
+- `q` is a global declared in `quote-transformer/quoted`. It is never called: the transformer replaces
+  `q(lambda)` by `Object.assign(lambda, { __quoted: () => tree })`. If the transformer did not run, the
+  code fails at once with `q is not defined`.
+- `Quoted<T>` requires `__quoted`. A lambda passed without `q` to a parameter that needs a tree is a
+  compile error instead of a runtime one.
+- `q(x)` where `x` is not a lambda written in place (a variable, a function expression, a call, no
+  argument, two arguments) is a transformer error, TS9876. So is a lambda that cannot be quoted, such as
+  one with a block body.
+- A `q` inside a quoted lambda is part of the outer tree.
+- A `q` the file declares itself (parameter, variable, function, import) is not the quote. A local named
+  `q` around a quoting `q(…)` shadows the global, so the local has to be renamed.
+- Method names are unchanged: no prefix, no overload split. `@quoted` methods and `withQuoted` are as
+  before.
+
+### The signature of `q`
+
+```ts
+function q<A extends unknown[], R>(lambda: (...args: A) => R): Quoted<(...args: A) => R>;
+```
+
+The parameter types of the lambda arrive from where the result goes, through return-type inference.
+Declaring `q` over one function type `F` breaks as soon as that place is optional or a union
+(`count(p?: Quoted<…>)`, `property: Quoted<…> | string`): the other members of the union become candidates
+for `F`. Declared by parameter list and result it works in all of these, with generic results
+(`map(q(a => ({ … })))`), several lambdas in one call and overloads.
+
+A `q` whose result goes nowhere typed has `unknown` parameters; write them out: `q((a: OrderEntity) => …)`.
+
+### A type parameter inferred from a sibling prop
+
+```tsx
+<EntityTable ctx={ctx.subCtx(q(o => o.details))} columns={c => [
+    { property: q(a => a.product), template: dc => <EntityLine ctx={dc.subCtx(q(a => a.product))} /> },
+    { property: q(a => a.quantity) },
+]} />
+```
+
+The row type of `EntityTable` is inferred from `ctx`. A `q(…)` call in another prop of the same element is
+checked before that inference is finished, so its `a` would be `unknown`. TypeScript checks a lambda late
+only if it has a parameter with no type written on it, so `columns` is always a function of the table
+(`EntityTableController`), written `c => […]`: not `() => […]`, and not with the parameter annotated.
+A plain call does not have the problem, because its arguments are inferred left to right.
+
+Any generic component that takes a quoted lambda beside the prop its type parameter comes from needs the
+same shape.
+
+## How the code was converted
+
+From the commit before the `$` work, with the type-driven transformer still in place: one program over the
+whole workspace, every lambda the type rule quoted was recorded (4844, in 534 files) and wrapped in
+`q(…)`. Then `__quoted` became required and the trigger was replaced. Nine files had a local `q` to
+rename; seven places in the framework built or passed quoted lambdas by hand and were retyped.
+
+For other applications: `Upgrade_20261222_QuoteWithQ`, text only. Applied to the original files of altea
+and the application it reproduces 88 % of the exact conversion (4104 of 4669, 38 extra); the compiler
+reports the rest, because a missing `q` no longer compiles.
+
+## The hosts
+
+Carried over unchanged from `ts7`; none of it depends on the trigger.
+
+- `quote-transformer/transformSource`: `transformSource` (the rewrite as text to text, lines preserved,
+  with a source map) and `emitSource` (TypeScript's per-file emit). The emit is TypeScript's and not the
+  bundler's because esbuild renames a class that refers to itself and leaves a decorated one anonymous,
+  and altea reads class names at runtime.
+- `@altea/altea/vite.source.mjs`, `alteaSource()`: Vite and vitest run the sources. An emitted
+  `dist/**.js` is redirected to the file it was compiled from.
+- `@altea/altea/register.source.mjs`: the same for plain node, with a cache in
+  `node_modules/.cache/altea-source`.
+- `import.meta.url` is replaced by the emitted file's URL, because packages find their resources by
+  counting folders from `dist`.
+
+`tspc -b` is then the type check. `dist` is still needed for one thing: a package specifier resolves
+through the package's exports before it is redirected.
+
+## Verified
+
+- Transformer tests: 78 passed, nine of them for the rule above.
+- altea core suite from sources: 1716 passed, 20 skipped.
+- The other packages: 506 passed and the 3 machine-learning failures that were there before.
+- Client, server and terminal bundles build from sources; no `q(` call is left in them.
+
+## Open
+
+- **Stored scripts.** Query source kept as data (eval, workflow, dynamic) is compiled at runtime against
+  the same types, so a script that passes a bare lambda to a quoted parameter stops compiling until it is
+  rewritten. Nothing migrates that data yet.
+- Not done: the runtime compilers on `transpileModule`, type checking with TypeScript 7, removing the
+  ts-patch adapter, package specifiers without `dist`.

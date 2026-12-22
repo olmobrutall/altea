@@ -45,8 +45,8 @@ export class DeleteLogsTypeOverridesEmbedded extends Entity {
         o.deleteLogsOlderThan != null && o.deleteLogsWithExceptionsOlderThan != null
             && o.deleteLogsOlderThan < o.deleteLogsWithExceptionsOlderThan
             ? ValidationMessage._0ShouldBeGreaterThan1.niceToString(
-                DeleteLogsTypeOverridesEmbedded.nicePropertyName(a => a.deleteLogsOlderThan),
-                DeleteLogsTypeOverridesEmbedded.nicePropertyName(a => a.deleteLogsWithExceptionsOlderThan))
+                DeleteLogsTypeOverridesEmbedded.nicePropertyName(q(a => a.deleteLogsOlderThan)),
+                DeleteLogsTypeOverridesEmbedded.nicePropertyName(q(a => a.deleteLogsWithExceptionsOlderThan)))
             : null)
     deleteLogsOlderThan: int | null = (30 * 6) as int;
 
@@ -71,7 +71,7 @@ export class DeleteLogParametersEmbedded extends EmbeddedEntity {
             o.type != null && p.deleteLogs.findIndex(other => other.type?.is(o.type)) !== i) ?? [];
         return repeated.length === 0 ? null
             : ValidationMessage._0HasSomeRepeatedElements1.niceToString(
-                DeleteLogParametersEmbedded.nicePropertyName(a => a.deleteLogs),
+                DeleteLogParametersEmbedded.nicePropertyName(q(a => a.deleteLogs)),
                 repeated.map(o => o.type.toString()).join(", "));
     })
     deleteLogs: DeleteLogsTypeOverridesEmbedded[];

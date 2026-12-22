@@ -41,7 +41,7 @@ export namespace ChangeLogLogic {
             return undefined;
 
         return await ExecutionMode.global(async () => {
-            const row = await table(ChangeLogViewLogEntity).filter(cl => cl.user.is(user)).singleOrNull();
+            const row = await table(ChangeLogViewLogEntity).filter(q(cl => cl.user.is(user))).singleOrNull();
             return row?.lastDate;
         });
     }
@@ -53,7 +53,7 @@ export namespace ChangeLogLogic {
             return;
 
         await ExecutionMode.global(async () => {
-            const row = await table(ChangeLogViewLogEntity).filter(cl => cl.user.is(user)).singleOrNull()
+            const row = await table(ChangeLogViewLogEntity).filter(q(cl => cl.user.is(user))).singleOrNull()
                 ?? ChangeLogViewLogEntity.create({ user });
 
             row.lastDate = Clock.now;

@@ -45,7 +45,7 @@ export namespace DynamicTypeConditionLogic {
             .withQuery();
 
         sb.include(DynamicTypeConditionEntity)
-            .withUniqueIndex(e => [e.symbolName, e.entityType])
+            .withUniqueIndex(q(e => [e.symbolName, e.entityType]))
             .withSave(DynamicTypeConditionOperation.Save)
             .withQuery()
             .withOperations((op) => {

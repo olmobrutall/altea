@@ -40,23 +40,23 @@ export default function PanelPart(p: { ctx: TypeContext<DashboardEntity_Part> })
                 </div>
             )}
 
-            <IconTypeaheadLine ctx={settingsCtx.subCtx(pp => pp.iconName)} onChange={() => forceUpdate()} />
+            <IconTypeaheadLine ctx={settingsCtx.subCtx(q(pp => pp.iconName))} onChange={() => forceUpdate()} />
 
             <div className="row">
                 <div className="col-sm-4">
-                    <ColorLine ctx={settingsCtx.subCtx(pp => pp.iconColor)} onChange={() => forceUpdate()} />
+                    <ColorLine ctx={settingsCtx.subCtx(q(pp => pp.iconColor))} onChange={() => forceUpdate()} />
                 </div>
                 <div className="col-sm-4">
-                    <ColorLine ctx={settingsCtx.subCtx(pp => pp.titleColor)} onChange={() => forceUpdate()} />
+                    <ColorLine ctx={settingsCtx.subCtx(q(pp => pp.titleColor))} onChange={() => forceUpdate()} />
                 </div>
                 <div className="col-sm-4">
-                    <ColorLine ctx={settingsCtx.subCtx(pp => pp.customColor)} onChange={() => forceUpdate()} />
+                    <ColorLine ctx={settingsCtx.subCtx(q(pp => pp.customColor))} onChange={() => forceUpdate()} />
                 </div>
             </div>
 
-            <AutoLine ctx={settingsCtx.subCtx(pp => pp.defaultOpen)} />
+            <AutoLine ctx={settingsCtx.subCtx(q(pp => pp.defaultOpen))} />
 
-            <EnumLine ctx={settingsCtx.subCtx(pp => pp.interactionGroup)}
+            <EnumLine ctx={settingsCtx.subCtx(q(pp => pp.interactionGroup))}
                 onRenderDropDownListItem={io => (
                     <span className="sf-dot-container">
                         {/* altea enums are int-FK ORDINALS, so the option value IS the colour index. */}
@@ -66,7 +66,7 @@ export default function PanelPart(p: { ctx: TypeContext<DashboardEntity_Part> })
                 )}
             />
 
-            <TextAreaLine ctx={settingsCtx.subCtx(pp => pp.tooltip)} />
+            <TextAreaLine ctx={settingsCtx.subCtx(q(pp => pp.tooltip))} />
         </div>
     );
 }

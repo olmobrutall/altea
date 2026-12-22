@@ -83,9 +83,9 @@ describe.skipIf(!hasDb)("ConstraintViolationTest", () => {
 
         assert.ok(e instanceof UniqueKeyException, `expected a UniqueKeyException, got ${e}`);
         assert.equal(e.table, Schema.current.table(TypeEntity));
-        assert.deepEqual(e.properties, [TypeEntity.nicePropertyName(t => t.cleanName)]);
+        assert.deepEqual(e.properties, [TypeEntity.nicePropertyName(q(t => t.cleanName))]);
         assert.equal(e.message,
-            `There is already a ${TypeEntity.niceName()} with [${TypeEntity.nicePropertyName(t => t.cleanName)}] `
+            `There is already a ${TypeEntity.niceName()} with [${TypeEntity.nicePropertyName(q(t => t.cleanName))}] `
             + `equals to ${existing.cleanName}`);
     });
 });

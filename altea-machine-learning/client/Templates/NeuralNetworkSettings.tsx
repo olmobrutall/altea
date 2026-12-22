@@ -84,8 +84,8 @@ export default function NeuralNetworkSettings(p: { ctx: TypeContext<NeuralNetwor
                     ? <FormControlReadonly id={inputId} ctx={sctx}>?</FormControlReadonly>
                     : <SearchValue isBadge isLink findOptions={PredictorCodificationEntity.findOptions(token => ({
                         filterOptions: [
-                            token(e => e.predictor).filter("EqualTo", predictor.toLite()),
-                            token(e => e.usage).filter("EqualTo", usage),
+                            token(q(e => e.predictor)).filter("EqualTo", predictor.toLite()),
+                            token(q(e => e.usage)).filter("EqualTo", usage),
                         ],
                     }))} />}
             </FormGroup>
@@ -98,12 +98,12 @@ export default function NeuralNetworkSettings(p: { ctx: TypeContext<NeuralNetwor
     return (
         <div>
             <h4>{NeuralNetworkSettingsEntity.niceName()}</h4>
-            <AutoLine ctx={ctx.subCtx(a => a.predictionType)} onChange={handlePredictionTypeChanged} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.predictionType))} onChange={handlePredictionTypeChanged} />
             {renderCount(ctx, PredictorColumnUsage.Input)}
-            <EntityTable ctx={ctx.subCtx(a => a.hiddenLayers)} columns={[
-                { property: a => a.size, headerHtmlAttributes: { style: { width: "33%" } } },
-                { property: a => a.activation, headerHtmlAttributes: { style: { width: "33%" } } },
-                { property: a => a.initializer, headerHtmlAttributes: { style: { width: "33%" } } },
+            <EntityTable ctx={ctx.subCtx(q(a => a.hiddenLayers))} columns={c => [
+                { property: q(a => a.size), headerHtmlAttributes: { style: { width: "33%" } } },
+                { property: q(a => a.activation), headerHtmlAttributes: { style: { width: "33%" } } },
+                { property: q(a => a.initializer), headerHtmlAttributes: { style: { width: "33%" } } },
             ]} />
             <div>
                 <div className="row">
@@ -111,36 +111,36 @@ export default function NeuralNetworkSettings(p: { ctx: TypeContext<NeuralNetwor
                         {renderCount(ctxb, PredictorColumnUsage.Output)}
                     </div>
                     <div className="col-sm-4">
-                        <AutoLine ctx={ctxb.subCtx(a => a.outputActivation)} />
+                        <AutoLine ctx={ctxb.subCtx(q(a => a.outputActivation))} />
                     </div>
                     <div className="col-sm-4">
-                        <AutoLine ctx={ctxb.subCtx(a => a.outputInitializer)} />
+                        <AutoLine ctx={ctxb.subCtx(q(a => a.outputInitializer))} />
                     </div>
                 </div>
                 <div className="row">
                     <div className="col-sm-4" />
                     <div className="col-sm-4">
-                        <AutoLine ctx={ctxb.subCtx(a => a.lossFunction)} />
+                        <AutoLine ctx={ctxb.subCtx(q(a => a.lossFunction))} />
                     </div>
                     <div className="col-sm-4">
-                        <AutoLine ctx={ctxb.subCtx(a => a.evalErrorFunction)} />
+                        <AutoLine ctx={ctxb.subCtx(q(a => a.evalErrorFunction))} />
                     </div>
                 </div>
             </div>
             <hr />
             <div className="row">
                 <div className="col-sm-6">
-                    <AutoLine ctx={ctx8.subCtx(a => a.optimizer)} onChange={handleOptimizerChange} />
-                    <AutoLine ctx={ctx8.subCtx(a => a.learningRate)} />
-                    <AutoLine ctx={ctx8.subCtx(a => a.learningEpsilon)} />
-                    <AutoLine ctx={ctx8.subCtx(a => a.device)} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.optimizer))} onChange={handleOptimizerChange} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.learningRate))} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.learningEpsilon))} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.device))} />
                 </div>
                 <div className="col-sm-6">
-                    <AutoLine ctx={ctx8.subCtx(a => a.minibatchSize)} />
-                    <AutoLine ctx={ctx8.subCtx(a => a.numMinibatches)} />
-                    <AutoLine ctx={ctx8.subCtx(a => a.bestResultFromLast)} />
-                    <AutoLine ctx={ctx8.subCtx(a => a.saveProgressEvery)} />
-                    <AutoLine ctx={ctx8.subCtx(a => a.saveValidationProgressEvery)} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.minibatchSize))} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.numMinibatches))} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.bestResultFromLast))} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.saveProgressEvery))} />
+                    <AutoLine ctx={ctx8.subCtx(q(a => a.saveValidationProgressEvery))} />
                 </div>
             </div>
             {/* The prediction type drives which losses are legal, and picking an illegal pair is only

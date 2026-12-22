@@ -70,7 +70,7 @@ function AutoLineModal(p: AutoLineModalProps): React.ReactElement {
 
   const fieldInfo = options.propertyRoute?.fieldInfo;
   const ctx = new TypeContext<unknown>(undefined, undefined, options.propertyRoute ?? options.type,
-    Binding.create(value, v => v.current), "autoLineModal");
+    Binding.create(value, q(v => v.current)), "autoLineModal");
 
   const label = options.label !== undefined ? options.label : fieldInfo?.niceToString();
 

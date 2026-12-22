@@ -23,7 +23,7 @@ class IdxTarget extends Entity {
 }
 
 // Class-level composite unique index via a selector lambda.
-@uniqueIndex((c: IdxCustomer) => [c.code, c.name])
+@uniqueIndex(q((c: IdxCustomer) => [c.code, c.name]))
 @entity("Main", "Master")
 class IdxCustomer extends Entity {
     @uniqueIndex code: string = "";      // field-level unique index
@@ -56,7 +56,7 @@ test("include(T) returns a FluentInclude with .table and chainable withIndex", (
     const fi = sb.include(IdxCustomer);
     assert.ok(fi instanceof FluentInclude);
     const before = fi.table.indexes.length;
-    const chained = fi.withIndex(c => c.name);
+    const chained = fi.withIndex(q(c => c.name));
     assert.equal(chained, fi, "withIndex returns the FluentInclude for chaining");
     assert.equal(fi.table.indexes.length, before + 1);
 });
@@ -94,7 +94,7 @@ describe("Index generation", () => {
     test("include(...).withIndex(...) adds an index", () => {
         const { customer } = build();
         const before = customer.indexes.length;
-        customer.addIndex(c => c.name);
+        customer.addIndex(q(c => c.name));
         assert.equal(customer.indexes.length, before + 1);
         assert.ok(hasIndex(customer, [col(customer, "name")], false), "non-unique index on name via withIndex");
     });
@@ -116,9 +116,9 @@ describe("Index generation", () => {
         const fake = new FakeConnector(sb.schema);
         Connector.withConnector(fake, () => {
             const targetCol = col(customer, "target");
-            customer.addIndex(c => c.name);                            // plain index on name
+            customer.addIndex(q(c => c.name));                            // plain index on name
             const plain = customer.indexes.at(-1)!;
-            customer.addIndex(c => c.name, c => c.target != null);     // filtered on a nullable FK, via a predicate lambda
+            customer.addIndex(q(c => c.name), q(c => c.target != null));     // filtered on a nullable FK, via a predicate lambda
             const filtered = customer.indexes.at(-1)!;
 
             // The predicate lambda is translated to SQL (Signum's IndexWhereExpressionVisitor):
@@ -171,7 +171,7 @@ class IdxFiltered extends Entity {
 
 // A boolean column named `is_default` under a filtered unique index — Southwind's
 // `scheduler.holiday_calendar`, whose index name the hashes below are taken from.
-@uniqueIndex<IdxDefaultable>(c => c.isDefault, c => c.isDefault)
+@uniqueIndex<IdxDefaultable>(q(c => c.isDefault), q(c => c.isDefault))
 @entity("Main", "Master")
 class IdxDefaultable extends Entity {
     isDefault: boolean = false;

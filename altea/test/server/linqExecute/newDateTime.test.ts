@@ -24,55 +24,55 @@ describe.skipIf(!hasDb)("NewDateTimeTest", () => {
 
     // Database.Query<NoteWithDateEntity>().OrderBy(n => new DateTime(2020, 1, 1)).Select(n => n.Id).ToList();
     test("NewDateTime", async () => {
-        const q = table(NoteWithDateEntity)
-            .orderBy(n => Temporal.PlainDateTime.from({ year: n.creationTime.year, month: 1, day: 1 }))
-            .map(n => n.title);
-        assert.match(q.queryTextForDebug(), /ORDER BY/i);
-        assert.ok((await q.toArray()).length > 0);
+        const query = table(NoteWithDateEntity)
+            .orderBy(q(n => Temporal.PlainDateTime.from({ year: n.creationTime.year, month: 1, day: 1 })))
+            .map(q(n => n.title));
+        assert.match(query.queryTextForDebug(), /ORDER BY/i);
+        assert.ok((await query.toArray()).length > 0);
     });
 
     // Database.Query<NoteWithDateEntity>().OrderBy(n => new DateTime(2020, 1, 1, 12, 30, 0)).Select(n => n.Id).ToList();
     test("NewDateTimeHMS", async () => {
-        const q = table(NoteWithDateEntity)
-            .orderBy(n => Temporal.PlainDateTime.from({ year: n.creationTime.year, month: 1, day: 1, hour: 12, minute: 30, second: 0 }))
-            .map(n => n.title);
-        assert.match(q.queryTextForDebug(), /ORDER BY/i);
-        assert.ok((await q.toArray()).length > 0);
+        const query = table(NoteWithDateEntity)
+            .orderBy(q(n => Temporal.PlainDateTime.from({ year: n.creationTime.year, month: 1, day: 1, hour: 12, minute: 30, second: 0 })))
+            .map(q(n => n.title));
+        assert.match(query.queryTextForDebug(), /ORDER BY/i);
+        assert.ok((await query.toArray()).length > 0);
     });
 
     // Database.Query<NoteWithDateEntity>().OrderBy(n => new DateTime(2020, 1, 1, 12, 30, 0, 500)).Select(n => n.Id).ToList();
     test("NewDateTimeHMSMS", async () => {
-        const q = table(NoteWithDateEntity)
-            .orderBy(n => Temporal.PlainDateTime.from({ year: n.creationTime.year, month: 1, day: 1, hour: 12, minute: 30, second: 0, millisecond: 500 }))
-            .map(n => n.title);
-        assert.match(q.queryTextForDebug(), /ORDER BY/i);
-        assert.ok((await q.toArray()).length > 0);
+        const query = table(NoteWithDateEntity)
+            .orderBy(q(n => Temporal.PlainDateTime.from({ year: n.creationTime.year, month: 1, day: 1, hour: 12, minute: 30, second: 0, millisecond: 500 })))
+            .map(q(n => n.title));
+        assert.match(query.queryTextForDebug(), /ORDER BY/i);
+        assert.ok((await query.toArray()).length > 0);
     });
 
     // Database.Query<NoteWithDateEntity>().OrderBy(n => new DateOnly(2020, 1, 1)).Select(n => n.Id).ToList();
     test("NewDateOnly", async () => {
-        const q = table(NoteWithDateEntity)
-            .orderBy(n => Temporal.PlainDate.from({ year: n.creationTime.year, month: 1, day: 1 }))
-            .map(n => n.title);
-        assert.match(q.queryTextForDebug(), /ORDER BY/i);
-        assert.ok((await q.toArray()).length > 0);
+        const query = table(NoteWithDateEntity)
+            .orderBy(q(n => Temporal.PlainDate.from({ year: n.creationTime.year, month: 1, day: 1 })))
+            .map(q(n => n.title));
+        assert.match(query.queryTextForDebug(), /ORDER BY/i);
+        assert.ok((await query.toArray()).length > 0);
     });
 
     // Database.Query<NoteWithDateEntity>().OrderBy(n => new TimeOnly(12, 30, 0)).Select(n => n.Id).ToList();
     test("NewTimeOnly", async () => {
-        const q = table(NoteWithDateEntity)
-            .orderBy(n => Temporal.PlainTime.from({ hour: n.creationTime.hour, minute: 30, second: 0 }))
-            .map(n => n.title);
-        assert.match(q.queryTextForDebug(), /ORDER BY/i);
-        assert.ok((await q.toArray()).length > 0);
+        const query = table(NoteWithDateEntity)
+            .orderBy(q(n => Temporal.PlainTime.from({ hour: n.creationTime.hour, minute: 30, second: 0 })))
+            .map(q(n => n.title));
+        assert.match(query.queryTextForDebug(), /ORDER BY/i);
+        assert.ok((await query.toArray()).length > 0);
     });
 
     // Database.Query<NoteWithDateEntity>().OrderBy(n => new TimeSpan(12, 30, 0)).Select(n => n.Id).ToList();
     test("NewTimeSpan", async () => {
-        const q = table(NoteWithDateEntity)
-            .orderBy(n => Temporal.Duration.from({ hours: n.creationTime.hour, minutes: 30, seconds: 0 }))
-            .map(n => n.title);
-        assert.match(q.queryTextForDebug(), /ORDER BY/i);
-        assert.ok((await q.toArray()).length > 0);
+        const query = table(NoteWithDateEntity)
+            .orderBy(q(n => Temporal.Duration.from({ hours: n.creationTime.hour, minutes: 30, seconds: 0 })))
+            .map(q(n => n.title));
+        assert.match(query.queryTextForDebug(), /ORDER BY/i);
+        assert.ok((await query.toArray()).length > 0);
     });
 });

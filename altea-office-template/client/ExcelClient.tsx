@@ -47,10 +47,10 @@ export namespace ExcelClient {
                 // altea's server withQuery takes no projection, so they are declared here.
                 .withQuerySettings(token => ({
                     defaultColumns: [
-                        token(a => a.id),
-                        token(a => a.query),
-                        token(a => a.file.fileName),
-                        token(a => a.displayName),
+                        token(q(a => a.id)),
+                        token(q(a => a.query)),
+                        token(q(a => a.file.fileName)),
+                        token(q(a => a.displayName)),
                     ],
                 }));
 

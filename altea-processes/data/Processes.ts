@@ -179,7 +179,7 @@ export class ProcessEntity extends Entity {
 
 // Which dates and markers a process carries in each state.
 export const processStates = new StateValidator(ProcessEntity,
-    p => p.state,             "plannedDate", "cancelationDate", "queuedDate", "executionStart", "executionEnd", "suspendDate", "progress", "status", "exceptionDate", "exception", "machineName", "applicationName")
+    q(p => p.state),             "plannedDate", "cancelationDate", "queuedDate", "executionStart", "executionEnd", "suspendDate", "progress", "status", "exceptionDate", "exception", "machineName", "applicationName")
     .add(ProcessState.Created,    false,         false,             false,        false,            false,          false,         false,      false,    false,           false,       null,          null             )
     .add(ProcessState.Planned,    true,          null,              null,         null,             false,          null,          null,       null,     null,            null,        null,          null             )
     .add(ProcessState.Canceled,   null,          true,              null,         null,             false,          null,          null,       null,     null,            null,        null,          null             )

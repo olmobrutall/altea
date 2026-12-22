@@ -11,14 +11,14 @@ export default function EmailFrom(p: { ctx: TypeContext<EmailFromEmbedded> }): R
     return (
         <div className="row">
             <div className="col-sm-11 offset-sm-1">
-                <EntityLine ctx={sc.subCtx(ea => ea.emailOwner)} />
+                <EntityLine ctx={sc.subCtx(q(ea => ea.emailOwner))} />
             </div>
             <div className="col-sm-5 offset-sm-1">
-                <AutoLine ctx={sc.subCtx(c => c.emailAddress)} />
-                <AutoLine ctx={sc.subCtx(c => c.azureUserId)} />
+                <AutoLine ctx={sc.subCtx(q(c => c.emailAddress))} />
+                <AutoLine ctx={sc.subCtx(q(c => c.azureUserId))} />
             </div>
             <div className="col-sm-6">
-                <AutoLine ctx={sc.subCtx(c => c.displayName)} />
+                <AutoLine ctx={sc.subCtx(q(c => c.displayName))} />
             </div>
         </div>
     );

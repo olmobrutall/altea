@@ -88,7 +88,7 @@ export namespace EmailMasterTemplateLogic {
 
     /** Signum's GetDefaultMasterTemplate — the flagged default, else create (and save) one. */
     export async function getDefaultMasterTemplate(): Promise<EmailMasterTemplateEntity | undefined> {
-        const all = await table(EmailMasterTemplateEntity).filter(t => t.isDefault).toArray();
+        const all = await table(EmailMasterTemplateEntity).filter(q(t => t.isDefault)).toArray();
         if (all.length > 0)
             return all[0];
 

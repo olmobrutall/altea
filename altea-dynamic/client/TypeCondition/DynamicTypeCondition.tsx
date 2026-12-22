@@ -21,10 +21,10 @@ export default function DynamicTypeConditionComponent(p: { ctx: TypeContext<Dyna
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(a => a.symbolName)} />
-            <EntityLine ctx={ctx.subCtx(a => a.entityType)} onChange={forceUpdate} />
+            <EntityLine ctx={ctx.subCtx(q(a => a.symbolName))} />
+            <EntityLine ctx={ctx.subCtx(q(a => a.entityType))} onChange={forceUpdate} />
 
-            <EvalLine ctx={ctx.subCtx(a => a.eval)}
+            <EvalLine ctx={ctx.subCtx(q(a => a.eval))}
                 parameters={"e: " + entityTypeName} returnType="boolean" />
         </div>
     );
@@ -34,5 +34,5 @@ export default function DynamicTypeConditionComponent(p: { ctx: TypeContext<Dyna
 export function DynamicTypeConditionSymbolComponent(
     p: { ctx: TypeContext<DynamicTypeConditionSymbolEntity> },
 ): React.JSX.Element {
-    return <AutoLine ctx={p.ctx.subCtx(a => a.name)} />;
+    return <AutoLine ctx={p.ctx.subCtx(q(a => a.name))} />;
 }

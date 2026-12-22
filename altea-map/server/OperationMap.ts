@@ -198,7 +198,7 @@ export namespace OperationMap {
     ): Promise<Map<string, number>> {
         const rows = await ExecutionMode.global(() => table(type)
             .groupBy(getState)
-            .map(g => ({ state: g.key, count: g.elements.length }))
+            .map(q(g => ({ state: g.key, count: g.elements.length })))
             .toArray());
 
         const result = new Map<string, number>();
@@ -221,9 +221,9 @@ export namespace OperationMap {
         const keys = symbols.map(s => s.key);
 
         const rows = await ExecutionMode.global(() => table(OperationLogEntity)
-            .filter(log => keys.includes(log.operation.key))
-            .groupBy(log => log.operation.key)
-            .map(g => ({ key: g.key, count: g.elements.length }))
+            .filter(q(log => keys.includes(log.operation.key)))
+            .groupBy(q(log => log.operation.key))
+            .map(q(g => ({ key: g.key, count: g.elements.length })))
             .toArray());
 
         return new Map(rows.map(r => [r.key, r.count]));

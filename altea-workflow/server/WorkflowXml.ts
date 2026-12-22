@@ -76,7 +76,7 @@ export function registerWorkflowXml(): void {
     UserAssetsImporter.register<WorkflowConditionEntity>({
         elementName: "WorkflowCondition",
         create: () => new WorkflowConditionEntity(),
-        load: async guid => (await table(WorkflowConditionEntity).filter(a => a.id == guid).toArray())[0],
+        load: async guid => (await table(WorkflowConditionEntity).filter(q(a => a.id == guid)).toArray())[0],
         save: async e => { await Operations.execute(e, WorkflowConditionOperation.Save); },
         toXml: e => evaluatorToXml(e.name, e.mainEntityType, e.eval),
         fromXml: (e, xml, ctx) => {
@@ -88,7 +88,7 @@ export function registerWorkflowXml(): void {
     UserAssetsImporter.register<WorkflowActionEntity>({
         elementName: "WorkflowAction",
         create: () => new WorkflowActionEntity(),
-        load: async guid => (await table(WorkflowActionEntity).filter(a => a.id == guid).toArray())[0],
+        load: async guid => (await table(WorkflowActionEntity).filter(q(a => a.id == guid)).toArray())[0],
         save: async e => { await Operations.execute(e, WorkflowActionOperation.Save); },
         toXml: e => evaluatorToXml(e.name, e.mainEntityType, e.eval),
         fromXml: (e, xml, ctx) => {
@@ -100,7 +100,7 @@ export function registerWorkflowXml(): void {
     UserAssetsImporter.register<WorkflowTimerConditionEntity>({
         elementName: "WorkflowTimerCondition",
         create: () => new WorkflowTimerConditionEntity(),
-        load: async guid => (await table(WorkflowTimerConditionEntity).filter(a => a.id == guid).toArray())[0],
+        load: async guid => (await table(WorkflowTimerConditionEntity).filter(q(a => a.id == guid)).toArray())[0],
         save: async e => { await Operations.execute(e, WorkflowTimerConditionOperation.Save); },
         toXml: e => evaluatorToXml(e.name, e.mainEntityType, e.eval),
         fromXml: (e, xml, ctx) => {
@@ -112,7 +112,7 @@ export function registerWorkflowXml(): void {
     UserAssetsImporter.register<WorkflowScriptEntity>({
         elementName: "WorkflowScript",
         create: () => new WorkflowScriptEntity(),
-        load: async guid => (await table(WorkflowScriptEntity).filter(a => a.id == guid).toArray())[0],
+        load: async guid => (await table(WorkflowScriptEntity).filter(q(a => a.id == guid)).toArray())[0],
         save: async e => { await Operations.execute(e, WorkflowScriptOperation.Save); },
         toXml: e => {
             const x = evaluatorToXml(e.name, e.mainEntityType, e.eval);
@@ -130,7 +130,7 @@ export function registerWorkflowXml(): void {
     UserAssetsImporter.register<WorkflowScriptRetryStrategyEntity>({
         elementName: "WorkflowScriptRetryStrategy",
         create: () => new WorkflowScriptRetryStrategyEntity(),
-        load: async guid => (await table(WorkflowScriptRetryStrategyEntity).filter(a => a.id == guid).toArray())[0],
+        load: async guid => (await table(WorkflowScriptRetryStrategyEntity).filter(q(a => a.id == guid)).toArray())[0],
         save: async e => { await Operations.execute(e, WorkflowScriptRetryStrategyOperation.Save); },
         toXml: e => ({ [A + "Rule"]: e.rule }),
         fromXml: (e, xml) => { e.rule = str(xml[A + "Rule"])!; },
@@ -171,7 +171,7 @@ function registerWorkflowAsset(): void {
     UserAssetsImporter.register<WorkflowEntity>({
         elementName: "Workflow",
         create: () => new WorkflowEntity(),
-        load: async guid => (await table(WorkflowEntity).filter(a => a.id == guid).toArray())[0],
+        load: async guid => (await table(WorkflowEntity).filter(q(a => a.id == guid)).toArray())[0],
         save: async w => { await Operations.execute(w, WorkflowOperation.Save); },
         toXml: workflowToXml,
         fromXml: workflowFromXml,

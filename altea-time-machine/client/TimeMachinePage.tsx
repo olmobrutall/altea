@@ -103,10 +103,10 @@ export function TimeMachine(p: { lite: Lite<Entity>; isModal?: boolean }): React
     // The `previousOperationLog` extension token core registers on every @systemVersioned type
     // (OperationLogic.registerPreviousLog): who ran which operation to produce this version. Rooted at
     // `Entity`, which declares the member — tokens are rootless, so it is the same token on any type.
-    const prevLogToken = Entity.token(e => e.previousOperationLog!());
+    const prevLogToken = Entity.token(q(e => e.previousOperationLog!()));
     // …where the type offers it (Finder's expression settings hide it on a part row), or its columns would
     // not parse.
-    const showPrevLog = Finder.isExpressionVisible(p.lite.entityType, e => e.previousOperationLog!());
+    const showPrevLog = Finder.isExpressionVisible(p.lite.entityType, q(e => e.previousOperationLog!()));
 
     return (
         <div>
@@ -130,9 +130,9 @@ export function TimeMachine(p: { lite: Lite<Entity>; isModal?: boolean }): React
                 filterOptions: [{ token: "id", operation: "EqualTo", value: p.lite.id }],
                 columnOptions: [
                     ...(showPrevLog ? [
-                        { token: prevLogToken.append(a => a.start) },
-                        { token: prevLogToken.append(a => a.user) },
-                        { token: prevLogToken.append(a => a.operation) },
+                        { token: prevLogToken.append(q(a => a.start)) },
+                        { token: prevLogToken.append(q(a => a.user)) },
+                        { token: prevLogToken.append(q(a => a.operation)) },
                     ] : []),
                     { token: QueryTokenString.entity().systemValidFrom() },
                     { token: QueryTokenString.entity().systemValidTo() },

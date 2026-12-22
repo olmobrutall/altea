@@ -28,7 +28,7 @@ export default function TextPart(p: PartEditorProps<TextPartEntity>): React.JSX.
     }, [p.ctx.value]);
 
     function editor(): React.JSX.Element {
-        return <TextAreaLine ctx={ctx.subCtx(s => s.textContent)} />;
+        return <TextAreaLine ctx={ctx.subCtx(q(s => s.textContent))} />;
     }
 
     function preview(): React.JSX.Element {
@@ -45,7 +45,7 @@ export default function TextPart(p: PartEditorProps<TextPartEntity>): React.JSX.
         <div>
             <div className="row">
                 <div className={p.smallMode ? "col-12" : "col-sm-4"}>
-                    <AutoLine ctx={ctx.subCtx(s => s.textPartType)} onChange={() => forceUpdate()} />
+                    <AutoLine ctx={ctx.subCtx(q(s => s.textPartType))} onChange={() => forceUpdate()} />
                 </div>
                 <div className={p.smallMode ? "col-12" : "col-sm-4"}>
                     {type == "Markdown" || type == "HTML" ?

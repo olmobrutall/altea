@@ -711,11 +711,10 @@ export namespace EvalCompiler {
     // ---- 3. Emit through the program, with the quote transformer -----------------------------------------
 
     /**
-     * The script is emitted BY THE PROGRAM rather than by `ts.transpileModule`, because the quote
-     * transformer is type-driven: it decides whether an arrow function is assigned to a `Quoted<...>` by
-     * asking the type checker, so it needs the very program the check pass just built. `transpileModule`
-     * has no checker, which is why a query written in a stored script used to reach the runtime as a plain
-     * lambda with no AST attached, and so could never lower to SQL.
+     * The script is emitted BY THE PROGRAM, with the quote transformer, so the `q(…)` lambdas of a stored
+     * script carry their expression trees and can lower to SQL. The transformer no longer needs the type
+     * checker (it quotes what is written inside `q(…)`), so `ts.transpileModule` with the same transformer
+     * would do; the program is used because the check pass has already built it.
      *
      * The output is ESM (the program's `module` setting); lowering it to CommonJS is a separate, purely
      * syntactic step in {@link evaluate}.

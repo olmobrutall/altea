@@ -53,16 +53,16 @@ export default function WhatsNew(p: { ctx: TypeContext<WhatsNewEntity> }): React
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(w => w.status)} readOnly />
-            <AutoLine ctx={ctx.subCtx(w => w.name)} />
-            <FileLine ctx={ctx.subCtx(w => w.previewPicture)}
+            <AutoLine ctx={ctx.subCtx(q(w => w.status))} readOnly />
+            <AutoLine ctx={ctx.subCtx(q(w => w.name))} />
+            <FileLine ctx={ctx.subCtx(q(w => w.previewPicture))}
                 fileType={WhatsNewFileType.WhatsNewPreviewFileType} mandatory />
-            <EntityLine ctx={ctx.subCtx(w => w.related)}
+            <EntityLine ctx={ctx.subCtx(q(w => w.related))}
                 onFind={() => selectContentType(ti => Navigator.isFindable(ti.ctor as Type<Entity>))
                     .then(ti => ti && Finder.find(ti.ctor as Type<Entity>))}
                 onCreate={() => selectContentType(ti => Navigator.isCreable(ti.ctor as Type<Entity>))
                     .then(ti => ti && Constructor.construct(ti.ctor as Type<Entity>))} />
-            <EntityTabRepeater ctx={ctx.subCtx(w => w.messages)} onChange={forceUpdate}
+            <EntityTabRepeater ctx={ctx.subCtx(q(w => w.messages))} onChange={forceUpdate}
                 getComponent={mctx => <WhatsNewMessageComponent ctx={mctx} invalidate={forceUpdate} />} />
         </div>
     );
@@ -76,12 +76,12 @@ export function WhatsNewMessageComponent(p: {
 
     return (
         <div>
-            <EntityCombo ctx={ec.subCtx(e => e.culture)} label={WhatsNewMessage.Language.niceToString()}
+            <EntityCombo ctx={ec.subCtx(q(e => e.culture))} label={WhatsNewMessage.Language.niceToString()}
                 onChange={p.invalidate} />
-            <AutoLine ctx={ec.subCtx(e => e.title)} onChange={p.invalidate} />
+            <AutoLine ctx={ec.subCtx(q(e => e.title))} onChange={p.invalidate} />
             <div>
-                <p>{ec.subCtx(e => e.description).niceName()}</p>
-                <WhatsNewHtmlEditor binding={Binding.create(ec.value, w => w.description)} />
+                <p>{ec.subCtx(q(e => e.description)).niceName()}</p>
+                <WhatsNewHtmlEditor binding={Binding.create(ec.value, q(w => w.description))} />
             </div>
         </div>
     );

@@ -332,7 +332,7 @@ export namespace AuthImportExport {
                     role.description = x.Description ?? null;
                     role.isTrivialMerge = false;
                     if (interactive)
-                        return updateSqlSync(table, role, r => r.name == oldName, oldName);
+                        return updateSqlSync(table, role, q(r => r.name == oldName), oldName);
                     if (role.isDirty()) {
                         console.log("Updated:" + role.toString());
                         await role.save();
@@ -391,7 +391,7 @@ export namespace AuthImportExport {
                 const oldName = tr.name;
                 tr.name = name;
                 if (interactive)
-                    trivialMerges.push(updateSqlSync(table, tr, r => r.name == oldName));
+                    trivialMerges.push(updateSqlSync(table, tr, q(r => r.name == oldName)));
                 else
                     await tr.save();
             }
@@ -430,7 +430,7 @@ export namespace AuthImportExport {
     }
 
     async function usersOf(role: Lite<RoleEntity>): Promise<UserEntity[]> {
-        return await table(UserEntity).filter(u => u.role.is(role)).toArray();
+        return await table(UserEntity).filter(q(u => u.role.is(role))).toArray();
     }
 
     // Signum's UnsafeUpdate of the users' role (altea has no unsafe update: each user is saved).

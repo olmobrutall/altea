@@ -169,7 +169,7 @@ export class UserLite extends LiteImp<UserEntity> {
     }
 }
 
-registerCustomLite(UserEntity, UserLite, u => new UserLite(u.id, u.toString(), u.userName, u.externalId, null), true);
+registerCustomLite(UserEntity, UserLite, q(u => new UserLite(u.id, u.toString(), u.userName, u.externalId, null)), true);
 
 // A framework-declared
 // TypeConditionSymbol. `DeactivatedUsers` scopes a role to only the deactivated user rows; its predicate

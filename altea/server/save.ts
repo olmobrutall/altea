@@ -305,7 +305,7 @@ export async function deleteSqlSync<T extends Entity>(table: Table, entity: T, w
 function declarePrimaryKeyVariable<T extends Entity>(table: Table, entity: T, where: Quoted<(e: T) => boolean>,
     body: (id: string) => (SqlPreCommand | undefined)[]): SqlPreCommand {
     const sb = Connector.current().sqlBuilder;
-    const select = tableQuery(entity.getType() as Type<T>).filter(where).map(e => e.id).getMainSqlCommand()
+    const select = tableQuery(entity.getType() as Type<T>).filter(where).map(q(e => e.id)).getMainSqlCommand()
         .plainSql().split(/\r?\n/).map(l => l.trim()).join(" ");
     const variable = (sb.isPostgres ? "" : "@") + table.name.name + "_id_" + (++syncVariableCounter);
     const type = sb.getColumnType(table.primaryKey.column);

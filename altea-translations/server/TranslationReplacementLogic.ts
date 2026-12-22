@@ -73,7 +73,7 @@ export namespace TranslationReplacementLogic {
             const ci = (await CultureInfoLogic.getCulture(culture));
 
             const exists = await table(TranslationReplacementEntity)
-                .some(a => a.cultureInfo.is(ci) && a.wrongTranslation == wrongTranslation);
+                .some(q(a => a.cultureInfo.is(ci) && a.wrongTranslation == wrongTranslation));
             if (exists)
                 return;
 

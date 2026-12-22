@@ -7,9 +7,9 @@ import type { MultipleSMSModel } from "../../data/SMS";
 export default function MultipleSMS(p: { ctx: TypeContext<MultipleSMSModel> }): React.JSX.Element {
     return (
         <div>
-            <AutoLine ctx={p.ctx.subCtx(a => a.message)} formGroupHtmlAttributes={{ className: "sf-sms-msg-text" }} />
-            <AutoLine ctx={p.ctx.subCtx(a => a.from)} />
-            <AutoLine ctx={p.ctx.subCtx(a => a.certified)} />
+            <AutoLine ctx={p.ctx.subCtx(q(a => a.message))} formGroupHtmlAttributes={{ className: "sf-sms-msg-text" }} />
+            <AutoLine ctx={p.ctx.subCtx(q(a => a.from))} />
+            <AutoLine ctx={p.ctx.subCtx(q(a => a.certified))} />
         </div>
     );
 }

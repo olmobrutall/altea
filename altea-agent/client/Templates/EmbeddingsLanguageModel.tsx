@@ -19,13 +19,13 @@ export default function EmbeddingsLanguageModel(p: { ctx: TypeContext<Embeddings
 
     return (
         <div>
-            <AutoLine ctx={ctx4.subCtx(n => n.isDefault)} />
-            <EntityCombo ctx={ctx4.subCtx(n => n.provider)} onChange={() => {
+            <AutoLine ctx={ctx4.subCtx(q(n => n.isDefault))} />
+            <EntityCombo ctx={ctx4.subCtx(q(n => n.provider))} onChange={() => {
                 ctx.value.model = null!;
                 forceUpdate();
             }} />
-            <EnumLine ctx={ctx4.subCtx(n => n.model)} readOnly={models == undefined} optionItems={models ?? []} />
-            <NumberLine ctx={ctx4.subCtx(n => n.dimensions)} datalist={[768, 1536, 3072]} />
+            <EnumLine ctx={ctx4.subCtx(q(n => n.model))} readOnly={models == undefined} optionItems={models ?? []} />
+            <NumberLine ctx={ctx4.subCtx(q(n => n.dimensions))} datalist={[768, 1536, 3072]} />
         </div>
     );
 }

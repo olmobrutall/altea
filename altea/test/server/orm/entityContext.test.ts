@@ -25,42 +25,42 @@ describe.skipIf(!hasDb)("EntityContextTest", () => {
     // Database.Query<AlbumEntity>().Count(a => EntityContext.EntityId(a.Label) == a.Id);
     test("EntityIdMember", async () => {
         const authors = await table(AlbumEntity)
-            .count(a => EntityContext.entityId(a.label) == (a.id as number));
+            .count(q(a => EntityContext.entityId(a.label) == (a.id as number)));
         assert.ok(authors >= 0);
     });
 
     // Database.Query<AlbumEntity>().Count(a => EntityContext.EntityId(a.BonusTrack!.Name) == a.Id);
     test("EntityIdEmbeddedMember", async () => {
         const authors = await table(AlbumEntity)
-            .count(a => EntityContext.entityId(a.bonusTrack!.name) == (a.id as number));
+            .count(q(a => EntityContext.entityId(a.bonusTrack!.name) == (a.id as number)));
         assert.ok(authors >= 0);
     });
 
     // Database.Query<AlbumEntity>().Count(a => EntityContext.EntityId(a.Songs.FirstOrDefault()) == a.Id);
     test("EntiyIdMList", async () => {
         const authors = await table(AlbumEntity)
-            .count(a => EntityContext.entityId(a.songs.firstOrNull()) == (a.id as number));
+            .count(q(a => EntityContext.entityId(a.songs.firstOrNull()) == (a.id as number)));
         assert.ok(authors >= 0);
     });
 
     // Database.Query<AlbumEntity>().Count(a => EntityContext.EntityId(a.Songs.FirstOrDefault()!.Name) == a.Id);
     test("EntityIdMListMember", async () => {
         const authors = await table(AlbumEntity)
-            .count(a => EntityContext.entityId(a.songs.firstOrNull()!.name) == (a.id as number));
+            .count(q(a => EntityContext.entityId(a.songs.firstOrNull()!.name) == (a.id as number)));
         assert.ok(authors >= 0);
     });
 
     // Database.Query<AlbumEntity>().Count(a => EntityContext.EntityId(a.Songs.FirstOrDefault()) == a.Id);
     test("RowIdMList", async () => {
         const authors = await table(AlbumEntity)
-            .count(a => EntityContext.entityId(a.songs.firstOrNull()) == (a.id as number));
+            .count(q(a => EntityContext.entityId(a.songs.firstOrNull()) == (a.id as number)));
         assert.ok(authors >= 0);
     });
 
     // Database.Query<AlbumEntity>().Count(a => EntityContext.EntityId(a.Songs.FirstOrDefault()!.Name) == a.Id);
     test("RowIdMListMember", async () => {
         const authors = await table(AlbumEntity)
-            .count(a => EntityContext.entityId(a.songs.firstOrNull()!.name) == (a.id as number));
+            .count(q(a => EntityContext.entityId(a.songs.firstOrNull()!.name) == (a.id as number)));
         assert.ok(authors >= 0);
     });
 });

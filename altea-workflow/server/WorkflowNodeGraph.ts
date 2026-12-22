@@ -264,7 +264,7 @@ export class WorkflowNodeGraph {
         if (strategies.some(a => a === WorkflowMainEntityStrategy.SelectByUser || a === WorkflowMainEntityStrategy.Clone))
             if (events.count(a => a.type === WorkflowEventType.Start) === 0)
                 addError(issues, null, WorkflowValidationMessage.NormalStartEventIsRequiredWhenThe0Are1Or2.niceToString(
-                    WorkflowEntity.nicePropertyName(a => a.mainEntityStrategies),
+                    WorkflowEntity.nicePropertyName(q(a => a.mainEntityStrategies)),
                     Enum.niceName(WorkflowMainEntityStrategy, WorkflowMainEntityStrategy.SelectByUser),
                     Enum.niceName(WorkflowMainEntityStrategy, WorkflowMainEntityStrategy.Clone)));
 
@@ -333,7 +333,7 @@ export class WorkflowNodeGraph {
 
                 if (e.type === WorkflowEventType.BoundaryInterruptingTimer) {
                     const parentActivity = activities.single(a => a.boundaryTimers.includes(e));
-                    const optionName = WorkflowEventEntity.nicePropertyName(a => a.decisionOptionName);
+                    const optionName = WorkflowEventEntity.nicePropertyName(q(a => a.decisionOptionName));
                     const decisionNice = Enum.niceName(WorkflowActivityType, WorkflowActivityType.Decision);
                     const hasName = (e.decisionOptionName ?? "").trim() !== "";
 

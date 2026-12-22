@@ -14,7 +14,7 @@ describe.skipIf(!hasDb)("uuid primary keys", () => {
     beforeAll(async () => { await start(); });
 
     test("an id is read in lower case, and retrieve finds it", async () => {
-        const ids = await table(NoteWithDateEntity).map(n => n.id).toArray();
+        const ids = await table(NoteWithDateEntity).map(q(n => n.id)).toArray();
         assert.ok(ids.length > 0, "the music data seeds notes");
         for (const id of ids)
             assert.equal(String(id), String(id).toLowerCase());

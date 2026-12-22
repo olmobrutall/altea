@@ -42,24 +42,24 @@ function sqlPg(query: { expression: any }): string {
 
 describe("PostgresFunctions", () => {
     test("generate_subscripts is a CROSS JOIN LATERAL source", () => {
-        const sql = sqlPg(view(PgConstraint).flatMap(fk => generateSubscripts(fk.conkey, 1).map(_i => fk.oid)));
+        const sql = sqlPg(view(PgConstraint).flatMap(q(fk => generateSubscripts(fk.conkey, 1).map(q(_i => fk.oid)))));
         assert.match(sql, /generate_subscripts\(/i, "emits generate_subscripts");
         assert.match(sql, /CROSS JOIN LATERAL/i, "correlates as a lateral source");
     });
 
     test("array subscript arr[i]", () => {
-        const sql = sqlPg(view(PgConstraint).flatMap(fk => generateSubscripts(fk.conkey, 1).map(i => fk.conkey[i])));
+        const sql = sqlPg(view(PgConstraint).flatMap(q(fk => generateSubscripts(fk.conkey, 1).map(q(i => fk.conkey[i])))));
         assert.match(sql, /\)\[/, "emits an array subscript (...)[...]");
         assert.match(sql, /conkey/, "indexes the conkey column");
     });
 
     test("pg_get_expr scalar function", () => {
-        const sql = sqlPg(view(PgAttrDef).map(d => PostgresFunctions.pg_get_expr(d.adbin, d.adrelid)));
+        const sql = sqlPg(view(PgAttrDef).map(q(d => PostgresFunctions.pg_get_expr(d.adbin, d.adrelid))));
         assert.match(sql, /pg_get_expr\(/, "emits pg_get_expr(...)");
     });
 
     test("_pg_char_max_length scalar function", () => {
-        const sql = sqlPg(view(PgConstraint).map(c => PostgresFunctions._pg_char_max_length(c.oid, c.conrelid)));
+        const sql = sqlPg(view(PgConstraint).map(q(c => PostgresFunctions._pg_char_max_length(c.oid, c.conrelid))));
         assert.match(sql, /information_schema\._pg_char_max_length\(/, "emits the schema-qualified function");
     });
 });

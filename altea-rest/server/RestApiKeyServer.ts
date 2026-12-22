@@ -46,7 +46,7 @@ export namespace RestApiKeyServer {
             if (apiKey == null)
                 throw new AuthenticationException("Could not authenticate with the API Key.");
 
-            const user = await table(UserEntity).filter(u => u.id == apiKey.user.id).singleOrNull();
+            const user = await table(UserEntity).filter(q(u => u.id == apiKey.user.id)).singleOrNull();
             if (user == null)
                 throw new AuthenticationException("The user of this API Key is no longer in the database.");
 
@@ -75,7 +75,7 @@ export namespace RestApiKeyServer {
                     return;
                 }
                 const key = await ExecutionMode.global(async () => {
-                    const found = await table(RestApiKeyEntity).filter(k => k.user.id == me.id).toArray();
+                    const found = await table(RestApiKeyEntity).filter(q(k => k.user.id == me.id)).toArray();
                     return found.length === 0 ? null : found[0]!.apiKey;
                 });
                 res.jsonTyped(key);
@@ -93,7 +93,7 @@ export namespace RestApiKeyServer {
                     throw new AuthenticationException("No API Key was supplied.");
 
                 const user = await ExecutionMode.global(async () =>
-                    await table(UserEntity).filter(u => u.id == current.id).singleOrNull());
+                    await table(UserEntity).filter(q(u => u.id == current.id)).singleOrNull());
                 if (user == null)
                     throw new AuthenticationException("The user of this API Key is no longer in the database.");
 

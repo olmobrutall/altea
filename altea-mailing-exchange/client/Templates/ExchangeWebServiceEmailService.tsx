@@ -11,12 +11,12 @@ export default function ExchangeWebServiceEmailService(p: { ctx: TypeContext<Exc
 
     return (
         <div>
-            <AutoLine ctx={sc.subCtx(s => s.exchangeVersion)} />
-            <AutoLine ctx={sc.subCtx(s => s.url)} />
-            <AutoLine ctx={sc.subCtx(s => s.useDefaultCredentials)} />
-            <AutoLine ctx={sc.subCtx(s => s.username)} />
-            <AutoLine ctx={sc.subCtx(s => s.password, { readOnly: true })} />
-            <AutoLine ctx={sc.subCtx(s => s.newPassword)} />
+            <AutoLine ctx={sc.subCtx(q(s => s.exchangeVersion))} />
+            <AutoLine ctx={sc.subCtx(q(s => s.url))} />
+            <AutoLine ctx={sc.subCtx(q(s => s.useDefaultCredentials))} />
+            <AutoLine ctx={sc.subCtx(q(s => s.username))} />
+            <AutoLine ctx={sc.subCtx(q(s => s.password), { readOnly: true })} />
+            <AutoLine ctx={sc.subCtx(q(s => s.newPassword))} />
         </div>
     );
 }

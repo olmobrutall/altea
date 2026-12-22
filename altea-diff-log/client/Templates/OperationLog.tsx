@@ -35,15 +35,15 @@ export default function OperationLog(p: { ctx: TypeContext<OperationLogEntity> }
         <div>
             <div className="row">
                 <div className="col-sm-6">
-                    <EntityLine ctx={ctx6.subCtx(f => f.target)} />
-                    <EntityLine ctx={ctx6.subCtx(f => f.operation)} />
-                    <EntityLine ctx={ctx6.subCtx(f => f.origin)} />
-                    <EntityLine ctx={ctx6.subCtx(f => f.user)} />
+                    <EntityLine ctx={ctx6.subCtx(q(f => f.target))} />
+                    <EntityLine ctx={ctx6.subCtx(q(f => f.operation))} />
+                    <EntityLine ctx={ctx6.subCtx(q(f => f.origin))} />
+                    <EntityLine ctx={ctx6.subCtx(q(f => f.user))} />
                 </div>
                 <div className="col-sm-6">
-                    <AutoLine ctx={ctx6.subCtx(f => f.start)} />
-                    <AutoLine ctx={ctx6.subCtx(f => f.end)} />
-                    <EntityLine ctx={ctx6.subCtx(f => f.exception)} />
+                    <AutoLine ctx={ctx6.subCtx(q(f => f.start))} />
+                    <AutoLine ctx={ctx6.subCtx(q(f => f.end))} />
+                    <EntityLine ctx={ctx6.subCtx(q(f => f.exception))} />
                 </div>
             </div>
             <div className="code-container">
@@ -59,7 +59,7 @@ export function DiffMixinTabs(p: { ctx: TypeContext<OperationLogEntity> }): Reac
 
     const log = p.ctx.value;
     const mixin = log.mixin(DiffLogMixin);
-    const mctx = p.ctx.subCtx(a => a.mixin(DiffLogMixin));
+    const mctx = p.ctx.subCtx(q(a => a.mixin(DiffLogMixin)));
 
     const prev = useAPI(() => mixin.initialState.text == null
         ? Promise.resolve(null)
@@ -135,7 +135,7 @@ export function DiffMixinTabs(p: { ctx: TypeContext<OperationLogEntity> }): Reac
                         DiffLogMessage.DifferenceBetweenFinalStateOfPreviousLogAndTheInitialState.niceToString(), true) as any} />}
 
                 {initialSimple &&
-                    <Tab eventKey="initialState" title={mctx.niceName(d => d.initialState)}>
+                    <Tab eventKey="initialState" title={mctx.niceName(q(d => d.initialState))}>
                         <pre><code>{initialSimple}</code></pre>
                     </Tab>}
 
@@ -147,7 +147,7 @@ export function DiffMixinTabs(p: { ctx: TypeContext<OperationLogEntity> }): Reac
                     </Tab>}
 
                 {finalSimple &&
-                    <Tab eventKey="finalState" title={mctx.niceName(d => d.finalState)}>
+                    <Tab eventKey="finalState" title={mctx.niceName(q(d => d.finalState))}>
                         <pre><code>{finalSimple}</code></pre>
                     </Tab>}
 

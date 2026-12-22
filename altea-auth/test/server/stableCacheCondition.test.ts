@@ -26,13 +26,13 @@ describe("a type condition whose SQL half reads a cache", () => {
     test("registerCompile refuses a predicate that reads .$v", () => {
         assert.throws(
             () => TypeConditionLogic.registerCompile(SampleTypeCondition.HighValue, SampleEntity,
-                s => vipIds.value().$v.includes(s.id), true),
+                q(s => vipIds.value().$v.includes(s.id)), true),
             /cannot be registered with registerCompile/);
     });
 
     test("an async twin answers, and is filled and cached like a DB-only condition", async () => {
         TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity,
-            s => vipIds.value().$v.includes(s.id),
+            q(s => vipIds.value().$v.includes(s.id)),
             async s => (await vipIds.value()).some(id => String(id) === String(s.id)),
             true);
 
@@ -60,7 +60,7 @@ describe("a type condition whose SQL half reads a cache", () => {
     // call — every row silently satisfying the condition. It is named instead.
     test("a promise-returning twin that is not declared async is named", () => {
         TypeConditionLogic.register(SampleTypeCondition.HighValue, SampleEntity,
-            s => s.value > 0,
+            q(s => s.value > 0),
             s => Promise.resolve(s.value > 0) as unknown as boolean,
             true);
 

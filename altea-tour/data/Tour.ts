@@ -155,9 +155,9 @@ export class CssStepEntity extends Entity {
 function isSetOnlyWhen(value: unknown, condition: boolean, member: string): string | null {
     const isSet = value != null && value !== "";
     if (condition && !isSet)
-        return TourMessage._0HasToBeSetWhenTypeIs1.niceToString(CssStepEntity.nicePropertyName(a => a.type), member);
+        return TourMessage._0HasToBeSetWhenTypeIs1.niceToString(CssStepEntity.nicePropertyName(q(a => a.type)), member);
     if (!condition && isSet)
-        return TourMessage._0HasToBeNullWhenTypeIsNot1.niceToString(CssStepEntity.nicePropertyName(a => a.type), member);
+        return TourMessage._0HasToBeNullWhenTypeIsNot1.niceToString(CssStepEntity.nicePropertyName(q(a => a.type)), member);
     return null;
 }
 

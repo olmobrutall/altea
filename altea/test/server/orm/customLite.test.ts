@@ -159,7 +159,7 @@ describe.skipIf(!hasDb)("CustomLite (in queries)", () => {
     // Projecting a.toLite() over a type with a DEFAULT custom lite yields that lite, with its
     // model field populated from the projected column.
     test("toLite() projects the default custom lite", async () => {
-        const lites = await table(ArtistEntity).map(a => a.toLite()).toArray();
+        const lites = await table(ArtistEntity).map(q(a => a.toLite())).toArray();
         assert.ok(lites.length > 0);
         assert.ok(lites.every(l => l instanceof ArtistLite));
         assert.ok(lites.every(l => (l as ArtistLite).sex === Sex.Male || (l as ArtistLite).sex === Sex.Female || (l as ArtistLite).sex === Sex.Undefined));
@@ -168,7 +168,7 @@ describe.skipIf(!hasDb)("CustomLite (in queries)", () => {
     // SelectLiteModel: the polymorphic author lite comes back as ArtistLite for artists (the
     // registered default) and BandLite for bands (the field's @customLite override).
     test("@customLite drives the polymorphic author lite per type", async () => {
-        const authors = await table(AwardNominationEntity).map(n => n.author).toArray();
+        const authors = await table(AwardNominationEntity).map(q(n => n.author)).toArray();
         assert.ok(authors.length > 0);
         for (const a of authors) {
             if (a!.entityType === ArtistEntity)
@@ -183,7 +183,7 @@ describe.skipIf(!hasDb)("CustomLite (in queries)", () => {
     // A band lite reached through its default (plain toLite) is a LiteImp — the @customLite override
     // applies only to the decorated field, not to band lites generally.
     test("band toLite() stays a LiteImp (BandLite is non-default)", async () => {
-        const bands = await table(BandEntity).map(b => b.toLite()).toArray();
+        const bands = await table(BandEntity).map(q(b => b.toLite())).toArray();
         assert.ok(bands.length > 0);
         assert.ok(bands.every(l => l instanceof LiteImp && !(l instanceof BandLite)));
     });

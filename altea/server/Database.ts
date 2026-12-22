@@ -179,7 +179,7 @@ export async function toStrings<T extends Entity>(lites: Lite<T>[]): Promise<(st
 
         // A captured const, not an expression: the ids reach the SQL as a parameter list.
         const ids = group.map(l => l.id).distinctBy(id => String(id));
-        const named = await table(type).filter(e => ids.includes(e.id)).map(e => e.toLite()).toArray();
+        const named = await table(type).filter(q(e => ids.includes(e.id))).map(q(e => e.toLite())).toArray();
 
         const byId = new Map(named.map(n => [String(n.id), n.toString()]));
         for (const lite of group) {
@@ -245,7 +245,7 @@ export async function deleteList<T extends Entity>(list: (Lite<T> | T)[]): Promi
 export async function deleteRowsByIds<T extends Entity>(type: Type<T>, ids: PrimaryKey[]): Promise<void> {
     for (let i = 0; i < ids.length; i += MAX_IN_PARAMETERS) {
         const chunk = ids.slice(i, i + MAX_IN_PARAMETERS);
-        await table(type).filter(e => chunk.includes(e.id)).executeDelete();
+        await table(type).filter(q(e => chunk.includes(e.id))).executeDelete();
     }
 }
 
@@ -273,9 +273,9 @@ export async function merge<E extends Entity, S extends PartialRec<E>, A>(
     if (title != null)
         SafeConsole.writeLineColor(Color.magenta, title);
 
-    const deleted = await current.filter(c => !should.some(s => getKey(c) == getKey(s)).$v).executeDelete();
+    const deleted = await current.filter(q(c => !should.some(q(s => getKey(c) == getKey(s))).$v)).executeDelete();
 
-    const inserted = await should.filter(s => !current.some(c => getKey(c) == getKey(s)).$v).executeInsert(type, s => s);
+    const inserted = await should.filter(q(s => !current.some(q(c => getKey(c) == getKey(s))).$v)).executeInsert(type, q(s => s));
 
     if (title != null)
         SafeConsole.writeLine(`  ${type.name}: ${deleted} deleted, ${inserted} inserted`);

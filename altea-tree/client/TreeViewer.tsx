@@ -44,9 +44,9 @@ import "./TreeViewer.css";
  */
 function treeOwnColumns(): string[] {
     return [
-        TreeEntity.token(a => a.id).token,
-        TreeEntity.token(a => a.name).token,
-        TreeEntity.token(a => a.fullName).token,
+        TreeEntity.token(q(a => a.id)).token,
+        TreeEntity.token(q(a => a.name)).token,
+        TreeEntity.token(q(a => a.fullName)).token,
     ];
 }
 

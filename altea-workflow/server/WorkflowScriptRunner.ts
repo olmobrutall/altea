@@ -192,10 +192,10 @@ export namespace WorkflowScriptRunner {
     }
 
     function pendingQuery(identifier: uuid) {
-        return table(CaseActivityEntity).filter(m =>
+        return table(CaseActivityEntity).filter(q(m =>
             !m.workflow().hasExpired()
             && m.doneDate == null
-            && m.scriptExecution!.processIdentifier === identifier);
+            && m.scriptExecution!.processIdentifier === identifier));
     }
 
     /** CLAIM the due rows by stamping this pass's identifier on them. */
@@ -207,11 +207,11 @@ export namespace WorkflowScriptRunner {
         const identifier = processIdentifier;
 
         queuedItems = await ExecutionMode.global(() => table(CaseActivityEntity)
-            .filter(ca => !ca.workflow().hasExpired()
+            .filter(q(ca => !ca.workflow().hasExpired()
                 && ca.doneDate == null
                 && (firstDate == null || Temporal.PlainDateTime.compare(firstDate, ca.scriptExecution!.nextExecution) < 0)
-                && Temporal.PlainDateTime.compare(ca.scriptExecution!.nextExecution, now) < 0)
-            .executeUpdate(() => ({ scriptExecution: { processIdentifier: identifier } })));
+                && Temporal.PlainDateTime.compare(ca.scriptExecution!.nextExecution, now) < 0))
+            .executeUpdate(q(() => ({ scriptExecution: { processIdentifier: identifier } }))));
 
         return queuedItems > 0;
     }

@@ -22,8 +22,8 @@ export function MetricsPanel(p: { ctx: TypeContext<PredictorMetricsEmbedded>; ti
             <fieldset>
                 <legend>{p.title}</legend>
                 <div className="row">
-                    <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(a => a.loss)} /></div>
-                    <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(a => a.accuracy)} /></div>
+                    <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(a => a.loss))} /></div>
+                    <div className="col-sm-6"><AutoLine ctx={ctx.subCtx(q(a => a.accuracy))} /></div>
                 </div>
             </fieldset>
         </div>
@@ -45,9 +45,9 @@ export function ClassificationMetricsPanel(
         <div className="col-sm-6">
             <fieldset>
                 <legend>{p.title}</legend>
-                <AutoLine ctx={ctx.subCtx(a => a.totalCount)} />
-                <AutoLine ctx={ctx.subCtx(a => a.missCount)} />
-                <AutoLine ctx={ctx.subCtx(a => a.missRate)} />
+                <AutoLine ctx={ctx.subCtx(q(a => a.totalCount))} />
+                <AutoLine ctx={ctx.subCtx(q(a => a.missCount))} />
+                <AutoLine ctx={ctx.subCtx(q(a => a.missRate))} />
             </fieldset>
         </div>
     );
@@ -69,12 +69,12 @@ export function RegressionMetricsPanel(
         <div className="col-sm-6">
             <fieldset>
                 <legend>{p.title}</legend>
-                <AutoLine ctx={ctx.subCtx(a => a.meanError)} />
-                <AutoLine ctx={ctx.subCtx(a => a.meanSquaredError)} />
-                <AutoLine ctx={ctx.subCtx(a => a.meanAbsoluteError)} />
-                <AutoLine ctx={ctx.subCtx(a => a.rootMeanSquareError)} />
-                <AutoLine ctx={ctx.subCtx(a => a.meanPercentageError)} />
-                <AutoLine ctx={ctx.subCtx(a => a.meanAbsolutePercentageError)} />
+                <AutoLine ctx={ctx.subCtx(q(a => a.meanError))} />
+                <AutoLine ctx={ctx.subCtx(q(a => a.meanSquaredError))} />
+                <AutoLine ctx={ctx.subCtx(q(a => a.meanAbsoluteError))} />
+                <AutoLine ctx={ctx.subCtx(q(a => a.rootMeanSquareError))} />
+                <AutoLine ctx={ctx.subCtx(q(a => a.meanPercentageError))} />
+                <AutoLine ctx={ctx.subCtx(q(a => a.meanAbsolutePercentageError))} />
             </fieldset>
         </div>
     );

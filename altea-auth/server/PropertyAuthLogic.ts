@@ -579,7 +579,7 @@ export namespace PropertyAuthLogic {
     // (each a full WithConditionsModel), the coarse type ceiling (coerced), and the ROOT type's registered
     // availableConditions (offered when adding a condition rule).
     export async function getPropertyRulePack(typeName: string, roleId: PrimaryKey): Promise<PropertyRulePack> {
-        const role = await table(RoleEntity).filter(r => r.id == roleId).singleOrNull();
+        const role = await table(RoleEntity).filter(q(r => r.id == roleId)).singleOrNull();
         if (role == null)
             throw new Error(`Role '${roleId}' not found`);
         const roleKey = role.toLite().key();
@@ -624,7 +624,7 @@ export namespace PropertyAuthLogic {
     // Persist the pack (scoped to this type's routes): redundant (allowed==base) → delete; else upsert the
     // fallback + owned condition rows.
     export async function setPropertyRulePack(pack: PropertyRulePack): Promise<void> {
-        const role = await table(RoleEntity).filter(r => r.id == pack.role.id).singleOrNull();
+        const role = await table(RoleEntity).filter(q(r => r.id == pack.role.id)).singleOrNull();
         if (role == null)
             throw new Error(`Role '${pack.role.id}' not found`);
         const roleLite = role.toLite();
@@ -634,7 +634,7 @@ export namespace PropertyAuthLogic {
         const ceiling = (await rulesLazy.value()).typeCeilingWC(pack.type.id, caches, roleKey); // the per-slice type ceiling (coerce cap)
         const typeEntity = caches.idToEntity(pack.type.id!)!;
         const current = await table(RulePropertyEntity)
-            .filter(rp => rp.role == roleLite && rp.resource.rootType.is(typeEntity)).toArray();
+            .filter(q(rp => rp.role == roleLite && rp.resource.rootType.is(typeEntity))).toArray();
         const currentByPath = new Map(current.map(rp => [rp.resource.path, rp]));
 
         for (const r of pack.rules) {

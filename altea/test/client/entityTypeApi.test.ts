@@ -15,7 +15,7 @@ describe("Entity static Type<T> API", () => {
   test("token() is rooted at the entity; token(a => a.prop) builds a PascalCased token", () => {
     assert.ok(ArtistEntity.token() instanceof QueryTokenString);
     assert.equal(ArtistEntity.token().toString(), "");
-    assert.equal(ArtistEntity.token(a => a.name).toString(), "Name");
+    assert.equal(ArtistEntity.token(q(a => a.name)).toString(), "Name");
     assert.equal(ArtistEntity.token<number>("SomeExpression").toString(), "SomeExpression");
   });
 
@@ -24,27 +24,27 @@ describe("Entity static Type<T> API", () => {
   // value Signum filters as `Friends.Any` is `Friends.Any.Friend` here — and the typed builder never
   // produces the bare quantifier as a value, because that token IS the row.
   test("any(lambda) is any().append(lambda) — the @valueField hop", () => {
-    assert.equal(ArtistEntity.token(a => a.friends).any().append(f => f.friend).toString(), "Friends.Any.Friend");
-    assert.equal(ArtistEntity.token(a => a.friends).any(f => f.friend).toString(), "Friends.Any.Friend");
-    assert.equal(ArtistEntity.token(a => a.friends).any().toString(), "Friends.Any");
+    assert.equal(ArtistEntity.token(q(a => a.friends)).any().append(q(f => f.friend)).toString(), "Friends.Any.Friend");
+    assert.equal(ArtistEntity.token(q(a => a.friends)).any(q(f => f.friend)).toString(), "Friends.Any.Friend");
+    assert.equal(ArtistEntity.token(q(a => a.friends)).any().toString(), "Friends.Any");
 
-    assert.equal(ArtistEntity.token(a => a.friends).all(f => f.friend).toString(), "Friends.All.Friend");
-    assert.equal(ArtistEntity.token(a => a.friends).notAny(f => f.friend).toString(), "Friends.NotAny.Friend");
-    assert.equal(ArtistEntity.token(a => a.friends).notAll(f => f.friend).toString(), "Friends.NotAll.Friend");
-    assert.equal(ArtistEntity.token(a => a.friends).element(1, f => f.friend).toString(), "Friends.Element.Friend");
-    assert.equal(ArtistEntity.token(a => a.friends).element(2, f => f.friend).toString(), "Friends.Element2.Friend");
+    assert.equal(ArtistEntity.token(q(a => a.friends)).all(q(f => f.friend)).toString(), "Friends.All.Friend");
+    assert.equal(ArtistEntity.token(q(a => a.friends)).notAny(q(f => f.friend)).toString(), "Friends.NotAny.Friend");
+    assert.equal(ArtistEntity.token(q(a => a.friends)).notAll(q(f => f.friend)).toString(), "Friends.NotAll.Friend");
+    assert.equal(ArtistEntity.token(q(a => a.friends)).element(1, q(f => f.friend)).toString(), "Friends.Element.Friend");
+    assert.equal(ArtistEntity.token(q(a => a.friends)).element(2, q(f => f.friend)).toString(), "Friends.Element2.Friend");
   });
 
   test("token(a => a.mixin(M).field) extracts the mixin step from the Quoted expression tree", () => {
     // Exercises getLambdaMembers' `.mixin(ctor)` ExCall handling: [Mixin CorruptMixin, Member corrupt].
-    assert.equal(NoteWithDateEntity.token(a => a.mixin(CorruptMixin).corrupt).toString(), "CorruptMixin.Corrupt");
+    assert.equal(NoteWithDateEntity.token(q(a => a.mixin(CorruptMixin).corrupt)).toString(), "CorruptMixin.Corrupt");
   });
 
   test("findOptions(token => ...) roots queryName at the type and builds the options", () => {
     const fo = ArtistEntity.findOptions(token => ({
-      filterOptions: [token(a => a.name).filter("EqualTo", "AC/DC")],
-      orderOptions: [token(a => a.name).order("Ascending")],
-      columnOptions: [token(a => a.id), token(a => a.name).column("The name")],
+      filterOptions: [token(q(a => a.name)).filter("EqualTo", "AC/DC")],
+      orderOptions: [token(q(a => a.name)).order("Ascending")],
+      columnOptions: [token(q(a => a.id)), token(q(a => a.name)).column("The name")],
     }));
 
     assert.equal(fo.queryName, ArtistEntity);

@@ -23,9 +23,9 @@ describe.skipIf(!hasDb || !isPostgres)("VectorSearchTest_Postgres", () => {
     test("Distance", async () => {
         const v1 = new Vector([1, 0, 0]);
         const v2 = new Vector([0, 1, 0]);
-        const cosine = await table(NoteWithDateEntity).map(n => PgVectorSearch.distance("Cosine", v1, v2)).first();
-        const l2 = await table(NoteWithDateEntity).map(n => PgVectorSearch.distance("L2", v1, v2)).first();
-        const innerProduct = await table(NoteWithDateEntity).map(n => PgVectorSearch.distance("InnerProduct", v1, v2)).first();
+        const cosine = await table(NoteWithDateEntity).map(q(n => PgVectorSearch.distance("Cosine", v1, v2))).first();
+        const l2 = await table(NoteWithDateEntity).map(q(n => PgVectorSearch.distance("L2", v1, v2))).first();
+        const innerProduct = await table(NoteWithDateEntity).map(q(n => PgVectorSearch.distance("InnerProduct", v1, v2))).first();
         assert.ok(cosine > 0, "cosine distance of orthogonal vectors > 0");
         assert.ok(l2 > 0, "L2 distance of orthogonal vectors > 0");
         assert.ok(Math.abs(innerProduct) < 1e-4, `inner product of orthogonal vectors ≈ 0 (got ${innerProduct})`);
@@ -33,7 +33,7 @@ describe.skipIf(!hasDb || !isPostgres)("VectorSearchTest_Postgres", () => {
 
     test("Normalize", async () => {
         const v = new Vector([2, 3, 6]); // L2 norm 7 → [0.286, 0.429, 0.857]
-        const normalizedText = await table(NoteWithDateEntity).map(n => PgVectorSearch.normalize(v)).first();
+        const normalizedText = await table(NoteWithDateEntity).map(q(n => PgVectorSearch.normalize(v))).first();
         const normalized = Vector.parse(String(normalizedText));
         assert.equal(normalized.dimensions, 3);
         for (const a of normalized.values)
@@ -52,16 +52,16 @@ describe.skipIf(!hasDb || !isPostgres)("VectorSearchTest_Postgres", () => {
         await seed("vt-C", [0.9, 0.1, 0]);    // close to the query
         await seed("vt-B", [0, 1, 0]);        // orthogonal to the query
 
-        const q = pad768([1, 0, 0]);
+        const qry = pad768([1, 0, 0]);
         const ordered = await table(SimplePassageEntity)
-            .orderBy(a => PgVectorSearch.distance("Cosine", a.embedding!, q))
-            .map(a => a.chunk)
+            .orderBy(q(a => PgVectorSearch.distance("Cosine", a.embedding!, qry)))
+            .map(q(a => a.chunk))
             .toArray();
         const mine = ordered.filter(ch => ch === "vt-A" || ch === "vt-B" || ch === "vt-C");
         assert.deepEqual(mine, ["vt-A", "vt-C", "vt-B"], "closest (identical) first, orthogonal last");
 
         // Read-path materialization: the vector column comes back as a Vector, not raw `[…]` text.
-        const readA = await table(SimplePassageEntity).filter(a => a.chunk == "vt-A").map(a => a.embedding).firstOrNull();
+        const readA = await table(SimplePassageEntity).filter(q(a => a.chunk == "vt-A")).map(q(a => a.embedding)).firstOrNull();
         assert.ok(readA instanceof Vector, "embedding materialised as a Vector");
         assert.equal(readA.dimensions, 768);
         assert.equal(readA.values[0], 1);

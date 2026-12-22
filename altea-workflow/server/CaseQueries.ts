@@ -38,120 +38,120 @@ export namespace CaseQueries {
     // ---- CaseActivity ------------------------------------------------------------------------------------
 
     export function notifications(ca: CaseActivityEntity): IQuery<CaseNotificationEntity> {
-        return table(CaseNotificationEntity).filter(a => a.caseActivity.is(ca));
+        return table(CaseNotificationEntity).filter(q(a => a.caseActivity.is(ca)));
     }
 
     export function executedTimers(ca: CaseActivityEntity): IQuery<CaseActivityExecutedTimerEntity> {
-        return table(CaseActivityExecutedTimerEntity).filter(a => a.caseActivity.is(ca));
+        return table(CaseActivityExecutedTimerEntity).filter(q(a => a.caseActivity.is(ca)));
     }
 
     export function lastExecutedTimer(ca: CaseActivityEntity, we: Lite<WorkflowEventEntity>):
         Promise<CaseActivityExecutedTimerEntity | null> {
-        return executedTimers(ca).filter(a => a.boundaryEvent.is(we))
-            .orderByDescending(a => a.creationDate).firstOrNull();
+        return executedTimers(ca).filter(q(a => a.boundaryEvent.is(we)))
+            .orderByDescending(q(a => a.creationDate)).firstOrNull();
     }
 
     export function nextActivities(ca: CaseActivityEntity): IQuery<CaseActivityEntity> {
-        return table(CaseActivityEntity).filter(a => a.previous!.is(ca));
+        return table(CaseActivityEntity).filter(q(a => a.previous!.is(ca)));
     }
 
     // ---- Case --------------------------------------------------------------------------------------------
 
     export function caseActivities(c: CaseEntity): IQuery<CaseActivityEntity> {
-        return table(CaseActivityEntity).filter(a => a.case.is(c));
+        return table(CaseActivityEntity).filter(q(a => a.case.is(c)));
     }
 
     export function tags(c: CaseEntity): IQuery<CaseTagEntity> {
-        return table(CaseTagEntity).filter(a => a.case.is(c));
+        return table(CaseTagEntity).filter(q(a => a.case.is(c)));
     }
 
     export function subCases(c: CaseEntity): IQuery<CaseEntity> {
-        return table(CaseEntity).filter(sc => sc.parentCase!.is(c));
+        return table(CaseEntity).filter(q(sc => sc.parentCase!.is(c)));
     }
 
     /** The activity of the PARENT case that spawned this one. */
     export function decompositionSurrogateActivity(c: CaseEntity): Promise<CaseActivityEntity> {
-        return caseActivities(c).orderBy(ca => ca.startDate).map(a => a.previous!.entity).first();
+        return caseActivities(c).orderBy(q(ca => ca.startDate)).map(q(a => a.previous!.entity)).first();
     }
 
     // ---- Workflow ----------------------------------------------------------------------------------------
 
     export function cases(wf: WorkflowEntity): IQuery<CaseEntity> {
-        return table(CaseEntity).filter(a => a.workflow.is(wf));
+        return table(CaseEntity).filter(q(a => a.workflow.is(wf)));
     }
 
     export function workflowPools(wf: WorkflowEntity): IQuery<WorkflowPoolEntity> {
-        return table(WorkflowPoolEntity).filter(a => a.workflow.is(wf));
+        return table(WorkflowPoolEntity).filter(q(a => a.workflow.is(wf)));
     }
 
     export function workflowLanes(wf: WorkflowEntity): IQuery<WorkflowLaneEntity> {
-        return table(WorkflowLaneEntity).filter(a => a.pool.workflow.is(wf));
+        return table(WorkflowLaneEntity).filter(q(a => a.pool.workflow.is(wf)));
     }
 
     /** `WorkflowPoolEntity.workflowLanes` — the lanes of ONE pool. */
     export function poolLanes(pool: WorkflowPoolEntity): IQuery<WorkflowLaneEntity> {
-        return table(WorkflowLaneEntity).filter(a => a.pool.is(pool));
+        return table(WorkflowLaneEntity).filter(q(a => a.pool.is(pool)));
     }
 
     /** `WorkflowPoolEntity.workflowConnections` — the connections INSIDE one pool. */
     export function poolConnections(pool: WorkflowPoolEntity): IQuery<WorkflowConnectionEntity> {
         return table(WorkflowConnectionEntity)
-            .filter(a => a.from.lane.pool.is(pool) && a.to.lane.pool.is(pool));
+            .filter(q(a => a.from.lane.pool.is(pool) && a.to.lane.pool.is(pool)));
     }
 
     export function workflowActivities(wf: WorkflowEntity): IQuery<WorkflowActivityEntity> {
-        return table(WorkflowActivityEntity).filter(a => a.lane.pool.workflow.is(wf));
+        return table(WorkflowActivityEntity).filter(q(a => a.lane.pool.workflow.is(wf)));
     }
 
     export function workflowEvents(wf: WorkflowEntity): IQuery<WorkflowEventEntity> {
-        return table(WorkflowEventEntity).filter(a => a.lane.pool.workflow.is(wf));
+        return table(WorkflowEventEntity).filter(q(a => a.lane.pool.workflow.is(wf)));
     }
 
     export function workflowGateways(wf: WorkflowEntity): IQuery<WorkflowGatewayEntity> {
-        return table(WorkflowGatewayEntity).filter(a => a.lane.pool.workflow.is(wf));
+        return table(WorkflowGatewayEntity).filter(q(a => a.lane.pool.workflow.is(wf)));
     }
 
     export function workflowConnections(wf: WorkflowEntity): IQuery<WorkflowConnectionEntity> {
         return table(WorkflowConnectionEntity)
-            .filter(a => a.from.lane.pool.workflow.is(wf) && a.to.lane.pool.workflow.is(wf));
+            .filter(q(a => a.from.lane.pool.workflow.is(wf) && a.to.lane.pool.workflow.is(wf)));
     }
 
     // ---- Nodes -------------------------------------------------------------------------------------------
 
     export function nodeCaseActivities(node: WorkflowActivityEntity | WorkflowEventEntity):
         IQuery<CaseActivityEntity> {
-        return table(CaseActivityEntity).filter(a => a.workflowActivity.is(node));
+        return table(CaseActivityEntity).filter(q(a => a.workflowActivity.is(node)));
     }
 
     export function averageDuration(node: WorkflowActivityEntity | WorkflowEventEntity):
         Promise<number | null> {
-        return nodeCaseActivities(node).avg(a => a.duration);
+        return nodeCaseActivities(node).avg(q(a => a.duration));
     }
 
     export function nextConnections(node: WorkflowActivityEntity | WorkflowEventEntity | WorkflowGatewayEntity):
         IQuery<WorkflowConnectionEntity> {
-        return table(WorkflowConnectionEntity).filter(a => a.from.is(node));
+        return table(WorkflowConnectionEntity).filter(q(a => a.from.is(node)));
     }
 
     export function previousConnections(
         node: WorkflowActivityEntity | WorkflowEventEntity | WorkflowGatewayEntity):
         IQuery<WorkflowConnectionEntity> {
-        return table(WorkflowConnectionEntity).filter(a => a.to.is(node));
+        return table(WorkflowConnectionEntity).filter(q(a => a.to.is(node)));
     }
 
     // ---- WorkflowEventTask -------------------------------------------------------------------------------
 
     export function workflowEventTask(we: WorkflowEventEntity): Promise<WorkflowEventTaskEntity | null> {
-        return table(WorkflowEventTaskEntity).singleOrNull(et => et.event.is(we));
+        return table(WorkflowEventTaskEntity).singleOrNull(q(et => et.event.is(we)));
     }
 
     export function scheduledTask(we: WorkflowEventEntity): Promise<ScheduledTaskEntity | null> {
         return table(ScheduledTaskEntity)
-            .singleOrNull(st => (st.task as WorkflowEventTaskEntity).event.is(we));
+            .singleOrNull(q(st => (st.task as WorkflowEventTaskEntity).event.is(we)));
     }
 
     export function conditionResults(task: WorkflowEventTaskEntity):
         IQuery<WorkflowEventTaskConditionResultEntity> {
-        return table(WorkflowEventTaskConditionResultEntity).filter(a => a.workflowEventTask!.is(task));
+        return table(WorkflowEventTaskConditionResultEntity).filter(q(a => a.workflowEventTask!.is(task)));
     }
 }

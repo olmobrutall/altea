@@ -13,9 +13,9 @@ export namespace TokenMigrationClient {
         cb.configure(TokenMigrationEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.versionNumber),
-                    token(a => a.comment),
+                    token(q(a => a.id)),
+                    token(q(a => a.versionNumber)),
+                    token(q(a => a.comment)),
                 ],
             }));
     }

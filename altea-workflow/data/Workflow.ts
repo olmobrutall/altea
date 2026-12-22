@@ -228,7 +228,7 @@ export class WorkflowReplacementModel extends ModelEntity {
     newTasks: NewTasksEmbedded[];
 
     toString(): string {
-        return WorkflowReplacementModel.nicePropertyName(a => a.replacements) + ": " + this.replacements.length;
+        return WorkflowReplacementModel.nicePropertyName(q(a => a.replacements)) + ": " + this.replacements.length;
     }
 }
 

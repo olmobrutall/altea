@@ -311,7 +311,7 @@ export namespace ToolbarSwitcherOperation {
 
 // A Divider carries none of the four; the other types are checked per member above.
 export const toolbarElementStates = new StateValidator(ToolbarElementBaseEntity,
-    e => e.type,                       "content", "url", "iconName", "label")
+    q(e => e.type),                       "content", "url", "iconName", "label")
     .add(ToolbarElementType.Divider,     false,     false, false,      false  )
     .add(ToolbarElementType.Header,      null,      null,  null,       null   )
     .add(ToolbarElementType.Item,        null,      null,  null,       null   )

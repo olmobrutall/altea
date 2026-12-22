@@ -25,15 +25,15 @@ describe.skipIf(!hasDb)("InDbTest", () => {
     beforeAll(async () => { await start(); });
 
     // private static ArtistEntity GetFemale() => Database.Query<ArtistEntity>().Where(a => a.Sex == Sex.Female).Single();
-    const getFemale = () => table(ArtistEntity).filter(a => a.sex == Sex.Female).single();
+    const getFemale = () => table(ArtistEntity).filter(q(a => a.sex == Sex.Female)).single();
 
     // var female = GetFemale();
     // Assert.Equal(Sex.Female, female.InDB().Select(a => a.Sex).Single());
     // Assert.Equal(Sex.Female, female.ToLite().InDB().Select(a => a.Sex).Single());
     test("InDbTestSimple", async () => {
         const female = await getFemale();
-        assert.equal(Sex.Female, await female.inDB().map(a => a.sex).single());
-        assert.equal(Sex.Female, await female.toLite().inDB().map(a => a.sex).single());
+        assert.equal(Sex.Female, await female.inDB().map(q(a => a.sex)).single());
+        assert.equal(Sex.Female, await female.toLite().inDB().map(q(a => a.sex)).single());
     });
 
     // var female = GetFemale();
@@ -41,9 +41,9 @@ describe.skipIf(!hasDb)("InDbTest", () => {
     // friends = female.ToLite().InDB().Select(a => a.Friends.ToList()).Single();
     test("InDbTestSimpleList", async () => {
         const female = await getFemale();
-        let friends = await female.inDB().map(a => a.friends).single();
+        let friends = await female.inDB().map(q(a => a.friends)).single();
         assert.ok(Array.isArray(friends));
-        friends = await female.toLite().inDB().map(a => a.friends).single();
+        friends = await female.toLite().inDB().map(q(a => a.friends)).single();
         assert.ok(Array.isArray(friends));
     });
 
@@ -52,8 +52,8 @@ describe.skipIf(!hasDb)("InDbTest", () => {
     // Assert.Equal(Sex.Female, female.ToLite().InDB(a => a.Sex));
     test("InDbTestSelector", async () => {
         const female = await getFemale();
-        assert.equal(Sex.Female, await female.inDB(a => a.sex));
-        assert.equal(Sex.Female, await female.toLite().inDB(a => a.sex));
+        assert.equal(Sex.Female, await female.inDB(q(a => a.sex)));
+        assert.equal(Sex.Female, await female.toLite().inDB(q(a => a.sex)));
     });
 
     // var female = GetFemale();
@@ -61,9 +61,9 @@ describe.skipIf(!hasDb)("InDbTest", () => {
     // friends = female.ToLite().InDB(a => a.Friends.ToList());
     test("InDbTestSelectosList", async () => {
         const female = await getFemale();
-        let friends = await female.inDB(a => a.friends);
+        let friends = await female.inDB(q(a => a.friends));
         assert.ok(Array.isArray(friends));
-        friends = await female.toLite().inDB(a => a.friends);
+        friends = await female.toLite().inDB(q(a => a.friends));
         assert.ok(Array.isArray(friends));
     });
 
@@ -75,11 +75,11 @@ describe.skipIf(!hasDb)("InDbTest", () => {
     test("InDbQueryTestSimple", async () => {
         const female = await getFemale();
         let list = await table(ArtistEntity)
-            .filter(a => a.sex != female.inDB().map(a2 => a2.sex).single().$v)
+            .filter(q(a => a.sex != female.inDB().map(q(a2 => a2.sex)).single().$v))
             .toArray();
         assert.ok(list.length > 0);
         list = await table(ArtistEntity)
-            .filter(a => a.sex != female.toLite().inDB().map(a2 => a2.sex).single().$v)
+            .filter(q(a => a.sex != female.toLite().inDB().map(q(a2 => a2.sex)).single().$v))
             .toArray();
         assert.ok(list.length > 0);
     });
@@ -92,11 +92,11 @@ describe.skipIf(!hasDb)("InDbTest", () => {
     test("InDbQueryTestSimpleList", async () => {
         const female = await getFemale();
         let list = await table(ArtistEntity)
-            .filter(a => female.inDB().map(a2 => a2.friends).single().$v.some(f => f.friend.is(a.toLite())))
+            .filter(q(a => female.inDB().map(q(a2 => a2.friends)).single().$v.some(f => f.friend.is(a.toLite()))))
             .toArray();
         assert.ok(list.length > 0);
         list = await table(ArtistEntity)
-            .filter(a => female.toLite().inDB().map(a2 => a2.friends).single().$v.some(f => f.friend.is(a.toLite())))
+            .filter(q(a => female.toLite().inDB().map(q(a2 => a2.friends)).single().$v.some(f => f.friend.is(a.toLite()))))
             .toArray();
         assert.ok(list.length > 0);
     });
@@ -109,11 +109,11 @@ describe.skipIf(!hasDb)("InDbTest", () => {
     test("InDbQueryTestSimpleSelector", async () => {
         const female = await getFemale();
         let list = await table(ArtistEntity)
-            .filter(a => a.sex != female.inDB(a2 => a2.sex))
+            .filter(q(a => a.sex != female.inDB(q(a2 => a2.sex))))
             .toArray();
         assert.ok(list.length > 0);
         list = await table(ArtistEntity)
-            .filter(a => a.sex != female.toLite().inDB(a2 => a2.sex))
+            .filter(q(a => a.sex != female.toLite().inDB(q(a2 => a2.sex))))
             .toArray();
         assert.ok(list.length > 0);
     });
@@ -126,11 +126,11 @@ describe.skipIf(!hasDb)("InDbTest", () => {
     test("InDbQueryTestSimpleListSelector", async () => {
         const female = await getFemale();
         let list = await table(ArtistEntity)
-            .filter(a => female.inDB(a2 => a2.friends).some(f => f.friend.is(a.toLite())))
+            .filter(q(a => female.inDB(q(a2 => a2.friends)).some(f => f.friend.is(a.toLite()))))
             .toArray();
         assert.ok(list.length > 0);
         list = await table(ArtistEntity)
-            .filter(a => female.toLite().inDB(a2 => a2.friends).some(f => f.friend.is(a.toLite())))
+            .filter(q(a => female.toLite().inDB(q(a2 => a2.friends)).some(f => f.friend.is(a.toLite()))))
             .toArray();
         assert.ok(list.length > 0);
     });
@@ -139,8 +139,8 @@ describe.skipIf(!hasDb)("InDbTest", () => {
     //                       select new { MaxAlbum = a.InDB(ar => ar.IsMale) }).ToList();
     test("SelectManyInDB", async () => {
         const artistsInBands = await table(BandEntity)
-            .flatMap(b => b.members)
-            .map(a => ({ name: a.member.name, isMale: a.member.inDB(ar => ar.isMale()) }))
+            .flatMap(q(b => b.members))
+            .map(q(a => ({ name: a.member.name, isMale: a.member.inDB(q(ar => ar.isMale())) })))
             .toArray();
         assert.ok(artistsInBands.length > 0);
         assert.ok(artistsInBands.every(x => typeof x.isMale === "boolean"));

@@ -637,8 +637,8 @@ export class PoolBuilder {
                 if (!sameNode(newFrom, osf.entity.from) || !sameNode(newTo, osf.entity.to)) {
                     // A set-based UPDATE, not a save: the endpoints must be re-pointed WITHOUT running the
                     // Save operation, which would validate against a graph that is only half-applied.
-                    await table(WorkflowConnectionEntity).filter(a => a.id === osf.entity.id)
-                        .executeUpdate(() => ({ from: newFrom!, to: newTo! }));
+                    await table(WorkflowConnectionEntity).filter(q(a => a.id === osf.entity.id))
+                        .executeUpdate(q(() => ({ from: newFrom!, to: newTo! })));
                     osf.entity.from = newFrom!;
                     osf.entity.to = newTo!;
                     cleanModified(osf.entity);
@@ -777,15 +777,15 @@ export class WorkflowBuilder {
             // has not been quoted", so the builder queries — see port/Workflow.md.
             : await Promise.all([
                 table(WorkflowConnectionEntity)
-                    .filter(a => a.from.lane.pool.workflow.is(wf) && a.to.lane.pool.workflow.is(wf)).toArray(),
-                table(WorkflowEventEntity).filter(a => a.lane.pool.workflow.is(wf)).toArray(),
-                table(WorkflowActivityEntity).filter(a => a.lane.pool.workflow.is(wf)).toArray(),
-                table(WorkflowGatewayEntity).filter(a => a.lane.pool.workflow.is(wf)).toArray(),
-                table(WorkflowPoolEntity).filter(a => a.workflow.is(wf)).toArray(),
+                    .filter(q(a => a.from.lane.pool.workflow.is(wf) && a.to.lane.pool.workflow.is(wf))).toArray(),
+                table(WorkflowEventEntity).filter(q(a => a.lane.pool.workflow.is(wf))).toArray(),
+                table(WorkflowActivityEntity).filter(q(a => a.lane.pool.workflow.is(wf))).toArray(),
+                table(WorkflowGatewayEntity).filter(q(a => a.lane.pool.workflow.is(wf))).toArray(),
+                table(WorkflowPoolEntity).filter(q(a => a.workflow.is(wf))).toArray(),
             ]);
 
         const lanes = wf.isNew ? [] as WorkflowLaneEntity[]
-            : await table(WorkflowLaneEntity).filter(l => l.pool.workflow.is(wf)).toArray();
+            : await table(WorkflowLaneEntity).filter(q(l => l.pool.workflow.is(wf))).toArray();
 
         // The boundary-timer list is not persisted (see data/WorkflowNodes.ts), so fill it here too.
         const activityByKey = new Map(activities.map(a => [a.toLite().key(), a]));
@@ -1081,8 +1081,8 @@ export class WorkflowBuilder {
 
     /** The whole workflow: connections, nodes, lanes, pools, cases. */
     async deleteAll(): Promise<void> {
-        await table(WorkflowConnectionEntity).filter(a => a.from.lane.pool.workflow.is(this.workflow)).executeDelete();
-        await table(WorkflowConnectionEntity).filter(a => a.to.lane.pool.workflow.is(this.workflow)).executeDelete();
+        await table(WorkflowConnectionEntity).filter(q(a => a.from.lane.pool.workflow.is(this.workflow))).executeDelete();
+        await table(WorkflowConnectionEntity).filter(q(a => a.to.lane.pool.workflow.is(this.workflow))).executeDelete();
 
         for (const pb of this.pools.values())
             await pb.deleteAll(null);
@@ -1331,7 +1331,7 @@ function gatewayTypeOf(elementName: string): WorkflowGatewayType {
 async function findFreeCopyName(name: string): Promise<string> {
     for (let i = 0; i < 1000; i++) {
         const candidate = `Copy${i === 0 ? "" : ` (${i})`} of ${name}`;
-        if (!await table(WorkflowEntity).some(w => w.name === candidate))
+        if (!await table(WorkflowEntity).some(q(w => w.name === candidate)))
             return candidate;
     }
     throw new Error("Impossible to find a free name for a copy of " + name);

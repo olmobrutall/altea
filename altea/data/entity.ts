@@ -191,12 +191,9 @@ export abstract class BaseEntity {
      * `city`, the same one the line inside the address renders. A label is keyed by (declaring type,
      * member); only an authorization RULE is keyed by the owner-rooted route (see TypeMetadata.routes).
      *
-     * Two constraints, both inherent to the quote-transformer:
-     *  - the LAMBDA overload requires an INLINE lambda; the transformer only emits the `__quoted`
-     *    expression tree for a lambda written at a `Quoted<...>`-typed parameter, and there is no
-     *    toString() fallback (see data/lambdaMembers), so a stored function reference throws.
-     *  - the transformer does NOT rewrite lambdas in JSX ATTRIBUTE positions. Inside JSX, pass the route
-     *    as a STRING (the second overload) — `OrderEntity.nicePropertyName("orderNumber")`.
+     * The LAMBDA overload takes a lambda written in place inside `q(…)`: the quote-transformer emits the
+     * `__quoted` expression tree for that and for nothing else, and there is no toString() fallback (see
+     * data/lambdaMembers).
      * The lambda overload is declared FIRST so it wins contextual typing for the inline form (a
      * string-first ordering makes `a` implicitly `any` and silently defeats the member check).
      */

@@ -157,7 +157,7 @@ export class MoveTreeModel extends ModelEntity {
 
     // Signum's PropertyValidation: a Before/After move needs the sibling it goes next to.
     @validate<MoveTreeModel>(m => (m.insertPlace === InsertPlace.After || m.insertPlace === InsertPlace.Before) && m.sibling == null
-        ? ValidationMessage._0IsNotSet.niceToString(MoveTreeModel.nicePropertyName(a => a.sibling))
+        ? ValidationMessage._0IsNotSet.niceToString(MoveTreeModel.nicePropertyName(q(a => a.sibling)))
         : null)
     @implementedByAll
     sibling: Lite<TreeEntity> | null = null;

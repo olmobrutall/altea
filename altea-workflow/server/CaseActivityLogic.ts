@@ -81,23 +81,23 @@ import { WorkflowScriptRunner } from "./WorkflowScriptRunner";
 // ---- Extension expressions ------------------------------------------------------------------------------
 
 // Signum's settable `CaseActivityLogic.IsForMe` (deputy scenarios) — see CaseActivityLogic.setIsForMe.
-let isForMeExpression: Quoted<(n: CaseNotificationEntity) => boolean> = withQuoted((n: CaseNotificationEntity): boolean =>
+let isForMeExpression: Quoted<(n: CaseNotificationEntity) => boolean> = q((n: CaseNotificationEntity): boolean =>
     n.user.is(UserHolder.currentUserLite() as Lite<UserEntity>));
 
 CaseMainEntity.prototype.caseActivities = withQuoted(function (this: CaseMainEntity): IQuery<CaseActivityEntity> {
-    return table(CaseActivityEntity).filter(a => a.case.mainEntity.is(this));
+    return table(CaseActivityEntity).filter(q(a => a.case.mainEntity.is(this)));
 });
 
 CaseMainEntity.prototype.cases = withQuoted(function (this: CaseMainEntity): IQuery<CaseEntity> {
-    return table(CaseEntity).filter(a => a.mainEntity.is(this));
+    return table(CaseEntity).filter(q(a => a.mainEntity.is(this)));
 });
 
 CaseMainEntity.prototype.lastCaseActivity = withQuoted(function (this: CaseMainEntity): Promise<CaseActivityEntity | null> {
-    return table(CaseActivityEntity).filter(a => a.case.mainEntity.is(this)).orderByDescending(a => a.startDate).firstOrNull();
+    return table(CaseActivityEntity).filter(q(a => a.case.mainEntity.is(this))).orderByDescending(q(a => a.startDate)).firstOrNull();
 });
 
 CaseMainEntity.prototype.currentUserHasNotification = withQuoted(function (this: CaseMainEntity): Promise<boolean> {
-    return table(CaseNotificationEntity).some(cn => cn.caseActivity.entity.case.mainEntity.is(this) && cn.isForMe());
+    return table(CaseNotificationEntity).some(q(cn => cn.caseActivity.entity.case.mainEntity.is(this) && cn.isForMe()));
 });
 
 CaseNotificationEntity.prototype.isForMe = withQuoted(function (this: CaseNotificationEntity): boolean {
@@ -105,19 +105,19 @@ CaseNotificationEntity.prototype.isForMe = withQuoted(function (this: CaseNotifi
 });
 
 CaseActivityEntity.prototype.notifications = withQuoted(function (this: CaseActivityEntity): IQuery<CaseNotificationEntity> {
-    return table(CaseNotificationEntity).filter(a => a.caseActivity.is(this));
+    return table(CaseNotificationEntity).filter(q(a => a.caseActivity.is(this)));
 });
 
 CaseActivityEntity.prototype.executedTimers = withQuoted(function (this: CaseActivityEntity): IQuery<CaseActivityExecutedTimerEntity> {
-    return table(CaseActivityExecutedTimerEntity).filter(a => a.caseActivity.is(this));
+    return table(CaseActivityExecutedTimerEntity).filter(q(a => a.caseActivity.is(this)));
 });
 
 CaseActivityEntity.prototype.lastExecutedTimer = withQuoted(function (this: CaseActivityEntity, we: Lite<WorkflowEventEntity>): Promise<CaseActivityExecutedTimerEntity | null> {
-    return this.executedTimers().filter(a => a.boundaryEvent.is(we)).orderByDescending(a => a.creationDate).firstOrNull();
+    return this.executedTimers().filter(q(a => a.boundaryEvent.is(we))).orderByDescending(q(a => a.creationDate)).firstOrNull();
 });
 
 CaseActivityEntity.prototype.nextActivities = withQuoted(function (this: CaseActivityEntity): IQuery<CaseActivityEntity> {
-    return table(CaseActivityEntity).filter(a => a.previous!.is(this));
+    return table(CaseActivityEntity).filter(q(a => a.previous!.is(this)));
 });
 
 CaseActivityEntity.prototype.workflow = withQuoted(function (this: CaseActivityEntity): WorkflowEntity {
@@ -125,39 +125,39 @@ CaseActivityEntity.prototype.workflow = withQuoted(function (this: CaseActivityE
 });
 
 CaseEntity.prototype.caseActivities = withQuoted(function (this: CaseEntity): IQuery<CaseActivityEntity> {
-    return table(CaseActivityEntity).filter(a => a.case.is(this));
+    return table(CaseActivityEntity).filter(q(a => a.case.is(this)));
 });
 
 CaseEntity.prototype.tags = withQuoted(function (this: CaseEntity): IQuery<CaseTagEntity> {
-    return table(CaseTagEntity).filter(a => a.case.is(this));
+    return table(CaseTagEntity).filter(q(a => a.case.is(this)));
 });
 
 CaseEntity.prototype.subCases = withQuoted(function (this: CaseEntity): IQuery<CaseEntity> {
-    return table(CaseEntity).filter(c => c.parentCase!.is(this));
+    return table(CaseEntity).filter(q(c => c.parentCase!.is(this)));
 });
 
 CaseEntity.prototype.decompositionSurrogateActivity = withQuoted(function (this: CaseEntity): Promise<CaseActivityEntity> {
-    return this.caseActivities().orderBy(ca => ca.startDate).map(a => a.previous!.entity).first();
+    return this.caseActivities().orderBy(q(ca => ca.startDate)).map(q(a => a.previous!.entity)).first();
 });
 
 WorkflowEntity.prototype.cases = withQuoted(function (this: WorkflowEntity): IQuery<CaseEntity> {
-    return table(CaseEntity).filter(a => a.workflow.is(this));
+    return table(CaseEntity).filter(q(a => a.workflow.is(this)));
 });
 
 WorkflowActivityEntity.prototype.caseActivities = withQuoted(function (this: WorkflowActivityEntity): IQuery<CaseActivityEntity> {
-    return table(CaseActivityEntity).filter(a => a.workflowActivity.is(this));
+    return table(CaseActivityEntity).filter(q(a => a.workflowActivity.is(this)));
 });
 
 WorkflowActivityEntity.prototype.averageDuration = withQuoted(function (this: WorkflowActivityEntity): Promise<number | null> {
-    return this.caseActivities().avg(a => a.duration);
+    return this.caseActivities().avg(q(a => a.duration));
 });
 
 WorkflowEventEntity.prototype.caseActivities = withQuoted(function (this: WorkflowEventEntity): IQuery<CaseActivityEntity> {
-    return table(CaseActivityEntity).filter(a => a.workflowActivity.is(this));
+    return table(CaseActivityEntity).filter(q(a => a.workflowActivity.is(this)));
 });
 
 WorkflowEventEntity.prototype.averageDuration = withQuoted(function (this: WorkflowEventEntity): Promise<number | null> {
-    return this.caseActivities().avg(a => a.duration);
+    return this.caseActivities().avg(q(a => a.duration));
 });
 
 // ---- Options per main-entity type -----------------------------------------------------------------------
@@ -213,7 +213,7 @@ export namespace CaseActivityLogic {
 
         sb.include(CaseEntity)
             .withOperations(registerCaseOperations)
-            .withExpressionFrom(WorkflowEntity, w => w.cases())
+            .withExpressionFrom(WorkflowEntity, q(w => w.cases()))
             .withQuery();
 
         sb.include(CaseTagTypeEntity)
@@ -221,38 +221,38 @@ export namespace CaseActivityLogic {
             .withQuery();
 
         sb.include(CaseTagEntity)
-            .withExpressionFrom(CaseEntity, ce => ce.tags())
+            .withExpressionFrom(CaseEntity, q(ce => ce.tags()))
             .withQuery();
 
         sb.include(CaseActivityEntity)
-            .withStateMachine(ca => ca.state(), registerCaseActivityOperations)
-            .withExpressionFrom(WorkflowActivityEntity, c => c.caseActivities())
-            .withExpressionFrom(WorkflowEventEntity, c => c.caseActivities())
-            .withExpressionFrom(CaseEntity, c => c.caseActivities())
-            .withExpressionFrom(CaseActivityEntity, c => c.nextActivities())
+            .withStateMachine(q(ca => ca.state()), registerCaseActivityOperations)
+            .withExpressionFrom(WorkflowActivityEntity, q(c => c.caseActivities()))
+            .withExpressionFrom(WorkflowEventEntity, q(c => c.caseActivities()))
+            .withExpressionFrom(CaseEntity, q(c => c.caseActivities()))
+            .withExpressionFrom(CaseActivityEntity, q(c => c.nextActivities()))
             .withQuery();
 
         sb.include(CaseActivityExecutedTimerEntity)
-            .withExpressionFrom(CaseActivityEntity, ca => ca.executedTimers())
+            .withExpressionFrom(CaseActivityEntity, q(ca => ca.executedTimers()))
             .withQuery();
 
         sb.include(CaseNotificationEntity)
             .withOperations(registerCaseNotificationOperations)
-            .withExpressionFrom(CaseActivityEntity, c => c.notifications())
+            .withExpressionFrom(CaseActivityEntity, q(c => c.notifications()))
             .withQuery();
 
-        QueryLogic.expressions.register(WorkflowActivityEntity, (a: WorkflowActivityEntity) => a.averageDuration(),
+        QueryLogic.expressions.register(WorkflowActivityEntity, q((a: WorkflowActivityEntity) => a.averageDuration()),
             WorkflowActivityMessage.AverageDuration);
-        QueryLogic.expressions.register(CaseEntity, (c: CaseEntity) => c.decompositionSurrogateActivity());
+        QueryLogic.expressions.register(CaseEntity, q((c: CaseEntity) => c.decompositionSurrogateActivity()));
 
         // Registered on the abstract base, so `Case.MainEntity` and every main-entity type offer them.
-        QueryLogic.expressions.register(CaseMainEntity, (e: CaseMainEntity) => e.caseActivities(),
+        QueryLogic.expressions.register(CaseMainEntity, q((e: CaseMainEntity) => e.caseActivities()),
             { niceName: () => CaseActivityEntity.nicePluralName() });
-        QueryLogic.expressions.register(CaseMainEntity, (e: CaseMainEntity) => e.cases(),
+        QueryLogic.expressions.register(CaseMainEntity, q((e: CaseMainEntity) => e.cases()),
             { niceName: () => CaseEntity.nicePluralName() });
-        QueryLogic.expressions.register(CaseMainEntity, (e: CaseMainEntity) => e.lastCaseActivity(),
+        QueryLogic.expressions.register(CaseMainEntity, q((e: CaseMainEntity) => e.lastCaseActivity()),
             CaseActivityMessage.LastCaseActivity);
-        QueryLogic.expressions.register(CaseMainEntity, (e: CaseMainEntity) => e.currentUserHasNotification(),
+        QueryLogic.expressions.register(CaseMainEntity, q((e: CaseMainEntity) => e.currentUserHasNotification()),
             CaseActivityMessage.CurrentUserHasNotification);
 
         // A script activity's row is what the runner picks up, so a fresh one must wake it (Signum hooks the
@@ -284,12 +284,12 @@ export namespace CaseActivityLogic {
         WorkflowLogic.hasConstructor = typeName => options.get(typeName)?.constructor != null;
 
         WorkflowLogic.workflowHasPendingActivities = async w =>
-            await table(CaseActivityEntity).some(ca => ca.case.workflow.is(w) && ca.doneDate == null);
+            await table(CaseActivityEntity).some(q(ca => ca.case.workflow.is(w) && ca.doneDate == null));
 
         WorkflowLogic.workflowUsedAsSubWorkflow = async w => {
             const parents = await table(CaseEntity)
-                .filter(c => c.workflow.is(w) && c.parentCase != null)
-                .map(c => c.parentCase!.entity.workflow.toLite())
+                .filter(q(c => c.workflow.is(w) && c.parentCase != null))
+                .map(q(c => c.parentCase!.entity.workflow.toLite()))
                 .distinct()
                 .toArray();
             return parents;
@@ -329,9 +329,9 @@ export namespace CaseActivityLogic {
      *  InProgress, so colleagues see that somebody is on it. */
     export async function notifyInProgress(mainEntity: CaseMainEntity): Promise<number> {
         return await ExecutionMode.global(() => table(CaseNotificationEntity)
-            .filter(n => n.caseActivity.entity.case.mainEntity.is(mainEntity) && n.caseActivity.entity.doneDate == null)
-            .filter(n => n.isForMe() && (n.state === CaseNotificationState.New || n.state === CaseNotificationState.Opened))
-            .executeUpdate(() => ({ state: CaseNotificationState.InProgress })));
+            .filter(q(n => n.caseActivity.entity.case.mainEntity.is(mainEntity) && n.caseActivity.entity.doneDate == null))
+            .filter(q(n => n.isForMe() && (n.state === CaseNotificationState.New || n.state === CaseNotificationState.Opened)))
+            .executeUpdate(q(() => ({ state: CaseNotificationState.InProgress }))));
     }
 
     // ---- Retrieval for viewing ---------------------------------------------------------------------
@@ -342,8 +342,8 @@ export namespace CaseActivityLogic {
 
         if (ca.doneBy == null)
             await table(CaseNotificationEntity)
-                .filter(n => n.caseActivity.is(ca) && n.isForMe() && n.state === CaseNotificationState.New)
-                .executeUpdate(() => ({ state: CaseNotificationState.Opened }));
+                .filter(q(n => n.caseActivity.is(ca) && n.isForMe() && n.state === CaseNotificationState.New))
+                .executeUpdate(q(() => ({ state: CaseNotificationState.Opened })));
 
         return ca;
     }
@@ -398,7 +398,7 @@ export namespace CaseActivityLogic {
             // (transitively) INHERITS the actor role, then every user in one of them.
             const roles = await AuthLogic.rolesInheritingFrom(actor as Lite<RoleEntity>);
             const keys = roles.map(r => r.id!);
-            return await table(UserEntity).filter(u => keys.includes(u.role.id!)).map(u => u.toLite()).toArray();
+            return await table(UserEntity).filter(q(u => keys.includes(u.role.id!))).map(q(u => u.toLite())).toArray();
         }
 
         return [];
@@ -558,21 +558,21 @@ export namespace CaseActivityLogic {
     export function cancelledCases(c: CaseEntity): IQuery<CaseActivityEntity> {
         const marker = canceledCaseMarker();
         const nice = CaseActivityMessage.CanceledCase.niceToString();
-        return CaseQueries.caseActivities(c).filter(a => a.doneBy != null && a.doneType === DoneType.Jump
-            && (a.doneDecision === marker || a.doneDecision === nice));
+        return CaseQueries.caseActivities(c).filter(q(a => a.doneBy != null && a.doneType === DoneType.Jump
+            && (a.doneDecision === marker || a.doneDecision === nice)));
     }
 
     async function deleteCase(c: CaseEntity): Promise<void> {
         for (const sc of await CaseQueries.subCases(c).toArray())
             await deleteCase(sc);
 
-        await table(CaseNotificationEntity).filter(n => n.caseActivity.entity.case.is(c)).executeDelete();
-        await table(CaseActivityEntity).filter(a => a.case.is(c)).executeDelete();
+        await table(CaseNotificationEntity).filter(q(n => n.caseActivity.entity.case.is(c))).executeDelete();
+        await table(CaseActivityEntity).filter(q(a => a.case.is(c))).executeDelete();
         await c.delete();
     }
 
     async function deleteCasesOfWorkflow(workflow: WorkflowEntity): Promise<void> {
-        for (const c of await table(CaseEntity).filter(a => a.workflow.is(workflow)).toArray())
+        for (const c of await table(CaseEntity).filter(q(a => a.workflow.is(workflow))).toArray())
             await deleteCase(c);
     }
 
@@ -583,8 +583,8 @@ export namespace CaseActivityLogic {
     function registerInboxQuery(): void {
         QueryLogic.queries.register(InboxRowModel, () => new AutoDynamicQueryCore(() => {
             return table(CaseNotificationEntity)
-                .filter(cn => cn.isForMe())
-                .map(cn => InboxRowModel.create({
+                .filter(q(cn => cn.isForMe()))
+                .map(q(cn => InboxRowModel.create({
                     entity: cn.caseActivity,
                     startDate: cn.caseActivity.entity.startDate,
                     workflow: cn.caseActivity.entity.case.workflow.toLite(),
@@ -599,8 +599,8 @@ export namespace CaseActivityLogic {
                         // `.$v` is altea's marker for a NESTED collection projection: it unwraps the eager
                         // method's Promise type, and the provider fills it as a lazy child query.
                         tags: table(CaseTagEntity)
-                            .filter(t => t.case.is(cn.caseActivity.entity.case))
-                            .map(t => t.tagType)
+                            .filter(q(t => t.case.is(cn.caseActivity.entity.case)))
+                            .map(q(t => t.tagType))
                             .toArray().$v,
                     }),
                     mainEntity: cn.caseActivity.entity.case.mainEntity.toLite(),
@@ -609,7 +609,7 @@ export namespace CaseActivityLogic {
                     state: cn.state,
                     actor: cn.actor,
                     user: cn.user,
-                }));
+                })));
         }));
     }
 
@@ -623,16 +623,16 @@ export namespace CaseActivityLogic {
             // MList (`from we in ((WorkflowActivityEntity)ca.WorkflowActivity).BoundaryTimers`), which altea
             // does not have — so it JOINS WorkflowEventEntity on `boundaryOf` instead (the same rows).
             const boundaryCandidates = await table(CaseActivityEntity)
-                .filter(ca => !ca.workflow().hasExpired() && ca.doneDate == null)
-                .flatMap(ca => table(WorkflowEventEntity)
-                    .filter(we => we.boundaryOf!.is(ca.workflowActivity as WorkflowActivityEntity))
-                    .map(we => ({ activity: ca, event: we })))
+                .filter(q(ca => !ca.workflow().hasExpired() && ca.doneDate == null))
+                .flatMap(q(ca => table(WorkflowEventEntity)
+                    .filter(q(we => we.boundaryOf!.is(ca.workflowActivity as WorkflowActivityEntity)))
+                    .map(q(we => ({ activity: ca, event: we })))))
                 .toArray();
 
             const intermediateCandidates = await table(CaseActivityEntity)
-                .filter(ca => !ca.workflow().hasExpired() && ca.doneDate == null)
-                .filter(ca => (ca.workflowActivity as WorkflowEventEntity).type === WorkflowEventType.IntermediateTimer)
-                .map(ca => ({ activity: ca, event: ca.workflowActivity as WorkflowEventEntity }))
+                .filter(q(ca => !ca.workflow().hasExpired() && ca.doneDate == null))
+                .filter(q(ca => (ca.workflowActivity as WorkflowEventEntity).type === WorkflowEventType.IntermediateTimer))
+                .map(q(ca => ({ activity: ca, event: ca.workflowActivity as WorkflowEventEntity })))
                 .toArray();
 
             // The "has this fork timer already fired (and may it fire again)" filter Signum expresses inside
@@ -644,7 +644,7 @@ export namespace CaseActivityLogic {
                 }
                 else if (c.event.type === WorkflowEventType.BoundaryForkTimer) {
                     if (c.event.runRepeatedly || !await CaseQueries.executedTimers(c.activity)
-                        .some(t => t.boundaryEvent.is(c.event)))
+                        .some(q(t => t.boundaryEvent.is(c.event))))
                         usable.push(c);
                 }
             }
@@ -691,7 +691,7 @@ export namespace CaseActivityLogic {
                 throw new Error("The Timeout process has no PackageEntity");
 
             const lines = await table(PackageLineEntity)
-                .filter(l => l.package.is(pkg) && l.finishTime == null)
+                .filter(q(l => l.package.is(pkg) && l.finishTime == null))
                 .toArray();
 
             await ep.forEach(lines, l => String(l.target), async line => {
@@ -706,7 +706,7 @@ export namespace CaseActivityLogic {
     // ---- Case-activity moves (used by the designer) -------------------------------------------------
 
     function caseActivitiesOf(node: IWorkflowNodeEntity): IQuery<CaseActivityEntity> {
-        return table(CaseActivityEntity).filter(a => a.workflowActivity.is(node));
+        return table(CaseActivityEntity).filter(q(a => a.workflowActivity.is(node)));
     }
 
     /** Does this node still hold any case activity? (the XML importer's refusal check) */
@@ -720,7 +720,7 @@ export namespace CaseActivityLogic {
             && (node.type === WorkflowActivityType.DecompositionWorkflow || node.type === WorkflowActivityType.CallWorkflow)) {
             // The subcases go with the decomposition that created them.
             const sub = node.subWorkflow!.workflow;
-            for (const c of await CaseQueries.cases(sub).filter(c => c.parentCase != null).toArray())
+            for (const c of await CaseQueries.cases(sub).filter(q(c => c.parentCase != null)).toArray())
                 await deleteCase(c);
         }
 
@@ -728,15 +728,15 @@ export namespace CaseActivityLogic {
             return;
 
         await table(CaseNotificationEntity)
-            .filter(n => n.caseActivity.entity.workflowActivity.is(node))
+            .filter(q(n => n.caseActivity.entity.workflowActivity.is(node)))
             .executeDelete();
 
         // Re-point the `previous` chain PAST the activities that are about to go.
         await table(CaseActivityEntity)
-            .filter(ca => ca.previous!.entity.workflowActivity.is(node))
-            .executeUpdate(ca => ({ previous: ca.previous!.entity.previous }));
+            .filter(q(ca => ca.previous!.entity.workflowActivity.is(node)))
+            .executeUpdate(q(ca => ({ previous: ca.previous!.entity.previous })));
 
-        const running = await caseActivitiesOf(node).filter(a => a.doneDate == null).toArray();
+        const running = await caseActivitiesOf(node).filter(q(a => a.doneDate == null)).toArray();
         for (const a of running) {
             if (a.previous == null)
                 throw new Error(CaseActivityMessage
@@ -747,17 +747,17 @@ export namespace CaseActivityLogic {
             await Operations.execute(previous, CaseActivityOperation.Undo);
         }
 
-        await table(CaseActivityEntity).filter(a => a.workflowActivity.is(node)).executeDelete();
+        await table(CaseActivityEntity).filter(q(a => a.workflowActivity.is(node))).executeDelete();
     }
 
     /** The replacement half of move-cases-and-delete. */
     async function moveCaseActivities(node: IWorkflowNodeEntity, replacement: IWorkflowNodeEntity): Promise<void> {
-        await table(CaseActivityEntity).filter(a => a.workflowActivity.is(node) && a.doneDate != null)
-            .executeUpdate(() => ({ workflowActivity: replacement }));
+        await table(CaseActivityEntity).filter(q(a => a.workflowActivity.is(node) && a.doneDate != null))
+            .executeUpdate(q(() => ({ workflowActivity: replacement })));
 
-        const running = await caseActivitiesOf(node).filter(a => a.doneDate == null).toArray();
+        const running = await caseActivitiesOf(node).filter(q(a => a.doneDate == null)).toArray();
         for (const a of running) {
-            await table(CaseNotificationEntity).filter(n => n.caseActivity.is(a)).executeDelete();
+            await table(CaseNotificationEntity).filter(q(n => n.caseActivity.is(a))).executeDelete();
             a.workflowActivity = replacement;
             await a.save();
             await insertCaseActivityNotifications(a);
@@ -765,24 +765,24 @@ export namespace CaseActivityLogic {
     }
 
     async function assertCurrentUserHasNotification(ca: CaseActivityEntity): Promise<void> {
-        const any = await CaseQueries.notifications(ca).some(cn => cn.isForMe()
+        const any = await CaseQueries.notifications(ca).some(q(cn => cn.isForMe()
             && (cn.state === CaseNotificationState.New
                 || cn.state === CaseNotificationState.Opened
-                || cn.state === CaseNotificationState.InProgress));
+                || cn.state === CaseNotificationState.InProgress)));
         if (!any)
             throw new Error(CaseActivityMessage.NoNewOrOpenedOrInProgressNotificationsFound.niceToString());
     }
 
     async function isFreshNew(ca: CaseActivityEntity): Promise<boolean> {
         return ca.doneDate == null
-            && await CaseQueries.notifications(ca).every(n => n.state === CaseNotificationState.New);
+            && await CaseQueries.notifications(ca).every(q(n => n.state === CaseNotificationState.New));
     }
 
     async function checkRequiresOpen(ca: CaseActivityEntity): Promise<void> {
         if (!(ca.workflowActivity as WorkflowActivityEntity).requiresOpen)
             return;
 
-        if (!await CaseQueries.notifications(ca).some(cn => cn.isForMe() && cn.state !== CaseNotificationState.New))
+        if (!await CaseQueries.notifications(ca).some(q(cn => cn.isForMe() && cn.state !== CaseNotificationState.New)))
             throw new Error(CaseActivityMessage.TheActivity0RequiresToBeOpened.niceToString(ca.workflowActivity));
     }
 
@@ -801,10 +801,10 @@ export namespace CaseActivityLogic {
         await ca.save();
 
         await ExecutionMode.global(() => table(CaseNotificationEntity)
-            .filter(cn => cn.caseActivity.is(ca))
-            .executeUpdate(cn => ({
+            .filter(q(cn => cn.caseActivity.is(ca)))
+            .executeUpdate(q(cn => ({
                 state: cn.isForMe() ? CaseNotificationState.Done : CaseNotificationState.DoneByOther,
-            })));
+            }))));
     }
 
     // ---- ExecuteStep and friends -------------------------------------------------------------------
@@ -850,7 +850,7 @@ export namespace CaseActivityLogic {
             if (ctx.toActivities.length > 0 || ctx.toIntermediateEvents.length > 0)
                 throw new Error("toActivities and toIntermediateEvents should be empty when finishing");
 
-            if (await CaseQueries.caseActivities(caseEntity).some(a => a.doneDate == null))
+            if (await CaseQueries.caseActivities(caseEntity).some(q(a => a.doneDate == null)))
                 return;
 
             await WorkflowActivityInfo.withScope({ caseActivity: ca, connection: null },
@@ -960,8 +960,8 @@ export namespace CaseActivityLogic {
         // Type conditions may not give access to the parent case, so this runs ungated.
         await ExecutionMode.global(async () => {
             const allFinished = await table(CaseEntity)
-                .filter(cc => cc.parentCase!.is(childCase.parentCase!) && cc.workflow.is(childCase.workflow))
-                .every(a => a.finishDate != null);
+                .filter(q(cc => cc.parentCase!.is(childCase.parentCase!) && cc.workflow.is(childCase.workflow)))
+                .every(q(a => a.finishDate != null));
 
             if (!allFinished)
                 return;
@@ -970,10 +970,10 @@ export namespace CaseActivityLogic {
             if (decompositionCaseActivity.doneDate != null)
                 throw new Error("The DecompositionCaseActivity is already finished");
 
-            const siblings = await table(CaseEntity).filter(c => c.parentCase!.is(childCase.parentCase!)).toArray();
+            const siblings = await table(CaseEntity).filter(q(c => c.parentCase!.is(childCase.parentCase!))).toArray();
             const notes: string[] = [];
             for (const c of siblings) {
-                const last = await CaseQueries.caseActivities(c).orderByDescending(ca => ca.doneDate).firstOrNull();
+                const last = await CaseQueries.caseActivities(c).orderByDescending(q(ca => ca.doneDate)).firstOrNull();
                 if (last != null && (last.note ?? "") !== "")
                     notes.push(`${last.doneBy}: ${last.note}`);
             }
@@ -993,12 +993,12 @@ export namespace CaseActivityLogic {
         // Keyed by ID, not by object: each `nextActivities` call is its own retrieval, so the
         // same row can come back as two instances and an identity Set would loop.
         const following = new Map<string, CaseActivityEntity>();
-        const queue = await CaseQueries.nextActivities(ca).filter(a => a.case.is(caseEntity)).toArray();
+        const queue = await CaseQueries.nextActivities(ca).filter(q(a => a.case.is(caseEntity))).toArray();
         while (queue.length > 0) {
             const cur = queue.shift()!;
             if (!following.has(String(cur.id))) {
                 following.set(String(cur.id), cur);
-                queue.push(...await CaseQueries.nextActivities(cur).filter(a => a.case.is(caseEntity)).toArray());
+                queue.push(...await CaseQueries.nextActivities(cur).filter(q(a => a.case.is(caseEntity))).toArray());
             }
         }
 
@@ -1020,9 +1020,9 @@ export namespace CaseActivityLogic {
         if (isDecomposition) {
             // Only makes sense while a subcase is still open — finishing it is what recomposes.
             const subcasesOpen = await table(CaseActivityEntity)
-                .filter(a => a.previous!.is(ca) && !a.case.is(caseEntity))
-                .map(a => a.case)
-                .some(c => c.finishDate == null);
+                .filter(q(a => a.previous!.is(ca) && !a.case.is(caseEntity)))
+                .map(q(a => a.case))
+                .some(q(c => c.finishDate == null));
 
             if (!subcasesOpen)
                 throw new Error(CaseActivityMessage.ResetToCaseActivityRequiresAnOpenSubCase.niceToString());
@@ -1031,8 +1031,8 @@ export namespace CaseActivityLogic {
         if (following.size > 0) {
             const ids = [...following.values()].map(a => a.id!);
             await table(CaseNotificationEntity)
-                .filter(n => ids.includes(n.caseActivity.id!)).executeDelete();
-            await table(CaseActivityEntity).filter(a => ids.includes(a.id!)).executeDelete();
+                .filter(q(n => ids.includes(n.caseActivity.id!))).executeDelete();
+            await table(CaseActivityEntity).filter(q(a => ids.includes(a.id!))).executeDelete();
         }
 
         caseEntity.finishDate = null;
@@ -1264,8 +1264,8 @@ export namespace CaseActivityLogic {
         visited: Set<IWorkflowNodeEntity>): Promise<BoolBox> {
 
         const lastCaseActivityOf = async (n: IWorkflowNodeEntity): Promise<CaseActivityEntity | null> =>
-            await CaseQueries.caseActivities(ctx.case_).filter(a => a.workflowActivity.is(n))
-                .orderBy(a => a.startDate).lastOrNull();
+            await CaseQueries.caseActivities(ctx.case_).filter(q(a => a.workflowActivity.is(n)))
+                .orderBy(q(a => a.startDate)).lastOrNull();
 
         if (node instanceof WorkflowActivityEntity
             || (node instanceof WorkflowEventEntity && node.type === WorkflowEventType.IntermediateTimer)) {
@@ -1415,7 +1415,7 @@ export namespace CaseActivityLogic {
             execute: async (c, args) => {
                 const avoidRecompose = (args[0] as boolean | undefined) ?? false;
 
-                for (const sc of await CaseQueries.subCases(c).filter(a => a.finishDate == null).toArray()) {
+                for (const sc of await CaseQueries.subCases(c).filter(q(a => a.finishDate == null)).toArray()) {
                     // Signum's EntityCache: a sub-case decomposed over the SAME main entity (an approval step
                     // on the request itself) must cancel that instance, not a second copy it retrieved. The
                     // copy would be cancelled and saved first, leaving `c.mainEntity` with stale ticks — a
@@ -1425,7 +1425,7 @@ export namespace CaseActivityLogic {
                     await Operations.execute(sc, CaseOperation.Cancel, true);
                 }
 
-                const currentActivities = await CaseQueries.caseActivities(c).filter(a => a.doneBy == null).toArray();
+                const currentActivities = await CaseQueries.caseActivities(c).filter(q(a => a.doneBy == null)).toArray();
                 const me = UserHolder.currentUserLite() as Lite<UserEntity> | null;
 
                 for (const ca of currentActivities) {
@@ -1435,7 +1435,7 @@ export namespace CaseActivityLogic {
                     ca.doneDecision = canceledCaseMarker();
                     await ca.save();
 
-                    for (const notification of await table(CaseNotificationEntity).filter(n => n.caseActivity.is(ca)).toArray()) {
+                    for (const notification of await table(CaseNotificationEntity).filter(q(n => n.caseActivity.is(ca))).toArray()) {
                         notification.state = CaseNotificationState.DoneByOther;
                         await notification.save();
                     }
@@ -1467,8 +1467,8 @@ export namespace CaseActivityLogic {
 
                 const cancelled = await cancelledCases(c).toArray();
                 const rejected = await CaseQueries.caseActivities(c)
-                    .filter(a => a.doneBy != null && (a.doneType === DoneType.Next || a.doneType === DoneType.Recompose))
-                    .orderByDescending(a => a.doneDate).top(1).toArray();
+                    .filter(q(a => a.doneBy != null && (a.doneType === DoneType.Next || a.doneType === DoneType.Recompose)))
+                    .orderByDescending(q(a => a.doneDate)).top(1).toArray();
 
                 for (const ca of [...cancelled, ...rejected]) {
                     ca.doneBy = null;
@@ -1477,7 +1477,7 @@ export namespace CaseActivityLogic {
                     ca.doneDecision = null;
                     await ca.save();
 
-                    for (const notification of await table(CaseNotificationEntity).filter(n => n.caseActivity.is(ca)).toArray()) {
+                    for (const notification of await table(CaseNotificationEntity).filter(q(n => n.caseActivity.is(ca))).toArray()) {
                         notification.state = CaseNotificationState.New;
                         await notification.save();
                     }
@@ -1486,7 +1486,7 @@ export namespace CaseActivityLogic {
                 c.finishDate = null;
                 await c.save();
 
-                for (const sc of await CaseQueries.subCases(c).filter(a => a.finishDate != null).toArray())
+                for (const sc of await CaseQueries.subCases(c).filter(q(a => a.finishDate != null)).toArray())
                     await Operations.execute(sc, CaseOperation.Reactivate, true);
             },
         });
@@ -1718,10 +1718,10 @@ export namespace CaseActivityLogic {
             toStates: [CaseActivityState.Pending],
             execute: async ca => {
                 const changed = await table(CaseNotificationEntity)
-                    .filter(cn => cn.caseActivity.is(ca) && cn.isForMe()
+                    .filter(q(cn => cn.caseActivity.is(ca) && cn.isForMe()
                         && (cn.state === CaseNotificationState.InProgress
-                            || cn.state === CaseNotificationState.Opened))
-                    .executeUpdate(() => ({ state: CaseNotificationState.New }));
+                            || cn.state === CaseNotificationState.Opened)))
+                    .executeUpdate(q(() => ({ state: CaseNotificationState.New })));
 
                 if (changed === 0)
                     throw new Error(CaseActivityMessage.NoOpenedOrInProgressNotificationsFound.niceToString());
@@ -1748,10 +1748,10 @@ export namespace CaseActivityLogic {
                 }
 
                 await table(CaseNotificationEntity)
-                    .filter(n => n.caseActivity.entity.previous!.is(ca)).executeDelete();
+                    .filter(q(n => n.caseActivity.entity.previous!.is(ca))).executeDelete();
 
                 const cases = nextActivities.map(a => a.case).filter(c => !c.is(ca.case)).distinctBy(c => String(c.id));
-                await table(CaseActivityEntity).filter(a => a.previous!.is(ca)).executeDelete();
+                await table(CaseActivityEntity).filter(q(a => a.previous!.is(ca))).executeDelete();
 
                 // A decomposition's subcases, now childless, go too.
                 for (const c of cases)
@@ -1762,8 +1762,8 @@ export namespace CaseActivityLogic {
                 if (ca.case.parentCase != null && ca.case.finishDate != null) {
                     const surrogate = await CaseQueries.decompositionSurrogateActivity(ca.case);
                     await table(CaseNotificationEntity)
-                        .filter(n => n.caseActivity.entity.previous!.is(surrogate)).executeDelete();
-                    await table(CaseActivityEntity).filter(a => a.previous!.is(surrogate)).executeDelete();
+                        .filter(q(n => n.caseActivity.entity.previous!.is(surrogate))).executeDelete();
+                    await table(CaseActivityEntity).filter(q(a => a.previous!.is(surrogate))).executeDelete();
 
                     surrogate.doneBy = null;
                     surrogate.doneDate = null;
@@ -1776,8 +1776,8 @@ export namespace CaseActivityLogic {
                 ca.doneDate = null;
                 ca.doneType = null;
                 ca.case.finishDate = null;
-                await table(CaseNotificationEntity).filter(n => n.caseActivity.is(ca))
-                    .executeUpdate(() => ({ state: CaseNotificationState.New }));
+                await table(CaseNotificationEntity).filter(q(n => n.caseActivity.is(ca)))
+                    .executeUpdate(q(() => ({ state: CaseNotificationState.New })));
             },
         });
 
@@ -1793,10 +1793,10 @@ export namespace CaseActivityLogic {
                 ? CaseActivityMessage.CaseIsADecompositionOf0.niceToString(ca.case.parentCase) : null,
             delete: async (ca, args) => {
                 const c = ca.case;
-                if (await CaseQueries.caseActivities(c).some(a => !a.is(ca)))
+                if (await CaseQueries.caseActivities(c).some(q(a => !a.is(ca))))
                     throw new Error(CaseActivityMessage.CaseContainsOtherActivities.niceToString());
 
-                await table(CaseNotificationEntity).filter(n => n.caseActivity.is(ca)).executeDelete();
+                await table(CaseNotificationEntity).filter(q(n => n.caseActivity.is(ca))).executeDelete();
                 await ca.delete();
                 await c.delete();
                 if (args[0] === true)

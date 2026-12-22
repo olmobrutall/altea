@@ -18,22 +18,22 @@ export default function UserChartPart(p: PartEditorProps<UserChartPartEntity>): 
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(cp => cp.userChart)} create={false}
+            <EntityLine ctx={ctx.subCtx(q(cp => cp.userChart))} create={false}
                 findOptions={dashboardEntityType ? UserChartEntity.findOptions(token => ({
-                    filterOptions: [token(a => a.entityType).filter("EqualTo", dashboardEntityType, { pinned: { active: "Checkbox_Checked" } })],
+                    filterOptions: [token(q(a => a.entityType)).filter("EqualTo", dashboardEntityType, { pinned: { active: "Checkbox_Checked" } })],
                 })) : undefined}
                 helpText={getEntityTypeHelpText(dashboardEntityType?.toString(), ctx.value.userChart?.entityType?.toString())}
                 onChange={forceUpdate} />
 
             <div className="row">
                 <div className={p.smallMode ? "col-12" : "col-sm-6"}>
-                    <CheckboxLine ctx={ctx.subCtx(cp => cp.showData)} inlineCheckbox="block" />
-                    <CheckboxLine ctx={ctx.subCtx(cp => cp.allowChangeShowData)} inlineCheckbox="block" />
-                    <CheckboxLine ctx={ctx.subCtx(cp => cp.createNew)} inlineCheckbox="block" />
-                    <CheckboxLine ctx={ctx.subCtx(cp => cp.autoRefresh)} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(cp => cp.showData))} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(cp => cp.allowChangeShowData))} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(cp => cp.createNew))} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(cp => cp.autoRefresh))} inlineCheckbox="block" />
                 </div>
                 <div className={p.smallMode ? "col-12" : "col-sm-6"}>
-                    <AutoLine ctx={ctx.subCtx(cp => cp.minHeight)} formGroupStyle="Basic" />
+                    <AutoLine ctx={ctx.subCtx(q(cp => cp.minHeight))} formGroupStyle="Basic" />
                 </div>
             </div>
         </div>

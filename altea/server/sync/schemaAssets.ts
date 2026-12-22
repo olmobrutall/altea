@@ -243,15 +243,15 @@ export class SchemaAssets {
 
         if (isPostgres) {
             const rows = await view(PgClass)
-                .filter(p => p.relkind == RelKind.View && !p.namespace().$v.isInternal())
-                .map(p => ({ schema: p.namespace().$v.nspname, name: p.relname, definition: PostgresFunctions.pg_get_viewdef(p.oid) }))
+                .filter(q(p => p.relkind == RelKind.View && !p.namespace().$v.isInternal()))
+                .map(q(p => ({ schema: p.namespace().$v.nspname, name: p.relname, definition: PostgresFunctions.pg_get_viewdef(p.oid) })))
                 .toArray();
             for (const r of rows)
                 map.set(objectKey(r.schema, r.name), r.definition);
         } else {
             const rows = await view(SysViews)
-                .innerJoin(view(SysSqlModules), v => v.object_id, m => m.object_id, (v, m) => ({ v, m }))
-                .map(x => ({ schema: x.v.schema().$v.name, name: x.v.name, definition: x.m.definition }))
+                .innerJoin(view(SysSqlModules), q(v => v.object_id), q(m => m.object_id), q((v, m) => ({ v, m })))
+                .map(q(x => ({ schema: x.v.schema().$v.name, name: x.v.name, definition: x.m.definition })))
                 .toArray();
             for (const r of rows)
                 map.set(objectKey(r.schema, r.name), r.definition);
@@ -268,17 +268,17 @@ export class SchemaAssets {
 
         if (isPostgres) {
             const rows = await view(PgProc)
-                .filter(v => v.namespace().$v != null && !v.namespace().$v!.isInternal() && v.extension().$v == null)
-                .map(v => ({ schema: v.namespace().$v!.nspname, name: v.proname, definition: PostgresFunctions.pg_get_functiondef(v.oid) }))
+                .filter(q(v => v.namespace().$v != null && !v.namespace().$v!.isInternal() && v.extension().$v == null))
+                .map(q(v => ({ schema: v.namespace().$v!.nspname, name: v.proname, definition: PostgresFunctions.pg_get_functiondef(v.oid) })))
                 .toArray();
             for (const r of rows)
                 map.set(objectKey(r.schema, r.name), r.definition);
         } else {
             const types = ["P", "IF", "FN", "TF"];
             const rows = await view(SysObjects)
-                .filter(p => types.includes(p.type))
-                .innerJoin(view(SysSqlModules), p => p.object_id, m => m.object_id, (p, m) => ({ p, m }))
-                .map(x => ({ schema: x.p.schema().$v.name, name: x.p.name, definition: x.m.definition }))
+                .filter(q(p => types.includes(p.type)))
+                .innerJoin(view(SysSqlModules), q(p => p.object_id), q(m => m.object_id), q((p, m) => ({ p, m })))
+                .map(q(x => ({ schema: x.p.schema().$v.name, name: x.p.name, definition: x.m.definition })))
                 .toArray();
             for (const r of rows)
                 map.set(objectKey(r.schema, r.name), r.definition);

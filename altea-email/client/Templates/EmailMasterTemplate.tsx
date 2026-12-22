@@ -21,20 +21,20 @@ export default function EmailMasterTemplate(p: { ctx: TypeContext<EmailMasterTem
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(f => f.name)} />
-            <AutoLine ctx={ctx.subCtx(f => f.isDefault)} />
+            <AutoLine ctx={ctx.subCtx(q(f => f.name))} />
+            <AutoLine ctx={ctx.subCtx(q(f => f.isDefault))} />
             <Tabs id={ctx.prefix + "tabs"}>
-                <Tab eventKey="messages" title={ctx.niceName(a => a.messages)}>
+                <Tab eventKey="messages" title={ctx.niceName(q(a => a.messages))}>
                     {/* One TAB per culture (Signum's EntityTabRepeater): the messages are alternatives the
                         user reads one at a time, and each carries a whole HTML editor + preview. */}
-                    <EntityTabRepeater ctx={ctx.subCtx(a => a.messages)} avoidFieldSet onChange={forceUpdate}
+                    <EntityTabRepeater ctx={ctx.subCtx(q(a => a.messages))} avoidFieldSet onChange={forceUpdate}
                         onCreate={() => Promise.resolve(EmailMasterTemplateEntity_Message.create({}))}
                         getComponent={ctxMsg => <EmailMasterTemplateMessageComponent ctx={ctxMsg} invalidate={forceUpdate} />} />
                 </Tab>
-                <Tab eventKey="attachments" title={ctx.niceName(a => a.attachments)}>
+                <Tab eventKey="attachments" title={ctx.niceName(q(a => a.attachments))}>
                     {/* The row holds the attachment RULE in its @valueField (see data/EmailTemplate.ts). */}
-                    <EntityRepeater ctx={ctx.subCtx(e => e.attachments)} avoidFieldSet onChange={forceUpdate}
-                        getComponent={actx => <EntityDetail ctx={actx.subCtx(a => a.attachment)} />} />
+                    <EntityRepeater ctx={ctx.subCtx(q(e => e.attachments))} avoidFieldSet onChange={forceUpdate}
+                        getComponent={actx => <EntityDetail ctx={actx.subCtx(q(a => a.attachment))} />} />
                 </Tab>
             </Tabs>
         </div>
@@ -60,9 +60,9 @@ export function EmailMasterTemplateMessageComponent(p: {
 
     return (
         <div className="sf-email-template-message">
-            <AutoLine ctx={ec.subCtx(e => e.cultureInfo)} label={EmailTemplateViewMessage.Language.niceToString()}
+            <AutoLine ctx={ec.subCtx(q(e => e.cultureInfo))} label={EmailTemplateViewMessage.Language.niceToString()}
                 onChange={p.invalidate} />
-            <HtmlMonaco ctx={ec.subCtx(e => e.text)}
+            <HtmlMonaco ctx={ec.subCtx(q(e => e.text))}
                 onChange={() => { if (showPreview) forceUpdate(); }} />
             <br />
             <button type="button" className="btn btn-link p-0" onClick={() => setShowPreview(!showPreview)}>

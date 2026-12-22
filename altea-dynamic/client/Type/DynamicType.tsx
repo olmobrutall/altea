@@ -68,23 +68,23 @@ export default function DynamicTypeComponent(p: { ctx: TypeContext<DynamicTypeEn
         () => new Map(exportedNames(dt.dataCode ?? "").map(n => [n, "./" + dataModule] as const)),
         [dt.dataCode, dataModule]);
 
-    const dataCtx = ctx.subCtx(e => e.dataCode);
-    const serverCtx = ctx.subCtx(e => e.serverCode);
+    const dataCtx = ctx.subCtx(q(e => e.dataCode));
+    const serverCtx = ctx.subCtx(q(e => e.serverCode));
     const hasServer = dt.baseType === DynamicBaseType.Entity || !isBlank(dt.serverCode);
 
     return (
         <div>
             <div className="row">
                 <div className="col-sm-8">
-                    <EnumLine ctx={ctx.subCtx(e => e.baseType)} labelColumns={3} readOnly={!dt.isNew}
+                    <EnumLine ctx={ctx.subCtx(q(e => e.baseType))} labelColumns={3} readOnly={!dt.isNew}
                         onChange={() => handleBaseTypeChange(baseTypeAtRender)} />
-                    <AutoLine ctx={ctx.subCtx(e => e.typeName)} labelColumns={3} onChange={handleNameChange}
+                    <AutoLine ctx={ctx.subCtx(q(e => e.typeName))} labelColumns={3} onChange={handleNameChange}
                         unit={dt.typeName ? typeNameWithSuffix(dt.typeName, dt.baseType) : undefined} />
 
                     {/* Shown only when the APP declared the mixin, which decides whether its column exists. */}
                     {MixinDeclarations.isDeclared(DynamicTypeEntity, DynamicIsolationMixin) &&
                         <AutoLine labelColumns={3}
-                            ctx={ctx.subCtx(e => e.mixin(DynamicIsolationMixin)).subCtx(m => m.isolationStrategy)} />}
+                            ctx={ctx.subCtx(q(e => e.mixin(DynamicIsolationMixin))).subCtx(q(m => m.isolationStrategy))} />}
                 </div>
             </div>
 

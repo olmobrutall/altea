@@ -24,8 +24,8 @@ describe.skipIf(!hasDb)("ProjectionErrorTest", () => {
     test("ProjectionError carries row, projector and SQL", async () => {
         // A real query projecting a temporal column; its projector runs the temporal
         // denormaliser per row — the production throw path.
-        const q = table(NoteWithDateEntity).map(a => a.creationDate);
-        const projection = bindAndOptimize(q.expression, connector.schema, connector.isPostgres);
+        const qry = table(NoteWithDateEntity).map(q(a => a.creationDate));
+        const projection = bindAndOptimize(qry.expression, connector.schema, connector.isPostgres);
         const tr = buildTranslateResult(projection, connector.isPostgres);
         const columnName = projection.select.columns[0].name;
 
@@ -58,8 +58,8 @@ describe.skipIf(!hasDb)("ProjectionErrorTest", () => {
 
     // A well-formed value reads cleanly through the same path (no false positives).
     test("valid rows project without a ProjectionError", async () => {
-        const q = table(NoteWithDateEntity).map(a => a.creationDate);
-        const projection = bindAndOptimize(q.expression, connector.schema, connector.isPostgres);
+        const qry = table(NoteWithDateEntity).map(q(a => a.creationDate));
+        const projection = bindAndOptimize(qry.expression, connector.schema, connector.isPostgres);
         const tr = buildTranslateResult(projection, connector.isPostgres);
         const columnName = projection.select.columns[0].name;
 

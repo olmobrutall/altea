@@ -55,7 +55,7 @@ export enum PrintLineState {
 registerEnum(PrintLineState);
 
 export const printLineStates = new StateValidator(PrintLineEntity,
-    p => p.state,                           "printedOn", "package")
+    q(p => p.state),                           "printedOn", "package")
     .add(PrintLineState.NewTest,             false,       false    )
     .add(PrintLineState.ReadyToPrint,        false,       false    )
     .add(PrintLineState.Enqueued,            false,       true     )

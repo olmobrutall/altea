@@ -29,22 +29,22 @@ export default function App(p: { ctx: TypeContext<AppEntity> }): React.JSX.Eleme
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(a => a.name)} />
-            <AutoLine ctx={ctx.subCtx(a => a.description)} />
-            <AutoLine ctx={ctx.subCtx(a => a.state)} readOnly />
+            <AutoLine ctx={ctx.subCtx(q(a => a.name))} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.description))} />
+            <AutoLine ctx={ctx.subCtx(q(a => a.state))} readOnly />
 
             <fieldset className="mt-3">
                 <legend className="lead">{AppGrantsMessage.OAuthClient.niceToString()}</legend>
-                <AutoLine ctx={ctx.subCtx(a => a.origin)} readOnly />
-                <AutoLine ctx={ctx.subCtx(a => a.clientId)} readOnly={fromMetadata} />
-                <AutoLine ctx={ctx.subCtx(a => a.clientType)} onChange={forceUpdate} readOnly={fromMetadata} />
-                <MultiValueLine ctx={ctx.subCtx(a => a.redirectUrls)} readOnly={fromMetadata} />
+                <AutoLine ctx={ctx.subCtx(q(a => a.origin))} readOnly />
+                <AutoLine ctx={ctx.subCtx(q(a => a.clientId))} readOnly={fromMetadata} />
+                <AutoLine ctx={ctx.subCtx(q(a => a.clientType))} onChange={forceUpdate} readOnly={fromMetadata} />
+                <MultiValueLine ctx={ctx.subCtx(q(a => a.redirectUrls))} readOnly={fromMetadata} />
                 {ctx.value.clientType === AppClientType.Confidential &&
-                    <EntityTable ctx={ctx.subCtx(a => a.clientSecrets)} create={false}
-                        columns={[
-                            { property: s => s.description },
-                            { property: s => s.creationDate, template: sctx => <AutoLine ctx={sctx.subCtx(s => s.creationDate, { readOnly: true })} /> },
-                            { property: s => s.expiresAt },
+                    <EntityTable ctx={ctx.subCtx(q(a => a.clientSecrets))} create={false}
+                        columns={c => [
+                            { property: q(s => s.description) },
+                            { property: q(s => s.creationDate), template: sctx => <AutoLine ctx={sctx.subCtx(q(s => s.creationDate), { readOnly: true })} /> },
+                            { property: q(s => s.expiresAt) },
                         ]}
                         extraButtons={() => ctx.value.isNew ? [] : [
                             <button key="generate" type="button" className="btn btn-sm btn-tertiary sf-generate-secret" onClick={() => void generateSecret()}>
@@ -54,11 +54,11 @@ export default function App(p: { ctx: TypeContext<AppEntity> }): React.JSX.Eleme
 
             <fieldset className="mt-3">
                 <legend className="lead">{AppGrantsMessage.Access.niceToString()}</legend>
-                <AutoLine ctx={ctx.subCtx(a => a.skipConsent)} />
+                <AutoLine ctx={ctx.subCtx(q(a => a.skipConsent))} />
             </fieldset>
 
             {!ctx.value.isNew && <SearchValueLine ctx={ctx} findOptions={GrantEntity.findOptions(token => ({
-                filterOptions: [token(g => g.app).filter("EqualTo", ctx.value)],
+                filterOptions: [token(q(g => g.app)).filter("EqualTo", ctx.value)],
             }))} />}
         </div>
     );

@@ -13,7 +13,7 @@ import { CaseActivityLogic } from "@altea/altea-workflow/server/CaseActivityLogi
 function asQuoted(q: Quoted<(cn: CaseNotificationEntity) => boolean>): Quoted<(cn: CaseNotificationEntity) => boolean> { return q; }
 
 const expandedIsForMe = (): string =>
-    Expression.fromQuotedLambda(asQuoted(cn => cn.isForMe()), [new ClassType(CaseNotificationEntity)]).body.toString();
+    Expression.fromQuotedLambda(asQuoted(q(cn => cn.isForMe())), [new ClassType(CaseNotificationEntity)]).body.toString();
 
 describe("CaseActivityLogic.setIsForMe", () => {
     const original = CaseActivityLogic.getIsForMe();
@@ -24,7 +24,7 @@ describe("CaseActivityLogic.setIsForMe", () => {
     });
 
     test("an override is what isForMe() expands to", () => {
-        CaseActivityLogic.setIsForMe(cn => cn.remarks == "deputy");
+        CaseActivityLogic.setIsForMe(q(cn => cn.remarks == "deputy"));
 
         const body = expandedIsForMe();
         assert.match(body, /remarks/);

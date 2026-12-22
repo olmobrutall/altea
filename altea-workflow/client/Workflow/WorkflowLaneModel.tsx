@@ -35,15 +35,15 @@ export default function WorkflowLaneModelComponent(p: { ctx: TypeContext<Workflo
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(wc => wc.name)} />
+            <AutoLine ctx={ctx.subCtx(q(wc => wc.name))} />
             {/* `actors` is a MODEL member of type `Lite<Entity>[]`. altea's EntityStrip generic is `R extends
                 BaseEntity` where Signum's is `Lite<Entity> | ModifiableEntity`, though the control itself
                 already handles a bare-lite array (its "direct-value-array mode", which the filter builder
                 uses). Widening the constraint cascades into ViewPromise<R>, so this is a cast. */}
-            <EntityStrip ctx={ctx.subCtx(wc => wc.actors) as unknown as TypeContext<BaseEntity[]>}
+            <EntityStrip ctx={ctx.subCtx(q(wc => wc.actors)) as unknown as TypeContext<BaseEntity[]>}
                 onChange={handleFixBooleans} />
             {ctx.value.mainEntityType
-                ? <EntityDetail ctx={ctx.subCtx(wc => wc.actorsEval)} onChange={handleFixBooleans}
+                ? <EntityDetail ctx={ctx.subCtx(q(wc => wc.actorsEval))} onChange={handleFixBooleans}
                     onCreate={() => Promise.resolve(WorkflowLaneActorsEval.create({ scriptTS: "return [e.yourProperty];" }))}
                     getComponent={ectx => <EvalLine ctx={ectx}
                         parameters={`e: ${ctx.value.mainEntityType!.className} | null, `
@@ -51,12 +51,12 @@ export default function WorkflowLaneModelComponent(p: { ctx: TypeContext<Workflo
                         returnType="Lite<Entity>[]" isAsync />} />
                 : <div className="alert alert-warning">
                     {WorkflowMessage.ToUse0YouSouldSetTheWorkflow1.niceToString(
-                        ctx.niceName(e => e.actorsEval), ctx.niceName(e => e.mainEntityType))}
+                        ctx.niceName(q(e => e.actorsEval)), ctx.niceName(q(e => e.mainEntityType)))}
                 </div>}
             {ctx.value.actorsEval != null &&
-                <CheckboxLine ctx={ctx.subCtx(wc => wc.useActorEvalForStart)} inlineCheckbox />}
+                <CheckboxLine ctx={ctx.subCtx(q(wc => wc.useActorEvalForStart))} inlineCheckbox />}
             {ctx.value.actorsEval != null && ctx.value.actors.length > 0 &&
-                <CheckboxLine ctx={ctx.subCtx(wc => wc.combineActorAndActorEvalWhenContinuing)} inlineCheckbox />}
+                <CheckboxLine ctx={ctx.subCtx(q(wc => wc.combineActorAndActorEvalWhenContinuing))} inlineCheckbox />}
         </div>
     );
 }

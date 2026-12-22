@@ -843,7 +843,7 @@ export class Query<T> implements IQuery<T> {
         pauseMilliseconds?: number | null, signal?: AbortSignal): Promise<number> {
         let total = 0;
         for (let i = 0; i < maxChunks; i++) {
-            const num = await this.orderBy(a => (a as Entity).id).top(chunkSize).executeDelete();
+            const num = await this.orderBy(q(a => (a as Entity).id)).top(chunkSize).executeDelete();
             total += num;
             if (num < chunkSize)
                 break;

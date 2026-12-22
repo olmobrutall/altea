@@ -18,21 +18,21 @@ export default function UserQueryPart(p: PartEditorProps<UserQueryPartEntity>): 
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(up => up.userQuery)} create={false}
+            <EntityLine ctx={ctx.subCtx(q(up => up.userQuery))} create={false}
                 findOptions={dashboardEntityType ? UserQueryEntity.findOptions(token => ({
-                    filterOptions: [token(a => a.entityType).filter("EqualTo", dashboardEntityType, { pinned: { active: "Checkbox_Checked" } })],
+                    filterOptions: [token(q(a => a.entityType)).filter("EqualTo", dashboardEntityType, { pinned: { active: "Checkbox_Checked" } })],
                 })) : undefined}
                 helpText={getEntityTypeHelpText(dashboardEntityType?.toString(), ctx.value.userQuery?.entityType?.toString())}
                 onChange={forceUpdate} />
             <div className="row">
                 <div className={p.smallMode ? "col-12" : "col-sm-5"}>
-                    <CheckboxLine ctx={ctx.subCtx(up => up.allowSelection)} inlineCheckbox="block" />
-                    <CheckboxLine ctx={ctx.subCtx(up => up.showFooter)} inlineCheckbox="block" />
-                    <CheckboxLine ctx={ctx.subCtx(up => up.createNew)} inlineCheckbox="block" />
-                    <CheckboxLine ctx={ctx.subCtx(up => up.allowMaxHeight)} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(up => up.allowSelection))} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(up => up.showFooter))} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(up => up.createNew))} inlineCheckbox="block" />
+                    <CheckboxLine ctx={ctx.subCtx(q(up => up.allowMaxHeight))} inlineCheckbox="block" />
                 </div>
                 <div className={p.smallMode ? "col-12" : "col-sm-7"}>
-                    <AutoLine ctx={ctx.subCtx(up => up.autoUpdate)} />
+                    <AutoLine ctx={ctx.subCtx(q(up => up.autoUpdate))} />
                 </div>
             </div>
         </div>

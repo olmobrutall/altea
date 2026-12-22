@@ -59,13 +59,13 @@ export namespace PrintingLogic {
         testFileType = options?.testFileType ?? null;
 
         sb.include(PrintLineEntity)
-            .withStateMachine(l => l.state, registerPrintLineOperations)
+            .withStateMachine(q(l => l.state), registerPrintLineOperations)
             .withQuery();
         sb.include(PrintPackageEntity).withQuery();
 
         // The package's own line list, so a package's view and the process can both ask for it as a query
         // token.
-        QueryLogic.expressions.register(PrintPackageEntity, (p: PrintPackageEntity) => p.lines!(),
+        QueryLogic.expressions.register(PrintPackageEntity, q((p: PrintPackageEntity) => p.lines!()),
             { niceName: () => PrintLineEntity.nicePluralName() });
 
         ProcessLogic.registerAction(PrintPackageProcess.PrintPackage, printPackage);
@@ -82,7 +82,7 @@ export namespace PrintingLogic {
             throw new Error("The PrintPackage process has no PrintPackageEntity");
 
         const lines = await table(PrintLineEntity)
-            .filter(l => l.package!.is(pack) && l.state != PrintLineState.Printed)
+            .filter(q(l => l.package!.is(pack) && l.state != PrintLineState.Printed))
             .toArray();
 
         await ep.forEach(lines, l => l.toString(), l => printLine(l), l => l.toLite());
@@ -98,8 +98,8 @@ export namespace PrintingLogic {
     async function removeOldFiles(): Promise<Lite<Entity> | null> {
         const cutoff = Clock.now.add({ minutes: -deleteFilesAfter });
         const lines = await table(PrintLineEntity)
-            .filter(l => l.state == PrintLineState.Printed
-                && Temporal.PlainDateTime.compare(l.creationDate, cutoff) <= 0)
+            .filter(q(l => l.state == PrintLineState.Printed
+                && Temporal.PlainDateTime.compare(l.creationDate, cutoff) <= 0))
             .toArray();
 
         for (const line of lines) {
@@ -161,7 +161,7 @@ export namespace PrintingLogic {
     export async function readyToPrint(entity: Entity, fileType: FileTypeSymbol): Promise<PrintLineEntity[]> {
         const lite = entity.toLite();
         return await table(PrintLineEntity)
-            .filter(l => l.referred!.is(lite) && l.file.fileType.is(fileType) && l.state == PrintLineState.ReadyToPrint)
+            .filter(q(l => l.referred!.is(lite) && l.file.fileType.is(fileType) && l.state == PrintLineState.ReadyToPrint))
             .toArray();
     }
 
@@ -170,9 +170,9 @@ export namespace PrintingLogic {
     /** How many lines wait per file type. */
     export async function getReadyToPrintStats(): Promise<PrintStat[]> {
         const rows = await table(PrintLineEntity)
-            .filter(l => l.state == PrintLineState.ReadyToPrint)
-            .groupBy(l => l.file.fileType)
-            .map(g => ({ fileType: g.key, count: g.elements.length }))
+            .filter(q(l => l.state == PrintLineState.ReadyToPrint))
+            .groupBy(q(l => l.file.fileType))
+            .map(q(g => ({ fileType: g.key, count: g.elements.length })))
             .toArray();
 
         return rows.map(r => ({ fileType: r.fileType as FileTypeSymbol, count: Number(r.count) }));
@@ -186,8 +186,8 @@ export namespace PrintingLogic {
         return await Transaction.forceNew(async () => {
             const ft = fileType ?? null;
             const ready = () => ft == null
-                ? table(PrintLineEntity).filter(l => l.state == PrintLineState.ReadyToPrint)
-                : table(PrintLineEntity).filter(l => l.state == PrintLineState.ReadyToPrint && l.file.fileType.is(ft));
+                ? table(PrintLineEntity).filter(q(l => l.state == PrintLineState.ReadyToPrint))
+                : table(PrintLineEntity).filter(q(l => l.state == PrintLineState.ReadyToPrint && l.file.fileType.is(ft)));
 
             const count = await ready().count();
             if (count === 0)
@@ -199,7 +199,7 @@ export namespace PrintingLogic {
             const packLite = pack.toLite();
 
             // A set-based UPDATE: the ready set can be large and none of it needs the save pipeline.
-            await ready().executeUpdate(() => ({ package: packLite, state: PrintLineState.Enqueued }));
+            await ready().executeUpdate(q(() => ({ package: packLite, state: PrintLineState.Enqueued })));
 
             return await ProcessLogic.create(PrintPackageProcess.PrintPackage, packLite);
         });
@@ -293,5 +293,5 @@ async function printLine(line: PrintLineEntity): Promise<void> {
 // the same shape), declared as an optional method on the entity and assigned here: a registered expression
 // needs a quoted member to point at, and the member is server-only because its body is a query.
 PrintPackageEntity.prototype.lines = withQuoted(function (this: PrintPackageEntity): IQuery<PrintLineEntity> {
-    return table(PrintLineEntity).filter(l => l.package!.is(this));
+    return table(PrintLineEntity).filter(q(l => l.package!.is(this)));
 });

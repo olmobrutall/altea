@@ -31,7 +31,7 @@ import { resolveModifiableType } from './registration';
 // two people at once, so a concurrency stamp would be a column with no reader.
 @rowVersionColumn(false)
 // Signum's `.WithUniqueIndex(p => new { p.Path, p.RootType })`, in that member order.
-@uniqueIndex((p: PropertyRouteEntity) => [p.path, p.rootType])
+@uniqueIndex(q((p: PropertyRouteEntity) => [p.path, p.rootType]))
 export class PropertyRouteEntity extends Entity {
     /** The route's `propertyString()` relative to {@link rootType}. Signum's [StringLengthValidator(1, 100)]. */
     @stringLengthValidator({ min: 1, max: 100 })

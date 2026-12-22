@@ -11,7 +11,7 @@ class QuoteError {
     }
 }
 exports.QuoteError = QuoteError;
-function getQuoteConverter(tsInstance, typeChecker) {
+function getQuoteConverter(tsInstance) {
     const ts = tsInstance;
     var printer = ts.createPrinter();
     function binaryOperatorLiteral(sk) {

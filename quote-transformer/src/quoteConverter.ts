@@ -6,7 +6,7 @@ export class QuoteError {
     }
 }
 
-export function getQuoteConverter(tsInstance: typeof ts2, typeChecker?: ts2.TypeChecker) {
+export function getQuoteConverter(tsInstance: typeof ts2) {
 
     const ts = tsInstance;
     var printer = ts.createPrinter();

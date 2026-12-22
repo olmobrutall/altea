@@ -43,7 +43,7 @@ export default function CaseButtonBar(p: CaseButtonBarProps): React.JSX.Element 
         <div>
             <div className="workflow-buttons">
                 <ButtonBar frame={p.frame} pack={p.pack} />
-                <AutoLine ctx={ctx.subCtx(a => a.note)} formGroupStyle="None" placeholderLabels={true} />
+                <AutoLine ctx={ctx.subCtx(q(a => a.note))} formGroupStyle="None" placeholderLabels={true} />
             </div>
             {userHelp && <UserHelpComponent userHelp={userHelp} />}
         </div>

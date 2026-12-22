@@ -122,12 +122,12 @@ export namespace AppGrantsLogic {
         clientMetadataOptions = options.clientMetadata ?? {};
 
         sb.include(AppEntity)
-            .withStateMachine(a => a.state, registerAppOperations)
+            .withStateMachine(q(a => a.state), registerAppOperations)
             .withQuery();
 
         sb.include(GrantEntity)
-            .withUniqueIndex(g => [g.user, g.app], g => g.state == GrantState.Active)
-            .withStateMachine(g => g.state, registerGrantOperations)
+            .withUniqueIndex(q(g => [g.user, g.app]), q(g => g.state == GrantState.Active))
+            .withStateMachine(q(g => g.state), registerGrantOperations)
             .withQuery();
 
         sb.include(UsedAuthorizationCodeEntity);
@@ -137,8 +137,8 @@ export namespace AppGrantsLogic {
             { invalidateWith: [AppEntity], name: "AppGrants.appsByClientId" });
 
         activeGrants = sb.globalLazy(async () => {
-            const apps = new Map((await table(AppEntity).filter(a => a.state == AppState.Active).toArray()).map(a => [a.toLite().key(), a]));
-            const grants = await table(GrantEntity).filter(g => g.state == GrantState.Active).toArray();
+            const apps = new Map((await table(AppEntity).filter(q(a => a.state == AppState.Active)).toArray()).map(a => [a.toLite().key(), a]));
+            const grants = await table(GrantEntity).filter(q(g => g.state == GrantState.Active)).toArray();
             return new Map(grants
                 .filter(g => apps.has(g.app.key()))
                 .map(g => [g.toLite().key(), createGrantInfo(g, apps.get(g.app.key())!)]));
@@ -161,7 +161,7 @@ export namespace AppGrantsLogic {
 
     /** A type condition for the Grants of the current user, e.g. so users manage their own Grants and administrators all. */
     export function registerUserTypeCondition(typeCondition: TypeConditionSymbol): void {
-        TypeConditionLogic.registerCompile(typeCondition, GrantEntity, g => g.user.is(UserHolder.currentUserLite()));
+        TypeConditionLogic.registerCompile(typeCondition, GrantEntity, q(g => g.user.is(UserHolder.currentUserLite())));
     }
 
     /** The Grant of the current request, or undefined when the user is not acting through an App. */
@@ -230,7 +230,7 @@ export namespace AppGrantsLogic {
             const current = existing.redirectUrls.map(r => r.url);
             if (current.length === metadata.redirectUris.length && current.every((u, i) => u === metadata.redirectUris[i]))
                 return existing;
-            const app = await AuthLogic.withDisabled(() => table(AppEntity).filter(a => a.id == existing.id).single());
+            const app = await AuthLogic.withDisabled(() => table(AppEntity).filter(q(a => a.id == existing.id)).single());
             app.redirectUrls = metadata.redirectUris.map(url => AppEntity_RedirectUrl.create({ url }));
             await saveAsSystem(app);
             return app;
@@ -244,7 +244,7 @@ export namespace AppGrantsLogic {
             // Two first requests at once: the other one created it.
             if (!(e instanceof UniqueKeyException))
                 throw e;
-            return await AuthLogic.withDisabled(() => table(AppEntity).filter(a => a.clientId == clientId).singleOrNull());
+            return await AuthLogic.withDisabled(() => table(AppEntity).filter(q(a => a.clientId == clientId)).singleOrNull());
         }
         return app;
     }
@@ -276,7 +276,7 @@ export namespace AppGrantsLogic {
      */
     export async function revokeGrant(grantLite: Lite<GrantEntity>, clientId: string): Promise<void> {
         await AuthLogic.withDisabled(async () => {
-            const grant = await table(GrantEntity).filter(g => g.id == grantLite.id).singleOrNull();
+            const grant = await table(GrantEntity).filter(q(g => g.id == grantLite.id)).singleOrNull();
             if (grant == null || grant.state !== GrantState.Active)
                 return;
             const app = await grant.app.retrieve();
@@ -302,7 +302,7 @@ export namespace AppGrantsLogic {
             await AuthLogic.withDisabled(() => Transaction.forceNew(async () => {
                 const limit = Clock.now.subtract({ minutes: authorizationCodeLifetimeMinutes + 5 });
                 await table(UsedAuthorizationCodeEntity)
-                    .filter(c => Temporal.PlainDateTime.compare(c.usedOn, limit) < 0)
+                    .filter(q(c => Temporal.PlainDateTime.compare(c.usedOn, limit) < 0))
                     .executeDelete();
                 await UsedAuthorizationCodeEntity.create({ codeId, usedOn: Clock.now }).save();
             }));
@@ -339,8 +339,8 @@ export namespace AppGrantsLogic {
             const id = grant.grant.id;
             const recently = now.subtract({ minutes: 1 });
             await AuthLogic.withDisabled(() => table(GrantEntity)
-                .filter(g => g.id == id && (g.lastLogin == null || Temporal.PlainDateTime.compare(g.lastLogin!, recently) < 0))
-                .executeUpdate(() => ({ lastLogin: now })));
+                .filter(q(g => g.id == id && (g.lastLogin == null || Temporal.PlainDateTime.compare(g.lastLogin!, recently) < 0)))
+                .executeUpdate(q(() => ({ lastLogin: now }))));
         }
     }
 }

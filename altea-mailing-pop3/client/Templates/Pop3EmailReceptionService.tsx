@@ -15,19 +15,19 @@ export default function Pop3EmailReceptionService(p: { ctx: TypeContext<Pop3Emai
 
     return (
         <div>
-            <AutoLine ctx={sc.subCtx(s => s.host)} />
-            <CheckboxLine ctx={sc.subCtx(s => s.enableSSL)} onChange={() => {
+            <AutoLine ctx={sc.subCtx(q(s => s.host))} />
+            <CheckboxLine ctx={sc.subCtx(q(s => s.enableSSL))} onChange={() => {
                 // The conventional POP3S / POP3 ports. No "mark modified" needed — changes are tracked by
                 // diffing against a snapshot, so the write itself is the change.
                 sc.value.port = toInt(sc.value.enableSSL ? 995 : 110);
                 forceUpdate();
             }} />
-            <AutoLine ctx={sc.subCtx(s => s.port)} />
-            <AutoLine ctx={sc.subCtx(s => s.username)} />
-            <AutoLine ctx={sc.subCtx(s => s.password, { readOnly: true })} />
-            <AutoLine ctx={sc.subCtx(s => s.newPassword)} />
-            <AutoLine ctx={sc.subCtx(s => s.readTimeout)} />
-            <EntityRepeater ctx={sc.subCtx(s => s.clientCertificationFiles)} />
+            <AutoLine ctx={sc.subCtx(q(s => s.port))} />
+            <AutoLine ctx={sc.subCtx(q(s => s.username))} />
+            <AutoLine ctx={sc.subCtx(q(s => s.password), { readOnly: true })} />
+            <AutoLine ctx={sc.subCtx(q(s => s.newPassword))} />
+            <AutoLine ctx={sc.subCtx(q(s => s.readTimeout))} />
+            <EntityRepeater ctx={sc.subCtx(q(s => s.clientCertificationFiles))} />
         </div>
     );
 }

@@ -27,9 +27,9 @@ export default function PanelIcon(p: { ctx: TypeContext<DashboardEntity | Dashbo
                         style={{ color: value.iconColor ?? undefined, fontSize: "25px" }} />
                     &nbsp;<span style={{ color: titleColor ?? undefined }}>{title}</span>
                 </div>}
-            <IconTypeaheadLine ctx={ctx.subCtx(t => t.iconName)} onChange={() => forceUpdate()} />
-            <ColorLine ctx={ctx.subCtx(t => t.iconColor)} onChange={() => forceUpdate()} />
-            <ColorLine ctx={ctx.subCtx(t => t.titleColor)} onChange={() => forceUpdate()} />
+            <IconTypeaheadLine ctx={ctx.subCtx(q(t => t.iconName))} onChange={() => forceUpdate()} />
+            <ColorLine ctx={ctx.subCtx(q(t => t.iconColor))} onChange={() => forceUpdate()} />
+            <ColorLine ctx={ctx.subCtx(q(t => t.titleColor))} onChange={() => forceUpdate()} />
         </div>
     );
 }

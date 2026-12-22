@@ -133,9 +133,9 @@ NodeUtils.register<DivNode>({
     render: (dn, parentCtx) => NodeUtils.withChildrensSubCtx(dn, parentCtx,
         <div {...toHtmlAttributes(dn, parentCtx, dn.node.htmlAttributes)} />),
     renderDesigner: dn => (<div>
-        <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.styleOptions)} />
-        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.htmlAttributes)} />
+        <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.styleOptions))} />
+        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.htmlAttributes))} />
     </div>),
 });
 
@@ -166,9 +166,9 @@ NodeUtils.register<RowNode>({
     render: (dn, parentCtx) => NodeUtils.withChildrensSubCtx(dn, parentCtx,
         <div {...withClassName(toHtmlAttributes(dn, parentCtx, dn.node.htmlAttributes), "row")} />),
     renderDesigner: dn => (<div>
-        <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.styleOptions)} />
-        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.htmlAttributes)} />
+        <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.styleOptions))} />
+        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.htmlAttributes))} />
     </div>),
 });
 
@@ -209,11 +209,11 @@ NodeUtils.register<ColumnNode>({
             <div {...withClassName(toHtmlAttributes(dn, parentCtx, dn.node.htmlAttributes), className)} />);
     },
     renderDesigner: dn => (<div>
-        <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.styleOptions)} />
-        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.htmlAttributes)} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.width)} type="number" options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]} defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.offset)} type="number" options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]} defaultValue={null} />
+        <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.styleOptions))} />
+        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.htmlAttributes))} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.width))} type="number" options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]} defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.offset))} type="number" options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]} defaultValue={null} />
     </div>),
 });
 
@@ -248,11 +248,11 @@ NodeUtils.register<TabsNode>({
         unmountOnExit={NodeUtils.evaluateAndValidate(dn, parentCtx, dn.node, n => n.unmountOnExit, NodeUtils.isBooleanOrNull)}
     />),
     renderDesigner: dn => (<div>
-        <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.styleOptions)} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.id)} type="string" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.defaultActiveKey)} type="string" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.unmountOnExit)} type="boolean" defaultValue={false} />
+        <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.styleOptions))} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.id))} type="string" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.defaultActiveKey))} type="string" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.unmountOnExit))} type="boolean" defaultValue={false} />
     </div>),
 });
 
@@ -291,10 +291,10 @@ NodeUtils.register<TabNode>({
         title={NodeUtils.evaluateAndValidate(dn, parentCtx, dn.node, n => n.title, NodeUtils.isString)}
         eventKey={dn.node.eventKey} />),
     renderDesigner: dn => (<div>
-        <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.styleOptions)} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.eventKey)} type="string" defaultValue={null} allowsExpression={false} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.title)} type="string" defaultValue={null} />
+        <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.styleOptions))} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.eventKey))} type="string" defaultValue={null} allowsExpression={false} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.title))} type="string" defaultValue={null} />
     </div>),
 });
 
@@ -329,11 +329,11 @@ NodeUtils.register<FieldsetNode>({
         </fieldset>
     ),
     renderDesigner: dn => (<div>
-        <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.styleOptions)} />
-        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.htmlAttributes)} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.legend)} type="string" defaultValue={null} />
-        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.legendHtmlAttributes)} />
+        <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.styleOptions))} />
+        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.htmlAttributes))} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.legend))} type="string" defaultValue={null} />
+        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.legendHtmlAttributes))} />
     </div>),
 });
 
@@ -364,11 +364,11 @@ NodeUtils.register<TextNode>({
             NodeUtils.evaluateAndValidate(dn, ctx, dn.node, n => n.breakLines, NodeUtils.isBooleanOrNull) || false,
             NodeUtils.evaluateAndValidate(dn, ctx, dn.node, n => n.message, NodeUtils.isString)!)),
     renderDesigner: dn => (<div>
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.tagName)} type="string" defaultValue={"p"}
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.tagName))} type="string" defaultValue={"p"}
             options={["p", "span", "div", "pre", "code", "strong", "em", "del", "sub", "sup", "ins", "h1", "h2", "h3", "h4", "h5"]} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.message)} type="textArea" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.breakLines)} type="boolean" defaultValue={false} />
-        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.htmlAttributes)} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.message))} type="textArea" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.breakLines))} type="boolean" defaultValue={false} />
+        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.htmlAttributes))} />
     </div>),
 });
 
@@ -390,9 +390,9 @@ NodeUtils.register<ImageNode>({
         src={AppContext.toAbsoluteUrl(NodeUtils.evaluateAndValidate(dn, ctx, dn.node, n => n.src, NodeUtils.isString)!)}
         alt={NodeUtils.evaluateAndValidate(dn, ctx, dn.node, n => n.alt, NodeUtils.isStringOrNull)} />,
     renderDesigner: dn => (<div>
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.src)} type="string" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.alt)} type="string" defaultValue={null} />
-        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.htmlAttributes)} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.src))} type="string" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.alt))} type="string" defaultValue={null} />
+        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.htmlAttributes))} />
     </div>),
 });
 
@@ -438,10 +438,10 @@ NodeUtils.register<RenderEntityNode>({
         );
     },
     renderDesigner: dn => <div>
-        <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.styleOptions)} />
-        <ViewNameComponent dn={dn} binding={Binding.create(dn.node, n => n.viewName)} typeName={dn.route?.type.getTypeName()} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onEntityLoaded)} type={null} defaultValue={null} exampleExpression="() => { /* do something here... */ }" />
+        <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+        <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.styleOptions))} />
+        <ViewNameComponent dn={dn} binding={Binding.create(dn.node, q(n => n.viewName))} typeName={dn.route?.type.getTypeName()} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onEntityLoaded))} type={null} defaultValue={null} exampleExpression="() => { /* do something here... */ }" />
         <ExtraPropsComponent dn={dn} />
     </div>,
 });
@@ -469,7 +469,7 @@ function ExtraPropsComponent({ dn }: { dn: DesignerNode<RenderEntityNode> }): Re
         ? "({\n" + viewProps.map(pr => `  ${pr.name}: null`).join(", \n") + "\n})"
         : undefined;
 
-    return <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.extraProps)}
+    return <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.extraProps))}
         type={null} defaultValue={null} exampleExpression={example} />;
 }
 
@@ -501,7 +501,7 @@ NodeUtils.register<CustomContextNode>({
         return NodeUtils.withChildrensSubCtx(dn, nctx as TypeContext<BaseEntity>, <div />);
     },
     renderDesigner: dn => (<div>
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.typeContext)} allowsExpression={false}
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.typeContext))} allowsExpression={false}
             type="string" options={Dic.getKeys(DynamicViewClient.registeredCustomContexts)} defaultValue={null} />
     </div>),
 });
@@ -538,7 +538,7 @@ NodeUtils.register<TypeIsNode>({
         return NodeUtils.withChildrensSubCtx(dn, nctx as TypeContext<BaseEntity>, <div />);
     },
     renderDesigner: dn => (<div>
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.typeName)} allowsExpression={false}
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.typeName))} allowsExpression={false}
             type="string" options={getTypes(dn.route)} defaultValue={null} />
     </div>),
 });
@@ -624,17 +624,17 @@ NodeUtils.register<AutoLineNode>({
         const m = memberOf(dn.route);
         return (
             <div>
-                <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-                <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.styleOptions)} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.label)} type="string" defaultValue={m?.niceToString() ?? ""} />
-                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.labelHtmlAttributes)} />
-                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.formGroupHtmlAttributes)} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.unit)} type="string" defaultValue={m?.unit ?? ""} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.format)} type="string" defaultValue={m?.format ?? ""} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.readOnly)} type="boolean" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.mandatory)} type="boolean" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onChange)} type={null} defaultValue={false} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n() => locals.forceUpdate()"} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.extraButtons)} type={null} defaultValue={null} />
+                <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+                <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.styleOptions))} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.label))} type="string" defaultValue={m?.niceToString() ?? ""} />
+                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.labelHtmlAttributes))} />
+                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.formGroupHtmlAttributes))} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.unit))} type="string" defaultValue={m?.unit ?? ""} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.format))} type="string" defaultValue={m?.format ?? ""} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.readOnly))} type="boolean" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.mandatory))} type="boolean" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onChange))} type={null} defaultValue={false} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n() => locals.forceUpdate()"} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.extraButtons))} type={null} defaultValue={null} />
             </div>
         );
     },
@@ -696,16 +696,16 @@ NodeUtils.register<MultiValueLineNode>({
     renderDesigner: dn => {
         const m = memberOf(dn.route);
         return (<div>
-            <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-            <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.styleOptions)} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onRenderItem)} type={null} defaultValue={null} exampleExpression="mctx => modules.React.createElement(AutoLine, { ctx: mctx })" />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onCreate)} type={null} defaultValue={null} exampleExpression="() => Promise.resolve(null)" />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.addValueText)} type="string" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.label)} type="string" defaultValue={m?.niceToString() ?? ""} />
-            <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.labelHtmlAttributes)} />
-            <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.formGroupHtmlAttributes)} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.readOnly)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onChange)} type={null} defaultValue={false} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n() => locals.forceUpdate()"} />
+            <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+            <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.styleOptions))} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onRenderItem))} type={null} defaultValue={null} exampleExpression="mctx => modules.React.createElement(AutoLine, { ctx: mctx })" />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onCreate))} type={null} defaultValue={null} exampleExpression="() => Promise.resolve(null)" />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.addValueText))} type="string" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.label))} type="string" defaultValue={m?.niceToString() ?? ""} />
+            <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.labelHtmlAttributes))} />
+            <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.formGroupHtmlAttributes))} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.readOnly))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onChange))} type={null} defaultValue={false} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n() => locals.forceUpdate()"} />
         </div>);
     },
 });
@@ -789,8 +789,8 @@ NodeUtils.register<EntityDetailNode>({
     renderDesigner: dn =>
         <div>
             {NodeUtils.designEntityBase(dn, {})}
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.avoidFieldSet)} type="boolean" defaultValue={false} allowsExpression={false} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onEntityLoaded)} type={null} defaultValue={null} exampleExpression="() => { /* do something here... */ }" />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.avoidFieldSet))} type="boolean" defaultValue={false} allowsExpression={false} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onEntityLoaded))} type={null} defaultValue={null} exampleExpression="() => { /* do something here... */ }" />
         </div>,
 });
 
@@ -853,20 +853,20 @@ NodeUtils.register<FileLineNode>({
         const m = memberOf(dn.route);
         return (
             <div>
-                <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-                <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.styleOptions)} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.label)} type="string" defaultValue={m?.niceToString() ?? ""} />
-                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.labelHtmlAttributes)} />
-                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.formGroupHtmlAttributes)} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.readOnly)} type="boolean" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.remove)} type="boolean" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.download)} type="string" defaultValue={null} options={downloadBehaviours} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.dragAndDrop)} type="boolean" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.dragAndDropMessage)} type="string" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.fileType)} type="string" defaultValue={null} options={getFileTypes()} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.accept)} type="string" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.maxSizeInBytes)} type="number" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onChange)} type={null} defaultValue={null} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n() => locals.forceUpdate()"} />
+                <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+                <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.styleOptions))} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.label))} type="string" defaultValue={m?.niceToString() ?? ""} />
+                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.labelHtmlAttributes))} />
+                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.formGroupHtmlAttributes))} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.readOnly))} type="boolean" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.remove))} type="boolean" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.download))} type="string" defaultValue={null} options={downloadBehaviours} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.dragAndDrop))} type="boolean" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.dragAndDropMessage))} type="string" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.fileType))} type="string" defaultValue={null} options={getFileTypes()} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.accept))} type="string" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.maxSizeInBytes))} type="number" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onChange))} type={null} defaultValue={null} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n() => locals.forceUpdate()"} />
             </div>
         );
     },
@@ -925,20 +925,20 @@ NodeUtils.register<FileImageLineNode>({
         const m = memberOf(dn.route);
         return (
             <div>
-                <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-                <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.styleOptions)} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.label)} type="string" defaultValue={m?.niceToString() ?? ""} />
-                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.labelHtmlAttributes)} />
-                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.formGroupHtmlAttributes)} />
-                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.imageHtmlAttributes)} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.readOnly)} type="boolean" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.remove)} type="boolean" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.dragAndDrop)} type="boolean" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.dragAndDropMessage)} type="string" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.fileType)} type="string" defaultValue={null} options={getFileTypes()} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.accept)} type="string" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.maxSizeInBytes)} type="number" defaultValue={null} />
-                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onChange)} type={null} defaultValue={null} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n() => locals.forceUpdate()"} />
+                <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+                <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.styleOptions))} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.label))} type="string" defaultValue={m?.niceToString() ?? ""} />
+                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.labelHtmlAttributes))} />
+                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.formGroupHtmlAttributes))} />
+                <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.imageHtmlAttributes))} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.readOnly))} type="boolean" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.remove))} type="boolean" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.dragAndDrop))} type="boolean" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.dragAndDropMessage))} type="string" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.fileType))} type="string" defaultValue={null} options={getFileTypes()} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.accept))} type="string" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.maxSizeInBytes))} type="number" defaultValue={null} />
+                <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onChange))} type={null} defaultValue={null} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n() => locals.forceUpdate()"} />
             </div>
         );
     },
@@ -995,19 +995,19 @@ NodeUtils.register<MultiFileLineNode>({
     renderDesigner: dn => {
         const m = memberOf(dn.route);
         return (<div>
-            <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-            <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, n => n.styleOptions)} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.label)} type="string" defaultValue={m?.niceToString() ?? ""} />
-            <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.labelHtmlAttributes)} />
-            <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.formGroupHtmlAttributes)} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.readOnly)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.download)} type="string" defaultValue={null} options={downloadBehaviours} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.dragAndDrop)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.dragAndDropMessage)} type="string" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.fileType)} type="string" defaultValue={null} options={getFileTypes()} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.accept)} type="string" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.maxSizeInBytes)} type="number" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onChange)} type={null} defaultValue={false} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n() => locals.forceUpdate()"} />
+            <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+            <StyleOptionsLine dn={dn} binding={Binding.create(dn.node, q(n => n.styleOptions))} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.label))} type="string" defaultValue={m?.niceToString() ?? ""} />
+            <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.labelHtmlAttributes))} />
+            <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.formGroupHtmlAttributes))} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.readOnly))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.download))} type="string" defaultValue={null} options={downloadBehaviours} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.dragAndDrop))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.dragAndDropMessage))} type="string" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.fileType))} type="string" defaultValue={null} options={getFileTypes()} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.accept))} type="string" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.maxSizeInBytes))} type="number" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onChange))} type={null} defaultValue={false} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n() => locals.forceUpdate()"} />
         </div>);
     },
 });
@@ -1075,13 +1075,13 @@ NodeUtils.register<EnumCheckboxListNode>({
     renderDesigner: dn => {
         const m = memberOf(dn.route);
         return (<div>
-            <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.field)} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.label)} type="string" defaultValue={m?.niceToString() ?? ""} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.avoidFieldSet)} type="boolean" defaultValue={false} allowsExpression={false} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.readOnly)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.columnCount)} type="number" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.columnWidth)} type="number" defaultValue={200} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onChange)} type={null} defaultValue={null} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n() => locals.forceUpdate()"} />
+            <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.field))} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.label))} type="string" defaultValue={m?.niceToString() ?? ""} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.avoidFieldSet))} type="boolean" defaultValue={false} allowsExpression={false} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.readOnly))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.columnCount))} type="number" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.columnWidth))} type="number" defaultValue={200} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onChange))} type={null} defaultValue={null} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n() => locals.forceUpdate()"} />
         </div>);
     },
 });
@@ -1120,9 +1120,9 @@ NodeUtils.register<EntityCheckboxListNode>({
     />),
     renderDesigner: dn => <div>
         {NodeUtils.designEntityBase(dn, { filterRows: true })}
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.columnCount)} type="number" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.columnWidth)} type="number" defaultValue={200} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.avoidFieldSet)} type="boolean" defaultValue={false} allowsExpression={false} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.columnCount))} type="number" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.columnWidth))} type="number" defaultValue={200} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.avoidFieldSet))} type="boolean" defaultValue={false} allowsExpression={false} />
     </div>,
 });
 
@@ -1157,8 +1157,8 @@ NodeUtils.register<EntityStripNode>({
     renderDesigner: dn =>
         <div>
             {NodeUtils.designEntityBase(dn, { showAutoComplete: true, findMany: true, showMove: true, filterRows: true })}
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.iconStart)} type="boolean" defaultValue={false} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.vertical)} type="boolean" defaultValue={false} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.iconStart))} type="boolean" defaultValue={false} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.vertical))} type="boolean" defaultValue={false} />
         </div>,
 });
 
@@ -1187,7 +1187,7 @@ NodeUtils.register<EntityRepeaterNode>({
     renderDesigner: dn =>
         <div>
             {NodeUtils.designEntityBase(dn, { findMany: true, showMove: true, filterRows: true })}
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.avoidFieldSet)} type="boolean" defaultValue={false} allowsExpression={false} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.avoidFieldSet))} type="boolean" defaultValue={false} allowsExpression={false} />
         </div>,
 });
 
@@ -1215,7 +1215,7 @@ NodeUtils.register<EntityTabRepeaterNode>({
     renderDesigner: dn =>
         <div>
             {NodeUtils.designEntityBase(dn, { findMany: true, showMove: true, filterRows: true })}
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.avoidFieldSet)} type="boolean" defaultValue={false} allowsExpression={false} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.avoidFieldSet))} type="boolean" defaultValue={false} allowsExpression={false} />
         </div>,
 });
 
@@ -1241,14 +1241,14 @@ NodeUtils.register<EntityTableNode>({
         avoidFieldSet: node.avoidFieldSet,
         scrollable: node.scrollable,
         maxResultsHeight: node.maxResultsHeight,
-        // The `columns` prop takes the array DIRECTLY (Signum emits `EntityTable.typedColumns<T>(…)`).
+        // The `columns` prop is a function of the table (Signum emits `EntityTable.typedColumns<T>(…)`).
         columns: {
-            __code__: cc.stringifyObject(node.children.map(col =>
+            __code__: "c => " + cc.stringifyObject(node.children.map(col =>
                 ({ __code__: NodeUtils.renderCode(col, cc) }))),
         } as Expression<unknown>,
     }),
     render: (dn, ctx) => (<EntityTable
-        columns={dn.node.children.length === 0 ? undefined : dn.node.children
+        columns={dn.node.children.length === 0 ? undefined : _table => dn.node.children
             .filter(c => (c.visible == undefined || NodeUtils.evaluateAndValidate(dn, ctx, c, n => n.visible, NodeUtils.isBooleanOrNull))
                 && NodeUtils.validate(dn.createChild(c), ctx) == null)
             .map(col => NodeUtils.render(dn.createChild(col), ctx) as never)}
@@ -1260,9 +1260,9 @@ NodeUtils.register<EntityTableNode>({
     renderDesigner: dn =>
         <div>
             {NodeUtils.designEntityBase(dn, { findMany: true, showMove: true, filterRows: true })}
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.avoidFieldSet)} type="boolean" defaultValue={false} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.scrollable)} type="boolean" defaultValue={false} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.maxResultsHeight)} type={null} defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.avoidFieldSet))} type="boolean" defaultValue={false} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.scrollable))} type="boolean" defaultValue={false} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.maxResultsHeight))} type={null} defaultValue={null} />
         </div>,
 });
 
@@ -1299,10 +1299,10 @@ NodeUtils.register<EntityTableColumnNode>({
         template: NodeUtils.getGetComponent(dn),
     }) as never,
     renderDesigner: dn => <div>
-        <FieldComponent dn={dn} binding={Binding.create(dn.node, n => n.property)} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.header)} type="string" defaultValue={null} />
-        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.headerHtmlAttributes)} />
-        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.cellHtmlAttributes)} />
+        <FieldComponent dn={dn} binding={Binding.create(dn.node, q(n => n.property))} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.header))} type="string" defaultValue={null} />
+        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.headerHtmlAttributes))} />
+        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.cellHtmlAttributes))} />
     </div>,
 });
 
@@ -1388,31 +1388,31 @@ NodeUtils.register<SearchControlNode>({
         onResult={NodeUtils.evaluateAndValidate(dn, ctx, dn.node, f => f.onResult, NodeUtils.isFunctionOrNull)}
     />,
     renderDesigner: dn => <div>
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.ref)} type={null} defaultValue={true} />
-        <FindOptionsLine dn={dn} binding={Binding.create(dn.node, a => a.findOptions)} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.ref))} type={null} defaultValue={true} />
+        <FindOptionsLine dn={dn} binding={Binding.create(dn.node, q(a => a.findOptions))} />
         <FetchQueryRootType queryName={dn.node.findOptions?.queryName}>
-            {typeName => <ViewNameComponent dn={dn} binding={Binding.create(dn.node, n => n.viewName)} typeName={typeName} />}
+            {typeName => <ViewNameComponent dn={dn} binding={Binding.create(dn.node, q(n => n.viewName))} typeName={typeName} />}
         </FetchQueryRootType>
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.searchOnLoad)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.showContextMenu)} type={null} defaultValue={null} exampleExpression={`fop => "Basic"`} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.extraButtons)} type={null} defaultValue={null} exampleExpression={`sc => [
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.searchOnLoad))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.showContextMenu))} type={null} defaultValue={null} exampleExpression={`fop => "Basic"`} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.extraButtons))} type={null} defaultValue={null} exampleExpression={`sc => [
   {
     order: -1.1,
     button: modules.React.createElement("button", { className: "btn btn-light", title: "Setting", onClick: e => alert(e) },
       modules.React.createElement(modules.FontAwesomeIcon, { icon: "gear", color: "green" }), " ", "Setting")
   },
 ]`} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.showHeader)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.showFilters)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.showFilterButton)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.showFooter)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.showGroupButton)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.showBarExtension)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.hideFullScreenButton)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.allowSelection)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.allowChangeColumns)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.create)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.onCreate)} type={null} defaultValue={null} exampleExpression={`() =>
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.showHeader))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.showFilters))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.showFilterButton))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.showFooter))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.showGroupButton))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.showBarExtension))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.hideFullScreenButton))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.allowSelection))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.allowChangeColumns))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.create))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.onCreate))} type={null} defaultValue={null} exampleExpression={`() =>
 {
     modules.Constructor.constructPack("YourTypeHere").then(pack => {
         if (pack == undefined)
@@ -1423,11 +1423,11 @@ NodeUtils.register<SearchControlNode>({
         modules.Navigator.view(pack);
     });
 }`} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.navigate)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.deps)} type={null} defaultValue={null} exampleExpression="[ctx.frame.refreshCount]" />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.maxResultsHeight)} type={null} defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.onSearch)} type={null} defaultValue={null} exampleExpression="(fop, dataChange) => {}" />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.onResult)} type={null} defaultValue={null} exampleExpression="(table, dataChange) => dataChange && ctx.frame.onReload()" />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.navigate))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.deps))} type={null} defaultValue={null} exampleExpression="[ctx.frame.refreshCount]" />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.maxResultsHeight))} type={null} defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.onSearch))} type={null} defaultValue={null} exampleExpression="(fop, dataChange) => {}" />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.onResult))} type={null} defaultValue={null} exampleExpression="(table, dataChange) => dataChange && ctx.frame.onReload()" />
     </div>,
 });
 
@@ -1502,20 +1502,20 @@ NodeUtils.register<SearchValueLineNode>({
         deps={NodeUtils.evaluateAndValidate(dn, ctx, dn.node, f => f.deps, NodeUtils.isArrayOrNull) as React.DependencyList | undefined}
     />,
     renderDesigner: dn => (<div>
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.ref)} type={null} defaultValue={true} />
-        <QueryTokenLine dn={dn} binding={Binding.create(dn.node, a => a.valueToken)}
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.ref))} type={null} defaultValue={true} />
+        <QueryTokenLine dn={dn} binding={Binding.create(dn.node, q(a => a.valueToken))}
             queryKey={dn.node.findOptions?.queryName ?? rootQueryKeyOf(dn.route)}
             subTokenOptions={SubTokensOptions.CanAggregate | SubTokensOptions.CanElement} />
-        <FindOptionsLine dn={dn} binding={Binding.create(dn.node, a => a.findOptions)} onQueryChanged={() => dn.node.valueToken = undefined} />
-        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.labelHtmlAttributes)} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.label)} type="string" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.isBadge)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.isLink)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.isFormControl)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.findButton)} type="boolean" defaultValue={null} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.viewEntityButton)} type="boolean" defaultValue={null} />
-        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, n => n.formGroupHtmlAttributes)} />
-        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, f => f.deps)} type={null} defaultValue={null} exampleExpression="[ctx.frame.refreshCount]" />
+        <FindOptionsLine dn={dn} binding={Binding.create(dn.node, q(a => a.findOptions))} onQueryChanged={() => dn.node.valueToken = undefined} />
+        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.labelHtmlAttributes))} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.label))} type="string" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.isBadge))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.isLink))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.isFormControl))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.findButton))} type="boolean" defaultValue={null} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.viewEntityButton))} type="boolean" defaultValue={null} />
+        <HtmlAttributesLine dn={dn} binding={Binding.create(dn.node, q(n => n.formGroupHtmlAttributes))} />
+        <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(f => f.deps))} type={null} defaultValue={null} exampleExpression="[ctx.frame.refreshCount]" />
     </div>),
 });
 
@@ -1622,8 +1622,8 @@ NodeUtils.register<ButtonNode>({
         const operations = ctor == undefined ? [] : getOperationInfos(ctor).map(o => o.key);
 
         return (<div>
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.name)} type="string" defaultValue={null} allowsExpression={false} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.operationName)} type="string" defaultValue={null} allowsExpression={false}
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.name))} type="string" defaultValue={null} allowsExpression={false} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.operationName))} type="string" defaultValue={null} allowsExpression={false}
                 options={operations} refreshView={() => {
                     if (dn.node.operationName == null) {
                         delete dn.node.canExecute;
@@ -1631,22 +1631,22 @@ NodeUtils.register<ButtonNode>({
                     }
                     dn.context.refreshView();
                 }} />
-            {dn.node.operationName && <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.canExecute)} type="string" defaultValue={null} />}
-            {dn.node.operationName && <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onOperationClick)} type={null} defaultValue={false} exampleExpression="(eoc) => eoc.defaultClick()" />}
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.text)} type="string" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.color)} type="string" defaultValue={null}
+            {dn.node.operationName && <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.canExecute))} type="string" defaultValue={null} />}
+            {dn.node.operationName && <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onOperationClick))} type={null} defaultValue={false} exampleExpression="(eoc) => eoc.defaultClick()" />}
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.text))} type="string" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.color))} type="string" defaultValue={null}
                 options={["primary", "secondary", "success", "danger", "warning", "info", "light", "dark"] as BsColor[]} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.size)} type="string" defaultValue={null}
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.size))} type="string" defaultValue={null}
                 options={["lg", "md", "sm", "xs"] as BsSize[]} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.icon)} type="string" defaultValue={null}
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.icon))} type="string" defaultValue={null}
                 onRenderValue={(val, e) => <IconTypeahead icon={val as string | null | undefined} formControlClass="form-control form-control-xs" onChange={newIcon => e.updateValue(newIcon)} />} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.iconColor)} type="string" defaultValue={null}
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.iconColor))} type="string" defaultValue={null}
                 onRenderValue={(val, e) => <input type="color" value={val as string | undefined}
                     className="form-control form-control-xs" onChange={ev => e.updateValue(ev.currentTarget.value)} />} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.active)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.disabled)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.onClick)} type={null} defaultValue={false} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n(e) => locals.forceUpdate()"} />
-            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, n => n.className)} type="string" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.active))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.disabled))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.onClick))} type={null} defaultValue={false} exampleExpression={"/* you must declare 'forceUpdate' in locals */ \n(e) => locals.forceUpdate()"} />
+            <ExpressionOrValueComponent dn={dn} binding={Binding.create(dn.node, q(n => n.className))} type="string" defaultValue={null} />
         </div>);
     },
 });

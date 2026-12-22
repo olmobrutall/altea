@@ -16,13 +16,13 @@ export namespace DiffLogClient {
             .withView(() => import("./Templates/OperationLog"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.target),
-                    token(a => a.operation),
-                    token(a => a.user),
-                    token(a => a.start),
-                    token(a => a.end),
-                    token(a => a.exception),
+                    token(q(a => a.id)),
+                    token(q(a => a.target)),
+                    token(q(a => a.operation)),
+                    token(q(a => a.user)),
+                    token(q(a => a.start)),
+                    token(q(a => a.end)),
+                    token(q(a => a.exception)),
                 ],
             }));
 
@@ -31,7 +31,7 @@ export namespace DiffLogClient {
         // until it filters by Target — telling it so is the whole point of the registration.
         AuthAdminClient.registerQueryAuditorToken(
             OperationLogEntity,
-            OperationLogEntity.token(a => a.target),
+            OperationLogEntity.token(q(a => a.target)),
             OperationLogTypeCondition.FilteringByTarget);
     }
 

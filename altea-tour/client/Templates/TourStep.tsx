@@ -72,7 +72,7 @@ export default function TourStep(p: {
 
     return (
         <div>
-            <AutoLine ctx={sc.subCtx(a => a.title)} onChange={p.invalidate} />
+            <AutoLine ctx={sc.subCtx(q(a => a.title))} onChange={p.invalidate} />
             <div className="mt-3">
                 <FormGroup ctx={ctx} label={TourMessage.FinalCSSSelector.niceToString()}>
                     {id => <>
@@ -82,10 +82,10 @@ export default function TourStep(p: {
                                 .filter(s => s != null)
                                 .join(" ")}</code>
                         </div>
-                        <EntityTable ctx={sc.subCtx(a => a.cssSteps)} avoidFieldSet onChange={forceUpdate} columns={[
+                        <EntityTable ctx={sc.subCtx(q(a => a.cssSteps))} avoidFieldSet onChange={forceUpdate} columns={c => [
                             {
-                                property: a => a.type,
-                                template: (cctx, row) => <EnumLine ctx={cctx.subCtx(a => a.type)} onChange={() => {
+                                property: q(a => a.type),
+                                template: (cctx, row) => <EnumLine ctx={cctx.subCtx(q(a => a.type))} onChange={() => {
                                     // Exactly one field is set per step (the PropertyValidation in data/Tour),
                                     // so switching the discriminator clears the others.
                                     cctx.value.cssSelector = null;
@@ -111,20 +111,20 @@ export default function TourStep(p: {
                 <div className="col-sm-10 offset-sm-2">
                     <div className="row">
                         <div className="col-sm-4">
-                            <AutoLine ctx={sc4.subCtx(a => a.side)} onChange={handleSideChange} mandatory />
+                            <AutoLine ctx={sc4.subCtx(q(a => a.side))} onChange={handleSideChange} mandatory />
                         </div>
                         <div className="col-sm-4">
-                            <AutoLine ctx={sc4.subCtx(a => a.align)} />
+                            <AutoLine ctx={sc4.subCtx(q(a => a.align))} />
                         </div>
                         <div className="col-sm-4">
-                            <EnumLine ctx={sc4.subCtx(a => a.click)} onChange={forceUpdate} />
+                            <EnumLine ctx={sc4.subCtx(q(a => a.click))} onChange={forceUpdate} />
                         </div>
                     </div>
                 </div>
             </div>
 
-            <FormGroup ctx={sc.subCtx(a => a.description)}>
-                {() => <MarkdownLine ctx={sc.subCtx(a => a.description)} onChange={forceUpdate} />}
+            <FormGroup ctx={sc.subCtx(q(a => a.description))}>
+                {() => <MarkdownLine ctx={sc.subCtx(q(a => a.description))} onChange={forceUpdate} />}
             </FormGroup>
         </div>
     );
@@ -132,15 +132,15 @@ export default function TourStep(p: {
     function renderCssStep(cctx: TypeContext<CssStepEntity>): React.JSX.Element | null {
         switch (cctx.value.type) {
             case CssStepType.CSSSelector:
-                return <TextBoxLine ctx={cctx.subCtx(a => a.cssSelector)} onChange={forceUpdate}
+                return <TextBoxLine ctx={cctx.subCtx(q(a => a.cssSelector))} onChange={forceUpdate}
                     valueHtmlAttributes={{ className: "font-monospace", placeholder: "#someId div.some-class" }} />;
 
             case CssStepType.Property:
                 return p.rootType == null ? null
-                    : <PropertyRouteCombo ctx={cctx.subCtx(a => a.property)} type={p.rootType} onChange={forceUpdate} />;
+                    : <PropertyRouteCombo ctx={cctx.subCtx(q(a => a.property))} type={p.rootType} onChange={forceUpdate} />;
 
             case CssStepType.ToolbarContent:
-                return <EntityLine ctx={cctx.subCtx(a => a.toolbarContent)} onChange={forceUpdate} create={false} />;
+                return <EntityLine ctx={cctx.subCtx(q(a => a.toolbarContent))} onChange={forceUpdate} create={false} />;
 
             case CssStepType.DashboardPart:
                 return <OptionSelect value={cctx.value.dashboardPart} options={dashboardPartOptions}

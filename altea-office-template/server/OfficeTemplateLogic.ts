@@ -480,11 +480,11 @@ function registerOfficeTemplateOperations(op: FluentOperations<OfficeTemplateEnt
     execute: async (t: OfficeTemplateEntity) => {
         if (t.isNew)
             return;
-        const oldId = await t.inDB(x => x.template.id);
+        const oldId = await t.inDB(q(x => x.template.id));
         if (oldId == null || oldId === t.template?.id)
             return;
         Transaction.preRealCommit(async () => {
-            await tableQuery(FileEntity).filter(f => f.id == oldId).executeDelete();
+            await tableQuery(FileEntity).filter(q(f => f.id == oldId)).executeDelete();
         });
     },
     });

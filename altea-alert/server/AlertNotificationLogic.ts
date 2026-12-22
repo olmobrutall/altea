@@ -132,11 +132,11 @@ export namespace AlertNotificationLogic {
 
         return await ExecutionMode.global(async () => {
             const candidates = await table(AlertEntity)
-                .filter(a => a.state == AlertState.Saved
+                .filter(q(a => a.state == AlertState.Saved
                     && a.emailNotificationsSent == false
                     && a.avoidSendMail == false
                     && a.recipient != null
-                    && Temporal.PlainDateTime.compare(a.alertDate!, max) < 0)
+                    && Temporal.PlainDateTime.compare(a.alertDate!, max) < 0))
                 .toArray();
 
             // The two remaining predicates are IN MEMORY: `min` is optional (Signum writes `min == null ||
@@ -174,7 +174,7 @@ export namespace AlertNotificationLogic {
             // Signum: `query.UnsafeUpdate().Set(a => a.EmailNotificationsSent, true)`.
             const ids = new Set(alerts.map(a => String(a.id)));
             await table(AlertEntity)
-                .filter(a => a.state == AlertState.Saved && a.emailNotificationsSent == false)
+                .filter(q(a => a.state == AlertState.Saved && a.emailNotificationsSent == false))
                 .toArray()
                 .then(async rows => {
                     for (const row of rows as AlertEntity[])

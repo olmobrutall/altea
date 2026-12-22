@@ -56,21 +56,21 @@ export default function OfficeTemplate(p: { ctx: TypeContext<OfficeTemplateEntit
         <div>
             <div className="row">
                 <div className="col-sm-6">
-                    <AutoLine ctx={ctx4.subCtx(f => f.name)} />
-                    <EntityLine ctx={ctx4.subCtx(f => f.query)} onChange={forceUpdate} />
-                    <EntityCombo ctx={ctx4.subCtx(f => f.model)} />
+                    <AutoLine ctx={ctx4.subCtx(q(f => f.name))} />
+                    <EntityLine ctx={ctx4.subCtx(q(f => f.query))} onChange={forceUpdate} />
+                    <EntityCombo ctx={ctx4.subCtx(q(f => f.model))} />
                 </div>
                 <div className="col-sm-6">
-                    <EntityCombo ctx={ctx4.subCtx(f => f.officeTransformer)} />
-                    <EntityCombo ctx={ctx4.subCtx(f => f.officeConverter)} />
-                    <AutoLine ctx={ctx4.subCtx(f => f.culture)} />
-                    <CheckboxLine ctx={ctx4.subCtx(f => f.disableAuthorization)} inlineCheckbox />
+                    <EntityCombo ctx={ctx4.subCtx(q(f => f.officeTransformer))} />
+                    <EntityCombo ctx={ctx4.subCtx(q(f => f.officeConverter))} />
+                    <AutoLine ctx={ctx4.subCtx(q(f => f.culture))} />
+                    <CheckboxLine ctx={ctx4.subCtx(q(f => f.disableAuthorization))} inlineCheckbox />
                 </div>
             </div>
 
             <Tabs id={ctx.prefix + "tabs"} mountOnEnter={true}>
-                <Tab eventKey="template" title={ctx.niceName(a => a.template)}>
-                    <AutoLine ctx={ctx.subCtx(f => f.fileName)} />
+                <Tab eventKey="template" title={ctx.niceName(q(a => a.template))}>
+                    <AutoLine ctx={ctx.subCtx(q(f => f.fileName))} />
 
                     <div className="card form-xs" style={{ marginTop: "10px", marginBottom: "10px" }}>
                         <div className="card-header" style={{ padding: "5px" }}>
@@ -87,35 +87,35 @@ export default function OfficeTemplate(p: { ctx: TypeContext<OfficeTemplateEntit
                         </div>
                     </div>
 
-                    <FileLine ctx={ctx.subCtx(e => e.template)} />
+                    <FileLine ctx={ctx.subCtx(q(e => e.template))} />
                 </Tab>
 
                 {ctx.value.query != null &&
                     <Tab eventKey="query"
                         title={
                             <span style={{ fontWeight: ctx.value.groupResults || ctx.value.filters.length > 0 || ctx.value.orders.length > 0 ? "bold" : undefined }}>
-                                {ctx.niceName(a => a.query)}
+                                {ctx.niceName(q(a => a.query))}
                             </span>}>
 
-                        <CheckboxLine ctx={ctx.subCtx(e => e.groupResults)} inlineCheckbox onChange={forceUpdate} />
+                        <CheckboxLine ctx={ctx.subCtx(q(e => e.groupResults))} inlineCheckbox onChange={forceUpdate} />
 
-                        <FilterBuilderEmbedded ctx={ctx.subCtx(e => e.filters)} onChanged={forceUpdate}
+                        <FilterBuilderEmbedded ctx={ctx.subCtx(q(e => e.filters))} onChanged={forceUpdate}
                             subTokenOptions={SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement | SubTokensOptions.CanNested | canAggregate}
                             queryKey={ctx.value.query.key} />
 
-                        <EntityTable ctx={ctx.subCtx(e => e.orders)} onChange={forceUpdate} columns={[
+                        <EntityTable ctx={ctx.subCtx(q(e => e.orders))} onChange={forceUpdate} columns={c => [
                             {
                                 property: "token",
                                 template: octx => <QueryTokenEmbeddedBuilder
-                                    ctx={octx.subCtx(a => a.token, { formGroupStyle: "SrOnly" })}
+                                    ctx={octx.subCtx(q(a => a.token), { formGroupStyle: "SrOnly" })}
                                     queryKey={ctx.value.query!.key}
                                     subTokenOptions={SubTokensOptions.CanElement | SubTokensOptions.CanNested | canAggregate} />,
                             },
                             { property: "orderType" },
                         ]} />
                     </Tab>}
-                <Tab eventKey="applicable" title={ctx.niceName(a => a.applicable)}>
-                    <EntityDetail ctx={ctx4.subCtx(f => f.applicable)} onChange={forceUpdate}
+                <Tab eventKey="applicable" title={ctx.niceName(q(a => a.applicable))}>
+                    <EntityDetail ctx={ctx4.subCtx(q(f => f.applicable))} onChange={forceUpdate}
                         onCreate={() => Promise.resolve(TemplateApplicableEval.create({ scriptTS: "" }))}
                         getComponent={actx => <EvalLine ctx={actx}
                             parameters={applicableParameters(ctx.value)} returnType="boolean" isAsync />} />
@@ -137,7 +137,7 @@ export function UserChartTemplateButton(p: { queryKey: string }): React.JSX.Elem
         <><FontAwesomeIcon aria-hidden={true} icon="chart-bar" color="darkviolet" className="icon" /> {UserChartEntity.niceName()}</>,
         async () => {
             const uc = await Finder.find(UserChartEntity.findOptions(token => ({
-                filterOptions: [{ token: token(a => a.query!.key), value: p.queryKey }],
+                filterOptions: [{ token: token(q(a => a.query!.key)), value: p.queryKey }],
             })));
             if (uc == null)
                 return undefined;
@@ -159,7 +159,7 @@ export function UserQueryTemplateButton(p: { queryKey: string }): React.JSX.Elem
         <><FontAwesomeIcon aria-hidden={true} icon="rectangle-list" color="dodgerblue" className="icon" /> {UserQueryEntity.niceName()}</>,
         async () => {
             const uq = await Finder.find(UserQueryEntity.findOptions(token => ({
-                filterOptions: [{ token: token(a => a.query!.key), value: p.queryKey }],
+                filterOptions: [{ token: token(q(a => a.query!.key)), value: p.queryKey }],
             })));
             return uq == null ? undefined : "UserQuery:" + uq.id;
         });

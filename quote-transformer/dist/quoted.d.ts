@@ -1,6 +1,20 @@
+/**
+ * A lambda that carries its own expression tree. The only way to make one is `q(a => a.name)`, which the
+ * transformer replaces: `__quoted` is required so that a lambda passed without `q` does not compile.
+ */
 export type Quoted<T extends Function> = T & {
-    __quoted?: () => ExLambda;
+    __quoted: () => ExLambda;
 };
+declare global {
+    /**
+     * Quotes the lambda written as its argument. Never called: the transformer replaces the call.
+     *
+     * Declared by parameter list and result rather than as one function type: that is what lets the
+     * parameter types arrive from where the result goes when that place is optional or a union
+     * (`Quoted<…> | string`). A `q` on its own has `unknown` parameters and needs them written out.
+     */
+    function q<A extends unknown[], R>(lambda: (...args: A) => R): Quoted<(...args: A) => R>;
+}
 export type QuotedEx = ExConstant | ExUnary | ExBinary | ExConditional | ExProperty | ExIndex | ExCall | ExParam | ExLambda | ExObject | ExArray | ExNew | ExAs;
 export type ExConstant = ["c", unknown];
 export type ExUnary = [OpUnary, QuotedEx];

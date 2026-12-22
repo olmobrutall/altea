@@ -116,10 +116,10 @@ export default function ColorPalette(p: { ctx: TypeContext<ColorPaletteEntity> }
         <div>
             <div className="row">
                 <div className="col-sm-4">
-                    <EntityLine ctx={ctx4.subCtx(n => n.type)} readOnly={!ctx.value.isNew || ctx.value.specificColors.length > 0} onChange={forceUpdate} />
+                    <EntityLine ctx={ctx4.subCtx(q(n => n.type))} readOnly={!ctx.value.isNew || ctx.value.specificColors.length > 0} onChange={forceUpdate} />
                 </div>
                 <div className="col-sm-4">
-                    <EnumLine ctx={ctx4.subCtx(n => n.categoryName)} onChange={forceUpdate}
+                    <EnumLine ctx={ctx4.subCtx(q(n => n.categoryName))} onChange={forceUpdate}
                         optionItems={Dic.getKeys(colorSchemes)}
                         onRenderDropDownListItem={oi => <div style={{ display: "flex", alignItems: "center", userSelect: "none" }}>
                             <ColorScheme colorScheme={oi.value} />
@@ -127,29 +127,29 @@ export default function ColorPalette(p: { ctx: TypeContext<ColorPaletteEntity> }
                         </div>} />
                 </div>
                 <div className="col-sm-4">
-                    <AutoLine ctx={ctx4.subCtx(n => n.seed)} />
+                    <AutoLine ctx={ctx4.subCtx(q(n => n.seed))} />
                 </div>
             </div>
 
             {(ti != null || (isEnum && enumConverter != null)) &&
-                <EntityTable ctx={ctx.subCtx(e => e.specificColors)}
+                <EntityTable ctx={ctx.subCtx(q(e => e.specificColors))}
                     extraButtons={() => <LinkButton className={classes("sf-line-button", "sf-create")}
                         title={ColorPaletteMessage.FillAutomatically.niceToString()}
                         onClick={handleMagicWand}>
                         <FontAwesomeIcon aria-hidden={true} icon="wand-magic-sparkles" />
                     </LinkButton>}
-                    columns={[
+                    columns={c => [
                         {
                             header: isEnum ? (Enum.niceTypeName(enumObj as Record<string, string | number>) ?? typeCleanName!) : ti!.getNiceName(),
                             template: ectx => isEnum
-                                ? <EnumLine ctx={withConverter(ectx.subCtx(a => a.entity, { formGroupStyle: "SrOnly" }))} optionItems={enumConverter!.names} />
-                                : <EntityLine ctx={ectx.subCtx(a => a.entity, { formGroupStyle: "SrOnly" })} />,
+                                ? <EnumLine ctx={withConverter(ectx.subCtx(q(a => a.entity), { formGroupStyle: "SrOnly" }))} optionItems={enumConverter!.names} />
+                                : <EntityLine ctx={ectx.subCtx(q(a => a.entity), { formGroupStyle: "SrOnly" })} />,
                         },
                         {
                             // The field's own niceName ("Color"), like a normal column header — not the
                             // ShowPalette message (which is only the mode-toggle button's tooltip).
-                            header: PropertyRoute.root(ColorPaletteEntity_SpecificColor).addLambda(a => a.color).fieldInfo!.niceToString(),
-                            template: ectx => <ColorSelector ctx={ectx.subCtx(a => a.color, { formGroupStyle: "SrOnly" })} colors={colors as string[] | null} />,
+                            header: PropertyRoute.root(ColorPaletteEntity_SpecificColor).addLambda(q(a => a.color)).fieldInfo!.niceToString(),
+                            template: ectx => <ColorSelector ctx={ectx.subCtx(q(a => a.color), { formGroupStyle: "SrOnly" })} colors={colors as string[] | null} />,
                         },
                     ]} />
             }

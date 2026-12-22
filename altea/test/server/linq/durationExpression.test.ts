@@ -54,19 +54,19 @@ async function capture(isPostgres: boolean, query: () => Promise<unknown>, inclu
 }
 
 const orderByDuration = (isPostgres: boolean): Promise<string> =>
-    capture(isPostgres, () => table(OperationLogEntity).orderBy(o => o.durationMilliseconds()).toArray());
+    capture(isPostgres, () => table(OperationLogEntity).orderBy(q(o => o.durationMilliseconds())).toArray());
 
 const filterByDuration = (isPostgres: boolean): Promise<string> =>
-    capture(isPostgres, () => table(OperationLogEntity).filter(o => o.durationMilliseconds()! > 1000).toArray());
+    capture(isPostgres, () => table(OperationLogEntity).filter(q(o => o.durationMilliseconds()! > 1000)).toArray());
 
 // `unit` is a captured variable, so the same body serves every unit: the binder folds it into the
 // constant the nominator reads. `since` and `until` are mirrors of each other — `end.since(start)` and
 // `start.until(end)` are both `end - start` — so both helpers must emit the SAME statement.
 const orderBySince = (isPostgres: boolean, unit: TotalUnit): Promise<string> =>
-    capture(isPostgres, () => table(OperationLogEntity).orderBy(o => o.end!.since(o.start).total({ unit: unit })).toArray());
+    capture(isPostgres, () => table(OperationLogEntity).orderBy(q(o => o.end!.since(o.start).total({ unit: unit }))).toArray());
 
 const orderByUntil = (isPostgres: boolean, unit: TotalUnit): Promise<string> =>
-    capture(isPostgres, () => table(OperationLogEntity).orderBy(o => o.start.until(o.end!).total({ unit: unit })).toArray());
+    capture(isPostgres, () => table(OperationLogEntity).orderBy(q(o => o.start.until(o.end!).total({ unit: unit }))).toArray());
 
 async function rejects(isPostgres: boolean, query: () => Promise<string>): Promise<string> {
     try {
@@ -159,7 +159,7 @@ describe("since()/until().total(unit) — the port of Signum's TrySqlDifference"
     // The bare-string overload, Temporal's other spelling of the same argument.
     test(`total("seconds") — the bare-string overload — lowers too`, async () => {
         for (const isPostgres of bothProviders) {
-            const sql = await capture(isPostgres, () => table(OperationLogEntity).orderBy(o => o.end!.since(o.start).total("seconds")).toArray());
+            const sql = await capture(isPostgres, () => table(OperationLogEntity).orderBy(q(o => o.end!.since(o.start).total("seconds"))).toArray());
             assert.match(sql, isPostgres ? UNITS[3]!.postgres : UNITS[3]!.sqlserver, providerName(isPostgres));
         }
     });
@@ -169,7 +169,7 @@ describe("since()/until().total(unit) — the port of Signum's TrySqlDifference"
     test("until(other, { largestUnit }) is accepted and ignored", async () => {
         for (const isPostgres of bothProviders) {
             const sql = await capture(isPostgres, () => table(OperationLogEntity)
-                .orderBy(o => o.start.until(o.end!, { largestUnit: "minute" }).total({ unit: "minute" })).toArray());
+                .orderBy(q(o => o.start.until(o.end!, { largestUnit: "minute" }).total({ unit: "minute" }))).toArray());
             assert.equal(sql, await orderByUntil(isPostgres, "minutes"), providerName(isPostgres) + "largestUnit changes nothing");
         }
     });
@@ -206,7 +206,7 @@ describe("since()/until().total(unit) — what it refuses, and how loudly", () =
     test("a rounding option on since()/until() is refused rather than dropped", async () => {
         for (const isPostgres of bothProviders) {
             const message = await rejects(isPostgres, () => capture(isPostgres, () => table(OperationLogEntity)
-                .orderBy(o => o.start.until(o.end!, { smallestUnit: "hour" }).total({ unit: "minutes" })).toArray()));
+                .orderBy(q(o => o.start.until(o.end!, { smallestUnit: "hour" }).total({ unit: "minutes" }))).toArray()));
             assert.match(message, /smallestUnit/, providerName(isPostgres) + "the message names the option");
         }
     });
@@ -220,7 +220,7 @@ describe("since()/until().total(unit) — what it refuses, and how loudly", () =
 // that actually carry a duration. `AlbumEntity_Song.duration` is such a column.
 describe("total() over a STORED Duration column — midnight is the other operand", () => {
     const orderByStored = (isPostgres: boolean, unit: TotalUnit): Promise<string> =>
-        capture(isPostgres, () => table(AlbumEntity_Song).orderBy(s => s.duration!.total({ unit: unit })).toArray(), AlbumEntity_Song);
+        capture(isPostgres, () => table(AlbumEntity_Song).orderBy(q(s => s.duration!.total({ unit: unit }))).toArray(), AlbumEntity_Song);
 
     const STORED: { unit: TotalUnit; postgres: RegExp; sqlserver: RegExp }[] = [
         { unit: "days", postgres: /EXTRACT\(EPOCH from \("as"\.duration - TIME '00:00:00'\)\) \/ 86400/i, sqlserver: /CAST\(DATEDIFF_BIG\(minute, CAST\('00:00:00' AS time\), \[AS\]\.Duration\) AS float\) \/ 1440/i },

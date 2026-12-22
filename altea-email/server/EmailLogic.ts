@@ -144,11 +144,11 @@ export namespace EmailLogic {
         sb.include(EmailMessageEntity)
             // The one query the async sender runs on every wake-up: state = ReadyToSend, ordered by
             // creation date. Without this it is a scan of the whole message log.
-            .withIndex(m => [m.state, m.creationDate])
+            .withIndex(q(m => [m.state, m.creationDate]))
             // Signum's two filtered indexes, which a Signum-generated database already has.
-            .withIndex(m => m.creationDate, m => m.state == EmailMessageState.ReadyToSend)
-            .withIndex(m => m.processIdentifier, m => m.state == EmailMessageState.RecruitedForSending)
-            .withStateMachine(m => m.state, registerEmailMessageOperations)
+            .withIndex(q(m => m.creationDate), q(m => m.state == EmailMessageState.ReadyToSend))
+            .withIndex(q(m => m.processIdentifier), q(m => m.state == EmailMessageState.RecruitedForSending))
+            .withStateMachine(q(m => m.state), registerEmailMessageOperations)
             .withQuery();
 
         // Signum's `ExceptionLogic.DeleteLogs += ExceptionLogic_DeleteLogs`.
@@ -158,12 +158,12 @@ export namespace EmailLogic {
             const dateLimit = parameters.getDateLimitDelete(typeEntity);
             if (dateLimit != null)
                 await ExceptionLogic.deleteChunksLog(EmailMessageEntity, table(EmailMessageEntity)
-                    .filter(m => Temporal.PlainDateTime.compare(m.creationDate, dateLimit) < 0), parameters, ctx);
+                    .filter(q(m => Temporal.PlainDateTime.compare(m.creationDate, dateLimit) < 0)), parameters, ctx);
 
             const exceptionsDateLimit = parameters.getDateLimitDeleteWithExceptions(typeEntity);
             if (exceptionsDateLimit != null)
                 await ExceptionLogic.deleteChunksLog(EmailMessageEntity, table(EmailMessageEntity)
-                    .filter(m => Temporal.PlainDateTime.compare(m.creationDate, exceptionsDateLimit) < 0 && m.exception != null),
+                    .filter(q(m => Temporal.PlainDateTime.compare(m.creationDate, exceptionsDateLimit) < 0 && m.exception != null)),
                     parameters, ctx);
         });
 
@@ -346,7 +346,7 @@ export namespace EmailLogic {
 
     /** Signum's GetAllTypes — the entity types any stored message actually targets (the byAll branch). */
     export async function getAllTargetTypes(): Promise<string[]> {
-        const rows = await table(EmailMessageEntity).filter(e => e.target != null).map(e => e.target).toArray();
+        const rows = await table(EmailMessageEntity).filter(q(e => e.target != null)).map(q(e => e.target)).toArray();
         const names = new Set<string>();
         for (const lite of rows)
             if (lite != null)
@@ -413,7 +413,7 @@ export namespace EmailLogic {
         // moment the first save landed.
         fromStates: [EmailMessageState.Created, EmailMessageState.Outdated, EmailMessageState.Draft],
         toStates: [EmailMessageState.Draft],
-        getState: (m: EmailMessageEntity) => m.state,
+        getState: q((m: EmailMessageEntity) => m.state),
         execute: (m: EmailMessageEntity) => { m.state = EmailMessageState.Draft; },
         });
 
@@ -425,7 +425,7 @@ export namespace EmailLogic {
             EmailMessageState.RecruitedForSending, EmailMessageState.Outdated,
         ],
         toStates: [EmailMessageState.ReadyToSend],
-        getState: (m: EmailMessageEntity) => m.state,
+        getState: q((m: EmailMessageEntity) => m.state),
         execute: (m: EmailMessageEntity) => {
             m.sendRetries = 0 as EmailMessageEntity["sendRetries"];
             m.exception = null;

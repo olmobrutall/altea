@@ -110,7 +110,7 @@ export namespace InlineImagesLogic {
     /** Signum's `IHelpEntity.Images()` expression. */
     export async function imagesOf(entity: IHelpEntity): Promise<HelpImageEntity[]> {
         const lite = entity.toLite();
-        return await table(HelpImageEntity).filter(i => i.target.is(lite)).toArray();
+        return await table(HelpImageEntity).filter(q(i => i.target.is(lite))).toArray();
     }
 
     /**

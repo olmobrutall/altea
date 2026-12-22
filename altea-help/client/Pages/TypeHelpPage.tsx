@@ -63,7 +63,7 @@ export default function TypeHelpPage(): React.JSX.Element {
     const ctx = TypeContext.root(typeHelp, { readOnly: Navigator.isReadOnly(TypeHelpEntity) });
 
     // The property rows as a TREE, so an embedded's members collapse under it (Signum's same shape).
-    const propertyTree = mlistItemContext(ctx.subCtx(th => th.properties))
+    const propertyTree = mlistItemContext(ctx.subCtx(q(th => th.properties)))
         .map(phCtx => ({ ctx: phCtx, pr: PropertyRoute.parse(Entity.resolveType(cleanName), phCtx.value.property.path) }))
         .toTree(t => t.pr.propertyString(), t => {
             const parent = t.pr.parent;
@@ -91,27 +91,27 @@ export default function TypeHelpPage(): React.JSX.Element {
             </div>
 
             <EditableHtml key="__type_help_main_editor__"
-                ctx={ctx.subCtx(a => a.description)}
+                ctx={ctx.subCtx(q(a => a.description))}
                 defaultEditable={typeHelp.isNew}
                 onChange={forceUpdate} />
 
-            <h2 className="display-6">{ctx.niceName(a => a.properties)}</h2>
+            <h2 className="display-6">{ctx.niceName(q(a => a.properties))}</h2>
             <dl className="row">
                 {propertyTree.map(node =>
                     <PropertyLine key={node.value.pr.propertyString()} node={node} cleanName={cleanName} onChange={forceUpdate} hash={hash} />)}
             </dl>
 
             {ctx.value.operations.length > 0 && <>
-                <h2 className="display-6">{ctx.niceName(a => a.operations)}</h2>
+                <h2 className="display-6">{ctx.niceName(q(a => a.operations))}</h2>
                 <dl className="row">
-                    {mlistItemContext(ctx.subCtx(th => th.operations)).map(octx =>
+                    {mlistItemContext(ctx.subCtx(q(th => th.operations))).map(octx =>
                         <OperationLine key={octx.value.operation.key} ctx={octx} cleanName={cleanName} onChange={forceUpdate} hash={hash} />)}
                 </dl>
             </>}
 
             {ctx.value.queries.length > 0 && <>
-                <h2 className="display-6">{ctx.niceName(a => a.queries)}</h2>
-                {mlistItemContext(ctx.subCtx(th => th.queries)).map(qctx =>
+                <h2 className="display-6">{ctx.niceName(q(a => a.queries))}</h2>
+                {mlistItemContext(ctx.subCtx(q(th => th.queries))).map(qctx =>
                     <QueryBlock key={qctx.value.query.key} ctx={qctx} onChange={forceUpdate} hash={hash} />)}
             </>}
 
@@ -140,7 +140,7 @@ function PropertyLine({ node, cleanName, onChange, hash }: {
             <dd className="col-sm-9">
                 <span className="info">
                     <HtmlViewer htmlAttributes={{ className: "sf-info" }} text={node.value.ctx.value.info} />
-                    <EditableHtml ctx={node.value.ctx.subCtx(a => a.description)} onChange={onChange} />
+                    <EditableHtml ctx={node.value.ctx.subCtx(q(a => a.description))} onChange={onChange} />
                 </span>
             </dd>
             {node.children.length > 0 && <div className="col-sm-12">
@@ -195,7 +195,7 @@ function OperationLine({ ctx, cleanName, onChange, hash }: {
             <dd className="col-sm-9">
                 <span className="info">
                     <HtmlViewer htmlAttributes={{ className: "sf-info" }} text={ctx.value.info} />
-                    <EditableHtml ctx={ctx.subCtx(a => a.description)} onChange={onChange} />
+                    <EditableHtml ctx={ctx.subCtx(q(a => a.description))} onChange={onChange} />
                 </span>
             </dd>
         </>
@@ -225,12 +225,12 @@ function QueryBlock({ ctx, onChange, hash }: {
                         </a>}
                     {" "}
                     <Shortcut text={`[q:${queryKey}]`} />
-                    <EditableHtml ctx={ctx.subCtx(a => a.description)} onChange={onChange} />
+                    <EditableHtml ctx={ctx.subCtx(q(a => a.description))} onChange={onChange} />
                 </div>
             </div>
             <Collapse in={open}>
                 <dl className="row ms-4">
-                    {mlistItemContext(ctx.subCtx(q => q.columns)).map(cctx =>
+                    {mlistItemContext(ctx.subCtx(q(q => q.columns))).map(cctx =>
                         <QueryColumnLine key={cctx.value.columnName} ctx={cctx} onChange={onChange} />)}
                 </dl>
             </Collapse>
@@ -247,7 +247,7 @@ function QueryColumnLine({ ctx, onChange }: {
             <dd className="col-sm-9">
                 <span className="info">
                     <HtmlViewer htmlAttributes={{ className: "sf-info" }} text={ctx.value.info} />
-                    <EditableHtml ctx={ctx.subCtx(a => a.description)} onChange={onChange} />
+                    <EditableHtml ctx={ctx.subCtx(q(a => a.description))} onChange={onChange} />
                 </span>
             </dd>
         </>

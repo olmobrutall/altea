@@ -2851,7 +2851,7 @@ export namespace Finder {
 
   export interface DomainRegistryEntry {
     type: Type<any>;
-    getDomainField: (e: any) => any;
+    getDomainField: Quoted<(e: any) => any>;
     extraFilters?: (queryKey: string) => (FilterOption | null | undefined)[] | undefined;
   }
 
@@ -2864,7 +2864,7 @@ export namespace Finder {
    * @param extraFilters further restrictions, by the key of that query. Unlike the domain they apply even
    * when the query carries no domain filter.
    */
-  export function registerDomainForTokens<T extends Entity, D extends Entity = Entity>(type: Type<T>, getDomainField: (a: T) => Lite<D> | string | number | null | undefined,
+  export function registerDomainForTokens<T extends Entity, D extends Entity = Entity>(type: Type<T>, getDomainField: Quoted<(a: T) => Lite<D> | string | number | null | undefined>,
     extraFilters?: (queryKey: string) => (FilterOption | null | undefined)[] | undefined): void {
     domainRegistry.set(getTypeName(type), { type, getDomainField, extraFilters });
   }

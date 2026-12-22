@@ -19,31 +19,31 @@ describe.skipIf(!hasDb)("DistinctTest", () => {
 
     // Database.Query<AlbumEntity>().Select(a => a.Label.Name).Distinct().ToList();
     test("DistinctString", async () => {
-        const authors = await table(AlbumEntity).map(a => a.label.name).distinct().toArray();
+        const authors = await table(AlbumEntity).map(q(a => a.label.name)).distinct().toArray();
         assert.ok(Array.isArray(authors));
     });
 
     // Database.Query<ArtistEntity>().Select(a => new { a.Sex, a.Dead }).Distinct().ToList();
     test("DistinctPair", async () => {
-        const authors = await table(ArtistEntity).map(a => ({ sex: a.sex, dead: a.dead })).distinct().toArray();
+        const authors = await table(ArtistEntity).map(q(a => ({ sex: a.sex, dead: a.dead }))).distinct().toArray();
         assert.ok(Array.isArray(authors));
     });
 
     // Database.Query<AlbumEntity>().Select(a => a.Label).Distinct().ToList();
     test("DistinctFie", async () => {
-        const authors = await table(AlbumEntity).map(a => a.label).distinct().toArray();
+        const authors = await table(AlbumEntity).map(q(a => a.label)).distinct().toArray();
         assert.ok(Array.isArray(authors));
     });
 
     // Database.Query<AlbumEntity>().Where(a => a.Year != 0).Select(a => a.Label).Distinct().ToList();
     test("DistinctFieExpanded", async () => {
-        const authors = await table(AlbumEntity).filter(a => a.year != 0).map(a => a.label).distinct().toArray();
+        const authors = await table(AlbumEntity).filter(q(a => a.year != 0)).map(q(a => a.label)).distinct().toArray();
         assert.ok(Array.isArray(authors));
     });
 
     // Database.Query<AlbumEntity>().Select(a => a.Author).Distinct().ToList();
     test("DistinctIb", async () => {
-        const authors = await table(AlbumEntity).map(a => a.author).distinct().toArray();
+        const authors = await table(AlbumEntity).map(q(a => a.author)).distinct().toArray();
         assert.ok(Array.isArray(authors));
     });
 
@@ -51,15 +51,15 @@ describe.skipIf(!hasDb)("DistinctTest", () => {
     // count2 = ...Select(a => a.Name).Distinct().ToList().Count();
     // Assert.Equal(count1, count2);
     test("DistinctCount", async () => {
-        const count1 = await table(AlbumEntity).map(a => a.name).distinct().map(a => a).count();
-        const count2 = (await table(AlbumEntity).map(a => a.name).distinct().toArray()).length;
+        const count1 = await table(AlbumEntity).map(q(a => a.name)).distinct().map(q(a => a)).count();
+        const count2 = (await table(AlbumEntity).map(q(a => a.name)).distinct().toArray()).length;
         assert.equal(count1, count2);
     });
 
     // Database.Query<BandEntity>().SelectMany(a => a.Members.SelectMany(m => m.Friends).Distinct()).Take(4).ToList();
     test("DistinctTake", async () => {
         const bla = await table(BandEntity)
-            .flatMap(a => a.members.map(m => m.member.friends.map(f => f.friend)).distinct())
+            .flatMap(q(a => a.members.map(m => m.member.friends.map(f => f.friend)).distinct()))
             .top(4)
             .toArray();
         assert.ok(bla.length > 0);
@@ -71,9 +71,9 @@ describe.skipIf(!hasDb)("DistinctTest", () => {
     // select new { Band = b.ToLite(), g.Key, g.Count } ).Take(2).ToList();
     test("GroupTake", async () => {
         const bla = await table(BandEntity)
-            .flatMap(b => b.members
+            .flatMap(q(b => b.members
                 .groupBy(a => a.member.sex)
-                .map(gr => ({ band: b.toLite(), key: gr.key, count: gr.elements.length })))
+                .map(gr => ({ band: b.toLite(), key: gr.key, count: gr.elements.length }))))
             .top(2)
             .toArray();
         assert.ok(bla.length > 0);
@@ -85,8 +85,8 @@ describe.skipIf(!hasDb)("DistinctTest", () => {
     // notNullableList = ...Select(a => a.Sex).Distinct().ToList();
     // Assert.Equal(nullableList.Count, notNullableList.Count);
     test("DistinctWithCheapNullPropagation", async () => {
-        const nullableList = await table(ArtistEntity).map(a => a == null ? null : a.sex).distinct().toArray();
-        const notNullableList = await table(ArtistEntity).map(a => a.sex).distinct().toArray();
+        const nullableList = await table(ArtistEntity).map(q(a => a == null ? null : a.sex)).distinct().toArray();
+        const notNullableList = await table(ArtistEntity).map(q(a => a.sex)).distinct().toArray();
         assert.equal(nullableList.length, notNullableList.length);
     });
 });

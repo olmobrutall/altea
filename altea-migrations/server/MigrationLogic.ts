@@ -40,7 +40,7 @@ export namespace MigrationLogic {
         // `@quoted` method is not a member of the type as far as the query metadata is concerned. The
         // caption is a MESSAGE and not `nicePropertyName(l => l.durationMilliseconds())`, which resolves
         // under (declaring type, member) and would humanise — a quoted method has no <Member> entry.
-        QueryLogic.expressions.register(LoadMethodLogEntity, l => l.durationMilliseconds(),
+        QueryLogic.expressions.register(LoadMethodLogEntity, q(l => l.durationMilliseconds()),
             MigrationMessage.Duration);
 
         // Signum's `ExceptionLogic.DeleteLogs += ExceptionLogic_DeleteLogs`.
@@ -50,12 +50,12 @@ export namespace MigrationLogic {
             const dateLimit = parameters.getDateLimitDelete(typeEntity);
             if (dateLimit != null)
                 await ExceptionLogic.deleteChunksLog(LoadMethodLogEntity, table(LoadMethodLogEntity)
-                    .filter(l => Temporal.PlainDateTime.compare(l.start, dateLimit) < 0), parameters, ctx);
+                    .filter(q(l => Temporal.PlainDateTime.compare(l.start, dateLimit) < 0)), parameters, ctx);
 
             const exceptionsDateLimit = parameters.getDateLimitDeleteWithExceptions(typeEntity);
             if (exceptionsDateLimit != null)
                 await ExceptionLogic.deleteChunksLog(LoadMethodLogEntity, table(LoadMethodLogEntity)
-                    .filter(l => Temporal.PlainDateTime.compare(l.start, exceptionsDateLimit) < 0 && l.exception != null),
+                    .filter(q(l => Temporal.PlainDateTime.compare(l.start, exceptionsDateLimit) < 0 && l.exception != null)),
                     parameters, ctx);
         });
     }

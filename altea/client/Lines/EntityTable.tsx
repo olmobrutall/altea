@@ -36,7 +36,12 @@ export interface EntityTableProps<R extends BaseEntity, RS> extends EntityListBa
   findAsLink?: boolean | string | ((er: EntityTableController<R, RS>) => React.ReactElement);
   firstColumnHtmlAttributes?: React.ThHTMLAttributes<any>;
   rowHooks?: (ctx: TypeContext<NoInfer<R>>, row: EntityTableRowHandle<R, unknown>) => RS;
-  columns?: (EntityTableColumn<R, NoInfer<RS>> | false | null | undefined)[],
+  // Always a function of the table: `columns={c => [{ property: q(a => a.name) }, …]}`.
+  // Write the parameter, and write it WITHOUT a type: not `() => […]`, not `(c: EntityTableController<…>) => […]`.
+  // The row type R is inferred from `ctx`, a sibling prop. TypeScript checks a lambda late only when it has
+  // an untyped parameter; checked early, R is not known yet and every `q(a => …)` in the array reports
+  // "'a' is of type 'unknown'".
+  columns?: (table: EntityTableController<R, NoInfer<RS>>) => (EntityTableColumn<R, NoInfer<RS>> | false | null | undefined)[],
   onRowHtmlAttributes?: (ctx: TypeContext<NoInfer<R>>, row: EntityTableRowHandle<R, NoInfer<RS>>, rowState: any) => React.HTMLAttributes<any> | null | undefined;
   avoidFieldSet?: boolean | HeaderType;
   avoidEmptyTable?: boolean;
@@ -70,7 +75,7 @@ export interface EntityTableColumn<R extends BaseEntity, RS> {
 // the route rather than only its FieldInfo because a column can name a `@quoted` EXPRESSION member
 // (OrderLine.subTotalPrice) — a method, so it has no FieldInfo, but it does have a translatable member
 // name under its type. undefined when the property doesn't resolve at all.
-function columnNiceName(elementPr: PropertyRoute, property: ((a: any) => unknown) | string): string | undefined {
+function columnNiceName(elementPr: PropertyRoute, property: Quoted<(a: any) => unknown> | string): string | undefined {
   const fi = columnFieldInfo(elementPr, property);
   if (fi != null)
     return fi.niceToString();
@@ -90,7 +95,7 @@ function tryOrUndefined<T>(fn: () => T): T | undefined {
 // PropertyRoute.add/addLambda; best-effort (returns undefined if the property doesn't resolve).
 // The route a column's `property` (a member NAME or a Quoted lambda) names, relative to the row type.
 // undefined when it doesn't resolve — the caller then leaves the column alone and lets the cell report it.
-function columnRoute(elementPr: PropertyRoute, property: ((a: any) => unknown) | string): PropertyRoute | undefined {
+function columnRoute(elementPr: PropertyRoute, property: Quoted<(a: any) => unknown> | string): PropertyRoute | undefined {
   try {
     return typeof property == "string" ? elementPr.add(property) : elementPr.addLambda(property);
   } catch {
@@ -98,7 +103,7 @@ function columnRoute(elementPr: PropertyRoute, property: ((a: any) => unknown) |
   }
 }
 
-function columnFieldInfo(elementPr: PropertyRoute, property: ((a: any) => unknown) | string): FieldInfo | undefined {
+function columnFieldInfo(elementPr: PropertyRoute, property: Quoted<(a: any) => unknown> | string): FieldInfo | undefined {
   return columnRoute(elementPr, property)?.fieldInfo ?? undefined;
 }
 
@@ -117,6 +122,8 @@ export class EntityTableController<R extends BaseEntity, RS> extends EntityListB
   thead!: React.RefObject<HTMLTableSectionElement | null>;
   tfoot!: React.RefObject<HTMLTableSectionElement | null>;
   recentlyCreated!: React.RefObject<Lite<Entity> | BaseEntity | null>;
+  /** What the `columns` prop gave for this render, without the columns that are off or not readable. */
+  columns: EntityTableColumn<R, RS>[] = [];
 
   // Row-editing line: the whole row is the element (ignore any @valueField).
   constructor() {
@@ -149,20 +156,19 @@ export class EntityTableController<R extends BaseEntity, RS> extends EntityListB
   override overrideProps(state: EntityTableProps<R, RS>, overridenProps: EntityTableProps<R, RS>): void {
     super.overrideProps(state, overridenProps);
 
+    let columns = state.columns?.(this).filter(c => c) as EntityTableColumn<R, RS>[] | undefined;
+
     if (state.ctx.propertyRoute) {
       const elementPr = state.ctx.propertyRoute.add("Item");
 
-      if (!state.columns) {
+      if (!columns) {
         // Default columns = the element's fields (PropertyRoute.subMembers), dropping id / ticks / mixins /
         // the structural markers (@backReference / @rowOrder) and non-serialized bookkeeping. `ticks` only
         // appears when the row is a @part ENTITY rather than an embedded (an embedded has none), and it is
         // the concurrency token — never a data column.
-        state.columns = Object.entries(elementPr.subMembers())
+        columns = Object.entries(elementPr.subMembers())
           .filter(([name, fi]) => name != "id" && name != "rowVersion" && !name.startsWith("[") && !fi.isBackReference && !fi.isRowOrder && !fi.noSerialize && !fi.notVisible)
           .map(([name]) => ({ property: name }) as EntityTableColumn<R, RS>);
-      }
-      else {
-        state.columns = state.columns.filter(c => c) as EntityTableColumn<R, RS>[];
       }
 
       // Drop a column the current user may not READ (PropertyRoute.isAllowedCallback — installed by the
@@ -175,11 +181,11 @@ export class EntityTableController<R extends BaseEntity, RS> extends EntityListB
       // is stored under and the one a lookup has to use (PropertyRoute.assertNotPartRoot). It used to
       // re-root here, which keyed the client's check under the row type while the server's rules — now
       // generated through the owner, as Signum's are — are keyed under the owner.
-      state.columns = (state.columns as EntityTableColumn<R, RS>[]).filter(c =>
+      columns = columns.filter(c =>
         c.template !== undefined || c.property == null
         || (columnRoute(elementPr, c.property)?.isAllowed() ?? null) == null);
 
-      (state.columns as EntityTableColumn<R, RS>[]).forEach(c => {
+      columns.forEach(c => {
         if (c.mergeCells == true) {
           if (c.property == null)
             throw new Error("Column has no property but mergeCells is true");
@@ -192,6 +198,8 @@ export class EntityTableController<R extends BaseEntity, RS> extends EntityListB
         }
       });
     }
+
+    this.columns = columns ?? [];
 
     if (state.responsive === undefined) {
       state.responsive = getBreakpoint() <= Breakpoints.sm;
@@ -299,7 +307,7 @@ export function EntityTable<R extends BaseEntity, RS>(props: EntityTableProps<R,
     var isEmpty = p.avoidEmptyTable && elementCtxs.length == 0;
     var firstColumnVisible = !(p.readOnly || p.remove == false && p.move == false && p.view == false);
 
-    var cleanColumns = p.columns as EntityTableColumn<R, RS>[];
+    var cleanColumns = c.columns;
     var hasFooters = cleanColumns.some(a => a.footer != null);
 
     var hasLinkButtons = !readOnly && (p.create && p.createAsLink || p.find && p.findAsLink);
@@ -359,7 +367,7 @@ export function EntityTable<R extends BaseEntity, RS>(props: EntityTableProps<R,
             <tfoot ref={c.tfoot}>
               {
                 hasLinkButtons && <tr>
-                  <td colSpan={1 + p.columns!.length} className={isEmpty ? "border-0" : undefined}>
+                  <td colSpan={1 + cleanColumns.length} className={isEmpty ? "border-0" : undefined}>
 
                       {(p.find && p.findAsLink) && (typeof p.findAsLink == "function" ? p.findAsLink(c) :
                         <LinkButton

@@ -56,14 +56,14 @@ const only = (cols: IColumn[]): string => { assert.equal(cols.length, 1); return
 describe("Index member paths", () => {
     test("a key over a mixin field, named through its mixin", () => {
         const table = build();
-        table.addIndex(e => e.mixin(IdxMemMixinA).tag);
+        table.addIndex(q(e => e.mixin(IdxMemMixinA).tag));
         const tagColumn = only(table.mixins["IdxMemMixinA"].fields["tag"].field.columns());
         assert.ok(table.indexes.some(ix => ix.columns.length == 1 && ix.columns[0].name == tagColumn));
     });
 
     test("a filtered-index predicate over a mixin field and an embedded one", () => {
         const table = build();
-        table.addIndex(e => e.code, e => e.mixin(IdxMemMixinB).flag && e.address.city == "x");
+        table.addIndex(q(e => e.code), q(e => e.mixin(IdxMemMixinB).flag && e.address.city == "x"));
         const flagB = only(table.mixins["IdxMemMixinB"].fields["flag"].field.columns());
         const where = table.indexes.at(-1)!.where!;
         assert.match(where, new RegExp(flagB));
@@ -73,7 +73,7 @@ describe("Index member paths", () => {
 
     test("a lite's .entity names the lite's own column", () => {
         const table = build();
-        table.addIndex(e => e.code, e => e.target.entity != null);
+        table.addIndex(q(e => e.code), q(e => e.target.entity != null));
         assert.match(table.indexes.at(-1)!.where!, /target/i);
     });
 
@@ -85,8 +85,8 @@ describe("Index member paths", () => {
 
     test("a path that leaves the row is refused", () => {
         const table = build();
-        assert.throws(() => table.addIndex(e => e.target.entity.name), /not an embedded field/);
-        assert.throws(() => table.addIndex(e => e.code, e => e.target.entity.name == "x"), /not an embedded field/);
-        assert.throws(() => table.addIndex(e => e.mixin(IdxMemMixinA).nope), /'nope' is not a field of/);
+        assert.throws(() => table.addIndex(q(e => e.target.entity.name)), /not an embedded field/);
+        assert.throws(() => table.addIndex(q(e => e.code), q(e => e.target.entity.name == "x")), /not an embedded field/);
+        assert.throws(() => table.addIndex(q(e => e.mixin(IdxMemMixinA).nope)), /'nope' is not a field of/);
     });
 });

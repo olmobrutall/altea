@@ -83,14 +83,14 @@ export class ChatMessageEntity extends Entity {
     /** The message text — or, for a Tool row, the tool's serialized result. */
     @validate<ChatMessageEntity>(m =>
         m.content == null && m.role !== ChatMessageRole.Assistant && m.exception == null
-            ? ValidationMessage._0IsNotSet.niceToString(ChatMessageEntity.nicePropertyName(a => a.content))
+            ? ValidationMessage._0IsNotSet.niceToString(ChatMessageEntity.nicePropertyName(q(a => a.content)))
             : null)
     @stringLengthValidator({ multiLine: true })
     content: string | null = null;
 
     @validate<ChatMessageEntity>(m =>
         m.reasoningContent != null && m.role !== ChatMessageRole.Assistant
-            ? ValidationMessage._0ShouldBeNull.niceToString(ChatMessageEntity.nicePropertyName(a => a.reasoningContent))
+            ? ValidationMessage._0ShouldBeNull.niceToString(ChatMessageEntity.nicePropertyName(q(a => a.reasoningContent)))
             : null)
     @stringLengthValidator({ multiLine: true })
     reasoningContent: string | null = null;
@@ -101,14 +101,14 @@ export class ChatMessageEntity extends Entity {
     /** Set on a Tool row: which call this is the answer to. */
     @validate<ChatMessageEntity>(m =>
         m.toolCallID != null && m.role !== ChatMessageRole.Tool
-            ? ValidationMessage._0ShouldBeNull.niceToString(ChatMessageEntity.nicePropertyName(a => a.toolCallID))
+            ? ValidationMessage._0ShouldBeNull.niceToString(ChatMessageEntity.nicePropertyName(q(a => a.toolCallID)))
             : null)
     @stringLengthValidator({ max: 100 })
     toolCallID: string | null = null;
 
     @validate<ChatMessageEntity>(m =>
         m.toolID != null && m.role !== ChatMessageRole.Tool
-            ? ValidationMessage._0ShouldBeNull.niceToString(ChatMessageEntity.nicePropertyName(a => a.toolID))
+            ? ValidationMessage._0ShouldBeNull.niceToString(ChatMessageEntity.nicePropertyName(q(a => a.toolID)))
             : null)
     @stringLengthValidator({ max: 100 })
     toolID: string | null = null;
@@ -126,13 +126,13 @@ export class ChatMessageEntity extends Entity {
 
     @validate<ChatMessageEntity>(m =>
         m.userFeedback != null && m.role !== ChatMessageRole.Assistant
-            ? ValidationMessage._0ShouldBeNull.niceToString(ChatMessageEntity.nicePropertyName(a => a.userFeedback))
+            ? ValidationMessage._0ShouldBeNull.niceToString(ChatMessageEntity.nicePropertyName(q(a => a.userFeedback)))
             : null)
     userFeedback: UserFeedback | null = null;
 
     @validate<ChatMessageEntity>(m =>
         m.userFeedbackMessage != null && m.userFeedback !== UserFeedback.Negative
-            ? ValidationMessage._0ShouldBeNull.niceToString(ChatMessageEntity.nicePropertyName(a => a.userFeedbackMessage))
+            ? ValidationMessage._0ShouldBeNull.niceToString(ChatMessageEntity.nicePropertyName(q(a => a.userFeedbackMessage)))
             : null)
     @stringLengthValidator({ max: 1000, multiLine: true })
     userFeedbackMessage: string | null = null;

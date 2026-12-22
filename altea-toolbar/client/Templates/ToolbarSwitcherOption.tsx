@@ -18,11 +18,11 @@ export default function ToolbarSwitcherOption(p: { ctx: TypeContext<ToolbarSwitc
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(f => f.toolbarMenu)} />
+            <EntityLine ctx={ctx.subCtx(q(f => f.toolbarMenu))} />
             <div className="row">
                 <div className="col-sm-6">
-                    <IconTypeaheadLine ctx={ctx4.subCtx(t => t.iconName)} onChange={() => forceUpdate()} />
-                    <AutoLine ctx={ctx4.subCtx(t => t.iconColor)} onChange={() => forceUpdate()} />
+                    <IconTypeaheadLine ctx={ctx4.subCtx(q(t => t.iconName))} onChange={() => forceUpdate()} />
+                    <AutoLine ctx={ctx4.subCtx(q(t => t.iconColor))} onChange={() => forceUpdate()} />
                 </div>
             </div>
         </div>

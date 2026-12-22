@@ -4,26 +4,26 @@ function test<T extends Function>(exp: Quoted<T>): T {
     return exp();
 }
 
-test((a: number) => a + 1);
-test((a: { name: string }) => a.name.length);
-test((a: number) => a - (-a) == 0);
-test((a: number) => (b: number) => a + b);
-test((a: number) => a + 1);
-test((a: number) => [a, a]);
-test((a: number[]) => a[0]);
-test((a: number) => ({ a, b: a }));
-test((a: number) => a > 0 ? a : -a);
-test((a: number) => a++);
+test(q((a: number) => a + 1));
+test(q((a: { name: string }) => a.name.length));
+test(q((a: number) => a - (-a) == 0));
+test(q((a: number) => (b: number) => a + b));
+test(q((a: number) => a + 1));
+test(q((a: number) => [a, a]));
+test(q((a: number[]) => a[0]));
+test(q((a: number) => ({ a, b: a })));
+test(q((a: number) => a > 0 ? a : -a));
+test(q((a: number) => a++));
 
 //Nested test
-test((a: number) => test((b: number) => a + b));
+test(q((a: number) => test(q((b: number) => a + b))));
 
 function asQuoted<T extends Function>(exp: Quoted<T>): Quoted<T> {
     return exp;
 }
 
 // Repro: nested Quoted call inside another Quoted lambda should not inject Object.assign into outer quote body.
-test((a: number) => asQuoted((b: number) => b == a));
+test(q((a: number) => asQuoted(q((b: number) => b == a))));
 
 
 function withQuoted<T extends Function>(f: T, quoted?: () => ExLambda /*Compiler Generated*/): T {
@@ -80,7 +80,7 @@ class Person {
 
     @quoted()
     hasSameBirthYearAs(ol: { year: number }): boolean {
-        return asQuoted((x: { year: number }) => x.year == this.dateOfBirth.getFullYear())(ol);
+        return asQuoted(q((x: { year: number }) => x.year == this.dateOfBirth.getFullYear()))(ol);
     }
 
     @quoted()
@@ -97,9 +97,9 @@ Person.prototype.isMillenial = withQuoted(function (this: Person) {
     return 1981 <= this.dateOfBirth.getFullYear() && this.dateOfBirth.getFullYear() <= 1996;
 });
 
-var nonEmpty: Quoted<(a: string) => boolean> = (a: string) => a.length > 0;
+var nonEmpty: Quoted<(a: string) => boolean> = q((a: string) => a.length > 0);
 
-nonEmpty = (a: string) => a.length > 0 && a != "";
+nonEmpty = q((a: string) => a.length > 0 && a != "");
 
 var p = new Person();
 console.log(p.isMillenial());

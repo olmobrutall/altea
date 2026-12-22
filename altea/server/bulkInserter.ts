@@ -97,7 +97,7 @@ async function bulkInsertGraph<T extends Entity>(entities: T[], keySelector: (e:
 
     // The largest existing id, so the post-copy query only reads back the rows we just added
     // (Signum's GetFilterAutomatic: a => a.Id > max).
-    const maxBefore = generated ? ((await queryTable(ctor).max(a => a.id as number)) ?? 0) : 0;
+    const maxBefore = generated ? ((await queryTable(ctor).max(q(a => a.id as number))) ?? 0) : 0;
 
     await bulkCopyOneTable(entities);
 
@@ -164,7 +164,7 @@ function hasPopulatedOwnedCollections(entities: Entity[]): boolean {
 async function assignIdsByKey<T extends Entity>(
     entities: T[], ctor: Type<T>, keySelector: (e: T) => unknown, maxBefore: number,
 ): Promise<void> {
-    const inserted = await queryTable(ctor).filter(a => (a.id as number) > maxBefore).toArray();
+    const inserted = await queryTable(ctor).filter(q(a => (a.id as number) > maxBefore)).toArray();
 
     const byKey = new Map<string, PrimaryKey>();
     for (const row of inserted)

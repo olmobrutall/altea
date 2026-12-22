@@ -21,7 +21,7 @@ describe.skipIf(!hasDb)("BulkInserterTest", () => {
         const n = await BulkInserter.bulkInsertTable(countries);
 
         assert.equal(n, 4);
-        const found = await table(CountryEntity).filter(c => c.name.startsWith("BulkCty_")).toArray();
+        const found = await table(CountryEntity).filter(q(c => c.name.startsWith("BulkCty_"))).toArray();
         assert.equal(found.length, 4, "all four rows were bulk-copied");
         assert.deepEqual(found.map(c => c.name).sort(), ["BulkCty_A", "BulkCty_B", "BulkCty_C", "BulkCty_D"]);
     });
@@ -30,7 +30,7 @@ describe.skipIf(!hasDb)("BulkInserterTest", () => {
     // back and assign ids by the unique key (name), then wire + bulk-copy the member rows with
     // each band's id as the back-reference FK.
     txTest("BulkInsertFullEntityWithCollections", async () => {
-        const artists = (await table(ArtistEntity).orderBy(a => a.name).toArray()).slice(0, 2);
+        const artists = (await table(ArtistEntity).orderBy(q(a => a.name)).toArray()).slice(0, 2);
         assert.equal(artists.length, 2, "need 2 seeded artists");
 
         const bands = [1, 2, 3].map(i => BandEntity.create({

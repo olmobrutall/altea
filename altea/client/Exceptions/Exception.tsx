@@ -23,34 +23,34 @@ export default function Exception(p: { ctx: TypeContext<ExceptionEntity> }): Rea
     <div>
       <div className="row">
         <div className="col-sm-6">
-          <AutoLine ctx={sc.subCtx(f => f.environment)} />
-          <AutoLine ctx={sc.subCtx(f => f.creationDate)} />
-          <AutoLine ctx={sc.subCtx(f => f.version)} />
-          <AutoLine ctx={sc.subCtx(f => f.threadId)} />
-          <AutoLine ctx={sc.subCtx(f => f.machineName)} />
-          <AutoLine ctx={sc.subCtx(f => f.applicationName)} />
+          <AutoLine ctx={sc.subCtx(q(f => f.environment))} />
+          <AutoLine ctx={sc.subCtx(q(f => f.creationDate))} />
+          <AutoLine ctx={sc.subCtx(q(f => f.version))} />
+          <AutoLine ctx={sc.subCtx(q(f => f.threadId))} />
+          <AutoLine ctx={sc.subCtx(q(f => f.machineName))} />
+          <AutoLine ctx={sc.subCtx(q(f => f.applicationName))} />
         </div>
         <div className="col-sm-6">
-          <AutoLine ctx={sc.subCtx(f => f.actionName)} />
-          <AutoLine ctx={sc.subCtx(f => f.controllerName)} />
-          <AutoLine ctx={sc.subCtx(f => f.userHostAddress)} />
-          <AutoLine ctx={sc.subCtx(f => f.userHostName)} />
-          <TextAreaLine ctx={sc.subCtx(f => f.userAgent)} />
-          <AutoLine ctx={sc.subCtx(f => f.origin)} />
+          <AutoLine ctx={sc.subCtx(q(f => f.actionName))} />
+          <AutoLine ctx={sc.subCtx(q(f => f.controllerName))} />
+          <AutoLine ctx={sc.subCtx(q(f => f.userHostAddress))} />
+          <AutoLine ctx={sc.subCtx(q(f => f.userHostName))} />
+          <TextAreaLine ctx={sc.subCtx(q(f => f.userAgent))} />
+          <AutoLine ctx={sc.subCtx(q(f => f.origin))} />
         </div>
       </div>
-      <AutoLine ctx={ctx.subCtx(f => f.requestUrl)} />
-      <AutoLine ctx={ctx.subCtx(f => f.urlReferer)} />
+      <AutoLine ctx={ctx.subCtx(q(f => f.requestUrl))} />
+      <AutoLine ctx={ctx.subCtx(q(f => f.urlReferer))} />
       <div className="h3" style={{ color: "rgb(139, 0, 0)" }}>{ctx.value.exceptionType} <small>(HResult = {ctx.value.hResult})</small></div>
 
       <pre style={{ whiteSpace: "pre-wrap" }}><code>{ctx.value.exceptionMessage}</code></pre>
 
       <Tabs id="exceptionTabs">
-        {codeTab("stackTrace", a => a.stackTrace)}
-        {codeTab("data", a => a.data)}
-        {codeTab("queryString", a => a.queryString)}
-        {codeTab("form", a => a.form, true)}
-        {codeTab("session", a => a.session)}
+        {codeTab("stackTrace", q(a => a.stackTrace))}
+        {codeTab("data", q(a => a.data))}
+        {codeTab("queryString", q(a => a.queryString))}
+        {codeTab("form", q(a => a.form), true)}
+        {codeTab("session", q(a => a.session))}
       </Tabs>
     </div>
   );

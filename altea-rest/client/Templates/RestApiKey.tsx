@@ -27,8 +27,8 @@ export default function RestApiKeyComponent(p: { ctx: TypeContext<RestApiKeyEnti
 
     return (
         <div>
-            <EntityLine ctx={ctx.subCtx(e => e.user)} />
-            <TextBoxLine ctx={ctx.subCtx(e => e.apiKey)}
+            <EntityLine ctx={ctx.subCtx(q(e => e.user))} />
+            <TextBoxLine ctx={ctx.subCtx(q(e => e.apiKey))}
                 extraButtons={() =>
                     <LinkButton className={classes("sf-line-button", "sf-view", "btn input-group-text")}
                         title={RestApiKeyMessage.GenerateApiKey.niceToString()}

@@ -56,19 +56,19 @@ export default function ToolbarElement(p: { ctx: TypeContext<ToolbarElementBaseE
         <div>
             <div className="row">
                 <div className="col-sm-5">
-                    <AutoLine ctx={ctx4.subCtx(t => t.type)} onChange={handleTypeChanges} />
+                    <AutoLine ctx={ctx4.subCtx(q(t => t.type))} onChange={handleTypeChanges} />
                 </div>
                 <div className="col-sm-5 offset-sm-1">
-                    {type != "Divider" && <EntityLine ctx={ctx2.subCtx(t => t.content)} onChange={handleContentChange} />}
+                    {type != "Divider" && <EntityLine ctx={ctx2.subCtx(q(t => t.content))} onChange={handleContentChange} />}
                 </div>
             </div>
 
             {type != "Divider" &&
                 <div className="row">
                     <div className="col-sm-5">
-                        <IconTypeaheadLine ctx={ctx4.subCtx(t => t.iconName)} onChange={() => forceUpdate()} />
-                        <AutoLine ctx={ctx4.subCtx(t => t.iconColor)} onChange={() => forceUpdate()} />
-                        {(isQueryish || content?.entityType === ToolbarMenuEntity) && <AutoLine ctx={ctx4.subCtx(a => a.showCount)} onChange={() => forceUpdate()} />}
+                        <IconTypeaheadLine ctx={ctx4.subCtx(q(t => t.iconName))} onChange={() => forceUpdate()} />
+                        <AutoLine ctx={ctx4.subCtx(q(t => t.iconColor))} onChange={() => forceUpdate()} />
+                        {(isQueryish || content?.entityType === ToolbarMenuEntity) && <AutoLine ctx={ctx4.subCtx(q(a => a.showCount))} onChange={() => forceUpdate()} />}
                     </div>
                     <div className="col-sm-1">
                         {icon && <div style={{ marginTop: "17px" }}>
@@ -78,12 +78,12 @@ export default function ToolbarElement(p: { ctx: TypeContext<ToolbarElementBaseE
                         }
                     </div>
                     <div className="col-sm-5">
-                        <TextBoxLine ctx={ctx2.subCtx(t => t.label)} valueHtmlAttributes={{ placeholder: content?.toString() || undefined }} />
-                        {(type == "Header" || type == "Item") && (content == null || content.entityType === PermissionSymbol) && <AutoLine ctx={ctx2.subCtx(t => t.url)} />}
+                        <TextBoxLine ctx={ctx2.subCtx(q(t => t.label))} valueHtmlAttributes={{ placeholder: content?.toString() || undefined }} />
+                        {(type == "Header" || type == "Item") && (content == null || content.entityType === PermissionSymbol) && <AutoLine ctx={ctx2.subCtx(q(t => t.url))} />}
                         {isQueryish &&
                             <div>
-                                <AutoLine ctx={ctx6.subCtx(t => t.openInPopup)} />
-                                <AutoLine ctx={ctx6.subCtx(t => t.autoRefreshPeriod)} />
+                                <AutoLine ctx={ctx6.subCtx(q(t => t.openInPopup))} />
+                                <AutoLine ctx={ctx6.subCtx(q(t => t.autoRefreshPeriod))} />
                             </div>
                         }
                     </div>

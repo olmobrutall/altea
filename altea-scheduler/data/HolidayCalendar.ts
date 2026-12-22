@@ -35,7 +35,7 @@ export class HolidayCalendarEntity_Holiday extends Entity {
 @entity("Shared", "Master")
 // A FILTERED unique index, so at
 // most one calendar is the default while any number are not.
-@uniqueIndex<HolidayCalendarEntity>(c => c.isDefault, c => c.isDefault)
+@uniqueIndex<HolidayCalendarEntity>(q(c => c.isDefault), q(c => c.isDefault))
 @primaryKey("uuid")
 export class HolidayCalendarEntity extends Entity {
     @uniqueIndex

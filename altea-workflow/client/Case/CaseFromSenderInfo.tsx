@@ -26,7 +26,7 @@ export default function CaseFromSenderInfo(p: { current: CaseActivityEntity }): 
                 </div>}
             {prev?.note &&
                 <div className="alert alert-warning case-alert">
-                    <strong>{CaseActivityEntity.nicePropertyName(a => a.note)}:</strong>
+                    <strong>{CaseActivityEntity.nicePropertyName(q(a => a.note))}:</strong>
                     {prev.note.includes("\n") ? "\n" : null}
                     {prev.note}
                 </div>}

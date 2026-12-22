@@ -87,7 +87,7 @@ export function CaseActivityStatsComponent(p: { caseEntity: CaseEntity; stats: C
             <div>
                 <h3>{CaseNotificationEntity.nicePluralName()}</h3>
                 <SearchControl findOptions={CaseNotificationEntity.findOptions(token => ({
-                    filterOptions: [token(e => e.caseActivity).filter("EqualTo", stats.caseActivity)],
+                    filterOptions: [token(q(e => e.caseActivity)).filter("EqualTo", stats.caseActivity)],
                 }))} />
             </div>
         );
@@ -98,7 +98,7 @@ export function CaseActivityStatsComponent(p: { caseEntity: CaseEntity; stats: C
             <div>
                 <h3>{OperationLogEntity.nicePluralName()}</h3>
                 <SearchControl findOptions={OperationLogEntity.findOptions(token => ({
-                    filterOptions: [token(e => e.target).filter("EqualTo", stats.caseActivity)],
+                    filterOptions: [token(q(e => e.target)).filter("EqualTo", stats.caseActivity)],
                 }))} />
             </div>
         );
@@ -110,8 +110,8 @@ export function CaseActivityStatsComponent(p: { caseEntity: CaseEntity; stats: C
                 {() => <button className="btn btn-light" onClick={() => {
                     void Finder.find(CaseEntity.findOptions(token => ({
                         filterOptions: [
-                            token(e => e.parentCase).filter("EqualTo", p.caseEntity, { frozen: true }),
-                            token(e => e.decompositionSurrogateActivity())
+                            token(q(e => e.parentCase)).filter("EqualTo", p.caseEntity, { frozen: true }),
+                            token(q(e => e.decompositionSurrogateActivity()))
                                 .filter("EqualTo", stats.caseActivity),
                         ],
                     })), { autoSelectIfOne: true }).then(c => c && Navigator.view(c));
@@ -127,25 +127,25 @@ export function CaseActivityStatsComponent(p: { caseEntity: CaseEntity; stats: C
             <FormGroup ctx={ctx} label={CaseActivityEntity.niceName()}>
                 {() => stats.caseActivity.toString()}
             </FormGroup>
-            <FormGroup ctx={ctx} label={CaseActivityEntity.nicePropertyName(a => a.doneBy)}>
+            <FormGroup ctx={ctx} label={CaseActivityEntity.nicePropertyName(q(a => a.doneBy))}>
                 {() => stats.doneBy && <EntityLink lite={stats.doneBy} />}
             </FormGroup>
-            <FormGroup ctx={ctx} label={CaseActivityEntity.nicePropertyName(a => a.startDate)}>
+            <FormGroup ctx={ctx} label={CaseActivityEntity.nicePropertyName(q(a => a.startDate))}>
                 {() => stats.startDate}
             </FormGroup>
-            <FormGroup ctx={ctx} label={CaseActivityEntity.nicePropertyName(a => a.doneDate)}>
+            <FormGroup ctx={ctx} label={CaseActivityEntity.nicePropertyName(q(a => a.doneDate))}>
                 {() => stats.doneDate}
             </FormGroup>
-            <FormGroup ctx={ctx} label={CaseActivityEntity.nicePropertyName(a => a.doneType)}>
+            <FormGroup ctx={ctx} label={CaseActivityEntity.nicePropertyName(q(a => a.doneType))}>
                 {() => stats.doneType != null && Enum.niceName(DoneType, stats.doneType)}
             </FormGroup>
-            <FormGroup ctx={ctx} label={WorkflowActivityEntity.nicePropertyName(a => a.estimatedDuration)}>
+            <FormGroup ctx={ctx} label={WorkflowActivityEntity.nicePropertyName(q(a => a.estimatedDuration))}>
                 {() => formatMinutes(stats.estimatedDuration)}
             </FormGroup>
             <FormGroup ctx={ctx} label={WorkflowActivityMessage.AverageDuration.niceToString()}>
                 {() => formatMinutes(stats.averageDuration)}
             </FormGroup>
-            <FormGroup ctx={ctx} label={CaseActivityEntity.nicePropertyName(a => a.duration)}>
+            <FormGroup ctx={ctx} label={CaseActivityEntity.nicePropertyName(q(a => a.duration))}>
                 {() => formatMinutes(stats.duration)}
             </FormGroup>
             {stats.workflowActivityType != null &&

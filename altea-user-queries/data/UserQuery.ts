@@ -169,7 +169,7 @@ export class SystemTimeEmbedded extends EmbeddedEntity {
 
 // Which members each mode reads.
 export const systemTimeStates = new StateValidator(SystemTimeEmbedded,
-    s => s.mode,                   "startDate", "endDate", "joinMode", "timeSeriesUnit", "timeSeriesStep", "timeSeriesMaxRowsPerStep")
+    q(s => s.mode),                   "startDate", "endDate", "joinMode", "timeSeriesUnit", "timeSeriesStep", "timeSeriesMaxRowsPerStep")
     .add(SystemTimeMode.AsOf,        true,        false,     false,      false,            false,            false                     )
     .add(SystemTimeMode.Between,     true,        true,      true,       false,            false,            false                     )
     .add(SystemTimeMode.ContainedIn, true,        true,      true,       false,            false,            false                     )
@@ -316,7 +316,7 @@ export class UserQueryLite extends LiteImp<UserQueryEntity> {
 // carrying the display name + quick-link flags. The `fromEntity` lambda is transformer-quoted so the query
 // provider can project the columns in SQL (like BandLite).
 registerCustomLite(UserQueryEntity, UserQueryLite,
-    uq => new UserQueryLite(uq.id, uq.displayName, uq.hideQuickLink, uq.showTitleAsBreadcrumb), true);
+    q(uq => new UserQueryLite(uq.id, uq.displayName, uq.hideQuickLink, uq.showTitleAsBreadcrumb)), true);
 
 // Signum's `[AutoInit] static class UserQueryPermission`.
 export namespace UserQueryPermission {

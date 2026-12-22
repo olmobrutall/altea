@@ -97,10 +97,10 @@ export namespace DynamicIsolationLogic {
             const { result: rows } = await StartParameters.withIgnoredDatabaseMismatches(async () =>
                 await ExecutionMode.global(async () =>
                     await table(DynamicTypeEntity)
-                        .map(dt => ({
+                        .map(q(dt => ({
                             typeName: dt.typeName,
                             strategy: dt.mixin(DynamicIsolationMixin).isolationStrategy,
-                        }))
+                        })))
                         .toArray()));
 
             for (const row of rows)

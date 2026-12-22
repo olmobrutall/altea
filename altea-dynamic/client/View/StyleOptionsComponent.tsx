@@ -102,13 +102,13 @@ export function StyleOptionsComponent(p: StyleOptionsComponentProps): React.JSX.
 
     return (
         <div className="form-sm code-container">
-            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, s => s.formGroupStyle)} type="string" options={formGroupStyle} defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, s => s.formSize)} type="string" options={formSize} defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, s => s.placeholderLabels)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, s => s.readonlyAsPlainText)} type="boolean" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, s => s.labelColumns)} type="number" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, s => s.valueColumns)} type="number" defaultValue={null} />
-            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, s => s.readOnly)} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, q(s => s.formGroupStyle))} type="string" options={formGroupStyle} defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, q(s => s.formSize))} type="string" options={formSize} defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, q(s => s.placeholderLabels))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, q(s => s.readonlyAsPlainText))} type="boolean" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, q(s => s.labelColumns))} type="number" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, q(s => s.valueColumns))} type="number" defaultValue={null} />
+            <ExpressionOrValueComponent dn={dn} refreshView={forceUpdate} binding={Binding.create(so, q(s => s.readOnly))} type="boolean" defaultValue={null} />
         </div>
     );
 }

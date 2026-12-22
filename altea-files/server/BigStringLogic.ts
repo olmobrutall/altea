@@ -120,9 +120,9 @@ export namespace BigStringLogic {
         // Drop the column this mode does not use. `Database` (the default everywhere) keeps the row column and
         // costs nothing; `File` keeps only the file. A Migrating_* mode needs BOTH.
         if (config.mode === "Database")
-            sb.settings.ignoreFieldRoute(route.addLambda((b: BigStringEmbedded) => b.mixin(BigStringMixin).file));
+            sb.settings.ignoreFieldRoute(route.addLambda(q((b: BigStringEmbedded) => b.mixin(BigStringMixin).file)));
         else if (config.mode === "File")
-            sb.settings.ignoreFieldRoute(route.addLambda((b: BigStringEmbedded) => b.text));
+            sb.settings.ignoreFieldRoute(route.addLambda(q((b: BigStringEmbedded) => b.text)));
 
         configurations.set(key, { route, config });
     }
@@ -136,7 +136,7 @@ export namespace BigStringLogic {
     /** Re-save every row so the configured mode is applied to its text.
      *  Batched, and one transaction per batch (a migration of a large table must not be one giant write). */
     export async function migrateBigStrings<T extends Entity>(type: Type<T>, batchSize = 100): Promise<void> {
-        const ids = await ExecutionMode.global(async () => await table(type).map(e => e.id).toArray());
+        const ids = await ExecutionMode.global(async () => await table(type).map(q(e => e.id)).toArray());
 
         for (let i = 0; i < ids.length; i += batchSize) {
             const batch = ids.slice(i, i + batchSize);

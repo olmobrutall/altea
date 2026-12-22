@@ -64,9 +64,9 @@ export default function QueryRulePackControl({ ctx, ref }: { ctx: TypeContext<Qu
     return (
         <div>
             <div className="form-compact mb-2">
-                <EntityLine ctx={ctx.subCtx(f => f.role)} readOnly={true} />
-                <EntityLine ctx={ctx.subCtx(f => f.type)} readOnly={true} />
-                <AutoLine ctx={ctx.subCtx(f => f.strategy)} readOnly={true} />
+                <EntityLine ctx={ctx.subCtx(q(f => f.role))} readOnly={true} />
+                <EntityLine ctx={ctx.subCtx(q(f => f.type))} readOnly={true} />
+                <AutoLine ctx={ctx.subCtx(q(f => f.strategy))} readOnly={true} />
             </div>
             <QueryRulesTable pack={ctx.value} readOnly={ctx.readOnly} markDirty={markDirty} />
         </div>

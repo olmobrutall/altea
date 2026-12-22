@@ -56,36 +56,36 @@ export namespace OfficeClient {
             .withView(() => import("./Templates/OfficeTemplate"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(t => t.id),
-                    token(t => t.name),
-                    token(t => t.query),
-                    token(t => t.culture),
+                    token(q(t => t.id)),
+                    token(q(t => t.name)),
+                    token(q(t => t.query)),
+                    token(q(t => t.culture)),
                     // Signum's `e.Template!.Entity.FileName`: the template document, not the output name.
-                    token(t => t.template.fileName),
+                    token(q(t => t.template.fileName)),
                 ],
             }));
 
         cb.configure(OfficeModelEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(m => m.id),
-                    token(m => m.className),
+                    token(q(m => m.id)),
+                    token(q(m => m.className)),
                 ],
             }));
 
         cb.configure(OfficeTransformerSymbol)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(s => s.id),
-                    token(s => s.key),
+                    token(q(s => s.id)),
+                    token(q(s => s.key)),
                 ],
             }));
 
         cb.configure(OfficeConverterSymbol)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(s => s.id),
-                    token(s => s.key),
+                    token(q(s => s.id)),
+                    token(q(s => s.key)),
                 ],
             }));
 

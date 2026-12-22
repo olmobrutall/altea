@@ -59,7 +59,7 @@ export namespace MusicLogic {
             // Signum's `WithExpressionFrom((IAuthorEntity au) => au.Albums())`. altea can't key on an
             // interface (getExtensionsTokens walks the concrete prototype chain), so it registers on
             // the concrete author type ArtistEntity — `Artist.albums` → the albums authored by it.
-            .withExpressionFrom(ArtistEntity, a => a.albums())
+            .withExpressionFrom(ArtistEntity, q(a => a.albums()))
             .withQuery();
 
         sb.include(AwardNominationEntity).withQuery();
@@ -96,9 +96,9 @@ declare module "../data/music" {
 }
 
 ArtistEntity.prototype.albumCount = withQuoted(function (this: ArtistEntity): Promise<number> {
-    return table(AlbumEntity).filter(a => a.author.is(this)).count();
+    return table(AlbumEntity).filter(q(a => a.author.is(this))).count();
 });
 
 ArtistEntity.prototype.albums = withQuoted(function (this: ArtistEntity): IQuery<AlbumEntity> {
-    return table(AlbumEntity).filter(a => a.author.is(this));
+    return table(AlbumEntity).filter(q(a => a.author.is(this)));
 });

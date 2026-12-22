@@ -93,7 +93,7 @@ export class WorkflowScriptRetryStrategyEntity extends Entity implements IUserAs
     // Signum validates the rule with the same regex in PropertyValidation.
     @validate<WorkflowScriptRetryStrategyEntity>(e => retryRuleRegex.test(e.rule ?? "") ? null
         : ValidationMessage._0DoesNotHaveAValid1Format.niceToString(
-            WorkflowScriptRetryStrategyEntity.nicePropertyName(a => a.rule), "RetryStrategyRule"))
+            WorkflowScriptRetryStrategyEntity.nicePropertyName(q(a => a.rule)), "RetryStrategyRule"))
     @stringLengthValidator({ min: 3, max: 100 })
     rule: string;
 

@@ -151,7 +151,7 @@ export function ChartColumn(p: ChartColumnProps): React.JSX.Element {
         <td>
           <div className={classes("sf-query-token")}>
             <QueryTokenEmbeddedBuilder
-              ctx={ctx.subCtx(a => a.token, { formGroupStyle: "None" })}
+              ctx={ctx.subCtx(q(a => a.token), { formGroupStyle: "None" })}
               queryKey={p.queryKey}
               subTokenOptions={subTokenOptions} onTokenChanged={() => p.onTokenChange()} />
           </div>
@@ -186,10 +186,10 @@ export function ChartColumn(p: ChartColumnProps): React.JSX.Element {
           <div>
             <div className="row">
               <div className="col-sm-3">
-                <TextBoxLine ctx={ctxBasic.subCtx(a => a.displayName)} valueHtmlAttributes={{ onBlur: p.onRedraw, placeholder: ctx.value.token?.token?.niceName() }} />
+                <TextBoxLine ctx={ctxBasic.subCtx(q(a => a.displayName))} valueHtmlAttributes={{ onBlur: p.onRedraw, placeholder: ctx.value.token?.token?.niceName() }} />
               </div>
               <div className="col-sm-3">
-                <TextBoxLine ctx={ctxBasic.subCtx(a => a.format)} valueHtmlAttributes={{ onBlur: p.onRedraw, placeholder: ctx.value.token?.token?.format ?? undefined }} />
+                <TextBoxLine ctx={ctxBasic.subCtx(q(a => a.format))} valueHtmlAttributes={{ onBlur: p.onRedraw, placeholder: ctx.value.token?.token?.format ?? undefined }} />
               </div>
               {getColorPalettes().map((t, i) =>
                 <div className="col-sm-3" key={i}>

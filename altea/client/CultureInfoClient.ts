@@ -17,10 +17,10 @@ export namespace CultureInfoClient {
         cb.configure(CultureInfoEntity)
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(c => c.id),
-                    token(c => c.name),
-                    token(c => c.englishName),
-                    token(c => c.nativeName),
+                    token(q(c => c.id)),
+                    token(q(c => c.name)),
+                    token(q(c => c.englishName)),
+                    token(q(c => c.nativeName)),
                 ],
             }));
 

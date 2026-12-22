@@ -13,17 +13,17 @@ export default function PrintLine(p: { ctx: TypeContext<PrintLineEntity> }): Rea
 
     return (
         <div>
-            <AutoLine ctx={e.subCtx(f => f.creationDate)} />
-            <EntityLine ctx={e.subCtx(f => f.referred)} />
-            <FileLine ctx={e.subCtx(f => f.file)} fileType={e.value.testFileType ?? undefined}
+            <AutoLine ctx={e.subCtx(q(f => f.creationDate))} />
+            <EntityLine ctx={e.subCtx(q(f => f.referred))} />
+            <FileLine ctx={e.subCtx(q(f => f.file))} fileType={e.value.testFileType ?? undefined}
                 readOnly={p.ctx.value.state !== PrintLineState.NewTest} />
-            <AutoLine ctx={e.subCtx(f => f.state)} />
-            <AutoLine ctx={e.subCtx(f => f.printedOn)} />
+            <AutoLine ctx={e.subCtx(q(f => f.state))} />
+            <AutoLine ctx={e.subCtx(q(f => f.printedOn))} />
             {!e.value.isNew &&
                 <fieldset>
                     <legend>{ProcessExceptionLineEntity.nicePluralName()}</legend>
                     <SearchControl findOptions={ProcessExceptionLineEntity.findOptions(token => ({
-                        filterOptions: [token(l => l.line).filter("EqualTo", e.value)],
+                        filterOptions: [token(q(l => l.line)).filter("EqualTo", e.value)],
                     }))} />
                 </fieldset>}
         </div>

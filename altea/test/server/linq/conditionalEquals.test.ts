@@ -30,7 +30,7 @@ const fake = new FakeConnector();
 
 const artistLite = new LiteImp(7, ArtistEntity, "Seven") as unknown as Lite<ArtistEntity>;
 const conditionalEquals = table(AlbumEntity)
-    .filter(al => (al.author instanceof ArtistEntity ? (al.author as ArtistEntity).toLite() : null) == artistLite);
+    .filter(q(al => (al.author instanceof ArtistEntity ? (al.author as ArtistEntity).toLite() : null) == artistLite));
 
 describe("equality over a conditional reference", () => {
     test("compares the branches by id", () => {

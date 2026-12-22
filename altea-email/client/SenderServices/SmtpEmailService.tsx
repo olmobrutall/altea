@@ -14,14 +14,14 @@ export default function SmtpEmailService(p: { ctx: TypeContext<SmtpEmailServiceE
 
     return (
         <div>
-            <AutoLine ctx={sc.subCtx(s => s.deliveryFormat)} />
-            <AutoLine ctx={sc.subCtx(s => s.deliveryMethod)} onChange={forceUpdate} />
+            <AutoLine ctx={sc.subCtx(q(s => s.deliveryFormat))} />
+            <AutoLine ctx={sc.subCtx(q(s => s.deliveryMethod))} onChange={forceUpdate} />
 
             {sc.value.deliveryMethod === SmtpDeliveryMethod.SpecifiedPickupDirectory &&
-                <AutoLine ctx={sc.subCtx(s => s.pickupDirectoryLocation)} />}
+                <AutoLine ctx={sc.subCtx(q(s => s.pickupDirectoryLocation))} />}
 
             {sc.value.deliveryMethod === SmtpDeliveryMethod.Network &&
-                <EntityDetail ctx={sc.subCtx(s => s.network)} />}
+                <EntityDetail ctx={sc.subCtx(q(s => s.network))} />}
         </div>
     );
 }

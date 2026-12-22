@@ -18,19 +18,19 @@ import { ArtistEntity, Sex } from "../../data/music";
 //
 // Registered at module level: the transformer stamps a Quoted argument where it is written.
 QueryLogic.expressions.registerWithParameter(ArtistEntity, "string",
-    (a: ArtistEntity, prefix: string) => a.name.startsWith(prefix),
+    q((a: ArtistEntity, prefix: string) => a.name.startsWith(prefix)),
     () => ["Michael", "Sm", "M. J"],
     { prefix: "StartsWith", niceName: () => "Starts with" });
 
 QueryLogic.expressions.registerWithParameter(ArtistEntity, Sex,
-    (a: ArtistEntity, sex: Sex) => a.sex == sex,
+    q((a: ArtistEntity, sex: Sex) => a.sex == sex),
     () => Enum.values(Sex) as unknown as Sex[],
     { prefix: "IsSex", niceName: () => "Is sex" });
 
 // An ENTITY key (`[Tag].[Urgent]`): the keys come from a list warmed before use, as a cache's would.
 let artists: ArtistEntity[] = [];
 QueryLogic.expressions.registerWithParameter(ArtistEntity, ArtistEntity,
-    (a: ArtistEntity, other: ArtistEntity) => a.is(other),
+    q((a: ArtistEntity, other: ArtistEntity) => a.is(other)),
     () => artists,
     { prefix: "IsArtist", niceName: () => "Is artist" });
 
@@ -39,7 +39,7 @@ QueryLogic.expressions.registerWithParameter(ArtistEntity, ArtistEntity,
 let releaseKeys!: (keys: string[]) => void;
 let pendingKeys = new Promise<string[]>(r => { releaseKeys = r; });
 QueryLogic.expressions.registerWithParameter(ArtistEntity, "string",
-    (a: ArtistEntity, suffix: string) => a.name.endsWith(suffix),
+    q((a: ArtistEntity, suffix: string) => a.name.endsWith(suffix)),
     () => pendingKeys,
     { prefix: "EndsWith", niceName: () => "Ends with" });
 

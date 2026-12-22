@@ -18,10 +18,10 @@ export default function ToolbarSwitcher(p: { ctx: TypeContext<ToolbarSwitcherEnt
 
     return (
         <div>
-            <AutoLine ctx={ctx.subCtx(f => f.name)} />
-            <EntityLine ctx={ctx.subCtx(f => f.owner)} />
-            <EntityTable ctx={ctx.subCtx(a => a.options)} view
-                columns={[
+            <AutoLine ctx={ctx.subCtx(q(f => f.name))} />
+            <EntityLine ctx={ctx.subCtx(q(f => f.owner))} />
+            <EntityTable ctx={ctx.subCtx(q(a => a.options))} view
+                columns={c => [
                     {
                         header: "Icon",
                         headerHtmlAttributes: { style: { width: "10%" } },
@@ -35,7 +35,7 @@ export default function ToolbarSwitcher(p: { ctx: TypeContext<ToolbarSwitcherEnt
                     },
                     {
                         headerHtmlAttributes: { style: { width: "90%" } },
-                        property: a => a.toolbarMenu,
+                        property: q(a => a.toolbarMenu),
                     },
                 ]} />
         </div>

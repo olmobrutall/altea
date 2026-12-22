@@ -18,18 +18,18 @@ export default function FileTokenAttachment(p: { ctx: TypeContext<FileTokenAttac
     return (
         <div className="row">
             <div className="col-sm-6">
-                <AutoLine ctx={sc.subCtx(c => c.type)} />
-                <AutoLine ctx={sc.subCtx(c => c.contentId)} />
+                <AutoLine ctx={sc.subCtx(q(c => c.type))} />
+                <AutoLine ctx={sc.subCtx(q(c => c.contentId))} />
             </div>
             <div className="col-sm-6">
                 {template?.query == null
                     ? <p className="text-danger">{ValidationMessage._0IsNotSet.niceToString(nicePropertyNameOf("query"))}</p>
                     : <QueryTokenEmbeddedBuilder
-                        ctx={sc.subCtx(a => a.fileToken)}
+                        ctx={sc.subCtx(q(a => a.fileToken))}
                         queryKey={template.query.key}
                         subTokenOptions={SubTokensOptions.CanElement}
                         helpText="An expression pointing at a file" />}
-                <AutoLine ctx={sc.subCtx(c => c.fileName)} />
+                <AutoLine ctx={sc.subCtx(q(c => c.fileName))} />
             </div>
         </div>
     );

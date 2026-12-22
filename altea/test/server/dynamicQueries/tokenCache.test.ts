@@ -36,8 +36,8 @@ const O = SubTokensOptionsAll;
 const sb = new SchemaBuilder();
 sb.settings.isPostgres = false;
 MusicLogic.start(sb);
-QueryLogic.expressions.register(ArtistEntity, (a: ArtistEntity) => a.albumCount(), { niceName: () => "Album Count" });
-QueryLogic.expressions.register(ArtistEntity, (a: ArtistEntity) => a.name, { key: "artistName", niceName: () => "Artist Name" });
+QueryLogic.expressions.register(ArtistEntity, q((a: ArtistEntity) => a.albumCount()), { niceName: () => "Album Count" });
+QueryLogic.expressions.register(ArtistEntity, q((a: ArtistEntity) => a.name), { key: "artistName", niceName: () => "Artist Name" });
 sb.complete();
 
 // Artist's server-only tokens as the server serializes them — what its blob entry carries.

@@ -44,25 +44,25 @@ export namespace AlertsClient {
             .withView(() => import("./Templates/Alert"))
             .withQuerySettings(token => ({
                 defaultColumns: [
-                    token(a => a.id),
-                    token(a => a.alertDate),
-                    token(a => a.alertType),
-                    token(a => a.state),
-                    token(a => a.titleField),
-                    token(a => a.textField),
-                    token(a => a.recipient),
-                    token(a => a.createdBy),
-                    token(a => a.attendedDate),
-                    token(a => a.attendedBy),
+                    token(q(a => a.id)),
+                    token(q(a => a.alertDate)),
+                    token(q(a => a.alertType)),
+                    token(q(a => a.state)),
+                    token(q(a => a.titleField)),
+                    token(q(a => a.textField)),
+                    token(q(a => a.recipient)),
+                    token(q(a => a.createdBy)),
+                    token(q(a => a.attendedDate)),
+                    token(q(a => a.attendedBy)),
                 ],
                 // Signum hides the columns its Text formatter READS off the row (it needs them present in
                 // the result, but they are not worth a column of their own).
                 hiddenColumns: [
-                    { token: token(a => a.target) },
-                    { token: token(a => a.targetToString) },
-                    { token: token(a => a.linkTarget) },
-                    { token: token(a => a.textArguments) },
-                    { token: token(a => a.creationDate) },
+                    { token: token(q(a => a.target)) },
+                    { token: token(q(a => a.targetToString)) },
+                    { token: token(q(a => a.linkTarget)) },
+                    { token: token(q(a => a.textArguments)) },
+                    { token: token(q(a => a.creationDate)) },
                 ],
                 // KEYED BY the resolved token's `fullKey()`, which is PascalCase — this is a plain string
                 // because an object key is one, so it does not follow a rename the way the tokens above do.
@@ -94,7 +94,7 @@ export namespace AlertsClient {
         QuickLinkClient.registerGlobalQuickLink(entityType => Promise.resolve([
             new QuickLinkExplore(entityType,
                 ctx => AlertEntity.findOptions(token => ({
-                    filterOptions: [token(a => a.target).filter("EqualTo", ctx.lite)],
+                    filterOptions: [token(q(a => a.target)).filter("EqualTo", ctx.lite)],
                 })),
                 {
                     key: "Alerts",
@@ -119,13 +119,13 @@ export namespace AlertsClient {
             // is what that `hiddenColumns` block is for.
             const read = <T,>(token: QueryTokenString<T>) => ctx.searchControl?.getRowValue(ctx.row, token);
             const alert: Partial<AlertEntity> = {
-                createdBy: read(AlertEntity.token(a => a.createdBy)) ?? null,
-                creationDate: read(AlertEntity.token(a => a.creationDate)),
-                alertDate: read(AlertEntity.token(a => a.alertDate)) ?? null,
-                target: read(AlertEntity.token(a => a.target)) ?? null,
-                targetToString: read(AlertEntity.token(a => a.targetToString)) ?? null,
-                linkTarget: read(AlertEntity.token(a => a.linkTarget)) ?? null,
-                textArguments: read(AlertEntity.token(a => a.textArguments)) ?? null,
+                createdBy: read(AlertEntity.token(q(a => a.createdBy))) ?? null,
+                creationDate: read(AlertEntity.token(q(a => a.creationDate))),
+                alertDate: read(AlertEntity.token(q(a => a.alertDate))) ?? null,
+                target: read(AlertEntity.token(q(a => a.target))) ?? null,
+                targetToString: read(AlertEntity.token(q(a => a.targetToString))) ?? null,
+                linkTarget: read(AlertEntity.token(q(a => a.linkTarget))) ?? null,
+                textArguments: read(AlertEntity.token(q(a => a.textArguments))) ?? null,
             };
             return format(String(cell), alert);
         }, true);
@@ -154,7 +154,7 @@ export namespace AlertsClient {
                 case "_1Day": return now.add({ days: 1 });
                 case "Custom": return AutoLineModal.show<Temporal.PlainDateTime>({
                     title: AlertMessage.CustomDelay.niceToString(),
-                    propertyRoute: AlertEntity.propertyRoute(a => a.alertDate),
+                    propertyRoute: AlertEntity.propertyRoute(q(a => a.alertDate)),
                     initialValue: now,
                 });
                 default: throw new Error("Unexpected " + val);
