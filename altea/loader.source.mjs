@@ -48,6 +48,9 @@ export function resolve(specifier, context, nextResolve) {
     if (!resolved.url.startsWith("file:"))
         return resolved;
 
+    if (transformer == undefined && !loadingTransformer && (resolved.url == TRANSFORMER_URL || resolved.url.includes(TYPESCRIPT_PACKAGE)))
+        loadTransformer();
+
     const twin = sourceTwin(fileURLToPath(resolved.url));
     return twin == null ? resolved : { ...resolved, url: pathToFileURL(twin).href, format: "module" };
 }
@@ -87,22 +90,42 @@ function sourceFor(file) {
     return sourceTwin(file + ".js") ?? sourceTwin(file + "/index.js");
 }
 
+// The transformer is loaded with `require`, because a hook is synchronous. If the application imports it
+// too (the runtime compilers do), or TypeScript's own modules, node would be half-way through loading
+// them when a hook needs them: "Cannot require() ES Module … not yet fully loaded". So the first time
+// anything resolves to one of them, it is loaded here, whole, before node starts on it.
+const TRANSFORMER_URL = pathToFileURL(require.resolve("quote-transformer/transformSource")).href;
+const TYPESCRIPT_PACKAGE = "/node_modules/typescript/";
+let transformer;
+let loadingTransformer = false;
+
+function loadTransformer() {
+    if (transformer != undefined)
+        return transformer;
+    loadingTransformer = true;
+    try {
+        return transformer = require("quote-transformer/transformSource");
+    } finally {
+        loadingTransformer = false;
+    }
+}
+
 let cache;
 
 function cacheSetup() {
     if (cache !== undefined)
         return cache;
 
-    const transformer = path.dirname(require.resolve("quote-transformer/transformSource"));
+    const directory = path.dirname(fileURLToPath(TRANSFORMER_URL));
     const stamp = ["transformSource.js", "rewrite.js"]
-        .map(name => statSync(path.join(transformer, name)).mtimeMs)
+        .map(name => statSync(path.join(directory, name)).mtimeMs)
         .concat(require("typescript/package.json").version, statSync(fileURLToPath(import.meta.url)).mtimeMs)
         .join("|");
 
     const modules = path.join(process.cwd(), "node_modules");
-    const directory = path.join(existsSync(modules) ? path.join(modules, ".cache") : tmpdir(), "altea-source");
-    mkdirSync(directory, { recursive: true });
-    return cache = { stamp, directory };
+    const cacheDirectory = path.join(existsSync(modules) ? path.join(modules, ".cache") : tmpdir(), "altea-source");
+    mkdirSync(cacheDirectory, { recursive: true });
+    return cache = { stamp, directory: cacheDirectory };
 }
 
 const KEY_LINE = "\n//altea-source ";
@@ -129,7 +152,7 @@ function javaScriptOf(file) {
 }
 
 function compile(file, keyLine) {
-    const { transformSource, emitSource } = require("quote-transformer/transformSource");
+    const { transformSource, emitSource } = loadTransformer();
 
     let text = readFileSync(file, "utf8");
     if (text.includes("import.meta.url")) {
