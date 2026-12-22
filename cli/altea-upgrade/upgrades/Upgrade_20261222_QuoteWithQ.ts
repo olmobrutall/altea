@@ -17,18 +17,17 @@ import type { UpgradeContext } from "../UpgradeContext.js";
 // What it cannot see: a chain continued from a variable, a lambda with a block body (not quotable: the
 // transformer says so), and query source kept as DATA — a stored eval / workflow / dynamic script.
 //
+// `withQuoted` is gone: `q` also takes a function with one `return` (a member written in terms of `this`)
+// and, with two arguments, the function that runs and the expression that is quoted. This step renames the
+// calls and drops the import.
+//
 // `EntityTable`'s `columns` is now a function of the table, `columns={c => [ … ]}`: the row type comes
 // from `ctx`, another prop of the same element, and only a lambda with an untyped parameter is checked late
 // enough to know it. This step adds the `c => ` in files that use `<EntityTable`.
 //
-// The build is plain `tsc -b` now and emits declarations only; nothing runs compiled JavaScript. This step
-// renames `tspc` to `tsc` and `@altea/altea/register.mjs` to `register.source.mjs` in scripts and editor
-// configuration. BY HAND, following the reference application:
-//   - each vite config: `plugins: [...alteaSource(), …]` from `@altea/altea/vite.source.mjs`, with the
-//     entry named by its source (`ssr: "app/webServer.server.ts"`), and `index.html` pointing at
-//     `/app/main.client.ts`;
-//   - node entry points named by their source: `node --import @altea/altea/register.source.mjs app/x.ts`;
-//   - delete every `dist` once, so no stale JavaScript is left beside the declarations.
+// The configuration that goes with it is the next three steps: Upgrade_20261223_RunFromSources,
+// Upgrade_20261224_TypeScript7 and Upgrade_20261225_FullStackLaunch. Until they have run the application
+// does not build: `q` is only replaced where the sources are loaded, not by the old compiler plugin.
 //
 // Two things the build will also report:
 //   - `'a' is of type 'unknown'` on a `q(a => …)`: the parameter type could not arrive, for the reason
@@ -68,11 +67,13 @@ export default class Upgrade_20261222_QuoteWithQ extends UpgradeBase {
 
             if (file.contains(/<EntityTable\b/))
                 file.replace(/\bcolumns=\{\[/g, "columns={c => [");
-        });
 
-        uctx.forEachCodeFile("*.json,*.mjs", file => {
-            file.replace(/\btspc\b/g, "tsc");
-            file.replace(/@altea\/altea\/register\.mjs/g, "@altea/altea/register.source.mjs");
+            if (file.contains(/\bwithQuoted\b/)) {
+                file.replace(/^import\s*\{\s*withQuoted\s*\}\s*from\s*["'][^"']+["'];?[ \t]*\r?\n/gm, "");
+                file.replace(/(?<=^import\s*\{[^}]*)\bwithQuoted\b\s*,\s*/gm, "");
+                file.replace(/(?<=^import\s*\{[^}]*),\s*\bwithQuoted\b/gm, "");
+                file.replace(/\bwithQuoted\(/g, "q(");
+            }
         });
     }
 }
