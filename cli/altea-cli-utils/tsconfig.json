@@ -1,6 +1,6 @@
 {
-    // STANDALONE on purpose: it does NOT extend altea's base preset, because that configures the
-    // quote-transformer ts-patch plugin — a dependency these tools must not have. Plain `tsc`, node
+    // STANDALONE on purpose: it does NOT extend altea's base preset, because that emits
+    // declarations only and these tools run what `tsc` emits. Plain `tsc`, node
     // builtins only, so a tool keeps working when the framework it edits does not compile.
     "compilerOptions": {
         "target": "ES2022",

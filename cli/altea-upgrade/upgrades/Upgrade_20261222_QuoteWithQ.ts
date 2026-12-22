@@ -21,6 +21,15 @@ import type { UpgradeContext } from "../UpgradeContext.js";
 // from `ctx`, another prop of the same element, and only a lambda with an untyped parameter is checked late
 // enough to know it. This step adds the `c => ` in files that use `<EntityTable`.
 //
+// The build is plain `tsc -b` now and emits declarations only; nothing runs compiled JavaScript. This step
+// renames `tspc` to `tsc` and `@altea/altea/register.mjs` to `register.source.mjs` in scripts and editor
+// configuration. BY HAND, following the reference application:
+//   - each vite config: `plugins: [...alteaSource(), …]` from `@altea/altea/vite.source.mjs`, with the
+//     entry named by its source (`ssr: "app/webServer.server.ts"`), and `index.html` pointing at
+//     `/app/main.client.ts`;
+//   - node entry points named by their source: `node --import @altea/altea/register.source.mjs app/x.ts`;
+//   - delete every `dist` once, so no stale JavaScript is left beside the declarations.
+//
 // Two things the build will also report:
 //   - `'a' is of type 'unknown'` on a `q(a => …)`: the parameter type could not arrive, for the reason
 //     above, in a component of your own. Give that prop the same shape, or name the type argument.
@@ -59,6 +68,11 @@ export default class Upgrade_20261222_QuoteWithQ extends UpgradeBase {
 
             if (file.contains(/<EntityTable\b/))
                 file.replace(/\bcolumns=\{\[/g, "columns={c => [");
+        });
+
+        uctx.forEachCodeFile("*.json,*.mjs", file => {
+            file.replace(/\btspc\b/g, "tsc");
+            file.replace(/@altea\/altea\/register\.mjs/g, "@altea/altea/register.source.mjs");
         });
     }
 }

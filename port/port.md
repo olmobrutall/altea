@@ -41,7 +41,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   its `data` is mandatory. **The quote-transformer has to know the name**
   (`FIELD_INJECTING_DECORATORS`) or a part class gets no `@field` injection and no `registerType` and is
   simply absent from reflection — and a transformer change is invisible to tsc's up-to-date check, so
-  this kind of edit needs **`tspc -b --force`** or an incremental build re-emits every part unregistered.
+  this kind of edit needs **`tsc -b --force`** or an incremental build re-emits every part unregistered.
   - **A `@part` does not RE-ROOT a PropertyRoute — in an array or not.** Signum re-roots at every entity
     reference (`AddImp`) because a part is not an entity THERE: an `MList` element or an owned
     `EmbeddedEntity` is flattened into its owner's route, so `Songs/Name` and `ShipAddress.City` are
@@ -909,7 +909,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   - **`data-property-path` is the line's OWN member** (`city`), not Signum's full dotted route
     (`shipAddress.city`) — altea re-roots the PropertyRoute at each embedded — so a nested line is reached
     by narrowing step by step. The property LAMBDA is resolved by `PropertyRoute.addLambda` off the
-    quote-transformer's tree, which is why an e2e suite must be compiled by `tspc` (Playwright's own
+    quote-transformer's tree, which is why an e2e suite must be compiled by `tsc` (Playwright's own
     esbuild transform would strip `__quoted` silently — hence `testDir: dist/test`).
   - `data-entity` is `"CleanType;id"` (2 parts), where Signum's is `"typeName;id;isNew"`.
   - altea's filter table ends with a `tr.sf-filter-create` row, so the rows are selected by class — a plain
@@ -1084,7 +1084,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   This bullet used to say the compiled half was "a design project, not a port", because altea's entity
   model is stamped at BUILD time by the quote-transformer. That was the wrong conclusion from the right
   fact: the transformer's factory takes a `ts.Program` and returns an ordinary `ts.TransformerFactory`, so
-  it composes into `program.emit` exactly as it does under `tspc` — which is what
+  it composes into `program.emit` exactly as it does under `tsc` — which is what
   `DynamicCodeCompiler` does. Putting it in the emit pipeline is not optional: the transformer is what
   synthesises `@field({ typeName … })` from a type annotation, stamps `__fileInfo`, rewrites `init()` with
   its key, and turns a `@quoted` lambda into the expression TREE the LINQ provider lowers. Generated code

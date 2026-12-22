@@ -1,6 +1,7 @@
 # `q(…)`: quoting lambdas without type information
 
-Status: done on branch `ts7-q` for altea and one application, except the points under *Open*.
+Status: done on branch `ts7-q` for altea and one application, except the points under *Open*. ts-patch
+(`tspc`) is gone: the build is plain `tsc -b` and emits declarations only.
 It replaces the `$`-prefix design of branch `ts7`, which is kept for reference and not merged.
 
 ## The rule
@@ -78,33 +79,45 @@ reports the rest, because a missing `q` no longer compiles.
 
 ## The hosts
 
-Carried over unchanged from `ts7`; none of it depends on the trigger.
+Nothing runs compiled JavaScript. `tsc -b` is the type check and emits only the declarations the packages
+reference each other through (`emitDeclarationOnly` in `presets/base.json`); the transformer is not a
+compiler plugin any more, and the `ts-patch` dependency is removed. A forced build of the whole workspace
+takes about four minutes instead of fifteen to twenty.
 
 - `quote-transformer/transformSource`: `transformSource` (the rewrite as text to text, lines preserved,
   with a source map) and `emitSource` (TypeScript's per-file emit). The emit is TypeScript's and not the
   bundler's because esbuild renames a class that refers to itself and leaves a decorated one anonymous,
   and altea reads class names at runtime.
-- `@altea/altea/vite.source.mjs`, `alteaSource()`: Vite and vitest run the sources. An emitted
-  `dist/**.js` is redirected to the file it was compiled from.
+- `@altea/altea/vite.source.mjs`, `alteaSource()`: Vite and vitest run the sources.
 - `@altea/altea/register.source.mjs`: the same for plain node, with a cache in
   `node_modules/.cache/altea-source`.
-- `import.meta.url` is replaced by the emitted file's URL, because packages find their resources by
-  counting folders from `dist`.
-
-`tspc -b` is then the type check. `dist` is still needed for one thing: a package specifier resolves
-through the package's exports before it is redirected.
+- A package specifier is resolved by reading the package's `exports` (`sourcePaths.mjs`): they still name
+  `./dist/**.js`, for the compiler's `types` condition beside it, and the hosts answer with the source
+  that stands behind that file. The file itself does not exist.
+- `import.meta.url` is replaced by the URL that file would have, because packages find their resources by
+  counting folders from `dist` (`dist/server/x.js` → `../../server/Icons`). This is a leftover: the paths
+  could count from the source instead, but the deployed server bundle relies on today's depth.
+- The transformer is `transformerFactory({ ts, addDiagnostic })`, a plain TypeScript transformer factory.
+  The runtime compilers (`EvalCompiler`, `DynamicCodeCompiler`) call it the same way.
 
 ## Verified
 
+With every package's `dist` deleted and rebuilt by `tsc -b` (1824 declaration files, no JavaScript):
+
+- `tsc -b` over every package: no errors.
 - Transformer tests: 78 passed, nine of them for the rule above.
-- altea core suite from sources: 1716 passed, 20 skipped.
+- altea core suite: 1716 passed, 20 skipped.
 - The other packages: 506 passed and the 3 machine-learning failures that were there before.
-- Client, server and terminal bundles build from sources; no `q(` call is left in them.
+- Client, server and terminal bundles build, with the same counts of quoted lambdas and field descriptors
+  as before; no `q(` call is left in them.
+- The terminal's read-only `check` and the API host start, from their source entries, give the output
+  they gave from compiled JavaScript. The Vite dev server serves 192 source files and nothing from `dist`.
 
 ## Open
 
 - **Stored scripts.** Query source kept as data (eval, workflow, dynamic) is compiled at runtime against
   the same types, so a script that passes a bare lambda to a quoted parameter stops compiling until it is
   rewritten. Nothing migrates that data yet.
-- Not done: the runtime compilers on `transpileModule`, type checking with TypeScript 7, removing the
-  ts-patch adapter, package specifiers without `dist`.
+- Not done: type checking with TypeScript 7 (nothing in the build depends on TypeScript 6 any more; the
+  TypeScript 6 package stays as the library `transformSource`, `emitSource` and the runtime compilers
+  parse and emit with), and the runtime compilers on `transpileModule`.

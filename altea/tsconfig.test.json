@@ -1,6 +1,6 @@
 {
   // TEST layer — the suites and their fixture model, INSIDE the package they test, so a module's tests
-  // live and move with it (was the separate `@altea/altea-test` package). Built by the same `tspc -b`,
+  // live and move with it (was the separate `@altea/altea-test` package). Built by the same `tsc -b`,
   // into the same dist/ (as dist/test/**).
   //
   // ONE project for every kind of test, unlike the three shipping layers: a test HOST is not shipped code,

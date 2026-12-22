@@ -10,7 +10,7 @@
     }
   },
   "scripts": {
-    "build": "tspc -b"
+    "build": "tsc -b"
   },
   "keywords": [],
   "author": "Olmo del Corral",

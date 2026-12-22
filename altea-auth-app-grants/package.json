@@ -20,10 +20,10 @@
     }
   },
   "scripts": {
-    "build": "tspc -b",
-    "test": "tspc -b && vitest run",
-    "test:postgres": "tspc -b && vitest run --mode postgres",
-    "test:sqlserver": "tspc -b && vitest run --mode sqlserver"
+    "build": "tsc -b",
+    "test": "tsc -b && vitest run",
+    "test:postgres": "tsc -b && vitest run --mode postgres",
+    "test:sqlserver": "tsc -b && vitest run --mode sqlserver"
   },
   "keywords": [],
   "author": "Olmo del Corral",

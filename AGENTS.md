@@ -100,8 +100,8 @@ derives from the DTO instead of restating it.
   called: the `quote-transformer` replaces `q(lambda)` by the lambda carrying its expression tree. Only a
   lambda written in place works; `q(someVariable)` is a build error, and a `Quoted<…>` parameter does not
   accept a lambda without `q`. See [`Quote-Plan.md`](Quote-Plan.md).
-- **`@quoted` marks a method whose body is an expression TREE.** The `quote-transformer` (a ts-patch
-  transformer) rewrites it at build time, which is what lets a lambda navigation lower to SQL. A nav off a
+- **`@quoted` marks a method whose body is an expression TREE.** The `quote-transformer` rewrites it when the file is
+  loaded, which is what lets a lambda navigation lower to SQL. A nav off a
   **nullable** reference uses `singleOrNull` / `firstOrNull` (OUTER APPLY), not `single` / `first`.
   A `withQuoted` prototype member is **query-only**: calling it in memory throws.
 - **A query TOKEN is PascalCase and ROOTLESS** — `ShipAddress.City`, not `Entity.ShipAddress.City` and not
@@ -173,12 +173,11 @@ app file wins a collision.
 
 ## Build & test
 
-- **Types build with `tspc`** (ts-patch, for the quote-transformer), project-references style: `tspc -b`.
-  A transformer change is invisible to tsc's up-to-date check — use `tspc -b --force` after one.
-- If you move or rename a `.ts`, delete the stale `dist/` output first; the recursive glob would otherwise
-  run both the old and the new file.
-- **A package's tests live inside it, in `test/`**, built by the same `tspc -b` into `dist/test/**` and run
-  with the Node built-in runner. Each suite reads its own connection string from the package's
+- **`tsc -b` is the type check**, project-references style. It emits declarations only: what RUNS is the
+  sources, rewritten per file by the quote-transformer (`vite.source.mjs` for Vite and vitest,
+  `register.source.mjs` for node). There is no compiled JavaScript in `dist`.
+- **A package's tests live inside it, in `test/`**, type-checked by the same `tsc -b` and run by vitest
+  from the sources. Each suite reads its own connection string from the package's
   `.env.postgres` / `.env.sqlserver`, so no two suites share a schema; without the variable the DB-backed
   cases are skipped.
 
@@ -210,7 +209,7 @@ None of them imports `@altea/altea`, and **no CLI depends on another CLI** — t
 `altea-cli-utils`, which itself depends on nothing. Each runs where the framework could not be relied
 on: `altea-clone` creates the project a dependency would be installed into, `altea-upgrade` edits source
 that does not compile, and `altea-simplify` deletes whole modules. They build with plain `tsc`, not
-`tspc`: nothing there is an entity or a query.
+`tsc`: nothing there is an entity or a query.
 
 A framework change that an application has to mirror in ITS OWN source — a renamed export, a moved
 module, a changed option — should ship with an upgrade in `cli/altea-upgrade/upgrades/`. That is the

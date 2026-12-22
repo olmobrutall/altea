@@ -1,5 +1,5 @@
 {
-  // Solution file — builds the three suffix/directory-driven layers (`tspc -b`). Mirrors altea-auth.
+  // Solution file — builds the three suffix/directory-driven layers (`tsc -b`). Mirrors altea-auth.
   "files": [],
   "references": [
     { "path": "./tsconfig.data.json" },

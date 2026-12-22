@@ -149,8 +149,8 @@ If you have written TypeScript for any length of time, two of the claims above s
 run time knows that property is a foreign key. **And a lambda is a closure** — `p => !p.discontinued` is a
 function you can call, with no way to ask what it does.
 
-`quote-transformer` puts both back. It is a TypeScript transformer run through
-[ts-patch](https://github.com/nonara/ts-patch), which is why the build command is `tspc` and not `tsc`.
+`quote-transformer` puts both back. It rewrites each source file as it is loaded — by Vite, by vitest or
+by node — and needs no type information, so the compiler is plain `tsc` and only checks types.
 
 ### Automatic metadata
 
@@ -225,9 +225,9 @@ table(ProductEntity).filter(Object.assign(p => !p.discontinued, {
 
 Both leave the function untouched and still callable; the tree just travels beside it.
 
-**The practical consequences.** Build with `tspc`; plain `tsc` compiles happily and produces functions with
+**The practical consequences.** Build with `tsc`; plain `tsc` compiles happily and produces functions with
 no `__quoted`, so everything fails at run time with "has not been quoted". And a change to the transformer
-is invisible to tsc's up-to-date check — after one, `tspc -b --force`.
+is invisible to tsc's up-to-date check — after one, `tsc -b --force`.
 
 ## The LINQ provider
 
@@ -386,7 +386,7 @@ altea/                  @altea/altea — the core: connection, linq, schema, syn
                         extends, which is what enforces the layer boundary
 altea-<module>/         one package per vertical module — auth, cache, chart, dashboard, email, files,
                         processes, scheduler, toolbar, workflow, …  (≈50)
-quote-transformer/      the ts-patch transformer behind `@quoted`; nothing compiles meaningfully without it
+quote-transformer/      the transformer behind `q(…)` and `@quoted`; nothing runs meaningfully without it
 cli/                    altea-clone, altea-simplify, altea-upgrade — see cli/README.md
 port/                   the port ledgers — see "Compared to Signum Framework" below
 ```
@@ -417,13 +417,13 @@ guide.
 
 ## Build and test
 
-Types build with **`tspc`** (ts-patch, for the quote-transformer), project-references style:
+**`tsc -b`** is the type check, project-references style. It emits declarations only; what runs is the sources:
 
 ```bash
-pnpm --filter @altea/altea build      # tspc -b
+pnpm --filter @altea/altea build      # tsc -b
 ```
 
-A transformer change is invisible to tsc's up-to-date check — use `tspc -b --force` after one, or an
+A transformer change is invisible to tsc's up-to-date check — use `tsc -b --force` after one, or an
 incremental build will re-emit entities with no `@quoted` trees at all.
 
 Each package keeps its tests in its own `test/`, run with vitest. The DB-backed suites read a connection

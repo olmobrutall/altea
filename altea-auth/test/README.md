@@ -2,7 +2,7 @@
 
 Server-side tests for the **authorization** engines in `@altea/altea-auth` (Type / Permission / Operation /
 Query / Property + type conditions + the cross-role merge). Mirrors `@altea/altea-test`: a real database,
-the Node built-in test runner, the quote-transformer via `tspc`/`register.mjs`.
+vitest, the quote-transformer via `@altea/altea/vitest.shared.mjs`.
 
 ## Layout
 

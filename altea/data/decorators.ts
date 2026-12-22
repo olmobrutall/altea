@@ -52,12 +52,12 @@ export function quoted(arg1?: unknown, arg2?: unknown, _arg3?: unknown): unknown
     // Bare @quoted reached runtime (applied directly as a decorator: arg2 is a
     // property key). The transformer should have rewritten it to @quoted(() => <expr>).
     if (typeof arg2 === "string" || typeof arg2 === "symbol")
-        throw new Error(`Unable to add the quoted expression to "${String(arg2)}". Are you using ts-patch and quote-transformer?`);
+        throw new Error(`Unable to add the quoted expression to "${String(arg2)}". Did the quote-transformer run on this file?`);
 
     const exp = arg1 as (() => ExLambda) | undefined;
     return function (_target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor): void {
         if (exp == undefined)
-            throw new Error(`Unable to add the quoted expression to "${String(propertyKey)}". Are you using ts-patch and quote-transformer?`);
+            throw new Error(`Unable to add the quoted expression to "${String(propertyKey)}". Did the quote-transformer run on this file?`);
 
         const fn = descriptor.value;
         if (typeof fn != "function")

@@ -276,7 +276,7 @@ There is **no `.any()`, `.all()`, `.take()`, `.where()`, `.select()` or `.toList
 @quoted totalPrice(): Decimal { return this.details.sum(d => d.subTotalPrice()); }
 ```
 
-The `quote-transformer` (a ts-patch transformer) stamps the body as an expression TREE at build time.
+The `quote-transformer` stamps the body as an expression TREE when the file is loaded.
 **A nav off a NULLABLE reference uses `singleOrNull` / `firstOrNull`** (OUTER APPLY), never
 `single` / `first`.
 

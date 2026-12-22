@@ -29,7 +29,7 @@ only so the editor can compile and test the script.)
 ## Why the compiled half is possible at all
 
 The quote-transformer's factory takes a `ts.Program` and returns an ordinary `ts.TransformerFactory`, so it
-composes into `program.emit` exactly as it does under `tspc`. `DynamicCodeCompiler` does that.
+composes into `program.emit` exactly as it does under `tsc`. `DynamicCodeCompiler` does that.
 
 Putting it in the emit pipeline is **not optional**: the transformer is what synthesises
 `@field({ typeName … })` from a type annotation, stamps `__fileInfo`, rewrites `init()` with its key, and

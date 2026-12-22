@@ -1,5 +1,5 @@
 {
-  // Solution file — builds the three layers and the tests (`tspc -b`).
+  // Solution file — builds the three layers and the tests (`tsc -b`).
   "files": [],
   "references": [
     { "path": "./tsconfig.data.json" },

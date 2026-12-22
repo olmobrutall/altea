@@ -10,8 +10,10 @@
     "moduleResolution": "bundler",
     "composite": true,
     "incremental": true,
-    "sourceMap": true,
+    // The build is the type check. What runs is the SOURCES (vite.source.mjs, loader.source.mjs), so only
+    // the declarations the packages reference each other through are emitted.
     "declaration": true,
+    "emitDeclarationOnly": true,
     "declarationMap": true,
     "strict": true,
     "strictPropertyInitialization": false,
@@ -20,7 +22,6 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
-    "types": [],
-    "plugins": [{ "transform": "quote-transformer" }]
+    "types": []
   }
 }

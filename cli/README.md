@@ -38,8 +38,8 @@ So `altea-cli-utils` replaces the two pieces that came from the framework:
 | `@altea/altea`'s `SafeConsole` + chalk | [`Console.ts`](altea-cli-utils/Console.ts) — the same prompts, raw SGR escapes, suppressed when stdout is not a TTY or `NO_COLOR` is set |
 | `UpgradeContext`'s discovery half | [`ApplicationContext.ts`](altea-cli-utils/ApplicationContext.ts) — where the application is, what it is called, and the `eastwind` → `<name>` rename. `UpgradeContext` extends it with the source-EDITING half, which only `altea-upgrade` uses |
 
-They also do not extend altea's tsconfig preset — that configures the quote-transformer ts-patch plugin,
-and nothing here touches an entity or a query. Plain `tsc`.
+They also do not extend altea's tsconfig preset — that is the framework's (declarations only, bundler resolution),
+and these tools must run from what `tsc` emits.
 
 `fast-xml-parser` stays: `Modules.xml` is XML, and a hand-rolled reader for it would be a second parser to
 maintain for no gain.

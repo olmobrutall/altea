@@ -1,5 +1,5 @@
 {
-  // Solution file — builds the three layers (`tspc -b`). Mirrors altea-email.
+  // Solution file — builds the three layers (`tsc -b`). Mirrors altea-email.
   "files": [],
   "references": [
     { "path": "./tsconfig.data.json" },
