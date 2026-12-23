@@ -305,10 +305,10 @@ export namespace UserAssetsImporter {
         while (pending.length > 0) {
             const e = pending.shift()!;
             const cfg = configForEntity(e);
-            const obj = await cfg.toXml(e, { ...ctx, asset: e });
-            toXmlMixins(e, obj, ctx);
             const guid = String(e.id);
-            obj[ATTR + "Guid"] = guid;
+            // The Guid is the element's FIRST attribute, as Signum writes it: it is what a reader looks for.
+            const obj = { [ATTR + "Guid"]: guid, ...await cfg.toXml(e, { ...ctx, asset: e }), [ATTR + "Guid"]: guid };
+            toXmlMixins(e, obj, ctx);
             elements.set(guid, { name: cfg.elementName, obj });
         }
 
@@ -340,9 +340,9 @@ export namespace UserAssetsImporter {
             binary,
             translations: translations ?? await PropertyRouteTranslationLogic.loadInstanceTranslations(),
         };
-        const obj = await cfg.toXml(entity, { ...ctx, asset: entity });
+        const guid = String(entity.id);
+        const obj = { [ATTR + "Guid"]: guid, ...await cfg.toXml(entity, { ...ctx, asset: entity }), [ATTR + "Guid"]: guid };
         toXmlMixins(entity, obj, ctx);
-        obj[ATTR + "Guid"] = String(entity.id);
         return xmlBuilder().build({ [cfg.elementName]: obj });
     }
 
