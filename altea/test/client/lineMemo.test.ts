@@ -190,3 +190,34 @@ describe("Dic.equals", () => {
         assert.equal(Dic.equals({ c: v }, { c: new View({}) }, true), false);
     });
 });
+
+// An untouched form is not painted red: an EMPTY field's live error is held back until the line itself
+// validated it (an edit) or a save attempt reported it. The asterisk and the `sf-mandatory` edge already
+// say the field is required, as in Signum.
+describe("TypeContext.error on an empty field", () => {
+    @entity("Main", "Transactional")
+    class RequiredEntity extends Entity {
+        @validate<RequiredEntity>(r => r.title == null || r.title === "" ? "Title is not set" : null)
+        title: string | null = null;
+    }
+
+    const ctxOf = (e: RequiredEntity) => TypeContext.root(e, { readOnly: false } as unknown as StyleOptions).subCtx("title");
+
+    test("stays quiet while the field is empty and untouched", () => {
+        assert.equal(ctxOf(new RequiredEntity()).error, undefined);
+    });
+
+    test("shows once the line forced it (an edit that cleared the field)", () => {
+        const ctx = ctxOf(new RequiredEntity());
+        ctx.error = "Title is not set";
+        assert.equal(ctx.error, "Title is not set");
+    });
+
+    test("a live error on a NON-empty value still shows at once", () => {
+        const e = new MemoEntity();
+        e.name = "x";
+        e.strict = true;
+        const ctx = TypeContext.root(e, { readOnly: false } as unknown as StyleOptions).subCtx("name");
+        assert.equal(ctx.error, "x is not allowed when strict");
+    });
+});

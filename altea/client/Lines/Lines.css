@@ -418,6 +418,10 @@ body.rtl .form-group.row>label {
     border-color: var(--bs-danger);
 }
 
+.required-indicator {
+    color: rgb(var(--bs-danger-rgb));
+}
+
 .form-group {
     margin-bottom: 1rem;
 }

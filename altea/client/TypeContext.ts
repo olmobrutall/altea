@@ -445,9 +445,18 @@ export class TypeContext<T> extends StyleContext {
     // looked up by full path in the root entity's ModelState (set by frame.setError on a 400). This is
     // how a server-only validator (disabled on the "Client" phase, so the live check stays silent)
     // still reddens its field, not only the summary.
+    //
+    // An EMPTY field's live error stays quiet until something has asked for it — the line's own
+    // validation after an edit (a forced error) or a save attempt (ModelState). A mandatory field the
+    // user has not reached yet is already marked by its asterisk and `sf-mandatory` edge, as in Signum,
+    // where an untouched form is not painted red.
     const live = this.binding.getError();
-    const root = live ? undefined : this.rootEntity();
-    const error = live || (root ? GraphExplorer.peekModelState(root)?.[this.prefix] : undefined);
+    const forced = (this.binding as { forceError?: string }).forceError;
+    const value = live && !forced ? this.binding.getValue() : undefined;
+    const pristineEmpty = live && !forced && (value == null || value === "" || Array.isArray(value) && value.length == 0);
+    const root = live && !pristineEmpty ? undefined : this.rootEntity();
+    const reported = root ? GraphExplorer.peekModelState(root)?.[this.prefix] : undefined;
+    const error = (pristineEmpty ? undefined : live) || reported;
     answers(this.binding).error = { value: error };
     return error;
   }
