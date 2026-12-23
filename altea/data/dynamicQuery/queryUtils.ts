@@ -92,8 +92,8 @@ export function getKey(queryName: QueryName): string {
     return cleanTypeName(queryName);
 }
 
-// Port of Signum's `QueryUtils.GetNiceName`: the localized type name. The SEARCH PAGE shows the PLURAL
-// (client Reflection's getQueryNiceName); this is the singular, used where one row is meant.
+// Port of Signum's `QueryUtils.GetNiceName`: a query lists MANY rows, so its name is the type's PLURAL
+// ("Talents", "Career paths") — the same answer as client Reflection's getQueryNiceName.
 export function getNiceName(queryName: QueryName): string {
-    return queryName.niceName();
+    return queryName.nicePluralName();
 }

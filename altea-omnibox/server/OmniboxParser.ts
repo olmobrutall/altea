@@ -5,7 +5,7 @@ import {
 } from "@altea/altea/server/dynamicQuery/requests";
 import { retrieve } from "@altea/altea/server/Database";
 import { SubTokensOptionsAll, type QueryToken } from "@altea/altea/data/dynamicQuery/tokens/queryToken";
-import { getNiceName, type QueryName } from "@altea/altea/data/dynamicQuery/queryUtils";
+import type { QueryName } from "@altea/altea/data/dynamicQuery/queryUtils";
 import { isEnumEntityType } from "@altea/altea/data/enumEntity";
 import { Symbol as SymbolBase } from "@altea/altea/data/symbol";
 import { Implementations } from "@altea/altea/data/implementations";
@@ -177,7 +177,9 @@ export class OmniboxManager {
         const culture = CultureInfo.currentUICulture();
         let d = this.queriesByCulture.get(culture);
         if (d == undefined) {
-            d = toOmniboxPascalDictionary(QueryLogic.queries.getQueryNames(), qn => getNiceName(qn), qn => qn);
+            // SINGULAR, as Signum (`qn is Type t ? t.NiceName() : …`): one types "Talent" to find the query,
+            // even though the query's own name (queryUtils' getNiceName) is the plural.
+            d = toOmniboxPascalDictionary(QueryLogic.queries.getQueryNames(), qn => qn.niceName(), qn => qn);
             this.queriesByCulture.set(culture, d);
         }
         return d;
