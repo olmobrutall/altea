@@ -476,7 +476,8 @@ export abstract class QueryToken {
         const fi = route?.fieldInfo;
         if (route == undefined || fi == undefined || fi.typeName !== "String" || this.parent?.getPropertyRoute() === route)
             return list;
-        if (route.translatableRouteType() != undefined)
+        // Outside any collection only: the token's SQL joins a translation by (instance, route), with no row.
+        if (route.translatableRouteType() != undefined && route.getMListItemsRoute() == undefined)
             list.push(tokenFactories!.translated(this));
         if (fi.hasFullTextIndex)
             list.push(tokenFactories!.fullTextRank(this));

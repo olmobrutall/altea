@@ -4,6 +4,10 @@ import { Enum } from "@altea/altea/data/enum";
 import { UserAssetsImporter, syncRows, rowGuid } from "@altea/altea-user-assets/server/UserAssetsImportExport";
 import type { IToXmlContext, IFromXmlContext } from "@altea/altea-user-assets/server/UserAssetsImportExport";
 import { str, bool, integer, toEnum, first, list, arr, token, A } from "@altea/altea-user-assets/server/XmlUtils";
+import {
+    readAttributeWithTranslations, writeAttributeWithTranslations,
+} from "@altea/altea-user-assets/server/TranslationXml";
+import { AssetSyncLogic } from "@altea/altea-user-assets/server/AssetSyncLogic";
 import { newGuid } from "@altea/altea-user-assets/data/UserAssets";
 import {
     DashboardEntity, DashboardEntity_Part, DashboardEntity_TokenEquivalenceGroup, DashboardEntity_TokenEquivalenceGroup_Query,
@@ -28,7 +32,7 @@ import { DashboardLogic } from "./DashboardLogic";
 export function registerDashboardXml(): void {
     UserAssetsImporter.register<DashboardEntity>({
         elementName: "Dashboard",
-        create: () => new DashboardEntity(),
+        create: () => DashboardEntity.create({}),
         load: async guid => (await table(DashboardEntity).filter(q(d => d.id == guid)).toArray())[0],
         save: async db => { await db.save(); },
         toXml,
@@ -38,7 +42,7 @@ export function registerDashboardXml(): void {
 
 async function toXml(db: DashboardEntity, ctx: IToXmlContext): Promise<Record<string, unknown>> {
     const o: Record<string, unknown> = {};
-    o[A + "DisplayName"] = db.displayName;
+    writeAttributeWithTranslations(o, "DisplayName", db, q(d => d.displayName), ctx);
     if (db.entityType != null) o[A + "EntityType"] = (await ctx.retrieveLite(db.entityType)).cleanName;
     if (db.owner != null) o[A + "Owner"] = db.owner.key();
     if (db.hideDisplayName) o[A + "HideDisplayName"] = true;
@@ -80,9 +84,9 @@ async function partToXml(p: DashboardEntity_Part, ctx: IToXmlContext): Promise<R
     x[A + "Row"] = p.row;
     x[A + "StartColumn"] = p.startColumn;
     x[A + "Columns"] = p.columns;
-    if (p.title != null) x[A + "Title"] = p.title;
+    writeAttributeWithTranslations(x, "Title", p, q(r => r.title), ctx);
     if (p.hideTitle) x[A + "HideTitle"] = true;
-    if (p.tooltip != null) x[A + "Tooltip"] = p.tooltip;
+    writeAttributeWithTranslations(x, "Tooltip", p, q(r => r.tooltip), ctx);
     if (p.iconName != null) x[A + "IconName"] = p.iconName;
     if (p.iconColor != null) x[A + "IconColor"] = p.iconColor;
     if (p.titleColor != null) x[A + "TitleColor"] = p.titleColor;
@@ -110,8 +114,8 @@ function tokenEquivalenceGroupToXml(gr: DashboardEntity_TokenEquivalenceGroup): 
 
 // ---- FromXml -------------------------------------------------------------------------------------------
 
-function fromXml(db: DashboardEntity, xml: Record<string, unknown>, ctx: IFromXmlContext): void {
-    db.displayName = str(xml[A + "DisplayName"]) ?? "";
+async function fromXml(db: DashboardEntity, xml: Record<string, unknown>, ctx: IFromXmlContext): Promise<void> {
+    db.displayName = readAttributeWithTranslations(xml, "DisplayName", db, q(d => d.displayName), ctx) ?? "";
     db.entityType = xml[A + "EntityType"] != null ? ctx.getType(str(xml[A + "EntityType"])!) : null;
     db.owner = xml[A + "Owner"] != null ? (ctx.parseLite(str(xml[A + "Owner"])!, "(Dashboard).owner") ?? null) : null;
     db.hideDisplayName = bool(xml[A + "HideDisplayName"]);
@@ -128,8 +132,13 @@ function fromXml(db: DashboardEntity, xml: Record<string, unknown>, ctx: IFromXm
     db.autoRefreshPeriod = integer(xml[A + "AutoRefreshPeriod"]);
     db.cacheQueryConfiguration = cacheQueryConfigurationFromXml(db.cacheQueryConfiguration, xml["CacheQueryConfiguration"]);
 
+    // A part type's fromXml MAY be async (the registry allows it), but syncRows fills synchronously: the
+    // content fills are queued and awaited in order once the rows exist, before the import saves.
+    const contentFills: (() => void | Promise<void>)[] = [];
     db.parts = syncRows(db.parts ?? [], arr(xml["Parts"], "Part"), () => new DashboardEntity_Part(),
-        (p, x) => fillPart(p, x, ctx));
+        (p, x) => fillPart(p, x, ctx, contentFills));
+    for (const fill of contentFills)
+        await fill();
     db.tokenEquivalencesGroups = arr(xml["TokenEquivalencesGroups"], "TokenEquivalenceGroup")
         .map(x => tokenEquivalenceGroupFromXml(x, ctx));
 }
@@ -149,13 +158,14 @@ function cacheQueryConfigurationFromXml(current: CacheQueryConfigurationEmbedded
 }
 
 // Signum's PanelPartEmbedded.FromXml (+ DashboardLogic.GetPart for the content element).
-function fillPart(p: DashboardEntity_Part, x: Record<string, unknown>, ctx: IFromXmlContext): void {
+function fillPart(p: DashboardEntity_Part, x: Record<string, unknown>, ctx: IFromXmlContext,
+    contentFills: (() => void | Promise<void>)[]): void {
     p.row = (integer(x[A + "Row"]) ?? 0) as int;
     p.startColumn = (integer(x[A + "StartColumn"]) ?? 0) as int;
     p.columns = (integer(x[A + "Columns"]) ?? 12) as int;
-    p.title = str(x[A + "Title"]) ?? null;
+    p.title = readAttributeWithTranslations(x, "Title", p, q(r => r.title), ctx);
     p.hideTitle = bool(x[A + "HideTitle"]);
-    p.tooltip = str(x[A + "Tooltip"]) ?? null;
+    p.tooltip = readAttributeWithTranslations(x, "Tooltip", p, q(r => r.tooltip), ctx);
     p.iconName = str(x[A + "IconName"]) ?? null;
     p.iconColor = str(x[A + "IconColor"]) ?? null;
     // Signum's legacy `UseIconColorForTitle` → TitleColor remap, preserved.
@@ -172,10 +182,13 @@ function fillPart(p: DashboardEntity_Part, x: Record<string, unknown>, ctx: IFro
     if (contentEntry == null)
         throw new Error(`Dashboard import: part '${String(p.id)}' has no content element`);
 
+    // The existing content is reused when the part keeps its type, so an unchanged part is not a change.
     const config = DashboardLogic.partConfigForElement(contentEntry[0]);
-    const content = new (config.type as new () => IPartEntity)();
-    config.fromXml(content, first(contentEntry[1])!, ctx);
-    p.content = content;
+    const content = p.content instanceof config.type ? p.content : new (config.type as new () => IPartEntity)();
+    const contentXml = first(contentEntry[1])!;
+    contentFills.push(() => config.fromXml(content, contentXml, ctx));
+    if (p.content !== content)
+        p.content = content;
 }
 
 function tokenEquivalenceGroupFromXml(x: Record<string, unknown>, ctx: IFromXmlContext): DashboardEntity_TokenEquivalenceGroup {
@@ -196,6 +209,7 @@ function tokenEquivalenceGroupFromXml(x: Record<string, unknown>, ctx: IFromXmlC
 
 export function registerBasePartsXml(): void {
 
+
     DashboardLogic.registerPart<TextPartEntity>({
         type: TextPartEntity,
         elementName: "TextPart",
@@ -203,12 +217,15 @@ export function registerBasePartsXml(): void {
             const c = TextPartEntity.create({ textContent: p.textContent, textPartType: p.textPartType });
             return c;
         },
-        toXml: p => ({
-            [A + "TextContent"]: p.textContent ?? "",
-            [A + "TextPartType"]: Enum.toName(TextPartType, p.textPartType),
-        }),
-        fromXml: (p, x) => {
-            p.textContent = str(x[A + "TextContent"]) ?? null;
+        toXml: (p, ctx) => {
+            const x: Record<string, unknown> = {};
+            writeAttributeWithTranslations(x, "TextContent", p, q(t => t.textContent), ctx);
+            x[A + "TextContent"] ??= "";
+            x[A + "TextPartType"] = Enum.toName(TextPartType, p.textPartType);
+            return x;
+        },
+        fromXml: (p, x, ctx) => {
+            p.textContent = readAttributeWithTranslations(x, "TextContent", p, q(t => t.textContent), ctx);
             p.textPartType = toEnum(TextPartType, str(x[A + "TextPartType"]) ?? "Text");
         },
     });

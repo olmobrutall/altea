@@ -8,6 +8,7 @@ import TextArea from "@altea/altea/client/Components/TextArea";
 import EntityLink from "@altea/altea/client/SearchControl/EntityLink";
 import { useAPIWithReload, useForceUpdate, useLock } from "@altea/altea/client/Hooks";
 import { useTitle } from "@altea/altea/client/AppContext";
+import { useLoseChangesSnapshot } from "@altea/altea/client/Frames/FramePage";
 import { tryGetTypeInfo } from "@altea/altea/client/Reflection";
 import { Dic } from "@altea/altea/data/globals";
 import { DiffDocumentSimple } from "@altea/altea-diff-log/client/Templates/DiffDocument";
@@ -23,8 +24,8 @@ import "../Translation.css";
 // everything whose text has no matching translation in this culture, with the machine suggestions offered
 // in a combo (and the "edit" escape hatch, as on the code side).
 //
-// altea divergences: no rowId (a cell is its plain ROUTE — see the server's TranslatedInstanceLogic), and
-// the combo helpers are the ones the code table already exports rather than a second copy.
+// A cell is addressed by Signum's `"route;rowId"` (see the server's TranslatedInstanceLogic.routeKey).
+// altea divergence: the combo helpers are the ones the code table already exports rather than a second copy.
 export default function TranslatedInstanceSync(): React.JSX.Element {
     const params = useParams() as { type: string; culture: string };
     const location = useLocation();
@@ -48,6 +49,8 @@ export default function TranslatedInstanceSync(): React.JSX.Element {
             ? ` [${result.instances.length}/${result.totalInstances}]` : "");
     useTitle(message);
 
+    const markSaved = useLoseChangesSnapshot(result);
+
     function handleSave(e: React.FormEvent): void {
         e.preventDefault();
         const records = result!.instances.flatMap(ins =>
@@ -67,7 +70,7 @@ export default function TranslatedInstanceSync(): React.JSX.Element {
                 .notNull());
 
         void lock(() => TranslatedInstanceClient.API.saveTranslatedInstanceData(records, type, true, culture)
-            .then(() => { reload(); Operations.notifySuccess(); }));
+            .then(() => { markSaved(); reload(); Operations.notifySuccess(); }));
     }
 
     const filterToggle = (
@@ -139,7 +142,7 @@ function SyncPropertyRows(p: {
 }): React.JSX.Element {
 
     const { route, conflict } = p;
-    const isHtml = p.data.routes[route] === "Html";
+    const isHtml = p.data.routes[route.split(";")[0]] === "Html";
 
     const [richView, setRichView] = React.useState(true);
     const [richEdit, setRichEdit] = React.useState(true);

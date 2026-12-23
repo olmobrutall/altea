@@ -636,14 +636,14 @@ export class PropertyRoute {
 
     /**
      * How this route is translated per instance, from its `@translatable` metadata alone — so the client
-     * and the server agree on which routes offer a `Translated` query token. A route through a collection
-     * is never one (see PropertyRouteTranslationLogic), and `@translatable(false)` on an ancestor embedded
-     * switches its whole sub-tree off.
+     * and the server agree on which routes are translatable. A route through a collection is one too, keyed
+     * by its row (see PropertyRouteTranslationLogic); `@translatable(false)` on an ancestor embedded switches
+     * its whole sub-tree off.
      */
     translatableRouteType(): TranslatableRouteType | undefined {
         const fi = this.fieldInfo;
         if (this.propertyRouteType !== PropertyRouteType.FieldOrProperty || fi == undefined || !fi.translatable
-            || fi.notMapped || fi.typeName !== "String" || this.getMListItemsRoute() != undefined)
+            || fi.notMapped || fi.typeName !== "String")
             return undefined;
         for (let pr = this.parent; pr != undefined && pr.propertyRouteType !== PropertyRouteType.Root; pr = pr.parent)
             if (pr.propertyRouteType === PropertyRouteType.FieldOrProperty && pr.fieldInfo?.translatable === false)

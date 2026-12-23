@@ -33,11 +33,9 @@ export namespace TranslationPermission {
 /**
  * Signum's `TranslatedInstanceEntity` — one field of one row, in one culture.
  *
- * altea divergence: **there is no `RowId`.** Signum keys a translation by (root instance, a route that may
- * run THROUGH an MList, rowId), because an MList row is not an entity. altea has no MList — a collection
- * is `@part` child ENTITIES, each with its own id and its own PropertyRoute root — so the owning row IS
- * the instance and the route is always rooted at it. The `RowId` column, its PropertyValidation and the
- * `"route;rowId"` composite key all collapse (see core's PropertyRouteTranslationLogic for the full note).
+ * Keyed as in Signum: (culture, root instance, route, rowId). altea has no MList, but a collection row is a
+ * `@part` child ENTITY, and its id is the `rowId` of a route through the collection (see core's
+ * PropertyRouteTranslationLogic).
  *
  * The route is a `PropertyRouteEntity` reference, as in Signum. (It used to be stored as
  * (`rootType`, `propertyRoute` = its `propertyString()`), because altea had no such table; it does now —

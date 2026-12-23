@@ -5,9 +5,12 @@ import { Enum } from "@altea/altea/data/enum";
 import { QueryEntity } from "@altea/altea/data/queryEntity";
 import { SymbolLogic } from "@altea/altea/server/symbolLogic";
 import { PermissionSymbol } from "@altea/altea/data/permissionSymbol";
-import { UserAssetsImporter, syncRows, rowGuid } from "@altea/altea-user-assets/server/UserAssetsImportExport";
+import { UserAssetsImporter, syncRows, rowGuid, referencedGuid } from "@altea/altea-user-assets/server/UserAssetsImportExport";
 import type { IToXmlContext, IFromXmlContext } from "@altea/altea-user-assets/server/UserAssetsImportExport";
 import { str, bool, toEnum, arr, A } from "@altea/altea-user-assets/server/XmlUtils";
+import {
+    readAttributeWithTranslations, writeAttributeWithTranslations,
+} from "@altea/altea-user-assets/server/TranslationXml";
 import type { IUserAssetEntity } from "@altea/altea-user-assets/data/UserAssets";
 import { type int } from "@altea/altea/data/basics";
 import {
@@ -24,23 +27,23 @@ import {
 // round-trips.
 //
 // The `Guid` attribute of each ROOT is its `id` — the uuid primary key, which IS the asset's portable
-// identity — so `ctx.include(x)` returns exactly that. The ELEMENT rows keep their own `guid` attribute,
+// identity — and `ctx.include(x)` returns the reference to it (`UserQuery;<guid>`). The ELEMENT rows keep their own `guid` attribute,
 // which is likewise their primary key, and `syncRows` matches them BY IT rather than by position.
 //
-// The `Content` attribute is POLYMORPHIC: a QUERY key, a PERMISSION key, or the GUID of an included user
-// asset. That three-way discrimination is preserved — guid first, then query, then permission.
+// The `Content` attribute is POLYMORPHIC: a QUERY key, a PERMISSION key, or a reference to an included user
+// asset (`UserQuery;<guid>`, or the bare guid older files hold). Read in that order: asset, query, permission.
 
 export function registerToolbarXml(): void {
 
     UserAssetsImporter.register<ToolbarEntity>({
         elementName: "Toolbar",
-        create: () => new ToolbarEntity(),
+        create: () => ToolbarEntity.create({}),
         load: async guid => (await table(ToolbarEntity).filter(q(t => t.id == guid)).toArray())[0],
         save: async tb => { await tb.save(); },
         toXml: async (tb, ctx) => {
             const o: Record<string, unknown> = {};
             o[A + "Guid"] = String(tb.id);
-            o[A + "Name"] = tb.name;
+            writeAttributeWithTranslations(o, "Name", tb, q(t => t.name), ctx);
             o[A + "Location"] = Enum.toName(ToolbarLocation, tb.location);
             if (tb.owner != null) o[A + "Owner"] = tb.owner.key();
             if (tb.priority != null) o[A + "Priority"] = String(tb.priority);
@@ -48,7 +51,7 @@ export function registerToolbarXml(): void {
             return o;
         },
         fromXml: (tb, xml, ctx) => {
-            tb.name = str(xml[A + "Name"]) ?? "";
+            tb.name = readAttributeWithTranslations(xml, "Name", tb, q(t => t.name), ctx) ?? "";
             tb.location = toEnum(ToolbarLocation, str(xml[A + "Location"]) ?? "Side");
             tb.owner = parseOwner(xml, ctx, "(Toolbar).owner");
             tb.priority = xml[A + "Priority"] != null ? (Number(xml[A + "Priority"]) as int) : null;
@@ -59,20 +62,20 @@ export function registerToolbarXml(): void {
 
     UserAssetsImporter.register<ToolbarMenuEntity>({
         elementName: "ToolbarMenu",
-        create: () => new ToolbarMenuEntity(),
+        create: () => ToolbarMenuEntity.create({}),
         load: async guid => (await table(ToolbarMenuEntity).filter(q(t => t.id == guid)).toArray())[0],
         save: async tm => { await tm.save(); },
         toXml: async (tm, ctx) => {
             const o: Record<string, unknown> = {};
             o[A + "Guid"] = String(tm.id);
-            o[A + "Name"] = tm.name;
+            writeAttributeWithTranslations(o, "Name", tm, q(t => t.name), ctx);
             if (tm.entityType != null) o[A + "EntityType"] = (await ctx.retrieveLite(tm.entityType)).cleanName;
             if (tm.owner != null) o[A + "Owner"] = tm.owner.key();
             o["Elements"] = { ToolbarElement: await Promise.all((tm.elements ?? []).map(e => menuElementXml(e, ctx))) };
             return o;
         },
         fromXml: (tm, xml, ctx) => {
-            tm.name = str(xml[A + "Name"]) ?? "";
+            tm.name = readAttributeWithTranslations(xml, "Name", tm, q(t => t.name), ctx) ?? "";
             const entityType = str(xml[A + "EntityType"]);
             tm.entityType = entityType == null ? null : ctx.getType(entityType);
             tm.owner = parseOwner(xml, ctx, "(ToolbarMenu).owner");
@@ -83,19 +86,19 @@ export function registerToolbarXml(): void {
 
     UserAssetsImporter.register<ToolbarSwitcherEntity>({
         elementName: "ToolbarSwitcher",
-        create: () => new ToolbarSwitcherEntity(),
+        create: () => ToolbarSwitcherEntity.create({}),
         load: async guid => (await table(ToolbarSwitcherEntity).filter(q(t => t.id == guid)).toArray())[0],
         save: async ts => { await ts.save(); },
         toXml: async (ts, ctx) => {
             const o: Record<string, unknown> = {};
             o[A + "Guid"] = String(ts.id);
-            o[A + "Name"] = ts.name;
+            writeAttributeWithTranslations(o, "Name", ts, q(t => t.name), ctx);
             if (ts.owner != null) o[A + "Owner"] = ts.owner.key();
             o["Options"] = { ToolbarSwitcherOption: await Promise.all((ts.options ?? []).map(op => optionXml(op, ctx))) };
             return o;
         },
         fromXml: (ts, xml, ctx) => {
-            ts.name = str(xml[A + "Name"]) ?? "";
+            ts.name = readAttributeWithTranslations(xml, "Name", ts, q(t => t.name), ctx) ?? "";
             ts.owner = parseOwner(xml, ctx, "(ToolbarSwitcher).owner");
             ts.options = arr(xml["Options"], "ToolbarSwitcherOption").map(x => optionFromXml(x, ctx));
         },
@@ -107,7 +110,7 @@ export function registerToolbarXml(): void {
 async function elementXml(e: ToolbarElementBaseEntity, ctx: IToXmlContext): Promise<Record<string, unknown>> {
     const x: Record<string, unknown> = { ...rowGuid(e) };
     x[A + "Type"] = Enum.toName(ToolbarElementType, e.type);
-    if (e.label) x[A + "Label"] = e.label;
+    if (e.label) writeAttributeWithTranslations(x, "Label", e, q(r => r.label), ctx);
     if (e.iconName) x[A + "IconName"] = e.iconName;
     if (e.iconColor) x[A + "IconColor"] = e.iconColor;
     if (e.showCount != null) x[A + "ShowCount"] = Enum.toName(ShowCount, e.showCount);
@@ -126,7 +129,7 @@ async function menuElementXml(e: ToolbarMenuEntity_Element, ctx: IToXmlContext):
     return x;
 }
 
-/** The polymorphic `Content` attribute: a query's KEY, a permission's KEY, or the GUID of an included
+/** The polymorphic `Content` attribute: a query's KEY, a permission's KEY, or a reference to an included
  *  user asset (the asset is exported alongside — `ctx.include`). */
 async function contentXml(content: Lite<Entity>, ctx: IToXmlContext): Promise<string> {
     if (content.entityType === QueryEntity)
@@ -140,7 +143,7 @@ async function contentXml(content: Lite<Entity>, ctx: IToXmlContext): Promise<st
 
 function elementFromXml<T extends ToolbarElementBaseEntity>(e: T, x: Record<string, unknown>, ctx: IFromXmlContext): T {
     e.type = toEnum(ToolbarElementType, str(x[A + "Type"]) ?? "Item");
-    e.label = str(x[A + "Label"]) ?? null;
+    e.label = readAttributeWithTranslations(x, "Label", e, q(r => r.label), ctx);
     const showCount = str(x[A + "ShowCount"]);
     e.showCount = showCount == null ? null : toEnum(ShowCount, showCount);
     e.iconName = str(x[A + "IconName"]) ?? null;
@@ -158,12 +161,12 @@ function menuElementFromXml(e: ToolbarMenuEntity_Element, x: Record<string, unkn
     e.autoSelect = bool(x[A + "AutoSelect"]);
 }
 
-/** The inverse of `contentXml`: try a guid, then a query, then a permission. */
+/** The inverse of `contentXml`: try an asset reference, then a query, then a permission. */
 function contentFromXml(content: string | undefined, ctx: IFromXmlContext): Lite<Entity> | null {
     if (!content)
         return null;
 
-    if (isGuid(content))
+    if (referencedGuid(content) != undefined)
         return ctx.getEntity(content).toLite() as Lite<Entity>;
 
     const query = ctx.tryGetQuery(content);
@@ -181,8 +184,7 @@ function contentFromXml(content: string | undefined, ctx: IFromXmlContext): Lite
 
 async function optionXml(op: ToolbarSwitcherEntity_Option, ctx: IToXmlContext): Promise<Record<string, unknown>> {
     const x: Record<string, unknown> = {};
-    // The referenced menu rides along in the same file, keyed by guid
-    // (== the menu's uuid id in altea). The FULL entity is needed: the exporter recurses into it.
+    // The referenced menu rides along in the same file. The FULL entity is needed: the exporter recurses into it.
     x[A + "ToolbarMenu"] = ctx.include(await ctx.retrieveLite(op.toolbarMenu));
     if (op.iconName) x[A + "IconName"] = op.iconName;
     if (op.iconColor) x[A + "IconColor"] = op.iconColor;
@@ -194,8 +196,7 @@ function optionFromXml(x: Record<string, unknown>, ctx: IFromXmlContext): Toolba
         iconName: str(x[A + "IconName"]) ?? null,
         iconColor: str(x[A + "IconColor"]) ?? null,
     });
-    const guid = str(x[A + "ToolbarMenu"])!;
-    op.toolbarMenu = ctx.getEntity(guid).toLite() as Lite<ToolbarMenuEntity>;
+    op.toolbarMenu = ctx.getEntity(str(x[A + "ToolbarMenu"])!).toLite() as Lite<ToolbarMenuEntity>;
     return op;
 }
 
@@ -207,7 +208,3 @@ function parseOwner(xml: Record<string, unknown>, ctx: IFromXmlContext, route: s
     return owner == null ? null : (ctx.parseLite(owner, route) ?? null);
 }
 
-const guidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function isGuid(text: string): boolean {
-    return guidRegex.test(text);
-}

@@ -8,6 +8,7 @@ import TextArea from "@altea/altea/client/Components/TextArea";
 import EntityLink from "@altea/altea/client/SearchControl/EntityLink";
 import { useAPIWithReload, useForceUpdate, useLock } from "@altea/altea/client/Hooks";
 import { useTitle } from "@altea/altea/client/AppContext";
+import { useLoseChangesSnapshot } from "@altea/altea/client/Frames/FramePage";
 import { CultureClient } from "@altea/altea/client/CultureClient";
 import { useAPI } from "@altea/altea/client/Hooks";
 import { Dic } from "@altea/altea/data/globals";
@@ -24,8 +25,9 @@ import "../Translation.css";
 // that exist, one table per instance.
 //
 // altea divergences:
-//  - a cell is addressed by its plain ROUTE (no rowId — see the server's TranslatedInstanceLogic), so
-//    Signum's `"route;rowId"` splitting and its `"a/b" → "a[7].b"` display rewriting are gone.
+//  - a cell is addressed by Signum's `"route;rowId"` (the plain route outside a collection — see the
+//    server's TranslatedInstanceLogic.routeKey) and shown as it is; Signum's `"a/b" → "a[7].b"` display
+//    rewriting is not ported.
 //  - the search box is the one the code view already defines, rather than a second copy.
 export default function TranslatedInstanceView(): React.JSX.Element {
     const params = useParams() as { type: string; culture?: string };
@@ -51,6 +53,8 @@ export default function TranslatedInstanceView(): React.JSX.Element {
         culture ?? TranslationMessage.AllLanguages.niceToString());
     useTitle(message);
 
+    const markSaved = useLoseChangesSnapshot(result);
+
     function handleSave(e: React.FormEvent): void {
         e.preventDefault();
         const records = result!.instances.flatMap(ins =>
@@ -66,7 +70,7 @@ export default function TranslatedInstanceView(): React.JSX.Element {
                     } satisfies TranslationRecordInfo))));
 
         void lock(() => TranslatedInstanceClient.API.saveTranslatedInstanceData(records, type, false, culture)
-            .then(() => { reload(); Operations.notifySuccess(); }));
+            .then(() => { markSaved(); reload(); Operations.notifySuccess(); }));
     }
 
     const otherCultures = (cultures == undefined ? [] : Object.keys(cultures.cultures))
@@ -144,7 +148,7 @@ function TranslatedInstanceProperty(p: {
 
     const forceUpdate = useForceUpdate();
     const { route, ins } = p;
-    const isHtml = p.data.routes[route] === "Html";
+    const isHtml = p.data.routes[route.split(";")[0]] === "Html";
     const [rich, setRich] = React.useState(true);
     const showRich = isHtml && rich;
 

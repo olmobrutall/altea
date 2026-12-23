@@ -28,8 +28,6 @@ import type {
 //  - `MemberInfo.translatable` is already on the compile-time `FieldInfo` (core's @translatable decorator
 //    stamps it on both tiers), so there is no `declare module` widening and no metadata plumbing — Signum
 //    has to ship the flag through `ReflectionServer.PropertyRouteExtension`.
-//  - **no rowId** anywhere (see the server's TranslatedInstanceLogic): a cell is addressed by its plain
-//    route, and Signum's `"route;rowId"` splitting is gone.
 //  - `isPermissionAuthorized` lives in altea-auth, and is read inside the task so it follows
 //    `onCurrentUserChanged`.
 export namespace TranslatedInstanceClient {

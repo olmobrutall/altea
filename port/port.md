@@ -129,7 +129,7 @@ Known structural divergences from Signum (this is what "fix" means — don't por
       in normal mode and the pre-cast one in legacy). `TypeEntity.isPart` has its own three in
       `altea/test/server/schema/typeEntityIsPart.test.ts`.
     - `assertNotPartRoot()` remains what a STORAGE boundary asks, since a route can arrive from anywhere:
-      `toPropertyRouteEntity` / `propertyRouteEntitySync` refuse one, and `PropertyRouteLogic.modelPaths` /
+      `toPropertyRouteEntity` (both forms) refuses one, and `PropertyRouteLogic.modelPaths` /
       the property-auth enumeration answer NOTHING for a part.
     - **the consumers that used to re-root at a part now continue the owner's route**, which is also where
       the rules are stored: EntityTable resolves its columns against the owner's element route, RenderEntity
@@ -463,9 +463,12 @@ Known structural divergences from Signum (this is what "fix" means — don't por
       serialized, so there is nothing to gate. The row is preserved for the DATABASE's sake, and for the
       Signum deployment that may still be reading it. Only the type's OWN members: an expression on an
       EMBEDDED would be a dotted route, which no case needs yet.
-  - `propertyRouteEntitySync` is the sync counterpart the XML importers need (`fromXml` cannot await), and
-    it VALIDATES the path where Signum's `IFromXmlContext.GetPropertyRoute` scans generated routes — so a
-    file naming a route that does not exist says which file is wrong.
+  - `toPropertyRouteEntity(rootType, path)` is also Signum's `IFromXmlContext.GetPropertyRoute`, and it
+    VALIDATES the path where Signum scans generated routes — so a file naming a route that does not exist
+    says which file is wrong. Like Signum, every lookup QUERIES in the current transaction (the cache only
+    when a cache module serves the table): the `properties` lazy reloads in an independent transaction and
+    cannot see a row the caller just inserted, so two consumers of one route in one save would each get a
+    NEW row and the unique index rejects the second. The serializer hook is the only sync reader (snapshot).
   - `PropertyRouteProductionCleanup` is not ported: it exists for databases whose migrations only fixed the
     routes known in dev, and altea's answer to an unparseable row is the synchronizer that removes it.
   - **altea-dynamic gains a cascade Signum lacks.** Signum registers the PropertyRouteEntity
@@ -1470,11 +1473,11 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   - **a serializer hook** (`setTranslatedFieldProvider`): every translatable field an entity writes is
     followed by `<field>_translated`, so a Line can show the translation with no extra call — Signum ships
     the same property through a per-type JSON PropertyConverter.
-  The instance half's ONE structural divergence simplifies most of it: **there is no rowId.** Signum keys a
-  translation by (root instance, a route through an MList, rowId); altea has no MList, so a collection row
-  is an ENTITY with its own lite and its own PropertyRoute root — the key is (culture, instance, route) and
-  Signum's `LocalizedInstanceKey` triple, its MList primary-key parsing, the `"route;rowId"` composite key
-  and `RemoveTranslationsForMissingRowIds` all collapse. Also:
+  The instance half keys a translation as Signum's `LocalizedInstanceKey`: (culture, root instance, a route
+  through a collection, rowId). altea has no MList, but a collection row is a `@part` ENTITY whose id IS the
+  rowId, so a Signum database's translations read as they are; a page addresses a cell by Signum's
+  `"route;rowId"`. Only the MList primary-key parsing collapses, and `RemoveTranslationsForMissingRowIds` is
+  `cleanTranslations`. The `Translated` query token is offered outside collections only. Also:
   - the translators are ASYNC (no blocking in JS); the SDKs become their own REST calls (Azure's already
     was one; DeepL's `Translator` is three documented endpoints), and the proxy option is dropped
     (`HTTPS_PROXY` instead). `AlreadyTranslatedTranslator` reads the package files rather than assemblies.
@@ -2633,8 +2636,8 @@ Known structural divergences from Signum (this is what "fix" means — don't por
 - **Legacy-mode gaps against BPMPortal's Signum** (found by the first `sync` against its database, each
   gated on legacy mode unless said otherwise):
   - `@legacyAbsentMixin` (data/mixinDeclarations.ts): a mixin Signum does not have is not declared at all
-    in legacy mode — `CodeSyncMixin`, so no `SyncFolderID` / `CodeSyncStateID` columns and no SyncFolder /
-    CodeSyncState tables. Readers check `MixinDeclarations.isDeclared` (AssetSyncLogic, the client widget).
+    in legacy mode — `CodeSyncMixin`, so no `SyncFolderID` / `KeepOnSync` columns and no SyncFolder
+    table. Readers check `MixinDeclarations.isDeclared` (AssetSyncLogic, the client widget).
   - `@legacyAbsent` (data/decorators.ts): the field-level inverse of `@legacyOnly` — an altea addition
     unmapped in legacy mode, keeping its default. `WindowsADConfigurationEmbedded.ldapUrl` / `baseDN`, both
     with a fallback from `domainName`.

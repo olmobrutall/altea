@@ -270,6 +270,7 @@ export class DashboardEntity extends Entity implements IUserAssetEntity, IHasEnt
 
     @translatable
     @stringLengthValidator({ min: 2, max: 200 })
+    @translatable
     displayName: string;
 
     hideDisplayName: boolean = false;

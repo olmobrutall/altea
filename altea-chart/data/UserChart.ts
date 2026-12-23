@@ -140,6 +140,7 @@ export class UserChartEntity extends Entity implements IUserAssetEntity, IHasEnt
 
     @translatable
     @stringLengthValidator({ min: 3, max: 200 })
+    @translatable
     displayName: string;
 
     includeDefaultFilters: boolean | null;

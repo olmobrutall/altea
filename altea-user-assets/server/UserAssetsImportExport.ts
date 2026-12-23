@@ -7,12 +7,16 @@ import { Lite, LiteImp } from "@altea/altea/data/lite";
 import { Transaction } from "@altea/altea/server/connection/transaction";
 import { RoleEntity } from "@altea/altea-auth/data/Role";
 import { Symbol } from "@altea/altea/data/symbol";
+import type { SchemaBuilder } from "@altea/altea/server/schema/schemaBuilder";
+import type { ResetLazy } from "@altea/altea/server/resetLazy";
+import { PropertyRouteTranslationLogic, type InstanceTranslationLookup } from "@altea/altea/server/propertyRouteTranslation";
+import { TranslationQueue } from "./TranslationXml";
 import { isGraphModified } from "@altea/altea/data/changes";
 import { QueryEntity } from "@altea/altea/data/queryEntity";
 import { TypeEntity } from "@altea/altea/data/typeEntity";
 import { TypeLogic, type TypeCaches } from "@altea/altea/server/typeLogic";
 import { SymbolLogic, type SymbolCaches } from "@altea/altea/server/symbolLogic";
-import { cleanTypeName, resolveCleanType } from "@altea/altea/data/registration";
+import { cleanTypeName, isLegacyMode, resolveCleanType } from "@altea/altea/data/registration";
 import {
     UserAssetPreviewModel, UserAssetPreviewLineEmbedded, LiteConflictEmbedded, EntityAction, type IUserAssetEntity,
 } from "../data/UserAssets";
@@ -85,6 +89,46 @@ export function syncRows<T extends Entity>(
     });
 }
 
+/**
+ * Match a collection's rows to the XML by POSITION, reusing the existing ones, for rows that carry no id of
+ * their own in the XML. Rebuilding them instead would report every import as a change: a new row is modified.
+ */
+export function positionalRows<T extends Entity>(
+    current: T[] | null | undefined,
+    elements: Record<string, unknown>[],
+    create: () => T,
+    fill: (row: T, xml: Record<string, unknown>, index: number) => void,
+): T[] {
+    return elements.map((x, i) => {
+        const row = current?.[i] ?? create();
+        fill(row, x, i);
+        return row;
+    });
+}
+
+/**
+ * How one asset references another in the XML: its LONG lite key, `UserQuery;<guid>;Next Orders`. The type
+ * and the name make a reference readable in a file and in a diff, at the price of redundancy; the Guid alone
+ * is the identity, so `Type;<guid>` and a bare Guid — what older files hold — are read too (see
+ * {@link referencedGuid}). A renamed asset leaves the name stale in the files that reference it until they
+ * are written again, which changes nothing they mean.
+ *
+ * LEGACY MODE writes the bare Guid, which is what Signum's `IToXmlContext.Include` returns and the only
+ * form its importer parses: a file exported here still imports into the Signum application.
+ */
+export function assetReference(asset: IUserAssetEntity | Lite<Entity>): string {
+    if (isLegacyMode())
+        return String(asset.id);
+    return asset instanceof Lite ? asset.keyLong() : `${cleanTypeName(asset.getType())};${String(asset.id)};${asset.toString()}`;
+}
+
+const referenceRegex = /^(?:[A-Za-z_][A-Za-z0-9_]*;)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:;[\s\S]*)?$/i;
+
+/** The Guid of an asset reference (`Type;<guid>;toStr`, `Type;<guid>` or a bare `<guid>`); `undefined` when it is not one. */
+export function referencedGuid(text: string): string | undefined {
+    return referenceRegex.exec(text)?.[1];
+}
+
 /** The `Guid` attribute a row of a `@primaryKey("uuid")` collection writes — see {@link syncRows}. */
 export function rowGuid(row: Entity): Record<string, unknown> {
     return row.id == null ? {} : { [ATTR + "Guid"]: String(row.id) };
@@ -118,18 +162,26 @@ function textOf(value: unknown): string {
 }
 
 export interface IToXmlContext {
-    /** Add an asset to the export set (recursively) and return its guid. */
+    /** Add an asset to the export set (recursively) and return the reference to write — see {@link assetReference}. */
     include(entity: IUserAssetEntity): string;
     /** Retrieve the full entity behind a lite (for reading fields into the XML). */
     retrieveLite<T extends Entity>(lite: Lite<T>): Promise<T>;
     readonly binary: BinaryStore;
+    /** The asset being written: the owner of the translations of its rows (see TranslationXml). */
+    readonly asset?: Entity;
+    /** The current translations, for writeAttributeWithTranslations / writeElementWithTranslations. */
+    readonly translations: InstanceTranslationLookup;
 }
 
 export interface IFromXmlContext {
     readonly isPreview: boolean;
     readonly binary: BinaryStore;
-    /** The type↔id snapshot for this import, resolved once at its async boundary — a `fromXml` is
-     *  synchronous and may need to resolve a stored type id back to its row. */
+    /** The asset being read: the owner of the translations of its rows (see TranslationXml). */
+    readonly asset?: Entity;
+    /** What readAttributeWithTranslations / readElementWithTranslations read, saved after the assets. */
+    readonly translations: TranslationQueue;
+    /** The type↔id snapshot for this import, resolved once up front so a `fromXml` can resolve a stored
+     *  type id back to its row without awaiting — e.g. inside a `syncRows` / `positionalRows` fill. */
     readonly typeCaches: TypeCaches;
     /** Every symbol type's cache, likewise resolved once: an XML reference can name a permission, a tour
      *  trigger or any other symbol by key. */
@@ -140,8 +192,8 @@ export interface IFromXmlContext {
     tryGetQuery(queryKey: string): QueryEntity | undefined;
     getType(cleanName: string): Lite<TypeEntity>;
     tryGetType(cleanName: string): Lite<TypeEntity> | undefined;
-    /** The already-materialized asset for a guid referenced elsewhere in the same file. */
-    getEntity(guid: string): IUserAssetEntity;
+    /** The already-materialized asset a reference names — see {@link assetReference}. */
+    getEntity(reference: string): IUserAssetEntity;
     /** Signum's ParseLite: the lite a stored key stands for in THIS database. `route` (the member it is read
      *  into, `(UserQuery).owner`) keys its lite conflict; undefined when the conflict resolved to nothing. */
     parseLite(liteKey: string, route?: string): Lite<Entity> | undefined;
@@ -162,7 +214,6 @@ export interface UserAssetTypeConfig<T extends IUserAssetEntity = IUserAssetEnti
     create(): T;
     /** Serialize the entity to an XML-object (attrs prefixed "@_", nested elements as objects/arrays). */
     toXml(entity: T, ctx: IToXmlContext): Record<string, unknown> | Promise<Record<string, unknown>>;
-    /** Fill the entity from a parsed XML-object. */
     /** Fill the entity from a parsed XML-object. MAY be async: resolving a reference (a model registry
      *  row, a symbol) can need the database, and the import loop awaits — doing it fire-and-forget would
      *  race the save that follows. */
@@ -240,10 +291,11 @@ export namespace UserAssetsImporter {
                     elements.set(guid, { name: "", obj: {} }); // placeholder to break cycles
                     pending.push(entity);
                 }
-                return guid;
+                return assetReference(entity);
             },
             retrieveLite: lite => lite.retrieve(),
             binary: inlineBinaryStore,
+            translations: await PropertyRouteTranslationLogic.loadInstanceTranslations(),
         };
 
         for (const e of entities)
@@ -253,7 +305,7 @@ export namespace UserAssetsImporter {
         while (pending.length > 0) {
             const e = pending.shift()!;
             const cfg = configForEntity(e);
-            const obj = await cfg.toXml(e, ctx);
+            const obj = await cfg.toXml(e, { ...ctx, asset: e });
             toXmlMixins(e, obj, ctx);
             const guid = String(e.id);
             obj[ATTR + "Guid"] = guid;
@@ -271,38 +323,44 @@ export namespace UserAssetsImporter {
     }
 
     /**
-     * ONE asset, alone in its file. A referenced asset is written as its Guid and handed to `reference`
-     * instead of being included, because in a sync folder it lives in a file of its own.
+     * ONE asset, alone in its file and its ROOT element (no `<Entities>`). A referenced asset is written as
+     * its Guid and handed to `reference` instead of being included, because in a sync folder it lives in a
+     * file of its own.
      */
     export async function toAssetXml(entity: IUserAssetEntity, binary: BinaryStore,
-        reference: (referenced: IUserAssetEntity) => void): Promise<string> {
+        reference: (referenced: IUserAssetEntity) => void, translations?: InstanceTranslationLookup): Promise<string> {
         const cfg = configForEntity(entity);
         const ctx: IToXmlContext = {
             include(referenced) {
                 if (referenced !== entity)
                     reference(referenced);
-                return String(referenced.id);
+                return assetReference(referenced);
             },
             retrieveLite: lite => lite.retrieve(),
             binary,
+            translations: translations ?? await PropertyRouteTranslationLogic.loadInstanceTranslations(),
         };
-        const obj = await cfg.toXml(entity, ctx);
+        const obj = await cfg.toXml(entity, { ...ctx, asset: entity });
         toXmlMixins(entity, obj, ctx);
         obj[ATTR + "Guid"] = String(entity.id);
-        return build({ [cfg.elementName]: [obj] });
+        return xmlBuilder().build({ [cfg.elementName]: obj });
     }
 
     function build(byName: Record<string, Record<string, unknown>[]>): string {
+        return xmlBuilder().build({ Entities: byName });
+    }
+
+    function xmlBuilder(): XMLBuilder {
         // `cdataPropName`: a serializer writes `{ "#cdata": code }` for a script (Signum's `XCData`); without it
         // the builder emits an invalid `<#cdata>` ELEMENT. The parser needs no counterpart — by default it
         // folds a CDATA section into the element's text, which is what every reader takes with `str()`.
-        const builder = new XMLBuilder({
+        return new XMLBuilder({
             attributeNamePrefix: ATTR, ignoreAttributes: false, format: true, suppressEmptyNode: true,
             cdataPropName: "#cdata",
-            // Off: by default a `true` attribute is written bare (`<A RequiresOpen>`), which is not XML.
+            // Off: by default a `true` attribute is written bare (`<A RequiresOpen>`), which is not XML and
+            // read back as absent.
             suppressBooleanAttributes: false,
         });
-        return builder.build({ Entities: byName });
     }
 
     // ---- Preview -------------------------------------------------------------------------------------
@@ -345,14 +403,19 @@ export namespace UserAssetsImporter {
                 return parsed;
             },
         });
+        // One queue per asset, replaced when the asset is filled again: what it read decides Different.
+        const translations = new Map<string, TranslationQueue>();
         const fill = async (guid: string, ctx: IFromXmlContext): Promise<void> => {
             const entity = materialized.get(guid);
             if (entity == null)
                 return;
             const p = parsedByGuid.get(guid)!;
+            const queue = new TranslationQueue();
+            translations.set(guid, queue);
+            const own = { ...ctx, translations: queue, asset: entity };
             filling = guid;
-            await registry.get(p.elementName)!.fromXml(entity, p.obj, ctx);
-            fromXmlMixins(entity, p.obj, ctx);
+            await registry.get(p.elementName)!.fromXml(entity, p.obj, own);
+            fromXmlMixins(entity, p.obj, own);
             filling = undefined;
         };
         for (const guid of parsedByGuid.keys())
@@ -370,7 +433,7 @@ export namespace UserAssetsImporter {
         for (const [guid, p] of parsedByGuid) {
             const entity = materialized.get(guid);
             const action = entity == null || isNew.has(guid) ? EntityAction.New :
-                isGraphModified(entity) ? EntityAction.Different :
+                isGraphModified(entity) || await translations.get(guid)!.differs() ? EntityAction.Different :
                 EntityAction.Identical;
 
             model.lines.push(UserAssetPreviewLineEmbedded.create({
@@ -510,7 +573,7 @@ export namespace UserAssetsImporter {
                 filling = guid;
                 try {
                     const entity = materialized.get(guid)!;
-                    await registry.get(p.elementName)!.fromXml(entity, p.obj, ctx);
+                    await registry.get(p.elementName)!.fromXml(entity, p.obj, { ...ctx, asset: entity });
                     fromXmlMixins(entity, p.obj, ctx);
                 } finally {
                     filling = outer;
@@ -532,6 +595,9 @@ export namespace UserAssetsImporter {
 
             for (const guid of toWrite)
                 await saveAfterReferences(guid);
+
+            // After the assets: a translation is keyed by its owner's id and its row's.
+            await ctx.translations.save();
         });
     }
 
@@ -554,17 +620,18 @@ export namespace UserAssetsImporter {
         return {
             isPreview,
             binary: inlineBinaryStore,
+            translations: new TranslationQueue(),
             typeCaches: await database.typeCaches(),
             symbols,
             getQuery: queryKey => getQueryByKey(queryKey),
             tryGetQuery: queryKey => tryGetQueryByKey(queryKey),
             getType: cleanName => getTypeByCleanName(cleanName, true)!,
             tryGetType: cleanName => getTypeByCleanName(cleanName, false),
-            getEntity: guid => {
-                const e = materialized.get(guid);
+            getEntity: reference => {
+                const e = materialized.get(referencedGuid(reference) ?? reference);
                 if (e == null)
-                    throw new Error(`UserAssets import: referenced asset '${guid}' not found in file`);
-                onReference?.(guid);
+                    throw new Error(`UserAssets import: referenced asset '${reference}' not found in file`);
+                onReference?.(String(e.id));
                 return e;
             },
             parseLite: (liteKey, route) => parseLite != null ? parseLite(liteKey, route, parse) : parse(liteKey),
@@ -670,12 +737,16 @@ export function parseAssets(content: string): ParsedAsset[] {
     // Every ELEMENT is an array (a single child reads like many), but an ATTRIBUTE stays a scalar: wrapped
     // as `["true"]` it passes String()/Number() but fails every `v === "true"` check, and each boolean
     // attribute silently imported as false.
+    // allowBooleanAttributes: files exported before the builder fix carry a bare `IsQueryCached`.
     const parser = new XMLParser({
-        attributeNamePrefix: ATTR, ignoreAttributes: false,
+        attributeNamePrefix: ATTR, ignoreAttributes: false, allowBooleanAttributes: true,
         isArray: (_name, _jpath, _isLeafNode, isAttribute) => !isAttribute,
     });
     const root = parser.parse(content) as Record<string, unknown>;
-    const entities = ((root["Entities"] as unknown[])?.[0] ?? {}) as Record<string, unknown>;
+    // A one-file export wraps its assets in <Entities>; a sync-folder file IS its one asset element.
+    const entities = root["Entities"] != null
+        ? ((root["Entities"] as unknown[])[0] ?? {}) as Record<string, unknown>
+        : Object.fromEntries(Object.entries(root).filter(([name]) => !name.startsWith("?")));
     const result: ParsedAsset[] = [];
     for (const [elementName, list] of Object.entries(entities)) {
         if (elementName.startsWith(ATTR))
@@ -770,15 +841,31 @@ function fixLegacyLiteKey(liteKey: string): string {
         : liteKey;
 }
 
-// Small caches warmed at import time (populated by warmCaches before an import/preview runs).
-const queryEntityCache = new Map<string, QueryEntity>();
-const typeEntityCache = new Map<string, TypeEntity>();
+// Small caches the SYNCHRONOUS `fromXml` resolves query keys / type names through, made current by
+// `warmUserAssetCaches` at each import's async boundary. Replaced whole, never cleared and refilled: requests
+// run this concurrently (the sync panel asks for every asset's status at once).
+let queryEntityCache = new Map<string, QueryEntity>();
+let typeEntityCache = new Map<string, TypeEntity>();
+
+interface EntityCaches { queries: Map<string, QueryEntity>; types: Map<string, TypeEntity> }
+
+async function loadEntityCaches(): Promise<EntityCaches> {
+    return {
+        queries: new Map((await table(QueryEntity).toArray() as QueryEntity[]).map(q => [q.key, q])),
+        types: new Map((await table(TypeEntity).toArray() as TypeEntity[]).map(t => [t.cleanName, t])),
+    };
+}
+
+// Read once and kept until a query or type row changes (UserAssetLogic.start registers it); without it every
+// import re-reads both tables.
+let entityCachesLazy: ResetLazy<EntityCaches> | undefined;
+
+export function registerUserAssetCaches(sb: SchemaBuilder): void {
+    entityCachesLazy = sb.globalLazy(loadEntityCaches, { invalidateWith: [QueryEntity, TypeEntity], name: "UserAssets query / type entities" });
+}
 
 export async function warmUserAssetCaches(): Promise<void> {
-    queryEntityCache.clear();
-    typeEntityCache.clear();
-    for (const q of await table(QueryEntity).toArray())
-        queryEntityCache.set(q.key, q);
-    for (const t of await table(TypeEntity).toArray())
-        typeEntityCache.set(t.cleanName, t);
+    const caches = entityCachesLazy != null ? await entityCachesLazy.value() : await loadEntityCaches();
+    queryEntityCache = caches.queries;
+    typeEntityCache = caches.types;
 }

@@ -18,17 +18,15 @@ import type { BaseEntity } from "../data/entity";
 // absent every call falls through to the fallback string, so a consumer needs no null checks.
 //
 // altea divergences from Signum's file:
-//  - **no rowId, and no MList routes.** Signum keys a translation by (root instance, route THROUGH an
-//    MList, rowId), because an MList row is not an entity. altea has no MList: a collection is `@part`
-//    child ENTITIES, each with its own id and its own PropertyRoute root — so a translatable field on a
-//    collection row is keyed by that ROW's lite, and `PropertyRoute.generateRoutes` never descends into
-//    one anyway. The whole `RowId` column, its PropertyValidation, the MList primary-key parsing and the
-//    `"route;rowId"` composite key collapse. (An EMBEDDED's fields keep the owner's dotted route, as in
-//    Signum.)
+//  - **a collection row is keyed as Signum keys an MList row**: (the OWNER's lite, the route through the
+//    collection — `steps/title` —, rowId = the row's id). altea's rows are `@part` ENTITIES with an id of
+//    their own, and that id is the rowId, so a Signum database's translations read as they are. A part
+//    reached through a cast (`parts/content.(TextPart).textContent`, normal mode only) is keyed the same
+//    way, by the innermost part's id — the rule the serializer follows (see graphSerializers).
 //  - **the QUERY form is the `Translated` query token**, whose SQL is the hook @altea/altea-translations
 //    installs with `setTranslatedFieldExpressionProvider` (dynamicQuery/tokenExpressions.ts), not an
-//    `As.ReplaceExpression` swap. Entities get the `<field>_translated` JSON property the serializer
-//    ships (see setTranslatedFieldProvider).
+//    `As.ReplaceExpression` swap; it is offered for a route outside any collection only. Entities get the
+//    `<field>_translated` JSON property the serializer ships (see setTranslatedFieldProvider).
 //  - `TranslatedField<T>(entity, e => e.Name)` / `TranslatedMList` / `TranslatedElement` are one
 //    function here — {@link translatedField} — since without MLists there is only one shape.
 export namespace PropertyRouteTranslationLogic {
@@ -49,8 +47,10 @@ export namespace PropertyRouteTranslationLogic {
             return;
 
         sb.schema.schemaCompleted.push(schema => {
+            // With the casts: a part's content (`parts/content.(TextPart).textContent`) is translated under
+            // the route the serializer reaches it by.
             for (const type of schema.tables.keys())
-                for (const route of PropertyRoute.generateRoutes(type)) {
+                for (const route of PropertyRoute.generateRoutes(type, false, true)) {
                     const routeType = route.translatableRouteType();
                     if (routeType != undefined)
                         registerRoute(route, routeType);
@@ -106,6 +106,28 @@ export namespace PropertyRouteTranslationLogic {
         (_lite, _route, fallback) => fallback;
 
     /**
+     * Every culture's CURRENT (non-stale against `currentValue`) translation of one field of one instance,
+     * read inside the caller's transaction, so what it just saved is included. For the user-asset XML,
+     * which carries an asset's translations; the default, with the storage module absent, finds none.
+     */
+    //
+    // `cached`: read the storage module's cache instead of the table — for a READ-ONLY caller (a comparison)
+    // that has written nothing in its own transaction, so committed state is all it needs. The table read
+    // completes every translated instance's display string, a query per type, on every call.
+    export let loadInstanceTranslations: (options?: { cached?: boolean }) => Promise<InstanceTranslationLookup> =
+        async () => ({ get: () => new Map() });
+
+    /**
+     * Replace the translations of one field of one instance: cultures absent from `texts` are deleted.
+     * `lite` owns `route`; for a field of a `@part` row (`steps/title` of a tour) `rowId` is the row's id.
+     */
+    export let saveInstanceTranslations: (lite: Lite<Entity>, route: string, rowId: string | null, originalText: string | null,
+        texts: ReadonlyMap<string, string>) => Promise<void> = async () => { };
+
+    /** Raised by the storage module after translations of these instances were saved or deleted. */
+    export const instanceTranslationsChanged: ((instances: Lite<Entity>[]) => void | Promise<void>)[] = [];
+
+    /**
      * Signum's `TranslatedField(lite, route, fallbackString)`. `rowId` is Signum's `TranslatedMList` /
      * `TranslatedElement` half: for a route through a collection (`Elements/Label`), which row's text.
      */
@@ -128,4 +150,10 @@ export namespace PropertyRouteTranslationLogic {
             return translatedFieldFunc(entity.toLite(), route, null, rowId);
         });
     }
+}
+
+/** culture → text, for one (instance, route). */
+export interface InstanceTranslationLookup {
+    /** `rowId`: the collection row, for a route through a collection; null otherwise. */
+    get(lite: Lite<Entity>, route: string, rowId: string | null, currentValue: string | null): Map<string, string>;
 }

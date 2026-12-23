@@ -16,11 +16,11 @@ import type { Type } from "@altea/altea/data/entity";
 // Port of Signum.Translation's Instances/TranslatedInstanceController.cs — the INSTANCE half's HTTP
 // surface: the status grid, the per-type view and sync pages, the save, and the excel round-trip.
 //
-// altea divergences (all consequences of the no-rowId model — see TranslatedInstanceLogic's header):
-//  - the composite key a page addresses a cell by is the plain ROUTE, not Signum's `"route;rowId"`; the
-//    client's `tryBefore(";")` splitting goes with it.
-//  - Signum's `GetTranslationRecords` has to re-parse each rowId against the MList table's primary-key
-//    type; here a posted record is already (lite, route).
+// A page addresses a cell by Signum's composite `"route;rowId"` (TranslatedInstanceLogic.routeKey): the
+// plain route outside a collection, the route and its row inside one.
+//
+// altea divergence: Signum's `GetTranslationRecords` re-parses each rowId against the MList table's
+// primary-key type; here the rowId is the `@part` row's own id and stays the string it is stored as.
 export namespace TranslatedInstanceServer {
 
     export function start(ws: WebBuilder): void {
@@ -130,7 +130,7 @@ export namespace TranslatedInstanceServer {
             : new Map([[culture, await TranslatedInstanceLogic.translationsForType(type, culture)]]);
 
         const f = filter.toLowerCase();
-        const matches = (lite: Lite<Entity>, route: string, text: string | null): boolean => {
+        const matches = (lite: Lite<Entity>, route: string, rowId: string | null, text: string | null): boolean => {
             if (f === "")
                 return true;
             if (String(lite.id) === filter || lite.key() === filter)
@@ -139,7 +139,7 @@ export namespace TranslatedInstanceServer {
                 return true;
             if (text != null && text.toLowerCase().includes(f))
                 return true;
-            const key = TranslatedInstanceLogic.instanceKey(lite, route);
+            const key = TranslatedInstanceLogic.instanceKey(lite, route, rowId);
             for (const byKey of support.values())
                 if (byKey.get(key)?.translatedText.toLowerCase().includes(f))
                     return true;
@@ -148,20 +148,21 @@ export namespace TranslatedInstanceServer {
 
         const byInstance = new Map<string, TranslatedInstanceViewInfo>();
         for (const v of master) {
-            if (!matches(v.lite, v.route, v.text))
+            if (!matches(v.lite, v.route, v.rowId, v.text))
                 continue;
 
             const key = v.lite.key();
             const entry = byInstance.get(key)
                 ?? byInstance.set(key, { lite: v.lite, master: {}, translations: {} }).get(key)!;
-            entry.master[v.route] = v.text;
+            const cell = TranslatedInstanceLogic.routeKey(v.route, v.rowId);
+            entry.master[cell] = v.text;
 
-            const instKey = TranslatedInstanceLogic.instanceKey(v.lite, v.route);
+            const instKey = TranslatedInstanceLogic.instanceKey(v.lite, v.route, v.rowId);
             for (const [c, byKey] of support) {
                 const ti = byKey.get(instKey);
                 if (ti == undefined)
                     continue;
-                (entry.translations[v.route] ??= {})[c] = {
+                (entry.translations[cell] ??= {})[c] = {
                     originalText: ti.originalText,
                     newText: v.text,
                     translatedText: ti.translatedText,
