@@ -12,6 +12,19 @@ export namespace VersionFilter {
     /** `X-App-BuildTime`, ISO 8601 UTC. Default: the last write of the entry script (Signum: the entry assembly's build time). */
     export let buildTimeUtc: string | undefined;
 
+    /**
+     * Signum's `<AssemblyVersion>1.0.0.*</AssemblyVersion>`: the app's own version plus a build number, so
+     * the version reads as one ("0.0.1.20327") and still differs on every deployment — which is what the
+     * client's "a new version has been deployed" check compares. The build number is .NET's: the seconds
+     * since midnight (UTC) of the build time, halved.
+     */
+    export function usePackageVersion(packageVersion: string): void {
+        buildTimeUtc ??= entryBuildTime();
+        const t = new Date(buildTimeUtc);
+        const revision = Math.floor((t.getUTCHours() * 3600 + t.getUTCMinutes() * 60 + t.getUTCSeconds()) / 2);
+        version = `${packageVersion}.${revision}`;
+    }
+
     export function current(): { version: string; buildTimeUtc: string } {
         buildTimeUtc ??= entryBuildTime();
         version ??= buildTimeUtc;

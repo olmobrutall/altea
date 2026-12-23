@@ -7,6 +7,8 @@ import { useAPI, useAPIWithReload } from "../Hooks";
 import MessageModal from "../Modals/MessageModal";
 import * as AppContext from "../AppContext";
 import { LinkButton } from "./LinkButton";
+import { OverlayTrigger, Tooltip } from "react-bootstrap";
+import { VersionInfo, VersionInfoTooltip } from "../Frames/VersionChangedAlert";
 import { ChangeLogClient } from "./ChangeLogClient";
 import type { ChangeItem } from "./changeLogMerge";
 import "./ChangeLog.css";
@@ -14,18 +16,16 @@ import "./ChangeLog.css";
 // Port of Signum's React/Basics/ChangeLogViewer.tsx — the navbar button that opens the change log, with a
 // badge counting the deployments the user has not read yet.
 //
+// As in Signum this component IS the version-info navbar item: its button sits in a tooltip showing the
+// build (version, build time and the app's `extraInformation`, e.g. its server name), and with no user —
+// or no change log to show — it falls back to the plain `<VersionInfo/>` icon with the same tooltip.
+//
 // altea divergences:
-//  - In Signum this component IS the version-info navbar item (it falls back to `<VersionInfo/>` with no
-//    user, and wraps its own button in a tooltip showing the build). Here the button stands alone and
-//    renders NOTHING without a user; an app that wants the build tooltip renders `VersionInfo`
-//    (Frames/VersionChangedAlert) beside it.
 //  - luxon → `Temporal.PlainDateTime`. The dates arrive as ISO strings and only ever get compared, so the
 //    comparison goes through `Temporal.PlainDateTime.compare` (altea's own idiom — Temporal has no
 //    relational operators).
 //  - `MessageModal.show` takes no `autoFocusonTitle` in altea; focus returns to the trigger afterwards,
 //    which is the part that mattered.
-//  - `extraInformation` (the app passes its server name) goes under the button's `title`, one line per
-//    `\n`, where Signum put it under the build time in `VersionInfoTooltip`.
 export default function ChangeLogViewer(p: { extraInformation?: string | null }): React.ReactElement | null {
     const hasUser = AppContext.currentUser != null;
 
@@ -46,7 +46,7 @@ export default function ChangeLogViewer(p: { extraInformation?: string | null })
     const triggerRef = React.useRef<HTMLAnchorElement | null>(null);
 
     if (!hasUser || logs == null)
-        return null;
+        return <VersionInfo extraInformation={p.extraInformation ?? undefined} />;
 
     const lastDate = parseDate(lastDateString);
     const unread = logs.filter(l => isAfter(l.deployDate, lastDate)).length;
@@ -66,16 +66,26 @@ export default function ChangeLogViewer(p: { extraInformation?: string | null })
     }
 
     return (
-        <LinkButton title={[ConnectionMessage.VersionInfo.niceToString(), p.extraInformation].filter(s => !!s).join("\n")}
-            ref={triggerRef}
-            className="sf-pointer nav-link sf-change-log-container"
-            aria-haspopup="dialog"
-            onClick={() => { void handleOpen(); }}>
-            <FontAwesomeIcon icon="circle-info" />
-            {unread > 0 && (
-                <span className="badge text-bg-info badge-pill sf-change-log-badge">{unread}</span>
-            )}
-        </LinkButton>
+        <OverlayTrigger
+            placement="bottom-end"
+            overlay={
+                <Tooltip id="tooltip-buildId">
+                    <VersionInfoTooltip extraInformation={p.extraInformation ?? undefined} />
+                </Tooltip>
+            }>
+            {/* No `title`: the tooltip above is the hover text, and a native one would cover it. */}
+            <LinkButton title={undefined}
+                ref={triggerRef}
+                className="sf-pointer nav-link sf-change-log-container"
+                aria-haspopup="dialog"
+                onClick={() => { void handleOpen(); }}>
+                <FontAwesomeIcon icon="circle-info" aria-hidden={true} />
+                <span className="visually-hidden">{ConnectionMessage.VersionInfo.niceToString()}</span>
+                {unread > 0 && (
+                    <span className="badge text-bg-info badge-pill sf-change-log-badge">{unread}</span>
+                )}
+            </LinkButton>
+        </OverlayTrigger>
     );
 }
 

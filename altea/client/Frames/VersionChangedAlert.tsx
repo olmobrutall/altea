@@ -61,7 +61,7 @@ export function VersionInfo(p: { extraInformation?: string }): React.ReactElemen
         }>
         <div>
           <FontAwesomeIcon aria-hidden={true} icon="circle-info" className="sf-version-info" />
-          <span className="sr-only">{ConnectionMessage.VersionInfo.niceToString()}</span>
+          <span className="visually-hidden">{ConnectionMessage.VersionInfo.niceToString()}</span>
         </div>
       </OverlayTrigger>
     </div>
