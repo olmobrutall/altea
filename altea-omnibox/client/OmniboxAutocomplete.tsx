@@ -7,6 +7,7 @@ import type { HelpOmniboxResult, OmniboxResult } from "../data/OmniboxResults";
 import { OmniboxResultTypeName } from "../data/OmniboxResults";
 import { OmniboxMessage } from "../data/OmniboxMessages";
 import { OmniboxClient } from "./OmniboxClient";
+import "@altea/altea/client/Frames/MenuIcons.css";
 import "./Omnibox.css";
 
 // Port of Signum.Omnibox's OmniboxAutocomplete.tsx — see port/Omnibox.md.
