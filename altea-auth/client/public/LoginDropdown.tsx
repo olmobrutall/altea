@@ -5,10 +5,11 @@ import * as AppContext from "@altea/altea/client/AppContext";
 import { LoginAuthMessage } from "../../data/AuthMessages";
 import { UserEntity } from "../../data/User";
 import { AuthClient } from "../AuthClient";
+import { SmallProfilePhoto } from "./ProfilePhoto";
 
 // Port of Signum.Authorization's Login/LoginDropdown.tsx — the header user menu.
 // divergences: `LinkContainer` (react-router-bootstrap, not a dep) → `AppContext.navigate` onClick;
-// `SmallProfilePhoto` becomes a plain user icon, and there is no culture picker here.
+// there is no culture picker here.
 
 function LoginDropdown(p: {
     renderName?: (u: UserEntity) => React.ReactElement | string | null;
@@ -81,7 +82,7 @@ function LoginDropdown(p: {
 
 namespace LoginDropdown {
     export function customLoginIcon(user: UserEntity | null | undefined): React.JSX.Element {
-        return <FontAwesomeIcon icon="user" className="me-1" />;
+        return user ? <SmallProfilePhoto user={user.toLite()} /> : <FontAwesomeIcon icon="user" className="me-1" />;
     }
 }
 

@@ -12,8 +12,10 @@ import { Entity } from "@altea/altea/data/entity";
 import type { TypeContext, StyleContext } from "@altea/altea/client/TypeContext";
 import { tasks, type LineBaseController, type LineBaseProps } from "@altea/altea/client/Lines/LineBase";
 import type { Lite } from "@altea/altea/data/lite";
-import { UserEntity, UserLite, UserOperation } from "../../data/User";
+import { UserEntity, UserLite, UserOperation, UserState } from "../../data/User";
 import { SmallProfilePhoto } from "../public/ProfilePhoto";
+import EntityLink from "@altea/altea/client/SearchControl/EntityLink";
+import { EntityBaseController } from "@altea/altea/client/Lines/EntityBase";
 import { UserTicketEntity } from "../../data/UserTicket";
 import { SessionLogEntity } from "../../data/SessionLog";
 import { RoleEntity } from "../../data/Role";
@@ -87,6 +89,37 @@ export namespace AuthAdminClient {
                     token(q(a => a.state)),
                     token(q(a => a.cultureInfo)),
                 ],
+                // Signum's: a search box that also matches the user name, and deactivated users hidden
+                // unless asked for.
+                defaultFilters: [
+                    {
+                        groupOperation: "Or",
+                        pinned: { label: SearchMessage.Search.niceToString(), splitValue: true, active: "WhenHasValue" },
+                        filters: [
+                            { token: token("ToString"), operation: "Contains" },
+                            { token: token(q(a => a.id)), operation: "EqualTo" },
+                            { token: token(q(a => a.userName)), operation: "Contains" },
+                        ],
+                    },
+                    {
+                        token: token(q(a => a.state)),
+                        value: UserState.Active,
+                        pinned: { label: () => AuthMessage.OnlyActive.niceToString(), column: 1, active: "Checkbox_Checked" },
+                    },
+                ],
+                // Signum's: the row's "view" link carries the user's photo (or initials) before the icon.
+                entityFormatter: new Finder.EntityFormatter(({ row, searchControl: sc }) => !row.entity ? undefined :
+                    <EntityLink lite={row.entity}
+                        inSearch="main"
+                        hideIfNotViewable
+                        onNavigated={sc?.handleOnNavigated}
+                        getViewPromise={sc && (sc.props.getViewPromise ?? sc.props.querySettings?.getViewPromise)}
+                        inPlaceNavigation={sc?.props.view == "InPlace"} className="sf-line-button sf-view">
+                        <span title={SearchMessage.View.niceToString()} className="d-inline-flex align-items-center">
+                            <SmallProfilePhoto user={row.entity as Lite<UserEntity>} className="me-1" />
+                            {EntityBaseController.getViewIcon()}
+                        </span>
+                    </EntityLink>),
             }));
 
         // The five columns UserTicketLogic's own query shows. The
