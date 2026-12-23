@@ -133,7 +133,12 @@ export namespace Operations {
     state().operationSettings = {};
   }
 
-  export function addSettings(...settings: OperationSettings[]): void {
+  /**
+   * The registry behind `cb.configure(T).withEntityOperation(…)` and its siblings in EntityClientBuilder —
+   * register through THOSE. They pick the settings class from the symbol's static type; here a wrong
+   * class for the operation's kind compiles and fails far from the call.
+   */
+  export function registerSettings(...settings: OperationSettings[]): void {
     settings.forEach(s => Dic.addOrThrow(state().operationSettings, s.operationSymbol, s));
   }
 

@@ -157,7 +157,7 @@ export class EntityClientBuilder<T extends BaseEntity> {
   withConstructorOperation(
     operation: ConstructSymbol<T & Entity, Simple>,
     options: ConstructorOperationOptions<T & Entity>): this {
-    Operations.addSettings(new ConstructorOperationSettings<T & Entity>(operation, options));
+    Operations.registerSettings(new ConstructorOperationSettings<T & Entity>(operation, options));
     return this;
   }
 
@@ -165,7 +165,7 @@ export class EntityClientBuilder<T extends BaseEntity> {
   withConstructFromOperation<S extends Entity>(
     operation: ConstructSymbol<T & Entity, From<S>>,
     options: EntityOperationOptions<S>): this {
-    Operations.addSettings(new EntityOperationSettings<S>(operation as ConstructSymbol<Entity, From<S>>, options));
+    Operations.registerSettings(new EntityOperationSettings<S>(operation as ConstructSymbol<Entity, From<S>>, options));
     return this;
   }
 
@@ -173,14 +173,14 @@ export class EntityClientBuilder<T extends BaseEntity> {
   withContextualOperation<S extends Entity>(
     operation: ConstructSymbol<T & Entity, FromMany<S>>,
     options: ContextualOperationOptions<S>): this {
-    Operations.addSettings(new ContextualOperationSettings<S>(operation as ConstructSymbol<Entity, FromMany<S>>, options));
+    Operations.registerSettings(new ContextualOperationSettings<S>(operation as ConstructSymbol<Entity, FromMany<S>>, options));
     return this;
   }
 
   withEntityOperation(
     operation: ExecuteSymbol<T & Entity> | DeleteSymbol<T & Entity>,
     options: EntityOperationOptions<T & Entity>): this {
-    Operations.addSettings(new EntityOperationSettings<T & Entity>(operation, options));
+    Operations.registerSettings(new EntityOperationSettings<T & Entity>(operation, options));
     return this;
   }
 
