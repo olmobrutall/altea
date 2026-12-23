@@ -107,7 +107,7 @@ the prefix stays singular even where the namespace is plural.
 | `[AttachToUniqueIndexes]` / `[UniqueIndex(AvoidAttachToUniqueIndexes = true)]` | `@attachToUniqueIndexes` / `@uniqueIndex @avoidAttachToUniqueIndexes` |
 | `Lite<T>` | `Lite<T>` |
 | `[LiteModel(typeof(XLiteModel))]` | a **custom lite** — see below. There is no `LiteModel` entity |
-| `enum OrderState { … }` | `export const OrderState = { New: 0, … }` + `type OrderStateKeys = keyof typeof OrderState`; the wire value is the **member NAME**, so compare with `"Shipped"` |
+| `enum OrderState { … }` | `export enum OrderState { … }`, compared with its members (`OrderState.Shipped`) |
 | `DateTime` / `DateOnly` / `TimeSpan` | `Temporal.PlainDateTime` / `Temporal.PlainDate` / `Temporal.Duration`; a comparison in a query is `Temporal.PlainDate.compare(a, b) < 0` |
 | `decimal` | `Decimal`, with `Decimal.mul` / `.sub` / `.add` — the operators are not translatable |
 | `Guid` | `Guid` |

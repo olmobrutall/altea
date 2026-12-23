@@ -69,9 +69,11 @@ derives from the DTO instead of restating it.
 - **Do NOT initialize a field to its type's default.** `strictPropertyInitialization` is off, so a field
   needs no initializer. Write `order: int;`, `token: QueryTokenEmbedded | null;`, `parts: X[];`. Keep only
   initializers that carry a real business value (`port = 25`, `creationDate = Clock.now`).
-- **Enums** are a numeric `X` object plus `type XKeys = keyof typeof X`. The runtime/wire value is the
-  **string member name**, so compare with bare literals (`"Shipped"`), not `X.Shipped`. The enum takes the
-  clean name; the union carries the suffix.
+- **Enums** are a plain `export enum X { … }`, compared with their members (`o.state == OrderState.Shipped`).
+  The one exception is the query-option enums in `altea/data/dynamicQueries.ts` (`FilterOperation`,
+  `OrderType`, `PaginationMode`, …): each also exports `type XKeys = keyof typeof X`, and options are written
+  with the **member name** (`"EqualTo"`, `"Ascending"`). The enum takes the clean name; the union carries the
+  suffix.
 - **`@field` typeNames are capitalized**: `String` / `Number` / `Decimal` / `Boolean` / `PlainDate` /
   `Guid` / `Duration` / `Blob`.
 - **Dates are `Temporal`** — `PlainDate` / `PlainDateTime` / `PlainTime` / `Duration`. Temporal has no
