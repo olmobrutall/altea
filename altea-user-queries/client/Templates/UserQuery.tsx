@@ -170,7 +170,7 @@ export default function UserQuery(p: { ctx: TypeContext<UserQueryEntity> }): Rea
                             property: q(a => a.displayName),
                             template: (cctx, row) =>
                                 <TextBoxLine ctx={cctx.subCtx(q(a => a.displayName))} readOnly={cctx.value.hiddenColumn || undefined}
-                                    valueHtmlAttributes={{ placeholder: cctx.value.token?.tokenString }}
+                                    valueHtmlAttributes={{ placeholder: cctx.value.token?.token?.niceName() }}
                                     helpText={
                                         <div>
                                             <AutoLine ctx={cctx.subCtx(q(a => a.combineRows))} readOnly={cctx.value.hiddenColumn || undefined} />
