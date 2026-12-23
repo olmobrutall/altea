@@ -1,0 +1,324 @@
+{
+	"altea logic": {
+		"prefix": "logic",
+		"description": "Whole Logic module: side-effect imports, start guard and the include",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			"import \"@altea/altea/server\";",
+			"import \"@altea/altea/server/dynamicQuery/fluentIncludeQuery\";",
+			"import \"@altea/altea/server/fluentOperations\";",
+			"import type { SchemaBuilder } from \"@altea/altea/server/schema\";",
+			"import { ${1:${TM_FILENAME_BASE/^(.*?)(Logic|Client)?(\\.(data|server|client))?$/$1/}}Entity, ${1}Operation } from \"./${1}.data\";",
+			"",
+			"export namespace ${1}Logic {",
+			"",
+			"\tlet started = false;",
+			"",
+			"\texport function start(sb: SchemaBuilder): void {",
+			"\t\tif (started)",
+			"\t\t\treturn;",
+			"\t\tstarted = true;",
+			"",
+			"\t\tsb.include(${1}Entity)",
+			"\t\t\t.withSave(${1}Operation.Save)",
+			"\t\t\t.withDelete(${1}Operation.Delete)",
+			"\t\t\t.withQuery();$0",
+			"\t}",
+			"}"
+		]
+	},
+	"altea start": {
+		"prefix": "start",
+		"description": "start(sb) with its run-once guard",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			"let started = false;",
+			"",
+			"export function start(sb: SchemaBuilder): void {",
+			"\tif (started)",
+			"\t\treturn;",
+			"\tstarted = true;",
+			"",
+			"\t$0",
+			"}"
+		]
+	},
+	"altea include": {
+		"prefix": "include",
+		"description": "Include an entity with Save, Delete and its query",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			"sb.include(${1:${TM_FILENAME_BASE/^(.*?)(Logic|Client)?(\\.(data|server|client))?$/$1/}}Entity)",
+			"\t.withSave(${1}Operation.Save)",
+			"\t.withDelete(${1}Operation.Delete)",
+			"\t.withQuery();$0"
+		]
+	},
+	"altea .withStateMachine": {
+		"prefix": [
+			".withStateMachine",
+			"stateMachine",
+			"graph"
+		],
+		"description": "State machine with Save and Delete (chained on an include)",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			".withStateMachine(q(${2:a} => ${2}.state), sm => {",
+			"\tsm.withSave(${1:${TM_FILENAME_BASE/^(.*?)(Logic|Client)?(\\.(data|server|client))?$/$1/}}Operation.Save, {",
+			"\t\tfromStates: [${1}State.${3:New}],",
+			"\t\ttoStates: [${1}State.${4:Saved}],",
+			"\t\tcanBeNew: true,",
+			"\t\tcanBeModified: true,",
+			"\t\texecute: ${2} => { $0 },",
+			"\t});",
+			"",
+			"\tsm.withDelete(${1}Operation.Delete, {",
+			"\t\tfromStates: [${1}State.${4}],",
+			"\t});",
+			"})"
+		]
+	},
+	"altea .withExecute": {
+		"prefix": [
+			".withExecute"
+		],
+		"description": "Execute operation (chained on an include or a state machine)",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			".withExecute(${1:${TM_FILENAME_BASE/^(.*?)(Logic|Client)?(\\.(data|server|client))?$/$1/}}Operation.${2:Action}, {",
+			"\texecute: ${3:e} => { $0 },",
+			"})"
+		]
+	},
+	"altea .withConstruct": {
+		"prefix": [
+			".withConstruct"
+		],
+		"description": "Construct operation (chained on an include or a state machine)",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			".withConstruct(${1:${TM_FILENAME_BASE/^(.*?)(Logic|Client)?(\\.(data|server|client))?$/$1/}}Operation.${2:Create}, {",
+			"\tconstruct: () => ${1}Entity.create({ $0 }),",
+			"})"
+		]
+	},
+	"altea .withConstructFrom": {
+		"prefix": [
+			".withConstructFrom"
+		],
+		"description": "ConstructFrom operation: the SOURCE type goes first",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			".withConstructFrom(${2:Source}Entity, ${1:${TM_FILENAME_BASE/^(.*?)(Logic|Client)?(\\.(data|server|client))?$/$1/}}Operation.${3:CreateFrom${2}}, {",
+			"\tconstruct: ${4:s} => ${1}Entity.create({ $0 }),",
+			"})"
+		]
+	},
+	"altea quotedImpl": {
+		"prefix": [
+			"quotedImpl",
+			"expressionMethodQuery"
+		],
+		"description": "Implement a declared query member on the prototype",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			"${1:Name}Entity.prototype.${2:items} = q(function (this: ${1}Entity): Query<${3:Other}Entity> {",
+			"\treturn table(${3}Entity).filter(q(${4:a} => ${4}.${5:owner}.is(this)));",
+			"});$0"
+		]
+	},
+	"altea .withExpressionFrom": {
+		"prefix": [
+			".withExpressionFrom",
+			"expressionFrom"
+		],
+		"description": "Expose a query member as a sub-token of its source type (chained on an include)",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			".withExpressionFrom(${1:Source}Entity, q(${2:s} => ${2}.${3:items}()))$0"
+		]
+	},
+	"altea expressionRegister": {
+		"prefix": "expressionRegister",
+		"description": "Register a query member as a sub-token",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			"QueryLogic.expressions.register(${1:Name}Entity, q(${2:a} => ${2}.${3:next}()), ${1}Message.${4:Next});$0"
+		]
+	},
+	"altea query": {
+		"prefix": "query",
+		"description": "Query over an entity's table",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			"table(${1:Name}Entity)$0"
+		]
+	},
+	"altea executeUpdate": {
+		"prefix": [
+			"executeUpdate",
+			"unsafeUpdate"
+		],
+		"description": "Set-based UPDATE",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			"await table(${1:Name}Entity)",
+			"\t.filter(q(${2:a} => ${3:false}))",
+			"\t.executeUpdate(q(${2} => ({ ${4:field}: $0 })));"
+		]
+	},
+	"altea executeDelete": {
+		"prefix": [
+			"executeDelete",
+			"unsafeDelete"
+		],
+		"description": "Set-based DELETE",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			"await table(${1:Name}Entity)",
+			"\t.filter(q(${2:a} => ${3:false}))",
+			"\t.executeDelete();$0"
+		]
+	},
+	"altea tran": {
+		"prefix": "tran",
+		"description": "Transaction: commits on return, rolls back on throw",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			"await Transaction.create(async () => {",
+			"\t${TM_SELECTED_TEXT}$0",
+			"});"
+		]
+	},
+	"altea tranNew": {
+		"prefix": "tranNew",
+		"description": "Independent transaction, whatever the caller's",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			"await Transaction.forceNew(async () => {",
+			"\t${TM_SELECTED_TEXT}$0",
+			"});"
+		]
+	},
+	"altea lazy": {
+		"prefix": "lazy",
+		"description": "Cache invalidated when the listed entities change",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			"${1:cache} = sb.globalLazy(async () => ${2:await table(${3:Name}Entity).toArray()},",
+			"\t{ invalidateWith: [${3}Entity] });$0"
+		]
+	},
+	"altea wsPost": {
+		"prefix": "wsPost",
+		"description": "POST endpoint with a typed body",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			"ws.post(\"/api/${1:path}\", { req: CustomType<${2:Request}>() },",
+			"\tasync (req, res) => {",
+			"\t\tconst request = await req.jsonTyped();",
+			"\t\t$0",
+			"\t\tres.status(204).end();",
+			"\t});"
+		]
+	},
+	"altea wsGet": {
+		"prefix": "wsGet",
+		"description": "GET endpoint with a typed response",
+		"scope": "typescript",
+		"include": [
+			"**/*.server.ts",
+			"**/server/**/*.ts",
+			"**/terminal/**/*.ts"
+		],
+		"body": [
+			"ws.get(\"/api/${1:path}\", { res: CustomType<${2:Response}>() },",
+			"\tasync (_req, res) => { res.jsonTyped($0); });"
+		]
+	}
+}

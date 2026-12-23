@@ -1,0 +1,310 @@
+{
+	"altea entity": {
+		"prefix": "entity",
+		"description": "Entity with its Save / Delete operation symbols",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"@entity(\"${2|Main,Shared,String,Part,SharedPart,Relational,System,SystemString|}\", \"${3|Transactional,Master|}\")",
+			"export class ${1:${TM_FILENAME_BASE/^(.*?)(Logic|Client)?(\\.(data|server|client))?$/$1/}}Entity extends Entity {",
+			"\t$0",
+			"}",
+			"",
+			"export namespace ${1}Operation {",
+			"\texport const Save: ExecuteSymbol<${1}Entity> = init();",
+			"\texport const Delete: DeleteSymbol<${1}Entity> = init();",
+			"}"
+		]
+	},
+	"altea entityWithName": {
+		"prefix": "entityWithName",
+		"description": "Entity with a unique name, toString and its operation symbols",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"@entity(\"${2|String,Main,Shared|}\", \"${3|Master,Transactional|}\")",
+			"export class ${1:${TM_FILENAME_BASE/^(.*?)(Logic|Client)?(\\.(data|server|client))?$/$1/}}Entity extends Entity {",
+			"\t@uniqueIndex",
+			"\t@stringLengthValidator({ max: 100 })",
+			"\tname: string;",
+			"",
+			"\t$0",
+			"",
+			"\t@quoted toString(): string { return this.name; }",
+			"}",
+			"",
+			"export namespace ${1}Operation {",
+			"\texport const Save: ExecuteSymbol<${1}Entity> = init();",
+			"\texport const Delete: DeleteSymbol<${1}Entity> = init();",
+			"}"
+		]
+	},
+	"altea partEntity": {
+		"prefix": "partEntity",
+		"description": "@part row entity: reached and saved through its owner",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"@part",
+			"export class ${1:Name}Entity extends Entity {",
+			"\t@backReference ${2:owner}: Lite<${3:Owner}Entity>;",
+			"\t@rowOrder order: int;",
+			"",
+			"\t$0",
+			"}"
+		]
+	},
+	"altea partEntityValue": {
+		"prefix": "partEntityValue",
+		"description": "@part row holding ONE value: a collection of scalars, lites or embeddeds",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"@part",
+			"export class ${1:Owner}Entity_${2:Element} extends Entity {",
+			"\t@backReference ${3:owner}: Lite<${1}Entity>;",
+			"\t@rowOrder rowOrder: int;",
+			"\t@valueField ${4:element}: ${5:Lite<${2}Entity>};$0",
+			"}"
+		]
+	},
+	"altea embeddedEntity": {
+		"prefix": "embeddedEntity",
+		"description": "Embedded entity",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"@reflect",
+			"export class ${1:Name}Embedded extends EmbeddedEntity {",
+			"\t$0",
+			"}"
+		]
+	},
+	"altea modelEntity": {
+		"prefix": "modelEntity",
+		"description": "Model entity (not persisted)",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"@reflect",
+			"export class ${1:Name}Model extends ModelEntity {",
+			"\t$0",
+			"}"
+		]
+	},
+	"altea mixinEntity": {
+		"prefix": "mixinEntity",
+		"description": "Mixin entity; attach it with MixinDeclarations.register(Target, Mixin) in entityOverrides",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"@reflect",
+			"export class ${1:Name}Mixin extends MixinEntity {",
+			"\t$0",
+			"}"
+		]
+	},
+	"altea field": {
+		"prefix": "field",
+		"description": "Field",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"${1:name}: ${2:type};$0"
+		]
+	},
+	"altea fieldString": {
+		"prefix": "fieldString",
+		"description": "String field with a maximum length",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"@stringLengthValidator({ max: ${2:100} })",
+			"${1:name}: string;$0"
+		]
+	},
+	"altea fieldLite": {
+		"prefix": "fieldLite",
+		"description": "Lite reference field",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"${1:name}: Lite<${2:Name}Entity>${3: | null};$0"
+		]
+	},
+	"altea fieldCreation": {
+		"prefix": "fieldCreation",
+		"description": "Creation date, defaulted to now",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"creationDate: Temporal.PlainDateTime = Clock.now;$0"
+		]
+	},
+	"altea fieldList": {
+		"prefix": [
+			"fieldList",
+			"fieldMlist"
+		],
+		"description": "Collection of @part rows with no repeated element",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"@noRepeatValidator<${2:Row}>(a => a.${3:element})",
+			"${1:items}: ${2}[];$0"
+		]
+	},
+	"altea quotedToString": {
+		"prefix": [
+			"quotedToString",
+			"expressionToString"
+		],
+		"description": "toString usable inside queries",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"@quoted toString(): string { return ${1:this.name}; }$0"
+		]
+	},
+	"altea quotedMethod": {
+		"prefix": [
+			"quotedMethod",
+			"expressionMethod"
+		],
+		"description": "@quoted method: its body is an expression tree, usable inside queries",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"@quoted ${1:name}(): ${2:string} { return $0; }"
+		]
+	},
+	"altea quotedDeclare": {
+		"prefix": "quotedDeclare",
+		"description": "Declare a query member on an entity of this module (implement it with quotedImpl)",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"export interface ${1:Name}Entity {",
+			"\t${2:items}(): ${3|IQuery,Promise|}<${4:Other}Entity>;$0",
+			"}"
+		]
+	},
+	"altea quotedDeclareModule": {
+		"prefix": "quotedDeclareModule",
+		"description": "Declare a query member on an entity of ANOTHER module (implement it with quotedImpl)",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"declare module \"${1:@altea/altea-auth/data/User}\" {",
+			"\tinterface ${2:User}Entity {",
+			"\t\t${3:items}(): ${4|IQuery,Promise|}<${5:Other}Entity>;$0",
+			"\t}",
+			"}"
+		]
+	},
+	"altea enum": {
+		"prefix": "enum",
+		"description": "Enum",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"export enum ${1:Name} {",
+			"\t${2:First},",
+			"\t$0",
+			"}"
+		]
+	},
+	"altea operations": {
+		"prefix": "operations",
+		"description": "Operation symbol container",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"export namespace ${1:${TM_FILENAME_BASE/^(.*?)(Logic|Client)?(\\.(data|server|client))?$/$1/}}Operation {",
+			"\texport const ${2:Save}: ${3|ExecuteSymbol,DeleteSymbol,ConstructSymbol|}<${1}Entity> = init();$0",
+			"}"
+		]
+	},
+	"altea messages": {
+		"prefix": "messages",
+		"description": "Localizable message container",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"export const ${1:${TM_FILENAME_BASE/^(.*?)(Logic|Client)?(\\.(data|server|client))?$/$1/}}Message = {",
+			"\t${2:Key}: msg($3),$0",
+			"};"
+		]
+	},
+	"altea permission": {
+		"prefix": "permission",
+		"description": "Permission symbol container",
+		"scope": "typescript",
+		"include": [
+			"**/*.data.ts",
+			"**/data/**/*.ts"
+		],
+		"body": [
+			"export namespace ${1:${TM_FILENAME_BASE/^(.*?)(Logic|Client)?(\\.(data|server|client))?$/$1/}}Permission {",
+			"\texport const ${2:Name}: PermissionSymbol = init();$0",
+			"}"
+		]
+	}
+}

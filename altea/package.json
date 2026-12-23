@@ -44,6 +44,7 @@
     }
   },
   "scripts": {
+    "postinstall": "node installSnippets.mjs",
     "build": "tsc -b",
     "test": "tsc -b && vitest run",
     "gen:postgres": "tsc -b && node --enable-source-maps --import ./register.source.mjs --env-file=.env.postgres test/server/generateEnvironment.ts",

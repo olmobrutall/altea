@@ -1,0 +1,425 @@
+{
+	"altea client": {
+		"prefix": "client",
+		"description": "Whole Client module: start(cb) and the entity's configure block",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.client.ts",
+			"**/*.client.tsx",
+			"**/client/**/*.ts",
+			"**/client/**/*.tsx",
+			"**/*.tsx"
+		],
+		"body": [
+			"import type { ClientBuilder } from \"@altea/altea/client/ClientBuilder\";",
+			"import { ${1:${TM_FILENAME_BASE/^(.*?)(Logic|Client)?(\\.(data|server|client))?$/$1/}}Entity } from \"./${1}.data\";",
+			"",
+			"export namespace ${1}Client {",
+			"",
+			"\texport function start(cb: ClientBuilder): void {",
+			"",
+			"\t\tcb.configure(${1}Entity)",
+			"\t\t\t.withView(() => import(\"./${1}\"));$0",
+			"\t}",
+			"}"
+		]
+	},
+	"altea configure": {
+		"prefix": "configure",
+		"description": "Start an entity's fluent block; chain the with… snippets on it",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.client.ts",
+			"**/*.client.tsx",
+			"**/client/**/*.ts",
+			"**/client/**/*.tsx",
+			"**/*.tsx"
+		],
+		"body": [
+			"cb.configure(${1:Name}Entity)",
+			"\t.withView(() => import(\"./${1}\"))$0;"
+		]
+	},
+	"altea .withQuerySettings": {
+		"prefix": [
+			".withQuerySettings"
+		],
+		"description": "Query settings (chained on configure)",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.client.ts",
+			"**/*.client.tsx",
+			"**/client/**/*.ts",
+			"**/client/**/*.tsx",
+			"**/*.tsx"
+		],
+		"body": [
+			".withQuerySettings(token => ({",
+			"\tdefaultOrders: [{ token: token(q(${1:a} => ${1}.${2:id})), orderType: \"${3|Ascending,Descending|}\" }],$0",
+			"}))"
+		]
+	},
+	"altea .withConstructor": {
+		"prefix": [
+			".withConstructor"
+		],
+		"description": "Default values of a new entity (chained on configure)",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.client.ts",
+			"**/*.client.tsx",
+			"**/client/**/*.ts",
+			"**/client/**/*.tsx",
+			"**/*.tsx"
+		],
+		"body": [
+			".withConstructor(props => ${1:Name}Entity.create({ ${2:field}: $0, ...props }))"
+		]
+	},
+	"altea .withEntityOperation": {
+		"prefix": [
+			".withEntityOperation"
+		],
+		"description": "Settings of an Execute / Delete operation (chained on configure)",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.client.ts",
+			"**/*.client.tsx",
+			"**/client/**/*.ts",
+			"**/client/**/*.tsx",
+			"**/*.tsx"
+		],
+		"body": [
+			".withEntityOperation(${1:Name}Operation.${2:Action}, {",
+			"\thideOnCanExecute: true,",
+			"\tcolor: \"${3|success,warning,danger,info,primary,secondary|}\",",
+			"\ticon: \"${4:check}\",$0",
+			"})"
+		]
+	},
+	"altea .withConstructFromOperation": {
+		"prefix": [
+			".withConstructFromOperation"
+		],
+		"description": "Settings of a ConstructFrom operation, on the type it PRODUCES (chained on configure)",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.client.ts",
+			"**/*.client.tsx",
+			"**/client/**/*.ts",
+			"**/client/**/*.tsx",
+			"**/*.tsx"
+		],
+		"body": [
+			".withConstructFromOperation(${1:Name}Operation.${2:CreateFromSource}, {",
+			"\t$0",
+			"})"
+		]
+	},
+	"altea .withConstructFromManyOperation": {
+		"prefix": [
+			".withConstructFromManyOperation"
+		],
+		"description": "Settings of a ConstructFromMany operation, on the type it PRODUCES (chained on configure)",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.client.ts",
+			"**/*.client.tsx",
+			"**/client/**/*.ts",
+			"**/client/**/*.tsx",
+			"**/*.tsx"
+		],
+		"body": [
+			".withConstructFromManyOperation(${1:Name}Operation.${2:CreateFromMany}, {",
+			"\t$0",
+			"})"
+		]
+	},
+	"altea .withConstructorOperation": {
+		"prefix": [
+			".withConstructorOperation"
+		],
+		"description": "Settings of a Construct operation (chained on configure)",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.client.ts",
+			"**/*.client.tsx",
+			"**/client/**/*.ts",
+			"**/client/**/*.tsx",
+			"**/*.tsx"
+		],
+		"body": [
+			".withConstructorOperation(${1:Name}Operation.${2:Create}, {",
+			"\t$0",
+			"})"
+		]
+	},
+	"altea view": {
+		"prefix": [
+			"view",
+			"reactFunction"
+		],
+		"description": "Whole entity view module",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"import * as React from \"react\";",
+			"import { AutoLine } from \"@altea/altea/client/Lines/AutoLine\";",
+			"import type { TypeContext } from \"@altea/altea/client/TypeContext\";",
+			"import { ${1:${TM_FILENAME_BASE/^(.*?)(Logic|Client)?(\\.(data|server|client))?$/$1/}}Entity } from \"./${1}.data\";",
+			"",
+			"export default function ${1}(p: { ctx: TypeContext<${1}Entity> }): React.JSX.Element {",
+			"\tconst ctx = p.ctx;",
+			"",
+			"\treturn (",
+			"\t\t<div>",
+			"\t\t\t<AutoLine ctx={ctx.subCtx(q(${2:a} => ${2}.${3:name}))} />$0",
+			"\t\t</div>",
+			"\t);",
+			"}"
+		]
+	},
+	"altea reactModal": {
+		"prefix": "reactModal",
+		"description": "Whole modal module answering a value, undefined on cancel",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"import * as React from \"react\";",
+			"import { Modal } from \"react-bootstrap\";",
+			"import { ModalHeaderButtons } from \"@altea/altea/client/Components/ModalHeaderButtons\";",
+			"import { openModal, type IModalProps } from \"@altea/altea/client/Modals\";",
+			"import { JavascriptMessage } from \"@altea/altea/data/uiMessages\";",
+			"",
+			"interface ${1:${TM_FILENAME_BASE}}Props extends IModalProps<${2:string} | undefined> {",
+			"\ttitle: React.ReactNode;",
+			"}",
+			"",
+			"function ${1}(p: ${1}Props): React.JSX.Element {",
+			"",
+			"\tconst [show, setShow] = React.useState(true);",
+			"\tconst answerRef = React.useRef<${2} | undefined>(undefined);",
+			"",
+			"\tfunction handleOk(): void {",
+			"\t\tanswerRef.current = ${3:undefined};",
+			"\t\tsetShow(false);",
+			"\t}",
+			"",
+			"\treturn (",
+			"\t\t<Modal onHide={() => setShow(false)} show={show} onExited={() => p.onExited!(answerRef.current)}>",
+			"\t\t\t<ModalHeaderButtons onClose={() => setShow(false)}>",
+			"\t\t\t\t{p.title}",
+			"\t\t\t</ModalHeaderButtons>",
+			"\t\t\t<div className=\"modal-body\">",
+			"\t\t\t\t$0",
+			"\t\t\t</div>",
+			"\t\t\t<div className=\"modal-footer\">",
+			"\t\t\t\t<button className=\"btn btn-primary sf-entity-button sf-ok-button\" onClick={handleOk}>",
+			"\t\t\t\t\t{JavascriptMessage.ok.niceToString()}",
+			"\t\t\t\t</button>",
+			"\t\t\t\t<button className=\"btn btn-light sf-entity-button sf-close-button\" onClick={() => setShow(false)}>",
+			"\t\t\t\t\t{JavascriptMessage.cancel.niceToString()}",
+			"\t\t\t\t</button>",
+			"\t\t\t</div>",
+			"\t\t</Modal>",
+			"\t);",
+			"}",
+			"",
+			"namespace ${1} {",
+			"\texport function show(title: React.ReactNode): Promise<${2} | undefined> {",
+			"\t\treturn openModal<${2} | undefined>(<${1} title={title} />);",
+			"\t}",
+			"}",
+			"",
+			"export default ${1};"
+		]
+	},
+	"altea autoLine": {
+		"prefix": "autoLine",
+		"description": "Line for a member; the editor comes from the member's type",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"<AutoLine ctx={ctx.subCtx(q(${1:a} => ${1}.${2:name}))} />$0"
+		]
+	},
+	"altea entityTable": {
+		"prefix": "entityTable",
+		"description": "Table over a collection of @part rows",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"<EntityTable ctx={ctx.subCtx(q(${1:a} => ${1}.${2:lines}))} columns={c => [",
+			"\t{ property: q(${3:r} => ${3}.${4:name}) },$0",
+			"]} />"
+		]
+	},
+	"altea fo": {
+		"prefix": [
+			"fo",
+			"findOptions"
+		],
+		"description": "FindOptions filtered by a member",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.client.ts",
+			"**/*.client.tsx",
+			"**/client/**/*.ts",
+			"**/client/**/*.tsx",
+			"**/*.tsx"
+		],
+		"body": [
+			"${1:Name}Entity.findOptions(token => ({",
+			"\tfilterOptions: [token(q(${2:a} => ${2}.${3:owner})).filter(\"EqualTo\", ${4:ctx.value})],",
+			"}))$0"
+		]
+	},
+	"altea sc": {
+		"prefix": [
+			"sc",
+			"searchControl"
+		],
+		"description": "SearchControl filtered by a member",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"<SearchControl findOptions={${1:Name}Entity.findOptions(token => ({",
+			"\tfilterOptions: [token(q(${2:a} => ${2}.${3:owner})).filter(\"EqualTo\", ${4:ctx.value})],",
+			"}))} />$0"
+		]
+	},
+	"altea svl": {
+		"prefix": [
+			"svl",
+			"searchValueLine"
+		],
+		"description": "SearchValueLine filtered by a member, hidden while the entity is new",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"{!ctx.value.isNew && <SearchValueLine ctx={ctx} findOptions={${1:Name}Entity.findOptions(token => ({",
+			"\tfilterOptions: [token(q(${2:a} => ${2}.${3:owner})).filter(\"EqualTo\", ${4:ctx.value})],",
+			"}))} />}$0"
+		]
+	},
+	"altea row2": {
+		"prefix": "row2",
+		"description": "Two-column row",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"<div className=\"row\">",
+			"\t<div className=\"col-sm-6\">",
+			"\t\t$0",
+			"\t</div>",
+			"\t<div className=\"col-sm-6\">",
+			"\t</div>",
+			"</div>"
+		]
+	},
+	"altea row3": {
+		"prefix": "row3",
+		"description": "Three-column row",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"<div className=\"row\">",
+			"\t<div className=\"col-sm-4\">",
+			"\t\t$0",
+			"\t</div>",
+			"\t<div className=\"col-sm-4\">",
+			"\t</div>",
+			"\t<div className=\"col-sm-4\">",
+			"\t</div>",
+			"</div>"
+		]
+	},
+	"altea rowAuto": {
+		"prefix": "rowAuto",
+		"description": "Row of content-sized columns",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"<div className=\"row align-items-center\">",
+			"\t<div className=\"col-auto\">",
+			"\t\t$0",
+			"\t</div>",
+			"\t<div className=\"col-auto\">",
+			"\t</div>",
+			"</div>"
+		]
+	},
+	"altea useState": {
+		"prefix": "useState",
+		"description": "React state",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"const [${1:value}, set${1/(.)/${1:/upcase}/}] = React.useState<${2:type}>(${3:initial});$0"
+		]
+	},
+	"altea useRef": {
+		"prefix": "useRef",
+		"description": "React ref",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"const ${1:ref} = React.useRef<${2:type}>(${3:null});$0"
+		]
+	},
+	"altea useVersion": {
+		"prefix": "useVersion",
+		"description": "Version counter to re-run an effect or a useAPI",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"const [${1:version}, update${1/(.)/${1:/upcase}/}] = useVersion();$0"
+		]
+	},
+	"altea useAPI": {
+		"prefix": "useAPI",
+		"description": "Load data for the component; undefined while loading",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"const ${1:data} = useAPI(() => ${2:promise}, [${3}]);$0"
+		]
+	},
+	"altea forceUpdate": {
+		"prefix": "forceUpdate",
+		"description": "Re-render after mutating an entity in place",
+		"scope": "typescript,typescriptreact",
+		"include": [
+			"**/*.tsx"
+		],
+		"body": [
+			"const forceUpdate = useForceUpdate();$0"
+		]
+	}
+}
