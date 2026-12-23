@@ -1473,11 +1473,13 @@ Known structural divergences from Signum (this is what "fix" means — don't por
   - **a serializer hook** (`setTranslatedFieldProvider`): every translatable field an entity writes is
     followed by `<field>_translated`, so a Line can show the translation with no extra call — Signum ships
     the same property through a per-type JSON PropertyConverter.
-  The instance half keys a translation as Signum's `LocalizedInstanceKey`: (culture, root instance, a route
-  through a collection, rowId). altea has no MList, but a collection row is a `@part` ENTITY whose id IS the
-  rowId, so a Signum database's translations read as they are; a page addresses a cell by Signum's
-  `"route;rowId"`. Only the MList primary-key parsing collapses, and `RemoveTranslationsForMissingRowIds` is
-  `cleanTranslations`. The `Translated` query token is offered outside collections only. Also:
+  The instance half's ONE structural divergence: **there is no rowId.** Signum keys a translation by (root
+  instance, a route through an MList, rowId); altea has no MList, so a collection row is an ENTITY with its
+  own lite — the key is (culture, the row's lite, the OWNER's route) and the MList primary-key parsing and
+  the `"route;rowId"` composite key collapse. LEGACY MODE keeps Signum's key (owner, route, rowId = the
+  row's id), so a Signum database's translations read as they are: `rowId` is a `@legacyOnly` column and
+  `translationInstance` (data/propertyRoute.ts) is the one function that decides. The `Translated` query
+  token is offered outside collections only. Also:
   - the translators are ASYNC (no blocking in JS); the SDKs become their own REST calls (Azure's already
     was one; DeepL's `Translator` is three documented endpoints), and the proxy option is dropped
     (`HTTPS_PROXY` instead). `AlreadyTranslatedTranslator` reads the package files rather than assemblies.

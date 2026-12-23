@@ -25,9 +25,9 @@ import "../Translation.css";
 // that exist, one table per instance.
 //
 // altea divergences:
-//  - a cell is addressed by Signum's `"route;rowId"` (the plain route outside a collection — see the
-//    server's TranslatedInstanceLogic.routeKey) and shown as it is; Signum's `"a/b" → "a[7].b"` display
-//    rewriting is not ported.
+//  - a cell is addressed by its plain ROUTE; only in legacy mode by Signum's `"route;rowId"` for a route
+//    through a collection (see the server's TranslatedInstanceLogic.routeKey), shown as it is: Signum's
+//    `"a/b" → "a[7].b"` display rewriting is not ported.
 //  - the search box is the one the code view already defines, rather than a second copy.
 export default function TranslatedInstanceView(): React.JSX.Element {
     const params = useParams() as { type: string; culture?: string };

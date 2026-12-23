@@ -18,11 +18,12 @@ import type { BaseEntity } from "../data/entity";
 // absent every call falls through to the fallback string, so a consumer needs no null checks.
 //
 // altea divergences from Signum's file:
-//  - **a collection row is keyed as Signum keys an MList row**: (the OWNER's lite, the route through the
-//    collection — `steps/title` —, rowId = the row's id). altea's rows are `@part` ENTITIES with an id of
-//    their own, and that id is the rowId, so a Signum database's translations read as they are. A part
-//    reached through a cast (`parts/content.(TextPart).textContent`, normal mode only) is keyed the same
-//    way, by the innermost part's id — the rule the serializer follows (see graphSerializers).
+//  - **a collection row is its own instance.** Signum keys a translation by (root instance, route THROUGH
+//    an MList, rowId), because an MList row is not an entity. altea's rows are `@part` ENTITIES, so a
+//    field on a row is keyed by (the ROW's lite, the OWNER's route — `steps/title`) and there is no rowId.
+//    LEGACY MODE keeps Signum's key — (owner, route, rowId = the row's id) — so a Signum database's
+//    translations read as they are. PropertyRoute's `translationInstance` is the one place that decides;
+//    every `rowId` below is null outside legacy mode.
 //  - **the QUERY form is the `Translated` query token**, whose SQL is the hook @altea/altea-translations
 //    installs with `setTranslatedFieldExpressionProvider` (dynamicQuery/tokenExpressions.ts), not an
 //    `As.ReplaceExpression` swap; it is offered for a route outside any collection only. Entities get the
@@ -119,9 +120,10 @@ export namespace PropertyRouteTranslationLogic {
 
     /**
      * Replace the translations of one field of one instance: cultures absent from `texts` are deleted.
-     * `lite` owns `route`; for a field of a `@part` row (`steps/title` of a tour) `rowId` is the row's id.
+     * `rootType` owns `route`; `lite` and `rowId` are what `translationInstance` answers for the field — for
+     * one on a `@part` row (`steps/title` of a tour), the row; in legacy mode the owner and the row's id.
      */
-    export let saveInstanceTranslations: (lite: Lite<Entity>, route: string, rowId: string | null, originalText: string | null,
+    export let saveInstanceTranslations: (lite: Lite<Entity>, rootType: Type<Entity>, route: string, rowId: string | null, originalText: string | null,
         texts: ReadonlyMap<string, string>) => Promise<void> = async () => { };
 
     /** Raised by the storage module after translations of these instances were saved or deleted. */
@@ -154,6 +156,6 @@ export namespace PropertyRouteTranslationLogic {
 
 /** culture → text, for one (instance, route). */
 export interface InstanceTranslationLookup {
-    /** `rowId`: the collection row, for a route through a collection; null otherwise. */
+    /** `rowId`: legacy mode's collection row (see `translationInstance`); null otherwise. */
     get(lite: Lite<Entity>, route: string, rowId: string | null, currentValue: string | null): Map<string, string>;
 }

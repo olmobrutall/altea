@@ -473,11 +473,12 @@ class EntitySerializer extends ModifiableSerializer {
                 : isPart ? continueRoute(sc.route, entity.getType())
                     : PropertyRoute.root(entity.getType());
             if (_serAuth != null && !isPart) sc.authMeta = _serAuth.getMetadata(entity);
-            // A part's translations belong to its OWNER, keyed by the part's row (Signum's TranslatedMList:
-            // `Parts/Title` of the dashboard, RowId = the part's id), so a part keeps the owner and adds its id.
+            // A part's translations are stored on the part itself — except in LEGACY MODE, where they belong
+            // to its OWNER, keyed by the part's row (Signum's TranslatedMList: `Parts/Title` of the dashboard,
+            // RowId = the part's id). The same rule as PropertyRoute's translationInstance.
             const prevOwner = sc.translationOwner;
             const prevRowId = sc.translationRowId;
-            if (isPart && prevOwner != null)
+            if (isPart && prevOwner != null && usingLegacyPropertyPaths())
                 sc.translationRowId = entity.id == null ? undefined : String(entity.id);
             else {
                 sc.translationOwner = entity;

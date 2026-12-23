@@ -64,6 +64,24 @@ export function usingLegacyPropertyPaths(): boolean {
 }
 
 /**
+ * Where the per-instance translation of a field is stored, THE one place that decides it. The ROUTE is the
+ * owner's either way (`steps/title` of a tour); what differs is the instance for a field of a `@part` row:
+ *
+ *  - altea's own design: the row is an entity, so it is the instance — (row, route), no row id.
+ *  - LEGACY MODE: Signum's `LocalizedInstanceKey`, where an MList row is not an entity — (owner, route,
+ *    rowId = the row's id), which is what a Signum database holds. The only place a `rowId` exists.
+ *
+ * `part` is the innermost owned part the field is on; undefined for a field of the owner itself.
+ */
+export function translationInstance<E extends { id?: unknown }>(owner: E, part: E | undefined): { instance: E; rowId: string | null } {
+    if (part == undefined || part === owner)
+        return { instance: owner, rowId: null };
+    if (!legacyPropertyPaths)
+        return { instance: part, rowId: null };
+    return { instance: owner, rowId: part.id == null ? null : String(part.id) };
+}
+
+/**
  * Is `ctor` a `@part` ROW — an entity that exists only as part of the one entity that owns it?
  *
  * This is what decides whether a navigation step RE-ROOTS. Signum re-roots at every entity reference

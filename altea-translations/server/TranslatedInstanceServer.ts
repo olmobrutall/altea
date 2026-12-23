@@ -16,11 +16,10 @@ import type { Type } from "@altea/altea/data/entity";
 // Port of Signum.Translation's Instances/TranslatedInstanceController.cs — the INSTANCE half's HTTP
 // surface: the status grid, the per-type view and sync pages, the save, and the excel round-trip.
 //
-// A page addresses a cell by Signum's composite `"route;rowId"` (TranslatedInstanceLogic.routeKey): the
-// plain route outside a collection, the route and its row inside one.
-//
-// altea divergence: Signum's `GetTranslationRecords` re-parses each rowId against the MList table's
-// primary-key type; here the rowId is the `@part` row's own id and stays the string it is stored as.
+// A page addresses a cell by its plain route (TranslatedInstanceLogic.routeKey): a collection row is its own
+// instance. Only LEGACY MODE uses Signum's composite `"route;rowId"`, for a route through a collection;
+// Signum's `GetTranslationRecords` re-parses each rowId against the MList table's primary-key type, while
+// here it is the `@part` row's own id and stays the string it is stored as.
 export namespace TranslatedInstanceServer {
 
     export function start(ws: WebBuilder): void {

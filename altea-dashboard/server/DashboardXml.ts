@@ -209,6 +209,10 @@ function tokenEquivalenceGroupFromXml(x: Record<string, unknown>, ctx: IFromXmlC
 
 export function registerBasePartsXml(): void {
 
+    // A part's content has no back reference: the part row that shows it is its owner.
+    AssetSyncLogic.registerOwnerResolver(TextPartEntity, async lite =>
+        await table(DashboardEntity_Part).filter(q(p => p.content.is(lite))).map(q(p => p.toLite())).singleOrNull() ?? undefined);
+
 
     DashboardLogic.registerPart<TextPartEntity>({
         type: TextPartEntity,

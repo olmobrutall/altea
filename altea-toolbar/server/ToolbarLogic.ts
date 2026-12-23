@@ -29,7 +29,7 @@ import {
     type ToolbarLocationKeys, type ToolbarElementTypeKeys, type ShowCountKeys, type IToolbarEntity,
     type ToolbarElementBaseEntity,
 } from "../data/Toolbar";
-import { PropertyRoute } from "@altea/altea/data/propertyRoute";
+import { PropertyRoute, translationInstance } from "@altea/altea/data/propertyRoute";
 import { PropertyRouteTranslationLogic } from "@altea/altea/server/propertyRouteTranslation";
 import type { ToolbarResponse } from "../data/ToolbarResponse";
 import { registerToolbarXml } from "./ToolbarXml";
@@ -294,10 +294,10 @@ export namespace ToolbarLogic {
     }
 
     /**
-     * Signum's `TranslatedMList(owner, t => t.Elements)`: an element's label in the current culture. The
-     * translation belongs to the OWNING toolbar or menu, at `Elements/Label`, for this element's row. As in
-     * Signum, a row's translation applies even when the element has no label of its own (nothing to be
-     * stale against).
+     * Signum's `TranslatedMList(owner, t => t.Elements)`: an element's label in the current culture, under
+     * the OWNING toolbar's or menu's route `Elements/Label`. The instance is the element itself; in legacy
+     * mode the owner, for this element's row (see translationInstance). As in Signum, a row's translation
+     * applies even when the element has no label of its own (nothing to be stale against).
      */
     function translatedLabel(element: ToolbarElementBaseEntity): string | null {
         if (element.id == null)
@@ -308,7 +308,8 @@ export namespace ToolbarLogic {
         if (owner == null)
             return element.label;
         const route = PropertyRoute.root(owner.entityType).add("elements").add("Item").add("label");
-        return PropertyRouteTranslationLogic.translatedField(owner as Lite<Entity>, route, element.label, String(element.id));
+        const { instance, rowId } = translationInstance<Lite<Entity>>(owner as Lite<Entity>, element.toLite());
+        return PropertyRouteTranslationLogic.translatedField(instance, route, element.label, rowId);
     }
 
     // ---- The response builder --------------------------------------------------------------------------

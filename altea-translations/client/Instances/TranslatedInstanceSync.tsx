@@ -24,7 +24,8 @@ import "../Translation.css";
 // everything whose text has no matching translation in this culture, with the machine suggestions offered
 // in a combo (and the "edit" escape hatch, as on the code side).
 //
-// A cell is addressed by Signum's `"route;rowId"` (see the server's TranslatedInstanceLogic.routeKey).
+// A cell is addressed by its plain route; in legacy mode by Signum's `"route;rowId"` for a route through a
+// collection (see the server's TranslatedInstanceLogic.routeKey).
 // altea divergence: the combo helpers are the ones the code table already exports rather than a second copy.
 export default function TranslatedInstanceSync(): React.JSX.Element {
     const params = useParams() as { type: string; culture: string };

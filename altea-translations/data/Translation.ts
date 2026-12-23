@@ -1,7 +1,7 @@
 import { reflect, init, setDefaultDatabaseSchema } from "@altea/altea/data/reflection";
 import { Entity, EmbeddedEntity } from "@altea/altea/data/entity";
 import { Lite } from "@altea/altea/data/lite";
-import { entity, uniqueIndex, implementedByAll, index, format, niceName } from "@altea/altea/data/decorators";
+import { entity, uniqueIndex, implementedByAll, index, format, niceName, legacyOnly } from "@altea/altea/data/decorators";
 import { stringLengthValidator } from "@altea/altea/data/validators";
 import { msg } from "@altea/altea/data/utils/localization";
 import type { ExecuteSymbol, DeleteSymbol } from "@altea/altea/data/operations";
@@ -33,16 +33,17 @@ export namespace TranslationPermission {
 /**
  * Signum's `TranslatedInstanceEntity` — one field of one row, in one culture.
  *
- * Keyed as in Signum: (culture, root instance, route, rowId). altea has no MList, but a collection row is a
- * `@part` child ENTITY, and its id is the `rowId` of a route through the collection (see core's
- * PropertyRouteTranslationLogic).
+ * altea divergence: **there is no `RowId`.** Signum keys a translation by (root instance, a route that may
+ * run THROUGH an MList, rowId), because an MList row is not an entity. altea has no MList — a collection is
+ * `@part` child ENTITIES, each with its own id — so the row IS the instance, under its owner's route.
+ * LEGACY MODE keeps Signum's key, and `rowId` is a column there only (see PropertyRoute's
+ * `translationInstance`).
  *
  * The route is a `PropertyRouteEntity` reference, as in Signum. (It used to be stored as
  * (`rootType`, `propertyRoute` = its `propertyString()`), because altea had no such table; it does now —
  * see altea/data/propertyRouteEntity.ts — and the row carries its own root type, so the separate
  * `rootType` column is gone with it: "every translation of X" joins through the route instead.)
  */
-@uniqueIndex(q((e: TranslatedInstanceEntity) => [e.culture, e.propertyRoute, e.instance, e.rowId]))
 @entity("System", "Master")
 export class TranslatedInstanceEntity extends Entity {
 
@@ -59,8 +60,12 @@ export class TranslatedInstanceEntity extends Entity {
      * route runs through one ("Dashboard.Parts/Title" needs a row; "Dashboard.DisplayName" must not have
      * one, which is what Signum's PropertyValidation on this field enforces). A string because the row's
      * primary key can be of any of the configured key types.
+     *
+     * LEGACY MODE only: elsewhere the row is the instance and this is unmapped and always null. The unique
+     * index, which includes it there, is declared by TranslatedInstanceLogic.start.
      */
-    rowId: string | null;
+    @legacyOnly
+    rowId: string | null = null;
 
     @stringLengthValidator({ multiLine: true })
     translatedText: string;

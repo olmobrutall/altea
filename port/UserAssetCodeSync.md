@@ -100,10 +100,12 @@ to the field they translate:
 - Reading REPLACES the field's translations: a culture absent from the file is deleted. They are saved after
   the asset (a new row has no id before) and they are part of the comparison, so a changed translation makes
   the asset differ.
-- A row's field is stored as Signum stores an MList row's: under the route its OWNER registers (`steps/title`
-  of a tour), on the owner — the asset, which the context names (`ctx.asset`) — with the row's id as the
-  `rowId`. A Signum database's translations read as they are. A part's content is reached through a cast
-  route (`parts/content.(TextPart).textContent`, normal mode only), keyed the same way by the content's id.
+- A row's field is translated under the route its OWNER registers — `steps/title` of a tour, with the step as
+  the instance — which is the route the serializer shows it by. A part's content is reached through a cast
+  route (`parts/content.(TextPart).textContent`), which core registers as translatable too.
+- LEGACY MODE stores a row's field as Signum stores an MList row's: on the owner — the asset, which the
+  context names (`ctx.asset`) — with the row's id as the `rowId`, a column that exists only there. One
+  function decides between the two, `translationInstance` (altea/data/propertyRoute.ts).
 - A reference to another asset is its long lite key; LEGACY MODE writes the bare Guid, the only form Signum's
   importer parses.
 - The storage is altea-translations, which cannot be a dependency of altea-user-assets (it depends on
@@ -111,8 +113,9 @@ to the field they translate:
   seam: `loadInstanceTranslations` (read inside the caller's transaction, so what it just saved is
   included), `saveInstanceTranslations`, and the `instanceTranslationsChanged` event. Without the module, the
   helpers read and write the plain field.
-- A translation saved in the UI rewrites its asset's file where files are written (the translated instance is
-  the asset itself, whichever row the field is on), but does NOT set `keepOnSync`: on a server, it reaches the code (zip) or the next sync replaces it.
+- A translation saved in the UI rewrites its asset's file where files are written (a row's translation
+  reaches its asset through the `@backReference`, or a resolver like the dashboard's for a part's content),
+  but does NOT set `keepOnSync`: on a server, it reaches the code (zip) or the next sync replaces it.
 - The file is written just before the commit, once per asset per transaction, so the children and the
   translations saved after the asset are in it.
 

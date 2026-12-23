@@ -111,7 +111,7 @@ export namespace AssetSyncLogic {
             if (!writeFiles || syncing().getValue() === true)
                 return;
             for (const lite of instances) {
-                const owner = ownerAsset(lite);
+                const owner = await ownerAsset(lite);
                 if (owner != undefined)
                     writeOnCommit(owner.id, owner.config);
             }
@@ -260,13 +260,38 @@ export namespace AssetSyncLogic {
         return [...result.values()];
     }
 
-    // ---- From a translated instance to its asset ------------------------------------------------------
+    // ---- From a row (a translated instance) to its asset ------------------------------------------------
 
-    // A translation belongs to the route's ROOT — the asset itself, whichever of its rows the field is on
-    // (the row is the translation's rowId).
-    function ownerAsset(lite: Lite<Entity>): { id: string; config: UserAssetTypeConfig } | undefined {
-        const synced = syncedTypes.find(t => t.type === lite.entityType);
-        return synced == undefined ? undefined : { id: String(lite.id), config: synced.config };
+    const ownerResolvers = new Map<Type<Entity>, (lite: Lite<Entity>) => Promise<Lite<Entity> | undefined>>();
+
+    /** For a part with no `@backReference` to follow (a dashboard part's content): who holds it. */
+    export function registerOwnerResolver<T extends Entity>(type: Type<T>, owner: (lite: Lite<T>) => Promise<Lite<Entity> | undefined>): void {
+        ownerResolvers.set(type, owner as (lite: Lite<Entity>) => Promise<Lite<Entity> | undefined>);
+    }
+
+    // A translation is stored on the row its field is on (see PropertyRoute's translationInstance), so the
+    // asset is found by walking up from it.
+    async function ownerAsset(lite: Lite<Entity>): Promise<{ id: string; config: UserAssetTypeConfig } | undefined> {
+        let current: Lite<Entity> | undefined = lite;
+        while (current != undefined) {
+            const type: Type<Entity> = current.entityType;
+            const synced = syncedTypes.find(t => t.type === type);
+            if (synced != undefined)
+                return { id: String(current.id), config: synced.config };
+            const resolver = ownerResolvers.get(type);
+            if (resolver != undefined) {
+                current = await resolver(current);
+                continue;
+            }
+            const back = getTypeInfo(type)?.backReferenceField;
+            if (back == null)
+                return undefined;
+            // A row already deleted (an orphaned translation being cleaned) has no asset left to rewrite.
+            const id = current.id;
+            const row = (await table(type).filter(q(e => e.id == id)).toArray())[0] as unknown as Record<string, Lite<Entity> | undefined> | undefined;
+            current = row?.[back.name];
+        }
+        return undefined;
     }
 
     // ---- A container's folder moves its children ------------------------------------------------------

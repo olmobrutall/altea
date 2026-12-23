@@ -67,10 +67,10 @@ export interface SerializationContext {
     authMeta?: unknown;
     authContext?: unknown;   // the captured rule snapshot (SerializeOptions.authContext), read by access
     // The ENTITY whose routes are currently being written — the owner a `<field>_translated` value is
-    // looked up against (see setTranslatedFieldProvider). Re-rooted at each entity; a `@part` row and an
-    // embedded keep their owner's, as their routes continue it (a part adds its row id below).
+    // looked up against (see setTranslatedFieldProvider). Each entity is its own, a `@part` row included;
+    // an embedded keeps its owner's. LEGACY MODE: a part keeps its owner's too and adds its row id below.
     translationOwner?: Entity;
-    /** The `@part` row being written under `translationOwner` (Signum's MList RowId), when inside one. */
+    /** LEGACY MODE: the `@part` row being written under `translationOwner` (Signum's MList RowId). */
     translationRowId?: string;
     avoidTranslations?: boolean;
 }

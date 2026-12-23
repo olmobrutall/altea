@@ -13,13 +13,13 @@ import { Entity, type Type, type PrimaryKey } from "@altea/altea/data/entity";
 import type { Quoted } from "quote-transformer/quoted";
 import { setTranslatedFieldExpressionProvider } from "@altea/altea/server/dynamicQuery/tokenExpressions";
 import { Lite } from "@altea/altea/data/lite";
-import { PropertyRoute, PropertyRouteType } from "@altea/altea/data/propertyRoute";
+import { PropertyRoute, PropertyRouteType, isOwnedPart, translationInstance } from "@altea/altea/data/propertyRoute";
 import { PropertyRouteLogic } from "@altea/altea/server/propertyRouteLogic";
 import { PropertyRouteEntity } from "@altea/altea/data/propertyRouteEntity";
 import { Connector } from "@altea/altea/server/connection/connector";
 import { SqlPreCommandSimple } from "@altea/altea/server/sync/sqlPreCommand";
 import { CultureInfo } from "@altea/altea/data/utils/cultureInfo";
-import { cleanTypeName } from "@altea/altea/data/registration";
+import { cleanTypeName, isLegacyMode } from "@altea/altea/data/registration";
 import { PlainExcelGenerator } from "@altea/altea-office-template/server/excel/PlainExcelGenerator";
 import {
     TranslatedInstanceEntity, TranslatedSummaryState, MatchTranslatedInstances,
@@ -30,11 +30,16 @@ import type { AutomaticTranslation, TranslatedTypeSummary } from "../data/Transl
 // Port of Signum.Translation's Instances/TranslatedInstanceLogic.cs (+ TranslatedInstanceSynchronizer.cs) —
 // the storage, cache, status, sync and excel round-trip of PER-INSTANCE translations.
 //
-// A translation is keyed as Signum's `LocalizedInstanceKey`: (culture, instance lite, route, rowId). altea
-// has no MList, but a collection row is a `@part` ENTITY whose id IS the rowId, so a route through a
-// collection (`steps/title`) belongs to the OWNER and names its row — a Signum database's translations read
-// as they are. Signum's MList primary-key parsing is not needed (the id is the row's own), and
-// `RemoveTranslationsForMissingRowIds` is `cleanTranslations`, which compares the full key.
+// The one structural divergence is that **there is no rowId**: altea has no MList, so a collection row is an
+// ENTITY with its own lite. A translation is keyed by (culture, instance lite, route) — the row's lite plus
+// the OWNER's route (`steps/title`) — and Signum's MList primary-key parsing and the `"route;rowId"`
+// composite key collapse.
+//
+// LEGACY MODE keeps Signum's `LocalizedInstanceKey`: (culture, owner lite, route, rowId = the row's id), so
+// a Signum database's translations read as they are; `RemoveTranslationsForMissingRowIds` is
+// `cleanTranslations`, which compares the full key. PropertyRoute's `translationInstance` decides between
+// the two, and it is the only reason a `rowId` appears below: outside legacy mode it is always null and
+// the column does not exist.
 //
 // Other divergences:
 //  - the lazy is ASYNC (altea's ResetLazy), so every reader awaits; `translatedFieldFunc` — which is SYNC,
@@ -89,7 +94,12 @@ export namespace TranslatedInstanceLogic {
         // A translation POINTS at a route row, so this module brings the routes table along (idempotent).
         PropertyRouteLogic.start(sb);
 
-        sb.include(TranslatedInstanceEntity).withQuery();
+        const included = sb.include(TranslatedInstanceEntity).withQuery();
+        // Signum's unique index. `rowId` is a column in legacy mode only (see the entity).
+        if (sb.settings.legacyMode)
+            included.withUniqueIndex(q(e => [e.culture, e.propertyRoute, e.instance, e.rowId]));
+        else
+            included.withUniqueIndex(q(e => [e.culture, e.propertyRoute, e.instance]));
 
         // Signum's `EntityEvents<PropertyRouteEntity>().PreDeleteSqlSync`: a route the sync is removing takes
         // its translations with it, or its DELETE fails on `property_route_id`.
@@ -166,7 +176,7 @@ export namespace TranslatedInstanceLogic {
         };
     }
 
-    async function saveInstanceTranslations(lite: Lite<Entity>, route: string, rowId: string | null, originalText: string | null,
+    async function saveInstanceTranslations(lite: Lite<Entity>, rootType: Type<Entity>, route: string, rowId: string | null, originalText: string | null,
         texts: ReadonlyMap<string, string>): Promise<void> {
         await Transaction.create(async () => {
             const key = instanceKey(lite, route, rowId);
@@ -189,7 +199,7 @@ export namespace TranslatedInstanceLogic {
             const missing = [...texts].filter(([culture, text]) => text !== "" && !existing.some(ti => ti.culture.name === culture));
             if (missing.length == 0)
                 return;
-            const propertyRoute = await PropertyRouteLogic.toPropertyRouteEntity(typeEntityOf(lite.entityType, await TypeLogic.caches()), route);
+            const propertyRoute = await PropertyRouteLogic.toPropertyRouteEntity(typeEntityOf(rootType, await TypeLogic.caches()), route);
             for (const [culture, text] of missing)
                 await TranslatedInstanceEntity.create({
                     culture: await CultureInfoLogic.getCulture(culture),
@@ -221,8 +231,15 @@ export namespace TranslatedInstanceLogic {
     export function translatedTextExpression(routeId: PrimaryKey, culture: string): Quoted<(instance: Entity) => string | null> {
         const dash = culture.indexOf("-");
         const neutralCulture = dash > 0 ? culture.slice(0, dash) : culture;
+        // `rowId` is a column in legacy mode only, where a row of the same owner and route has one.
+        if (isLegacyMode())
+            return q(instance => table(TranslatedInstanceEntity)
+                .filter(q(ti => ti.instance.is(instance) && ti.propertyRoute.id == routeId && ti.rowId == null
+                    && (ti.culture.name == culture || ti.culture.name == neutralCulture)))
+                .orderByDescending(q(ti => ti.culture.name.length))
+                .firstOrNull().$v?.translatedText ?? null);
         return q(instance => table(TranslatedInstanceEntity)
-            .filter(q(ti => ti.instance.is(instance) && ti.propertyRoute.id == routeId && ti.rowId == null
+            .filter(q(ti => ti.instance.is(instance) && ti.propertyRoute.id == routeId
                 && (ti.culture.name == culture || ti.culture.name == neutralCulture)))
             .orderByDescending(q(ti => ti.culture.name.length))
             .firstOrNull().$v?.translatedText ?? null);
@@ -290,17 +307,19 @@ export namespace TranslatedInstanceLogic {
     // ---- Reading the current values -----------------------------------------------------------------
 
     export interface MasterValue {
-        /** The route's ROOT instance: the owner, for a field of a collection row. */
+        /** The instance the text is stored under: for a field of a collection row, the row (in legacy mode
+         *  its owner) — see `translationInstance`. */
         lite: Lite<Entity>;
+        /** A route of the type asked for, whichever the instance. */
         route: string;
-        /** The collection row (a `@part`'s id), for a route through a collection; null otherwise. */
+        /** LEGACY MODE: the collection row's id, for a route through a collection. Null otherwise. */
         rowId: string | null;
         text: string | null;
     }
 
     /**
-     * Signum's composite `"route;rowId"`: how a page, an excel file and a posted record address one cell of an
-     * instance. The plain route outside a collection.
+     * How a page, an excel file and a posted record address one cell of an instance: the plain route, or in
+     * LEGACY MODE Signum's composite `"route;rowId"` for a route through a collection.
      */
     export function routeKey(route: string, rowId: string | null | undefined): string {
         return rowId == null ? route : `${route};${rowId}`;
@@ -339,8 +358,10 @@ export namespace TranslatedInstanceLogic {
             if (filter != undefined && !filter(row))
                 continue;
             for (const { path, steps } of routes)
-                for (const { rowId, value } of walkRoute(row, steps))
-                    result.push({ lite: row.toLite(), route: path, rowId, text: typeof value === "string" ? value : null });
+                for (const { part, value } of walkRoute(row, steps)) {
+                    const { instance, rowId } = translationInstance(row, part ?? undefined);
+                    result.push({ lite: instance.toLite(), route: path, rowId, text: typeof value === "string" ? value : null });
+                }
         }
         return result;
     }
@@ -352,13 +373,12 @@ export namespace TranslatedInstanceLogic {
         return steps;
     }
 
-    interface RouteValue { rowId: string | null; value: unknown }
+    interface RouteValue { part: Entity | null; value: unknown }
 
-    // One value per collection row reached. The instance is always the ROOT; the row is the innermost `@part`
-    // on the way (a collection row, a part's content) — Signum's RowId, and what the serializer looks a
-    // translation up by.
+    // One value per collection row reached, with the innermost `@part` on the way (a collection row, a
+    // part's content) — the instance the serializer shows the translation on, or in legacy mode its RowId.
     function walkRoute(root: Entity, steps: PropertyRoute[]): RouteValue[] {
-        let current: RouteValue[] = [{ rowId: null, value: root }];
+        let current: RouteValue[] = [{ part: null, value: root }];
         for (const step of steps) {
             const next: RouteValue[] = [];
             for (const c of current) {
@@ -366,11 +386,11 @@ export namespace TranslatedInstanceLogic {
                     continue;
                 switch (step.propertyRouteType) {
                     case PropertyRouteType.FieldOrProperty:
-                        next.push({ rowId: c.rowId, value: (c.value as Record<string, unknown>)[step.fieldInfo!.name] });
+                        next.push({ part: c.part, value: (c.value as Record<string, unknown>)[step.fieldInfo!.name] });
                         break;
                     case PropertyRouteType.MListItems:
                         for (const item of c.value as unknown[])
-                            next.push({ rowId: c.rowId, value: item });
+                            next.push({ part: c.part, value: item });
                         break;
                     case PropertyRouteType.Cast:
                         if (c.value instanceof (step.type.getFunction() as Type<Entity>))
@@ -383,8 +403,8 @@ export namespace TranslatedInstanceLogic {
                         throw new Error(`Unexpected '${step.propertyRouteType}' step in translatable route '${step.toString()}'`);
                 }
             }
-            current = next.map(c => c.value instanceof Entity && c.value !== root
-                ? { rowId: c.value.id == null ? null : String(c.value.id), value: c.value } : c);
+            current = next.map(c => c.value instanceof Entity && c.value !== root && isOwnedPart(c.value.constructor)
+                ? { part: c.value, value: c.value } : c);
         }
         return current;
     }
@@ -562,7 +582,7 @@ export namespace TranslatedInstanceLogic {
     export interface TranslationRecord {
         culture: string;
         instance: Lite<Entity>;
-        /** A {@link routeKey}: the route, with its row for one through a collection. */
+        /** A {@link routeKey}: the route (in legacy mode with its row, for one through a collection). */
         route: string;
         originalText: string;
         translatedText: string;

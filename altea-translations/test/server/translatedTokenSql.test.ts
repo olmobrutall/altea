@@ -59,7 +59,8 @@ describe("Translated column SQL", () => {
             assert.match(lower, isPostgres ? /left join lateral \(/ : /outer apply \(/);
             assert.match(lower, isPostgres ? /limit 1/ : /select top 1/);
             assert.match(lower, /from translation\.translatedinstance/);
-            assert.match(lower, /rowid is null/);
+            // `rowId` is a column in legacy mode only, and only there does the subquery test it.
+            assert.doesNotMatch(lower, /rowid/);
             assert.match(lower, isPostgres ? /order by length\(\w+\.name\) desc/ : /order by len\(\w+\.name\) desc/);
             // the fallback, the stored value, is selected beside the translation
             assert.match(lower, /\w+\.translatedtext, \w+\.name/);

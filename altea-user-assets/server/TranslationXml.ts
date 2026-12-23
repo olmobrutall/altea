@@ -1,6 +1,6 @@
 import type { Quoted } from "quote-transformer/quoted";
 import type { Entity, Type } from "@altea/altea/data/entity";
-import { PropertyRoute, PropertyRouteType, isOwnedPart } from "@altea/altea/data/propertyRoute";
+import { PropertyRoute, PropertyRouteType, isOwnedPart, translationInstance, usingLegacyPropertyPaths } from "@altea/altea/data/propertyRoute";
 import { getLambdaMembers } from "@altea/altea/data/lambdaMembers";
 import { PropertyRouteTranslationLogic, type InstanceTranslationLookup } from "@altea/altea/server/propertyRouteTranslation";
 import { A } from "./XmlUtils";
@@ -10,34 +10,36 @@ import { A } from "./XmlUtils";
 //     DisplayName="Next orders" DisplayName_es="Próximos pedidos" DisplayName_de="Nächste Bestellungen"
 // or, for a field written as an element (multi-line text), sibling elements <Description_de>…</Description_de>.
 // The entity passed in is the one holding the field — the asset, a row, a part's content — and the field is
-// the lambda, so an embedded field reads `q(f => f.pinned!.label)` on its row. A translation is stored as
-// Signum stores it: a row's field under the route its OWNER registers (`steps/title` of a tour), on the
-// owner — the asset the context is serializing (`ctx.asset`) — with the row's id as the rowId.
+// the lambda, so an embedded field reads `q(f => f.pinned!.label)` on its row. A row's field is translated
+// under the route its OWNER registers (`steps/title` of a tour), on the row itself. LEGACY MODE stores it as
+// Signum does: on the owner — the asset the context is serializing (`ctx.asset`) — with the row's id as the
+// rowId (see PropertyRoute's translationInstance).
 
 type Field<T extends Entity> = Quoted<(entity: T) => string | null>;
 
 /** Where a field's translations are stored: `path` is a route of `rootType`, `throughPart` when it is
- *  reached through a `@part` (so the instance is the owner and the part's id the rowId). */
+ *  reached through a `@part` (in legacy mode the instance is then the owner and the part's id the rowId). */
 interface TranslatedRoute {
     rootType: Type<Entity>;
     path: string;
     throughPart: boolean;
 }
 
-/** The context half the translation helpers need: the asset being written or read. */
+/** The context half the translation helpers need: the asset being written or read (used in legacy mode). */
 export interface TranslationOwnerContext {
     readonly asset?: Entity;
 }
 
-/** The stored key of `entity`'s field: the owner and the row. Only once both are saved. */
+/** The stored key of `entity`'s field. Only once the entity (and in legacy mode its asset) is saved. */
 function instanceOf(entity: Entity, route: TranslatedRoute, ctx: TranslationOwnerContext): { owner: Entity; rowId: string | null } {
-    if (!route.throughPart)
+    if (!route.throughPart || !usingLegacyPropertyPaths())
         return { owner: entity, rowId: null };
     if (ctx.asset == undefined)
         throw new Error(`The translations of '${route.path}' belong to the ${route.rootType.name} that owns this ${entity.constructor.name}, and the context names no asset`);
     if (ctx.asset.constructor !== route.rootType)
         throw new Error(`The translations of '${route.path}' belong to a ${route.rootType.name}, and the context's asset is a ${ctx.asset.constructor.name}`);
-    return { owner: ctx.asset, rowId: entity.id == null ? null : String(entity.id) };
+    const { instance, rowId } = translationInstance<Entity>(ctx.asset, entity);
+    return { owner: instance, rowId };
 }
 
 const culturePattern = /^[a-z]{2,3}(?:-[A-Za-z0-9]+)*$/;
@@ -164,7 +166,7 @@ export class TranslationQueue {
     async save(): Promise<void> {
         for (const i of this.items.splice(0)) {
             const { owner, rowId } = instanceOf(i.entity, i.route, i.ctx);
-            await PropertyRouteTranslationLogic.saveInstanceTranslations(owner.toLite(), i.route.path, rowId, i.original, i.texts);
+            await PropertyRouteTranslationLogic.saveInstanceTranslations(owner.toLite(), i.route.rootType, i.route.path, rowId, i.original, i.texts);
         }
     }
 
