@@ -3,7 +3,7 @@ import type { Type, View, ViewType } from '../../data/entity';
 import type { Quoted } from 'quote-transformer/quoted';
 import { MixinDeclarations } from '../../data/mixinDeclarations';
 import type { EntityData } from '../../data/decorators';
-import { getTypeInfo, enumNameOf, FieldInfo, TypeInfo, schemaForName, type PrimaryKeyType } from '../../data/reflection';
+import { getTypeInfo, enumNameOf, assertAllValidatorsCompatible, FieldInfo, TypeInfo, schemaForName, type PrimaryKeyType } from '../../data/reflection';
 import {
     getRegisteredTypes, legacyCleanNameOf, isLegacyMode, setLegacyMode,
     cleanTypeName as registryCleanTypeName,
@@ -719,6 +719,7 @@ export class SchemaBuilder {
         // Signum's `Schema.SchemaCompleted` — every table is now included, so a module that needs the WHOLE
         // schema (altea-cache: which tables a cached one depends on) can finish wiring. Still NO database
         // access here; that belongs in `initializing`.
+        assertAllValidatorsCompatible();
         this.schema.onSchemaCompleted();
     }
 

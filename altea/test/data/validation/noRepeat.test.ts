@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import "@altea/altea/data/globals";
 import { entityIntegrityCheck } from "@altea/altea/data/validation";
 import { noRepeatValidator } from "@altea/altea/data/validators";
-import { reflect } from "@altea/altea/data/reflection";
+import { reflect, assertAllValidatorsCompatible } from "@altea/altea/data/reflection";
 import { Entity, EmbeddedEntity } from "@altea/altea/data/entity";
 import { entity, part, backReference, valueField } from "@altea/altea/data/decorators";
 import type { Lite } from "@altea/altea/data/lite";
@@ -62,6 +62,13 @@ class BareOverEmbeddedValues extends Entity {
     elements: EmbeddedValueRow[] = [];
 }
 
+@entity("Main", "Master")
+class BareOverEmbeddeds extends Entity {
+    // @ts-expect-error an embedded is not an IdentityElement, so the bare form does not compile
+    @noRepeatValidator()
+    items: KeylessEmbedded[] = [];
+}
+
 function row(product: string, quantity: number): NoRepeatRow {
     const r = NoRepeatRow.create({});
     r.product = product;
@@ -81,9 +88,8 @@ describe("noRepeatValidator", () => {
         assert.match(String(entityIntegrityCheck(e, "Saving")?.errors["lines"]), /Chai/);
     });
 
-    test("a bare validator over rows with no @valueField THROWS instead of passing", () => {
+    test("a bare validator over rows with no @valueField THROWS, from the declaration alone", () => {
         const e = BareOverRows.create({});
-        e.lines = [row("Chai", 1), row("Chai", 1)];
         assert.throws(
             () => entityIntegrityCheck(e, "Saving"),
             /NoRepeatRow, which has no identity of its own/);
@@ -103,14 +109,30 @@ describe("noRepeatValidator", () => {
 
     test("a @valueField holding an EMBEDDED has no identity either, so the bare form still throws", () => {
         const e = BareOverEmbeddedValues.create({});
-        e.elements = [EmbeddedValueRow.create({}), EmbeddedValueRow.create({})];
         assert.throws(
             () => entityIntegrityCheck(e, "Saving"),
             /KeylessEmbedded, which has no identity of its own/);
     });
 
+    test("a bare validator over a naked array of EMBEDDEDS throws too", () => {
+        const e = BareOverEmbeddeds.create({});
+        assert.throws(
+            () => entityIntegrityCheck(e, "Saving"),
+            /KeylessEmbedded, which has no identity of its own/);
+    });
+
+    test("the boot check reports every bad declaration at once, and none of the good ones", () => {
+        assert.throws(() => assertAllValidatorsCompatible(), (e: Error) => {
+            assert.match(e.message, /BareOverRows\.lines/);
+            assert.match(e.message, /BareOverEmbeddedValues\.elements/);
+            assert.match(e.message, /BareOverEmbeddeds\.items/);
+            assert.doesNotMatch(e.message, /NoRepeatOwner|BareOverValues/);
+            return true;
+        });
+    });
+
     test("a list of one, or an empty one, is never a repeat", () => {
-        const e = BareOverRows.create({});
+        const e = NoRepeatOwner.create({});
         e.lines = [row("Chai", 1)];
         assert.equal(entityIntegrityCheck(e, "Saving"), null);
         e.lines = [];

@@ -2,8 +2,9 @@
 import { getOrCreateTypeInfo, getOrCreateFieldInfo, tryGetTypeInfo, Validator, registerImplicitNotNullValidator, MAX_SIZE, resolveField } from './reflection';
 import { getLambdaMembers } from './lambdaMembers';
 import type { Quoted } from 'quote-transformer/quoted';
-import type { FieldInfo, IntegrityCheckEnvironment, FieldInfoOf, PropertyValidationRule } from './reflection';
-import type { BaseEntity, FieldDecorator, FieldOrTypeDecorator } from './entity';
+import type { FieldInfo, TypeInfo, IntegrityCheckEnvironment, FieldInfoOf, PropertyValidationRule } from './reflection';
+import type { BaseEntity, Entity, FieldDecorator, FieldOrTypeDecorator } from './entity';
+import type { Lite } from './lite';
 import { msg } from './utils/localization';
 import { Decimal, Temporal, type uuid } from './basics';
 import { DateTimePrecision, getPrecision, getTimePrecision } from './globals/dateTimeExtensions';
@@ -936,21 +937,47 @@ export class IdentifierValidator extends RegexValidator {
  * `a => a.element.name` and not the bare form. A validator that cannot fail is worse than no validator: it
  * reads like a rule and enforces nothing.
  */
-export function noRepeatValidator<T = any>(
-    selector?: ((row: T) => unknown) | ValidatorOptions,
+export function noRepeatValidator<T>(selector: (row: T) => unknown, options?: ValidatorOptions): ElementFieldDecorator<T>;
+export function noRepeatValidator(options?: ValidatorOptions): ElementFieldDecorator<IdentityElement>;
+export function noRepeatValidator(
+    selector?: ((row: any) => unknown) | ValidatorOptions,
     options: ValidatorOptions = {},
-): FieldDecorator<BaseEntity> {
+): ElementFieldDecorator<any> {
     const isSelector = typeof selector === "function";
     const opts = isSelector ? options : (selector ?? {});
-    return (target: BaseEntity, propertyKey: string | symbol) =>
-        addValidator(target, propertyKey, new NoRepeatValidator(isSelector ? selector as (row: unknown) => unknown : undefined), opts);
+    return (target: object, propertyKey: string) =>
+        addValidator(target as BaseEntity, propertyKey, new NoRepeatValidator(isSelector ? selector as (row: unknown) => unknown : undefined), opts);
 }
+
+/** A decorator for a COLLECTION field whose elements are `E`: a field of any other type is a compile error. */
+export type ElementFieldDecorator<E> = <K extends string>(target: { [P in K]: E[] }, propertyKey: K) => void;
+
+/** What the bare `@noRepeatValidator()` accepts: an element compared by its own key. An embedded or a model is neither. */
+export type IdentityElement = Entity | Lite<Entity> | string | number | bigint | boolean | Temporal.PlainDate | Temporal.PlainDateTime | Temporal.PlainTime;
 
 export class NoRepeatValidator extends Validator {
     constructor(private readonly selector?: (row: unknown) => unknown) { super(); }
 
-    isCompatibleWith(type: Function) { return type === Array; }
     get helpMessage(): string { return ValidationMessage.HaveNoRepeatedElements.niceToString(); }
+
+    /** The bare form is decided from the DECLARED element type, so it fails before any row exists. */
+    isCompatibleWith(type: Function, fi: FieldInfo): boolean | string {
+        if (type !== Array)
+            return false;
+
+        if (this.selector != undefined || fi.lite)
+            return true;
+
+        const row = fi.getFunction();
+        const rowInfo = row && tryGetTypeInfo(row);
+        if (rowInfo == undefined)
+            return true;
+
+        const valueField = rowInfo.valueField;
+        const compared = valueField == null ? row : valueField.lite ? undefined : valueField.getFunction();
+        const comparedInfo = compared && tryGetTypeInfo(compared);
+        return comparedInfo != undefined && isOwnedType(comparedInfo) ? noIdentityMessage(fi, compared!.name) : true;
+    }
 
     protected overrideError(value: unknown, _entity: BaseEntity, fi: FieldInfo): string | null {
         const list = value as unknown[] | null | undefined;
@@ -966,10 +993,7 @@ export class NoRepeatValidator extends Validator {
             // would read like a rule while enforcing nothing. Refuse instead of passing silently. A
             // `Lite<X>`, a scalar and an INDEPENDENT entity all compare by a real key (see `comparisonKey`).
             if (isOwnedRow(element))
-                throw new Error(
-                    `@noRepeatValidator on '${fi.name}' compares ${element!.constructor.name}, which has no ` +
-                    `identity of its own, so it can never report a repeat. Point the selector at a member ` +
-                    `that does, e.g. @noRepeatValidator(a => a.someField).`);
+                throw new Error(noIdentityMessage(fi, element!.constructor.name));
 
             const key = comparisonKey(element);
             if (seen.has(key)) repeated.push(element);
@@ -991,8 +1015,17 @@ function isOwnedRow(item: unknown): boolean {
         return false;
 
     const ti = tryGetTypeInfo(item.constructor);
-    return ti != undefined && ti.valueField == undefined
-        && (ti.backReferenceField != undefined || ti.kind === "Model");
+    return ti != undefined && isOwnedType(ti);
+}
+
+function isOwnedType(ti: TypeInfo): boolean {
+    return ti.valueField == undefined && (ti.backReferenceField != undefined || ti.kind === "Model");
+}
+
+function noIdentityMessage(fi: FieldInfo, typeName: string): string {
+    return `@noRepeatValidator on '${fi.name}' compares ${typeName}, which has no identity of its own, ` +
+        `so it can never report a repeat. Point the selector at a member that does, ` +
+        `e.g. @noRepeatValidator(a => a.someField).`;
 }
 
 /** The ELEMENT a collection item stands for: a `@part` row's `@valueField` when it has one, else the item. */

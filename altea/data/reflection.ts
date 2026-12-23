@@ -4,7 +4,7 @@ import type { Type, Entity } from './entity';
 import type { EntityKind, EntityData } from './decorators';
 import type { PropertyRoute } from './propertyRoute';
 import type { Quoted } from 'quote-transformer/quoted';
-import { registerType, resolveType, resolveEnum, enumNameOf } from './registration';
+import { registerType, resolveType, resolveEnum, enumNameOf, getRegisteredTypes } from './registration';
 import { MixinDeclarations } from './mixinDeclarations';
 import { Decimal, Temporal } from './basics';
 // TYPE-only: the enum's runtime object lives in a module that installs the Temporal prototype
@@ -643,7 +643,7 @@ export class FieldInfo extends TypeReference {
      * truthful to hand it.
      */
     private compatibilityChecked = false;
-    private assertValidatorsCompatible(): void {
+    assertValidatorsCompatible(): void {
         if (this.compatibilityChecked)
             return;
 
@@ -653,12 +653,14 @@ export class FieldInfo extends TypeReference {
         // property's type IS the collection.
         const ctor = this.array ? Array : (this.getFunction() ?? valueTypeConstructor(this.typeName));
         if (ctor != undefined)
-            for (const validator of this.validators)
+            for (const validator of this.validators) {
                 // A validator that declares NO compatibility answers for everything, as Signum's base does.
-                if (validator.isCompatibleWith != undefined && !validator.isCompatibleWith(ctor))
-                    throw new Error(
+                const compatible = validator.isCompatibleWith?.(ctor, this) ?? true;
+                if (compatible !== true)
+                    throw new Error(compatible ||
                         `Validator ${validator.constructor.name} is not compatible with the field ` +
                         `'${this.name}' of type ${ctor.name}.`);
+            }
 
         // Only a PASSING check is remembered. Setting the flag first would make a bad declaration throw
         // once and then validate silently for the rest of the process — fail-open, and worse than never
@@ -748,7 +750,8 @@ export abstract class Validator {
     get isGreaterThanZero(): boolean { return false; }
 
     abstract get helpMessage(): string;
-    isCompatibleWith?(type: Function): boolean;
+    /** `type` is `Array` for a collection; `field` gives its element. A string is the reason it is not. */
+    isCompatibleWith?(type: Function, field: FieldInfo): boolean | string;
 
     protected abstract overrideError(value: unknown, entity: any, fieldName: FieldInfo): string | null;
 
@@ -979,6 +982,32 @@ export function getOrCreateTypeInfo(target: object): TypeInfo {
 export function reflect(target: Function): void {
     getOrCreateTypeInfo(target);
     registerType(target as Type<BaseEntity> | ViewType<View>);
+}
+
+/**
+ * Runs {@link FieldInfo.assertValidatorsCompatible} for every field of every registered type and reports
+ * ALL the failures at once. For the end of boot, when every type is declared and every thunk resolves.
+ */
+export function assertAllValidatorsCompatible(): void {
+    const errors: string[] = [];
+    for (const type of getRegisteredTypes()) {
+        const typeInfo = tryGetTypeInfo(type);
+        if (typeInfo == undefined)
+            continue;
+
+        for (const field of Object.values(typeInfo.fields)) {
+            try {
+                field.assertValidatorsCompatible();
+            } catch (e) {
+                const error = `${type.name}.${field.name}: ${(e as Error).message}`;
+                if (!errors.includes(error))
+                    errors.push(error);
+            }
+        }
+    }
+
+    if (errors.length > 0)
+        throw new Error(`Incompatible validators:\n${errors.join("\n")}`);
 }
 
 // The runtime registries + FileInfo live in the (import-free) ./registration
