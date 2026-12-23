@@ -282,6 +282,8 @@ export namespace UserAssetsImporter {
 
     export async function toXml(entities: IUserAssetEntity[]): Promise<string> {
         const elements = new Map<string, { name: string; obj: Record<string, unknown> }>();
+        // Per asset, the assets it included, in the order it did.
+        const included = new Map<string, string[]>();
         const pending: IUserAssetEntity[] = [];
 
         const ctx: IToXmlContext = {
@@ -306,20 +308,37 @@ export namespace UserAssetsImporter {
             const e = pending.shift()!;
             const cfg = configForEntity(e);
             const guid = String(e.id);
+            const references: string[] = [];
+            included.set(guid, references);
+            const own: IToXmlContext = {
+                ...ctx, asset: e,
+                include(entity) {
+                    references.push(String(entity.id));
+                    return ctx.include(entity);
+                },
+            };
             // The Guid is the element's FIRST attribute, as Signum writes it: it is what a reader looks for.
-            const obj = { [ATTR + "Guid"]: guid, ...await cfg.toXml(e, { ...ctx, asset: e }), [ATTR + "Guid"]: guid };
-            toXmlMixins(e, obj, ctx);
+            const obj = { [ATTR + "Guid"]: guid, ...await cfg.toXml(e, own), [ATTR + "Guid"]: guid };
+            toXmlMixins(e, obj, own);
             elements.set(guid, { name: cfg.elementName, obj });
         }
 
-        // Group elements by name, ordered by guid — which is what makes the file stable.
-        const byName: Record<string, Record<string, unknown>[]> = {};
-        for (const { name, obj } of [...elements.values()].sort((a, b) =>
-            (a.obj[ATTR + "Guid"] as string).localeCompare(b.obj[ATTR + "Guid"] as string))) {
-            (byName[name] ??= []).push(obj);
-        }
+        // Signum's order: its `Include` serializes a referenced asset on the spot, so an asset is written after
+        // the ones it references, in the order it references them.
+        const ordered: { name: string; obj: Record<string, unknown> }[] = [];
+        const visited = new Set<string>();
+        const visit = (guid: string): void => {
+            if (visited.has(guid))
+                return;
+            visited.add(guid);
+            for (const referenced of included.get(guid) ?? [])
+                visit(referenced);
+            ordered.push(elements.get(guid)!);
+        };
+        for (const e of entities)
+            visit(String(e.id));
 
-        return build(byName);
+        return build(ordered);
     }
 
     /**
@@ -346,8 +365,15 @@ export namespace UserAssetsImporter {
         return xmlBuilder().build({ [cfg.elementName]: obj });
     }
 
-    function build(byName: Record<string, Record<string, unknown>[]>): string {
-        return xmlBuilder().build({ Entities: byName });
+    // Each element is built on its own and in the given order: the builder's object form groups children by
+    // name, which would move an asset away from the place Signum writes it at.
+    function build(elements: { name: string; obj: Record<string, unknown> }[]): string {
+        const builder = xmlBuilder();
+        const inner = elements.map(({ name, obj }) => {
+            const xml = builder.build({ Entities: { [name]: obj } }).trimEnd();
+            return xml.slice(xml.indexOf("\n") + 1, xml.lastIndexOf("\n") + 1);
+        });
+        return `<Entities>\n${inner.join("")}</Entities>\n`;
     }
 
     function xmlBuilder(): XMLBuilder {

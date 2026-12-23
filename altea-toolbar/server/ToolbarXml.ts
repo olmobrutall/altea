@@ -45,7 +45,7 @@ export function registerToolbarXml(): void {
             o[A + "Guid"] = String(tb.id);
             writeAttributeWithTranslations(o, "Name", tb, q(t => t.name), ctx);
             o[A + "Location"] = Enum.toName(ToolbarLocation, tb.location);
-            if (tb.owner != null) o[A + "Owner"] = tb.owner.key();
+            if (tb.owner != null) o[A + "Owner"] = tb.owner.keyLong();
             if (tb.priority != null) o[A + "Priority"] = String(tb.priority);
             o["Elements"] = { ToolbarElement: await Promise.all((tb.elements ?? []).map(e => elementXml(e, ctx))) };
             return o;
@@ -70,7 +70,7 @@ export function registerToolbarXml(): void {
             o[A + "Guid"] = String(tm.id);
             writeAttributeWithTranslations(o, "Name", tm, q(t => t.name), ctx);
             if (tm.entityType != null) o[A + "EntityType"] = (await ctx.retrieveLite(tm.entityType)).cleanName;
-            if (tm.owner != null) o[A + "Owner"] = tm.owner.key();
+            if (tm.owner != null) o[A + "Owner"] = tm.owner.keyLong();
             o["Elements"] = { ToolbarElement: await Promise.all((tm.elements ?? []).map(e => menuElementXml(e, ctx))) };
             return o;
         },
@@ -93,7 +93,7 @@ export function registerToolbarXml(): void {
             const o: Record<string, unknown> = {};
             o[A + "Guid"] = String(ts.id);
             writeAttributeWithTranslations(o, "Name", ts, q(t => t.name), ctx);
-            if (ts.owner != null) o[A + "Owner"] = ts.owner.key();
+            if (ts.owner != null) o[A + "Owner"] = ts.owner.keyLong();
             o["Options"] = { ToolbarSwitcherOption: await Promise.all((ts.options ?? []).map(op => optionXml(op, ctx))) };
             return o;
         },

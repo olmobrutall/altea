@@ -44,7 +44,7 @@ async function toXml(db: DashboardEntity, ctx: IToXmlContext): Promise<Record<st
     const o: Record<string, unknown> = {};
     writeAttributeWithTranslations(o, "DisplayName", db, q(d => d.displayName), ctx);
     if (db.entityType != null) o[A + "EntityType"] = (await ctx.retrieveLite(db.entityType)).cleanName;
-    if (db.owner != null) o[A + "Owner"] = db.owner.key();
+    if (db.owner != null) o[A + "Owner"] = db.owner.keyLong();
     if (db.hideDisplayName) o[A + "HideDisplayName"] = true;
     if (db.dashboardPriority != null) o[A + "DashboardPriority"] = db.dashboardPriority;
     if (db.embeddedInEntity != null) o[A + "EmbeddedInEntity"] = Enum.toName(DashboardEmbedededInEntity, db.embeddedInEntity);

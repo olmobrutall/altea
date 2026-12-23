@@ -44,7 +44,7 @@ async function toXml(uc: UserChartEntity, ctx: IToXmlContext): Promise<Record<st
     o[A + "Query"] = uc.query.key;
     if (uc.entityType != null) o[A + "EntityType"] = (await ctx.retrieveLite(uc.entityType)).cleanName;
     o[A + "HideQuickLink"] = uc.hideQuickLink;
-    if (uc.owner != null) o[A + "Owner"] = uc.owner.key();
+    if (uc.owner != null) o[A + "Owner"] = uc.owner.keyLong();
     if (uc.includeDefaultFilters != null) o[A + "IncludeDefaultFilters"] = uc.includeDefaultFilters;
     o[A + "ChartScript"] = uc.chartScript.key;
     if (uc.maxRows != null) o[A + "MaxRows"] = uc.maxRows;

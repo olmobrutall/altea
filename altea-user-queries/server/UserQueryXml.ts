@@ -39,7 +39,7 @@ async function toXml(uq: UserQueryEntity, ctx: IToXmlContext): Promise<Record<st
     writeAttributeWithTranslations(o, "CreateTitle", uq, q(u => u.createTitle), ctx);
     o[A + "Query"] = uq.query.key;
     if (uq.entityType != null) o[A + "EntityType"] = (await ctx.retrieveLite(uq.entityType)).cleanName;
-    if (uq.owner != null) o[A + "Owner"] = uq.owner.key();
+    if (uq.owner != null) o[A + "Owner"] = uq.owner.keyLong();
     if (uq.hideQuickLink) o[A + "HideQuickLink"] = true;
     if (uq.showTitleAsBreadcrumb) o[A + "ShowTitleAsBreadcrumb"] = true;
     if (uq.includeDefaultFilters != null) o[A + "IncludeDefaultFilters"] = uq.includeDefaultFilters;
