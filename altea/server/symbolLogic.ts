@@ -301,7 +301,7 @@ async function synchronizeSymbols(replacements: Replacements, ctor: Type<Symbol>
 
     return Synchronizer.synchronizeScriptReplacing<Symbol, Symbol>(
         replacements,
-        Replacements.keyEnumsForTable(table.name.name), // reuse the seeded-table rename bucket
+        ctor.name, // Signum's `typeof(T).Name` — the prompt reads "…renamed in OperationSymbol?"
         Spacing.Double,
         should,
         current,

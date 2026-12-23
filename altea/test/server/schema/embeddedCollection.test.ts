@@ -232,6 +232,40 @@ describe("collections inside embeddeds", () => {
     });
 });
 
+// ---- an MList of SCALARS ----------------------------------------------------------------------------
+//
+// Signum's `MList<string>` (AppEntity.RedirectUrls): GenerateField adds no name for a value element, so
+// the column is the void NameSequence's own text — `Value` / `value` — whatever altea calls the field.
+
+@entity("Main", "Master")
+class EcScalarOwner extends Entity {
+    urls: EcScalarOwner_Url[];
+}
+
+@part
+class EcScalarOwner_Url extends Entity {
+    @backReference owner: Lite<EcScalarOwner>;
+
+    @valueField url: string;
+}
+
+describe("an MList of scalars", () => {
+
+    test("normal mode names the column after the field", () => {
+        const sb = build(sb => { sb.settings.isPostgres = true; });
+        sb.include(EcScalarOwner as any);
+        const cols = Object.keys(sb.include(EcScalarOwner_Url as any).table.columns);
+        assert.ok(cols.includes("url"), cols.join(", "));
+    });
+
+    test("legacy mode names it Value, as Signum does", () => {
+        const sb = build(sb => { sb.settings.isPostgres = true; sb.settings.legacyMode = true; });
+        sb.include(EcScalarOwner as any);
+        const cols = Object.keys(sb.include(EcScalarOwner_Url as any).table.columns);
+        assert.ok(cols.includes("value") && !cols.includes("url"), cols.join(", "));
+    });
+});
+
 // ---- an MList table's SCHEMA follows its OWNER ------------------------------------------------------
 //
 // Signum's `GenerateTableNameCollection` takes `sn = table.Name.Schema` from the OWNER and never asks

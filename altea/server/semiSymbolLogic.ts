@@ -215,7 +215,7 @@ async function synchronizeSemiSymbols<T extends SemiSymbol>(
 
     return Synchronizer.synchronizeScriptReplacing<SemiSymbol, SemiSymbol>(
         replacements,
-        Replacements.keyEnumsForTable(semiTable.name.name),
+        ctor.name, // Signum's `typeof(T).Name` — the prompt reads "…renamed in AgentSymbol?"
         Spacing.Double,
         should,
         current,

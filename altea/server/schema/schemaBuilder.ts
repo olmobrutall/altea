@@ -1283,7 +1283,8 @@ export class SchemaBuilder {
  *     and in legacy mode the two swap into Signum's `ParentID` + `Order`;
      *   - the element column is named from the element TYPE (`GenerateMListFieldName`) — `EntityID` for a
      *     `Lite<Entity>`, `TypeConditionID` for a `Lite<TypeConditionSymbol>`, the enum's own name for an
-     *     enum, and NOTHING for an embedded (its members are inlined with no prefix at all).
+     *     enum, NOTHING for an embedded (its members are inlined with no prefix at all), and `Value` for
+     *     a scalar (`MList<string>` — the void NameSequence's own text).
      *
      * altea names both after the FIELD it invented for the row (`lane`/`actor`, `emailTemplate`/`culture`),
      * which is better to read and matches nothing. Returns the base name the caller appends `ID` to, `""`
@@ -1316,7 +1317,9 @@ export class SchemaBuilder {
         if (enumObject != null)
             return enumNameOf(enumObject) ?? cap(fi.name);
 
-        return isEntityCtor(elementType) ? cleanTypeName(elementType) : cap(fi.name);
+        // A SCALAR element (`MList<string>`): Signum's GenerateField adds NO name for a value element, so
+        // the column is whatever the void NameSequence prints — `Value` (`NameSequence.GetVoid`).
+        return isEntityCtor(elementType) ? cleanTypeName(elementType) : "Value";
     }
 
     /**

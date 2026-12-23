@@ -40,7 +40,7 @@ rule, unconditionally; see `cleanTypeName` in `data/registration`.
 | 7 | `@legacyColumnName("Resource_OperationID")` — the LOGICAL name Signum gives a field's column, for a field altea models differently but which occupies one column. Still goes through `idiomatic`, so one declaration is right on both dialects. | `legacyColumnName` |
 | 8 | An MList row's back reference is `ParentID` — ONE column whatever the owner is, because in Signum an MList table has no polymorphic parent at all. The `_<Impl>` suffix that disambiguates an ordinary `@implementedBy` has nothing to disambiguate, and there must be exactly one implementation to name. | `generateField` |
 | 9 | An MList of EMBEDDEDs inlines the element's members with NO prefix at all (`file_name`, not `element_file_name`) — an MList element has no property in Signum, so there is nothing to prefix with. Marked by `@valueField` on the element field. | `generateField` |
-| 10 | An MList row's element column is named after the element TYPE (`EntityID_User`, `TypeConditionID`) rather than after the field altea invented for the row, and its index column is `Order` whatever the `@rowOrder` field is called (Signum builds it with a NULL route, so no property is behind it). | `legacyMListColumnBase` |
+| 10 | An MList row's element column is named after the element TYPE (`EntityID_User`, `TypeConditionID`; a scalar `MList<string>` element is just `Value`) rather than after the field altea invented for the row, and its index column is `Order` whatever the `@rowOrder` field is called (Signum builds it with a NULL route, so no property is behind it). | `legacyMListColumnBase` |
 
 ### Table shape
 

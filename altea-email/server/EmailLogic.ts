@@ -385,84 +385,84 @@ export namespace EmailLogic {
      */
     function registerEmailMessageOperations(sm: FluentStateMachine<EmailMessageEntity, EmailMessageState>): void {
         sm.parent.withConstruct(EmailMessageOperation.CreateMail, {
-        construct: () => EmailMessageEntity.create({ state: EmailMessageState.Created }),
+            construct: () => EmailMessageEntity.create({ state: EmailMessageState.Created }),
         });
 
         sm.parent.withConstructFrom(EmailTemplateEntity, EmailMessageOperation.CreateEmailFromTemplate, {
-        canConstruct: (et: EmailTemplateEntity) => et.model != null && EmailModelLogic.requiresExtraParameters(et.model)
-            ? EmailMessageMessage._01requiresExtraParameters.niceToString("EmailModel", et.model.className)
-            : null,
-        construct: async (et: EmailTemplateEntity, args?: unknown[]) => {
-            const arg = args?.[0];
-            const entity = arg instanceof Lite ? await arg.retrieve()
-                : arg instanceof Entity ? arg
-                    : null;
+            canConstruct: (et: EmailTemplateEntity) => et.model != null && EmailModelLogic.requiresExtraParameters(et.model)
+                ? EmailMessageMessage._01requiresExtraParameters.niceToString("EmailModel", et.model.className)
+                : null,
+            construct: async (et: EmailTemplateEntity, args?: unknown[]) => {
+                const arg = args?.[0];
+                const entity = arg instanceof Lite ? await arg.retrieve()
+                    : arg instanceof Entity ? arg
+                        : null;
 
-            const messages = await EmailTemplateLogic.createEmailMessage(et, entity);
-            if (messages.length === 0)
-                throw new Error(EmailMessageMessage.NoSuitableRecipientsWereFound.niceToString());
-            return messages[0];
-        },
+                const messages = await EmailTemplateLogic.createEmailMessage(et, entity);
+                if (messages.length === 0)
+                    throw new Error(EmailMessageMessage.NoSuitableRecipientsWereFound.niceToString());
+                return messages[0];
+            },
         });
 
         sm.withExecute(EmailMessageOperation.Save, {
-        canBeNew: true,
-        canBeModified: true,
-        // `Draft` is a FROM state as well as the TO state (Signum's "allow editing in Draft"): saving a
-        // message that is already a draft is how it is EDITED — without it the Save button disappeared the
-        // moment the first save landed.
-        fromStates: [EmailMessageState.Created, EmailMessageState.Outdated, EmailMessageState.Draft],
-        toStates: [EmailMessageState.Draft],
-        getState: q((m: EmailMessageEntity) => m.state),
-        execute: (m: EmailMessageEntity) => { m.state = EmailMessageState.Draft; },
+            canBeNew: true,
+            canBeModified: true,
+            // `Draft` is a FROM state as well as the TO state (Signum's "allow editing in Draft"): saving a
+            // message that is already a draft is how it is EDITED — without it the Save button disappeared the
+            // moment the first save landed.
+            fromStates: [EmailMessageState.Created, EmailMessageState.Outdated, EmailMessageState.Draft],
+            toStates: [EmailMessageState.Draft],
+            getState: q((m: EmailMessageEntity) => m.state),
+            execute: (m: EmailMessageEntity) => { m.state = EmailMessageState.Draft; },
         });
 
         sm.withExecute(EmailMessageOperation.ReadyToSend, {
-        canBeNew: true,
-        canBeModified: true,
-        fromStates: [
-            EmailMessageState.Created, EmailMessageState.Draft, EmailMessageState.SentException,
-            EmailMessageState.RecruitedForSending, EmailMessageState.Outdated,
-        ],
-        toStates: [EmailMessageState.ReadyToSend],
-        getState: q((m: EmailMessageEntity) => m.state),
-        execute: (m: EmailMessageEntity) => {
-            m.sendRetries = 0 as EmailMessageEntity["sendRetries"];
-            m.exception = null;
-            m.state = EmailMessageState.ReadyToSend;
-            wakeUpAfterCommit();
-        },
+            canBeNew: true,
+            canBeModified: true,
+            fromStates: [
+                EmailMessageState.Created, EmailMessageState.Draft, EmailMessageState.SentException,
+                EmailMessageState.RecruitedForSending, EmailMessageState.Outdated,
+            ],
+            toStates: [EmailMessageState.ReadyToSend],
+            getState: q((m: EmailMessageEntity) => m.state),
+            execute: (m: EmailMessageEntity) => {
+                m.sendRetries = 0 as EmailMessageEntity["sendRetries"];
+                m.exception = null;
+                m.state = EmailMessageState.ReadyToSend;
+                wakeUpAfterCommit();
+            },
         });
 
         sm.parent.withExecute(EmailMessageOperation.Send, {
-        canBeNew: true,
-        canBeModified: true,
-        canExecute: (m: EmailMessageEntity) => sendableStates.includes(m.state) ? null
-            : EmailMessageMessage.TheEmailMessageCannotBeSentFromState0.niceToString(EmailMessageState[m.state]),
-        execute: async (m: EmailMessageEntity) => await sendMail(m),
+            canBeNew: true,
+            canBeModified: true,
+            canExecute: (m: EmailMessageEntity) => sendableStates.includes(m.state) ? null
+                : EmailMessageMessage.TheEmailMessageCannotBeSentFromState0.niceToString(EmailMessageState[m.state]),
+            execute: async (m: EmailMessageEntity) => await sendMail(m),
         });
 
         sm.parent.withConstructFrom(EmailMessageEntity, EmailMessageOperation.ReSend, {
-        construct: (m: EmailMessageEntity) => EmailMessageEntity.create({
-            from: m.from.clone(),
-            recipients: m.recipients.map(r => EmailMessageEntity_Recipient.create({
-                emailOwner: r.emailOwner, emailAddress: r.emailAddress, displayName: r.displayName, kind: r.kind,
-            })),
-            target: m.target,
-            subject: m.subject,
-            body: BigStringEmbedded.create({ text: m.body.text }),
-            isBodyHtml: m.isBodyHtml,
-            template: m.template,
-            editableMessage: m.editableMessage,
-            state: EmailMessageState.Created,
-            attachments: m.attachments.map(a => EmailMessageEntity_Attachment.create({
-                file: a.file, type: a.type, contentId: a.contentId,
-            })),
-        }),
+            construct: (m: EmailMessageEntity) => EmailMessageEntity.create({
+                from: m.from.clone(),
+                recipients: m.recipients.map(r => EmailMessageEntity_Recipient.create({
+                    emailOwner: r.emailOwner, emailAddress: r.emailAddress, displayName: r.displayName, kind: r.kind,
+                })),
+                target: m.target,
+                subject: m.subject,
+                body: BigStringEmbedded.create({ text: m.body.text }),
+                isBodyHtml: m.isBodyHtml,
+                template: m.template,
+                editableMessage: m.editableMessage,
+                state: EmailMessageState.Created,
+                attachments: m.attachments.map(a => EmailMessageEntity_Attachment.create({
+                    file: a.file, type: a.type, contentId: a.contentId,
+                })),
+            }),
         });
 
         sm.parent.withDelete(EmailMessageOperation.Delete, {
-        delete: async (m: EmailMessageEntity) => { await m.delete(); },
+            delete: async (m: EmailMessageEntity) => { await m.delete(); },
         });
     }
 }
