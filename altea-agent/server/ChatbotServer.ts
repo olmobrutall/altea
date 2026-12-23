@@ -77,6 +77,12 @@ export namespace ChatbotServer {
                 res.jsonTyped(names.sort());
             });
 
+        // Whether there is a default chat model at all — the ChatbotButton hides itself without one. Only
+        // the yes/no: a user who may chat need not be allowed to read the language-model rows.
+        ws.get("/api/chatbot/hasDefaultLanguageModel", { res: CustomType<boolean>() }, async (_req, res) => {
+            res.jsonTyped(await LanguageModelLogic.getDefaultLanguageModel() != null);
+        });
+
         // ---- transcript + feedback ------------------------------------------------------------
 
         ws.get("/api/chatbot/messages/:sessionID",
