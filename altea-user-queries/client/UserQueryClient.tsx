@@ -26,6 +26,8 @@ import { SearchControlLoaded } from "@altea/altea/client/SearchControl/SearchCon
 import UserQueryMenu from "./UserQueryMenu";
 import { UserQueryDashboardClient } from "./Dashboard/UserQueryDashboardClient";
 import { ToolbarClient } from "@altea/altea-toolbar/client/ToolbarClient";
+import { OmniboxClient } from "@altea/altea-omnibox/client/OmniboxClient";
+import UserQueryOmniboxProvider from "./UserQueryOmniboxProvider";
 import UserQueryToolbarConfig from "./UserQueryToolbarConfig";
 
 // Port of Signum's Signum.UserQueries/UserQueryClient.tsx. Registers the UserQuery entity view, the
@@ -34,7 +36,7 @@ import UserQueryToolbarConfig from "./UserQueryToolbarConfig";
 //    the CLIENT rather than on a server round-trip.
 //  - The custom-lite carries the display fields directly (UserQueryLite), so the menu/quick-links read
 //    `(uq as UserQueryLite).hideQuickLink`, not Signum's `uq.model`.
-//  - Omnibox / ContextualItems / CustomDrilldown wiring is deferred (missing modules); the Dashboard parts
+//  - ContextualItems / CustomDrilldown wiring is deferred (missing modules); the Dashboard parts
 //    and the Toolbar config ARE registered (see UserQueryDashboardClient / UserQueryToolbarConfig).
 
 export namespace UserQueryClient {
@@ -99,6 +101,8 @@ export namespace UserQueryClient {
         // The toolbar config for an element pointing at a UserQuery (Signum registered it from here too).
         // Registering into the toolbar's config registry is INERT when the toolbar module is not started.
         ToolbarClient.registerConfig(new UserQueryToolbarConfig());
+        // The 'saved query' omnibox suggestion — likewise inert when the omnibox module is not started.
+        OmniboxClient.registerProvider(new UserQueryOmniboxProvider());
 
         // The UserQuery menu in the SearchControl toolbar (Signum's ButtonBarQuery.onButtonBarElements).
         Finder.ButtonBarQuery.onButtonBarElements().push(ctx => {

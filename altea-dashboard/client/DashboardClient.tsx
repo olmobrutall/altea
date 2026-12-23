@@ -38,6 +38,8 @@ import {
 import { DashboardController } from "./View/DashboardFilterController";
 import { parseIcon } from "@altea/altea/client/Components/IconHelpers";
 import { ToolbarClient } from "@altea/altea-toolbar/client/ToolbarClient";
+import { OmniboxClient } from "@altea/altea-omnibox/client/OmniboxClient";
+import DashboardOmniboxProvider from "./DashboardOmniboxProvider";
 import DashboardToolbarConfig from "./DashboardToolbarConfig";
 import { translated } from "@altea/altea/client/Translated";
 
@@ -52,7 +54,7 @@ import { translated } from "@altea/altea/client/Translated";
 //    has no extension bag, so the widget/quick-link fetch them from `/api/dashboard/forEntityType` and
 //    `/api/dashboard/embedded/:typeName`.
 //  - CachedQuery is deferred (Signum.Files): there is no `cachedQueries` prop on a part — every part
-//    queries live. Same for the Toolbar config and the Omnibox provider (those extensions are not ported).
+//    queries live.
 //  - Signum's `AppContext.clearSettingsActions.push(clearDashboardPageActions)` has no altea analogue
 //    (altea has no clearSettingsActions); `onDashboardPageActions` is simply module state.
 
@@ -112,6 +114,8 @@ export namespace DashboardClient {
         // The toolbar config for an element pointing at a Dashboard (Signum registered it from here too).
         // Registering into the toolbar's config registry is INERT when the toolbar module is not started.
         ToolbarClient.registerConfig(new DashboardToolbarConfig());
+        // The 'dashboard' omnibox suggestion — likewise inert when the omnibox module is not started.
+        OmniboxClient.registerProvider(new DashboardOmniboxProvider());
 
         // The part editors (each part entity's own view — rendered inside the grid cell and in the modal).
         cb.configure(TextPartEntity).withView(() => import("./Admin/TextPart"));

@@ -7,7 +7,10 @@ import { ExecutionMode } from "@altea/altea/server/executionMode";
 import type { ResetLazy } from "@altea/altea/server/resetLazy";
 import { TypeLogic } from "@altea/altea/server/typeLogic";
 import type { Lite } from "@altea/altea/data/lite";
-import { UserQueryEntity, UserQueryOperation } from "../data/UserQuery";
+import { UserQueryEntity, UserQueryLite, UserQueryOperation } from "../data/UserQuery";
+import { autocompleteLites } from "@altea/altea/server/dynamicQuery/autoCompleteUtils";
+import { OmniboxParser } from "@altea/altea-omnibox/server/OmniboxParser";
+import { UserQueryOmniboxResultGenerator } from "./UserQueryOmniboxResultGenerator";
 import { QueryAuthLogic } from "@altea/altea-auth/server/QueryAuthLogic";
 import { QueryLogic } from "@altea/altea/server/dynamicQuery/queryLogic";
 import { UserAssetLogic } from "@altea/altea-user-assets/server/UserAssetLogic";
@@ -35,7 +38,7 @@ import { PropertyRouteTranslationLogic } from "@altea/altea/server/propertyRoute
 //    server never materialises a QueryToken from the stored tokenString.
 //  - Owner scoping IS ported: registerUserTypeCondition / registerRoleTypeCondition below, plus the in-memory
 //    visibility filter every lookup applies (see @altea/altea-user-assets' UserAssetOwnerAuth).
-//  - CachedQuery / Omnibox WhenIncluded blocks are omitted (those extensions are not ported); the
+//  - The CachedQuery WhenIncluded block is omitted (that extension is not ported); the
 //    QueryEntity PreDeleteSqlSync cascade is deferred with them. The DASHBOARD parts (see
 //    registerUserQueryDashboardParts) and the TOOLBAR content config ARE registered.
 
@@ -114,8 +117,24 @@ export namespace UserQueryLogic {
         userQueriesLazy = sb.globalLazy(() => table(UserQueryEntity).toArray(),
             { invalidateWith: [UserQueryEntity] });
 
-        if (sb.webBuilder)
+        if (sb.webBuilder) {
             UserQueryServer.start(sb.webBuilder);
+            // The 'saved query' omnibox suggestion. Inert when the omnibox module is not started.
+            OmniboxParser.generators.push(new UserQueryOmniboxResultGenerator(autocomplete));
+        }
+    }
+
+    /** Signum's `UserQueryLogic.Autocomplete`: the global (entityType == null) user queries the current
+     *  role may read whose TRANSLATED name matches, as lites carrying that name. */
+    export async function autocomplete(subString: string, limit: number): Promise<Lite<UserQueryEntity>[]> {
+        const all = await userQueriesLazy.value();
+        const visible = await UserAssetOwnerAuth.filterVisible(all.filter(uq => uq.entityType == null));
+        const route = PropertyRoute.root(UserQueryEntity).add("displayName");
+        return autocompleteLites(
+            visible.map((uq): Lite<UserQueryEntity> => new UserQueryLite(uq.id!,
+                PropertyRouteTranslationLogic.translatedField(uq.toLite(), route, uq.displayName) ?? uq.displayName,
+                uq.hideQuickLink, uq.showTitleAsBreadcrumb)),
+            subString, limit);
     }
 
     // ---- Clone (Signum's UserQueryEntity.Clone) --------------------------------------------------

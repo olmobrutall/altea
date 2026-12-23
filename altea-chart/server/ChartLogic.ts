@@ -6,6 +6,10 @@ import { UserChartTokenSync } from "./UserChartTokenSync";
 import { TokenMigrationLogic } from "@altea/altea-user-assets/server/TokenMigrationLogic";
 import { PermissionLogic } from "@altea/altea/server/permissionLogic";
 import { ChartPermission } from "../data/ChartPermissions";
+import { OmniboxParser } from "@altea/altea-omnibox/server/OmniboxParser";
+import { ChartOmniboxResultGenerator } from "./ChartOmniboxResultGenerator";
+import { UserChartOmniboxResultGenerator } from "./UserChartOmniboxResultGenerator";
+import { UserChartLogic } from "./UserChartLogic";
 
 // Port of Signum.Chart/ChartLogic.cs (Start). Registers the ChartScript catalog + symbol table and, when a
 // web host is present, the HTTP surface.
@@ -15,7 +19,7 @@ import { ChartPermission } from "../data/ChartPermissions";
 //    starts QueryLogic from the app starter, and a declared PermissionSymbol (ChartPermission.ViewCharting)
 //    is auto-seeded by AuthLogic's PermissionSymbol SymbolLogic once its module is evaluated (the import
 //    above), so neither call is needed here.
-//  - ColorPaletteLogic, UserChartLogic, and the two Omnibox generators are deferred (later tasks).
+//  - ColorPaletteLogic and UserChartLogic are started by the host, each on its own.
 //  - Signum's ExecuteChart / ToQueryRequest are not ported here: chart execution is client-side (the client
 //    builds the QueryRequest and calls the generic query API).
 
@@ -37,7 +41,12 @@ export namespace ChartLogic {
 
         ChartScriptLogic.start(sb, svgMapUrls);
 
-        if (sb.webBuilder)
+        if (sb.webBuilder) {
             ChartServer.start(sb.webBuilder);
+            // The "Chart <Query>" and 'saved chart' omnibox suggestions, both registered from here as in
+            // Signum. Inert when the omnibox module is not started.
+            OmniboxParser.generators.push(new ChartOmniboxResultGenerator());
+            OmniboxParser.generators.push(new UserChartOmniboxResultGenerator(UserChartLogic.autocomplete));
+        }
     }
 }

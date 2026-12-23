@@ -22,6 +22,8 @@ import {
 import UserChartMenu from "./UserChartMenu";
 import { ChartDashboardClient } from "../Dashboard/ChartDashboardClient";
 import { ToolbarClient } from "@altea/altea-toolbar/client/ToolbarClient";
+import { OmniboxClient } from "@altea/altea-omnibox/client/OmniboxClient";
+import UserChartOmniboxProvider from "./UserChartOmniboxProvider";
 import UserChartToolbarConfig from "./UserChartToolbarConfig";
 
 // Port of Signum's Signum.Chart/UserChart/UserChartClient.tsx. Registers the UserChart entity view, the
@@ -37,7 +39,7 @@ import UserChartToolbarConfig from "./UserChartToolbarConfig";
 //    the Converter and renders it in a ChartRequestView directly (see UserChartPage.tsx).
 //  - DEFERRED (matching what altea-chart itself deferred): the chart-toolbar UserChart MENU (Signum's
 //    ChartClient.ButtonBarChart + the ChartRequestView "handle" it needs — ButtonBarChart is not ported in
-//    altea-chart's ChartClient), the Toolbar / Omnibox / Dashboard / CombinedUserChart / CustomDrilldown
+//    altea-chart's ChartClient), the Dashboard / CombinedUserChart / CustomDrilldown
 //    wiring, and the `EntityPack.userCharts` extension.
 
 export namespace UserChartClient {
@@ -56,6 +58,8 @@ export namespace UserChartClient {
         // The toolbar config for an element pointing at a UserChart (Signum registered it from here too).
         // Registering into the toolbar's config registry is INERT when the toolbar module is not started.
         ToolbarClient.registerConfig(new UserChartToolbarConfig());
+        // The 'saved chart' omnibox suggestion — likewise inert when the omnibox module is not started.
+        OmniboxClient.registerProvider(new UserChartOmniboxProvider());
 
         // The UserChart editor (never creable directly — created from the chart window in Signum).
         cb.configure(UserChartEntity)

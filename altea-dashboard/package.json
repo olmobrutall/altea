@@ -28,6 +28,7 @@
   "dependencies": {
     "@altea/altea": "workspace:*",
     "@altea/altea-auth": "workspace:*",
+    "@altea/altea-omnibox": "workspace:*",
     "@altea/altea-files": "workspace:*",
     "@altea/altea-toolbar": "workspace:*",
     "@altea/altea-user-assets": "workspace:*",

@@ -51,6 +51,8 @@ import type { DashboardFilter } from './DashboardFilterStub';
 import ChartButton from './ChartButton';
 import type { ChartRequestViewHandle } from './Templates/ChartRequestView';
 // altea Array/String prototype extensions (.toObject/.first/.contains/.before/.after) — see ColorUtils.
+import { OmniboxClient } from '@altea/altea-omnibox/client/OmniboxClient';
+import ChartOmniboxProvider from './ChartOmniboxProvider';
 import '@altea/altea/data/globals/arrayExtensions';
 import '@altea/altea/data/globals/stringExtensions';
 
@@ -88,9 +90,12 @@ declare module '../data/ChartRequest' {
 export namespace ChartClient {
 
   // Partial port of Signum's ChartClient.start. Registers the chart request page route + the (currently one)
-  // renderer component. Deferred: the SearchControl chart button, Omnibox, UserChart/ColorPalette starts,
+  // renderer component. Deferred: the SearchControl chart button, UserChart/ColorPalette starts,
   // and the remaining renderer registrations (added as each D3Scripts/*.tsx is ported).
   export function start(cb: ClientBuilder): void {
+    // The "Chart <Query>" omnibox suggestion. Inert when the omnibox module is not started.
+    OmniboxClient.registerProvider(new ChartOmniboxProvider());
+
     cb.routes.push({
       path: "/chart/:queryName",
       element: <ImportComponent onImport={() => import("./Templates/ChartRequestPage")} />,

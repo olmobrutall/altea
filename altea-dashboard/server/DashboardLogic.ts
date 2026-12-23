@@ -25,6 +25,10 @@ import { TypeConditionLogic } from "@altea/altea-auth/server/TypeConditionLogic"
 import { registerDashboardXml, registerBasePartsXml } from "./DashboardXml";
 import type { CachedQueryDefinition } from "./CachedQueryDefinitions";
 import { DashboardServer } from "./DashboardServer";
+import { DashboardLite } from "../data/Dashboard";
+import { autocompleteLites } from "@altea/altea/server/dynamicQuery/autoCompleteUtils";
+import { OmniboxParser } from "@altea/altea-omnibox/server/OmniboxParser";
+import { DashboardOmniboxResultGenerator } from "./DashboardOmniboxResultGenerator";
 import { ToolbarLogic } from "@altea/altea-toolbar/server/ToolbarLogic";
 import { PermissionLogic } from "@altea/altea/server/permissionLogic";
 import { DashboardPermission } from "../data/Dashboard";
@@ -46,7 +50,7 @@ import { PropertyRouteTranslationLogic } from "@altea/altea/server/propertyRoute
 //  - Owner scoping IS ported (registerUserTypeCondition / registerRoleTypeCondition below + the in-memory
 //    visibility filter every lookup applies), but altea needs no per-part mirroring of the conditions: a Part
 //    inherits its owner's rules structurally — see @altea/altea-user-assets' UserAssetOwnerAuth.
-//  - Omnibox wiring is omitted; the "a client just looked at this dashboard" scopes Signum reports through
+//  - The "a client just looked at this dashboard" scopes Signum reports through
 //    ViewLogLogic.LogView go through the CORE seam (ExecutionMode.apiRetrievedScope), so this module needs
 //    no dependency on @altea/altea-view-log. The TOOLBAR content config IS
 //    registered (a Dashboard can be a toolbar element).
@@ -171,8 +175,24 @@ export namespace DashboardLogic {
             await table(DashboardEntity).toArray(),
             { invalidateWith: [DashboardEntity] });
 
-        if (sb.webBuilder)
+        if (sb.webBuilder) {
             DashboardServer.start(sb.webBuilder);
+            // The 'dashboard' omnibox suggestion. Inert when the omnibox module is not started.
+            OmniboxParser.generators.push(new DashboardOmniboxResultGenerator(autocomplete));
+        }
+    }
+
+    /** Signum's `DashboardLogic.Autocomplete`: the standalone (entityType == null) dashboards the current
+     *  role may read whose TRANSLATED name matches, as lites carrying that name. */
+    export async function autocomplete(subString: string, limit: number): Promise<Lite<DashboardEntity>[]> {
+        const all = await dashboardsLazy.value();
+        const visible = await UserAssetOwnerAuth.filterVisible(all.filter(d => d.entityType == null));
+        const route = PropertyRoute.root(DashboardEntity).add("displayName");
+        return autocompleteLites(
+            visible.map((d): Lite<DashboardEntity> => new DashboardLite(d.id!,
+                PropertyRouteTranslationLogic.translatedField(d.toLite(), route, d.displayName) ?? d.displayName,
+                d.hideQuickLink)),
+            subString, limit);
     }
 
     /** The cached dashboard behind a lite (Signum's `Dashboards.Value.GetOrCreate(lite)`). */

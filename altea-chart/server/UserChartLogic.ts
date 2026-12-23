@@ -7,7 +7,8 @@ import { ExecutionMode } from "@altea/altea/server/executionMode";
 import type { ResetLazy } from "@altea/altea/server/resetLazy";
 import { TypeLogic } from "@altea/altea/server/typeLogic";
 import type { Lite } from "@altea/altea/data/lite";
-import { UserChartEntity, UserChartOperation } from "../data/UserChart";
+import { UserChartEntity, UserChartLite, UserChartOperation } from "../data/UserChart";
+import { autocompleteLites } from "@altea/altea/server/dynamicQuery/autoCompleteUtils";
 import { UserAssetLogic } from "@altea/altea-user-assets/server/UserAssetLogic";
 import { UserChartServer } from "./UserChartServer";
 import { registerUserChartXml } from "./UserChartXml";
@@ -32,7 +33,7 @@ import { PropertyRouteTranslationLogic } from "@altea/altea/server/propertyRoute
 //    materialises a QueryToken or a ChartScript definition from stored strings.
 //  - Owner scoping IS ported: registerUserTypeCondition / registerRoleTypeCondition below, plus the in-memory
 //    visibility filter every lookup applies (see @altea/altea-user-assets' UserAssetOwnerAuth).
-//  - Toolbar / CachedQuery / Omnibox WhenIncluded blocks + TokenMigration are omitted (those extensions / the
+//  - CachedQuery WhenIncluded blocks + TokenMigration are omitted (those extensions / the
 //    interactive terminal sync are not ported); the QueryEntity PreDeleteSqlSync cascade is deferred with
 //    them. The DASHBOARD part IS registered (see registerUserChartDashboardParts).
 
@@ -93,6 +94,19 @@ export namespace UserChartLogic {
 
         if (sb.webBuilder)
             UserChartServer.start(sb.webBuilder);
+    }
+
+    /** Signum's `UserChartLogic.Autocomplete`: the global (entityType == null) user charts the current
+     *  role may read whose TRANSLATED name matches, as lites carrying that name. */
+    export async function autocomplete(subString: string, limit: number): Promise<Lite<UserChartEntity>[]> {
+        const all = await userChartsLazy.value();
+        const visible = await UserAssetOwnerAuth.filterVisible(all.filter(uc => uc.entityType == null));
+        const route = PropertyRoute.root(UserChartEntity).add("displayName");
+        return autocompleteLites(
+            visible.map((uc): Lite<UserChartEntity> => new UserChartLite(uc.id!,
+                PropertyRouteTranslationLogic.translatedField(uc.toLite(), route, uc.displayName) ?? uc.displayName,
+                uc.hideQuickLink)),
+            subString, limit);
     }
 
     /** Signum's `UserChartLogic.RegisterUserTypeCondition` — this chart belongs to the current USER. */
