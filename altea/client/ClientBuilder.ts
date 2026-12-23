@@ -170,7 +170,7 @@ export class EntityClientBuilder<T extends BaseEntity> {
   }
 
   /** Lives only in the search control's contextual menu, so this is its whole registration. */
-  withContextualOperation<S extends Entity>(
+  withConstructFromManyOperation<S extends Entity>(
     operation: ConstructSymbol<T & Entity, FromMany<S>>,
     options: ContextualOperationOptions<S>): this {
     Operations.registerSettings(new ContextualOperationSettings<S>(operation as ConstructSymbol<Entity, FromMany<S>>, options));

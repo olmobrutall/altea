@@ -352,7 +352,7 @@ single scalar to display instead of the row count (omit it and the control shows
 | --- | --- |
 | `Navigator.addSettings(new EntitySettings(OrderEntity, e => import("./Order")))` | `cb.configure(OrderEntity).withView(() => import("./Order"))` |
 | `Finder.addSettings(new QuerySettings(…))` | `.withQuerySettings(token => ({ defaultColumns: [token(a => a.id), …] }))` |
-| `Operations.addSettings(new EntityOperationSettings(…))` | `cb.configure(T).withEntityOperation(…)` — or `.withConstructFromOperation` / `.withConstructorOperation` / `.withContextualOperation`, by the operation's kind; `T` is the type the operation PRODUCES |
+| `Operations.addSettings(new EntityOperationSettings(…))` | `cb.configure(T).withEntityOperation(…)` — or `.withConstructFromOperation` / `.withConstructorOperation` / `.withConstructFromManyOperation`, by the operation's kind; `T` is the type the operation PRODUCES |
 | `ValueLine` / `EntityLine` / `EntityCombo` / `EntityDetail` | the same names, under `client/Lines/` |
 | `<ValueLine ctx={…} type={…} />` | `<AutoLine ctx={…} />` — a Line reads its type from `ctx.memberType` |
 | `EntityTable` over an MList | `EntityTable` over the `@part` row array |
